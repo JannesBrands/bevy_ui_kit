@@ -1271,6 +1271,11 @@ pub(crate) struct Md3SliderInactiveTrack;
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3SliderTrailingTrack;
 
+/// Private marker for the end thumb's overlay halo of a range slider
+/// (Flutter paints one disc per thumb, `range_slider.dart:1897-1929`).
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub(crate) struct Md3SliderEndOverlay;
+
 /// State-layer halo painted around the primary slider thumb.
 ///
 /// Flutter paints the overlay circle (`slider.dart` `_SliderOverlayShape`)
@@ -1384,6 +1389,25 @@ pub(crate) struct Md3SliderOverlayState {
     /// press/drag event instance to the root that the native
     /// slider reads as a track click.
     pub(super) thumb_hovered: bool,
+    /// Whether the pointer rested inside the start thumb's 48 dp
+    /// overlay rect last frame (Flutter `hoveringStartThumb`,
+    /// `range_slider.dart:1399-1419,1822-1826`).
+    pub(super) hovering_start: bool,
+    /// Whether the pointer rested inside the end thumb's 48 dp
+    /// overlay rect last frame (Flutter `hoveringEndThumb`).
+    pub(super) hovering_end: bool,
+    /// Whether the end thumb was keyboard-focused last frame, for
+    /// the end focus-disc repaint edge (the root's own
+    /// `Md3InteractionState::focused` only tracks the start thumb).
+    pub(super) was_upper_focused: bool,
+    /// The thumb the last pointer selection picked (Flutter
+    /// `_lastThumbSelection`, `range_slider.dart:1147,1592,1650`):
+    /// `Some(true)` is the end thumb, `Some(false)` the start thumb,
+    /// `None` while nothing was ever selected or the overlap pause
+    /// cleared it. It survives release (Flutter never clears it in
+    /// `_endInteraction`, `:1689-1704`) and drives which thumb paints
+    /// as pressed (disc + pressed elevation, `:1859-1860,2020,2109`).
+    pub(super) last_upper: Option<bool>,
 }
 
 /// Set while a pointer drag (not a plain tap) owns the slider.
@@ -1627,6 +1651,10 @@ pub struct Md3SliderValueBubble {
     /// Post-release hold countdown (WP-6/SL4): while set, the bubble
     /// stays visible for up to 500 ms after the drag ends.
     pub(super) hold_remaining: Option<f32>,
+    /// Whether this bubble belongs to the range end thumb (Flutter
+    /// paints both value indicators, one per thumb,
+    /// `range_slider.dart:1979-2092,2322-2325`).
+    pub(super) upper: bool,
 }
 
 /// Text child of a slider value indicator bubble.

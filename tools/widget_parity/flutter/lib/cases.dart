@@ -308,6 +308,16 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       child: const Text('Show snackbar'),
     ),
   ),
+  'range_slider': (_) {
+    RangeValues values = const RangeValues(0.25, 0.75);
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => RangeSlider(
+        values: values,
+        onChanged: (RangeValues newValues) =>
+            setState(() => values = newValues),
+      ),
+    );
+  },
 };
 
 /// A [NavigationBar] whose selection follows the taps, like an app would

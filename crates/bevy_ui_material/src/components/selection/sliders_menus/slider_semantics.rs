@@ -657,6 +657,7 @@ fn apply_semantics_adjustment(
             } else {
                 None
             },
+            upper,
             root_width,
             inset,
             &mut bubbles,

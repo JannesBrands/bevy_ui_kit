@@ -428,7 +428,7 @@ fn slider_overlay_latch_reverses_on_release_despite_hover_and_focus() {
 /// `toggle_parity`): a `CursorMoved` travels the genuine
 /// `bevy_picking` UI backend instead of a hand-set
 /// `PickingInteraction`.
-fn slider_picking_app() -> (App, Entity) {
+pub(super) fn slider_picking_app() -> (App, Entity) {
     use bevy::picking::pointer::PointerId;
     use bevy::window::WindowEvent;
 
@@ -450,7 +450,7 @@ fn slider_picking_app() -> (App, Entity) {
 }
 
 /// Logical centre and size of a laid-out node.
-fn laid_out_centre(app: &App, entity: Entity) -> (bevy::math::Vec2, bevy::math::Vec2) {
+pub(super) fn laid_out_centre(app: &App, entity: Entity) -> (bevy::math::Vec2, bevy::math::Vec2) {
     use bevy::ui::{ComputedNode, UiGlobalTransform};
 
     let world = app.world();
@@ -466,7 +466,7 @@ fn laid_out_centre(app: &App, entity: Entity) -> (bevy::math::Vec2, bevy::math::
 }
 
 /// Runs frames until `entity`'s laid-out centre stops moving.
-fn settle_centre(app: &mut App, entity: Entity) -> bevy::math::Vec2 {
+pub(super) fn settle_centre(app: &mut App, entity: Entity) -> bevy::math::Vec2 {
     let (mut centre, mut size) = laid_out_centre(app, entity);
     for _ in 0..30 {
         app.update();
@@ -481,7 +481,7 @@ fn settle_centre(app: &mut App, entity: Entity) -> bevy::math::Vec2 {
 }
 
 /// Moves the mouse pointer through the real picking pipeline.
-fn move_mouse(app: &mut App, window: Entity, position: bevy::math::Vec2) {
+pub(super) fn move_mouse(app: &mut App, window: Entity, position: bevy::math::Vec2) {
     use bevy::window::WindowEvent;
 
     let moved = bevy::window::CursorMoved {
@@ -502,7 +502,7 @@ fn move_mouse(app: &mut App, window: Entity, position: bevy::math::Vec2) {
 
 /// Presses or releases the left mouse button through the real
 /// picking pipeline.
-fn set_mouse_button(app: &mut App, window: Entity, pressed: bool) {
+pub(super) fn set_mouse_button(app: &mut App, window: Entity, pressed: bool) {
     use bevy::input::ButtonState;
     use bevy::input::mouse::{MouseButton, MouseButtonInput};
     use bevy::window::WindowEvent;
@@ -524,7 +524,7 @@ fn set_mouse_button(app: &mut App, window: Entity, pressed: bool) {
 }
 
 /// The 20x20 dp round handles of one slider.
-fn thumb_handles(app: &App, slider: Entity) -> Vec<Entity> {
+pub(super) fn thumb_handles(app: &App, slider: Entity) -> Vec<Entity> {
     children_of(app, slider)
         .into_iter()
         .filter(|child| {

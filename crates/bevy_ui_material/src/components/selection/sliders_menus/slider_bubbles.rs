@@ -69,6 +69,7 @@ pub(super) fn advance_slider_bubbles(
                 }
             }
             if interaction.focused
+                && !bubble.upper
                 && state
                     .show_value_indicator
                     .shows(state.steps.is_some(), true)
@@ -128,7 +129,16 @@ pub(super) fn advance_slider_bubbles(
     }
 }
 
-/// Shows or hides a slider's value bubble and refreshes its label.
+/// Shows or hides a slider's value bubbles and refreshes their labels.
+///
+/// Flutter paints one value indicator per thumb
+/// (`range_slider.dart:1979-2092`), so a range slider refreshes both
+/// bubbles: the active thumb's from the caller's `position`/`value`/
+/// `label_override`, the other thumb's from the state.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "bubble loop mirrors the caller's per-thumb refresh facets"
+)]
 pub(super) fn refresh_slider_value_bubble(
     slider: Entity,
     children: &Children,
@@ -138,6 +148,7 @@ pub(super) fn refresh_slider_value_bubble(
     value: f32,
     visible: bool,
     label_override: Option<&str>,
+    active_upper: bool,
     root_width_dp: f32,
     inset: SliderTrackInset,
     bubbles: &mut Query<
@@ -149,18 +160,6 @@ pub(super) fn refresh_slider_value_bubble(
     if !state.value_label {
         return;
     }
-    let text = label_override
-        .filter(|label| !label.is_empty())
-        .map_or_else(
-            || {
-                state
-                    .label_text
-                    .as_ref()
-                    .map_or_else(|| slider_value_text(value), String::from)
-            },
-            str::to_owned,
-        );
-    let width = super::slider_indicator::bubble_width(&text, state.generation, 14.0);
     for child in children.iter().copied() {
         let Ok((mut bubble, mut node, bubble_children)) = bubbles.get_mut(child) else {
             continue;
@@ -168,6 +167,35 @@ pub(super) fn refresh_slider_value_bubble(
         if bubble.slider != slider {
             continue;
         }
+        let (bub_position, bub_value, bub_label) = if bubble.upper == active_upper {
+            (position, value, label_override)
+        } else if bubble.upper {
+            (
+                state.normalized_range_end(),
+                state.range_end,
+                state.label_end.as_deref(),
+            )
+        } else {
+            (
+                state.normalized_value(),
+                state.value,
+                state.label_start.as_deref(),
+            )
+        };
+        let text = bub_label.filter(|label| !label.is_empty()).map_or_else(
+            || {
+                if bubble.upper {
+                    slider_value_text(bub_value)
+                } else {
+                    state
+                        .label_text
+                        .as_ref()
+                        .map_or_else(|| slider_value_text(bub_value), String::from)
+                }
+            },
+            str::to_owned,
+        );
+        let width = super::slider_indicator::bubble_width(&text, state.generation, 14.0);
         if bubble.visible != visible {
             bubble.visible = visible;
         }
@@ -178,7 +206,7 @@ pub(super) fn refresh_slider_value_bubble(
         // WP-13/X3: under RTL the centre mirrors first. The clamp runs
         // in track-content coordinates, then maps through the inset.
         let clamped = super::slider_indicator::clamped_bubble_center_fraction(
-            display_fraction(position, rtl),
+            display_fraction(bub_position, rtl),
             inset.content_length(root_width_dp),
             width,
         );
