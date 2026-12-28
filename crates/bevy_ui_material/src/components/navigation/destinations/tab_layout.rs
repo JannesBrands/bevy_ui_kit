@@ -52,10 +52,9 @@ impl TabLayout {
 
     /// Returns the resting indicator `(left, width)` of tab `index`.
     ///
-    /// `label_padding_dp` is kept for signature stability (it no longer
-    /// insets anything: Flutter's tab-size rect is the whole tab slot,
-    /// `material/tabs.dart:610-629`); `indicator_padding_x_dp` deflates
-    /// the resulting rect on both sides like Flutter's
+    /// `label_padding_dp` only shapes the placeholder of a secondary label
+    /// indicator that has not been measured yet; `indicator_padding_x_dp`
+    /// deflates the resulting rect on both sides like Flutter's
     /// `indicatorPadding` (`material/tabs.dart:619-629`).
     pub(super) fn indicator_rect_for(
         &self,
@@ -94,10 +93,6 @@ impl TabLayout {
 /// `indicatorPadding` (`:619-629`). The secondary default is tab size
 /// (`_TabsSecondaryDefaultsM3`, `:2877`), so its line spans the slot —
 /// the label padding does not inset it.
-#[allow(
-    unused_variables,
-    reason = "label padding kept in the signature for call-site stability; Flutter's tab branch does not use it"
-)]
 pub(super) const fn indicator_width_dp(
     rect: &TabLayoutRect,
     variant: Md3TabsVariant,
