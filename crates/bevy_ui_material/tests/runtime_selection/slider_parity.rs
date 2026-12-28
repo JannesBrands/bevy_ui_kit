@@ -2,7 +2,7 @@
 //! track height (+2 dp), the round-thumb shadow elevation and the
 //! overlay release latch (split from `sliders.rs` for the line limit).
 
-use super::common::{children_of, current_theme, root, test_app, tick};
+use super::common::{children_of, current_theme, interaction, root, test_app, tick};
 use super::descendants;
 
 use std::time::Duration;
@@ -421,4 +421,330 @@ fn slider_overlay_latch_reverses_on_release_despite_hover_and_focus() {
     set_flags(&mut app, true, false, true);
     tick(&mut app, Duration::from_millis(150));
     assert_eq!(elevation(&app), Some(6.0), "hover re-entry forwards again");
+}
+
+/// Real-picking harness for the thumb-hover regressions below (the
+/// same `PointerInputPlugin` + window-message setup as
+/// `toggle_parity`): a `CursorMoved` travels the genuine
+/// `bevy_picking` UI backend instead of a hand-set
+/// `PickingInteraction`.
+fn slider_picking_app() -> (App, Entity) {
+    use bevy::picking::pointer::PointerId;
+    use bevy::window::WindowEvent;
+
+    let mut app = super::common::test_app_with_ui();
+    app.add_message::<WindowEvent>();
+    app.add_message::<bevy::window::CursorMoved>();
+    app.add_plugins(bevy::picking::input::PointerInputPlugin);
+    app.world_mut().spawn(PointerId::Mouse);
+    let window = app
+        .world_mut()
+        .spawn((bevy::window::Window::default(), bevy::window::PrimaryWindow))
+        .id();
+    app.world_mut().spawn((
+        bevy::camera::Camera::default(),
+        bevy::camera::RenderTarget::Window(bevy::window::WindowRef::Primary),
+        bevy::prelude::UiPickingCamera,
+    ));
+    (app, window)
+}
+
+/// Logical centre and size of a laid-out node.
+fn laid_out_centre(app: &App, entity: Entity) -> (bevy::math::Vec2, bevy::math::Vec2) {
+    use bevy::ui::{ComputedNode, UiGlobalTransform};
+
+    let world = app.world();
+    let computed = world.get::<ComputedNode>(entity).expect("laid out");
+    let scale = computed.inverse_scale_factor();
+    let centre = world
+        .get::<UiGlobalTransform>(entity)
+        .expect("global transform")
+        .to_scale_angle_translation()
+        .2
+        * scale;
+    (centre, computed.size() * scale)
+}
+
+/// Runs frames until `entity`'s laid-out centre stops moving.
+fn settle_centre(app: &mut App, entity: Entity) -> bevy::math::Vec2 {
+    let (mut centre, mut size) = laid_out_centre(app, entity);
+    for _ in 0..30 {
+        app.update();
+        let next = laid_out_centre(app, entity);
+        if next == (centre, size) && size.x > 0.0 && size.y > 0.0 {
+            break;
+        }
+        (centre, size) = next;
+    }
+    assert!(size.x > 0.0 && size.y > 0.0, "node laid out at {size:?}");
+    centre
+}
+
+/// Moves the mouse pointer through the real picking pipeline.
+fn move_mouse(app: &mut App, window: Entity, position: bevy::math::Vec2) {
+    use bevy::window::WindowEvent;
+
+    let moved = bevy::window::CursorMoved {
+        window,
+        position,
+        delta: Some(bevy::math::Vec2::ZERO),
+    };
+    app.world_mut()
+        .resource_mut::<bevy::ecs::message::Messages<WindowEvent>>()
+        .write(WindowEvent::CursorMoved(moved.clone()));
+    app.world_mut()
+        .resource_mut::<bevy::ecs::message::Messages<bevy::window::CursorMoved>>()
+        .write(moved);
+    for _ in 0..3 {
+        app.update();
+    }
+}
+
+/// Presses or releases the left mouse button through the real
+/// picking pipeline.
+fn set_mouse_button(app: &mut App, window: Entity, pressed: bool) {
+    use bevy::input::ButtonState;
+    use bevy::input::mouse::{MouseButton, MouseButtonInput};
+    use bevy::window::WindowEvent;
+
+    app.world_mut()
+        .resource_mut::<bevy::ecs::message::Messages<WindowEvent>>()
+        .write(WindowEvent::MouseButtonInput(MouseButtonInput {
+            button: MouseButton::Left,
+            state: if pressed {
+                ButtonState::Pressed
+            } else {
+                ButtonState::Released
+            },
+            window,
+        }));
+    for _ in 0..3 {
+        app.update();
+    }
+}
+
+/// The 20x20 dp round handles of one slider.
+fn thumb_handles(app: &App, slider: Entity) -> Vec<Entity> {
+    children_of(app, slider)
+        .into_iter()
+        .filter(|child| {
+            app.world()
+                .get::<Node>(*child)
+                .is_some_and(|node| node.width == Val::Px(20.0) && node.height == Val::Px(20.0))
+        })
+        .collect()
+}
+
+/// Hovering the thumb itself must hover the slider root through the
+/// real picking backend: Flutter shows the hover overlay disc and
+/// the raised (elevation 6) thumb shadow while the pointer rests on
+/// the handle, but a blocking pickable handle kept
+/// `PickingInteraction::Hovered` off the root, so the overlay
+/// reaction never forwarded. Press and drag on the handle must keep
+/// working through the same pipeline.
+#[test]
+fn real_mouse_hover_on_thumb_reaches_slider_root_and_drag_still_works() {
+    use bevy::picking::hover::PickingInteraction;
+    use bevy::ui_widgets::SliderThumb;
+
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(480.0),
+            height: Val::Px(120.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::new()
+            .bounds(0.0, 1.0)
+            .value(0.25)
+            .length(240.0)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let thumb = thumb_handles(&app, slider)
+        .into_iter()
+        .next()
+        .expect("primary thumb handle");
+    let centre = settle_centre(&mut app, thumb);
+
+    move_mouse(&mut app, window, centre);
+    assert_eq!(
+        app.world().entity(slider).get::<PickingInteraction>(),
+        Some(&PickingInteraction::Hovered),
+        "the picking backend hovers the slider root over its thumb"
+    );
+    assert!(
+        interaction(&app, slider).hovered,
+        "the mirrored interaction state hovers the slider root"
+    );
+
+    // The overlay reaction forwards on hover entry: the 48 dp halo
+    // around the thumb grows to full size.
+    tick(&mut app, Duration::from_millis(200));
+    // The overlay halo is the spawn-sized 48 dp direct child that is
+    // not the invisible native measure thumb (`SliderThumb`).
+    let overlay = children_of(&app, slider)
+        .into_iter()
+        .find(|child| {
+            app.world()
+                .get::<Node>(*child)
+                .is_some_and(|node| node.width == Val::Px(48.0) && node.height == Val::Px(48.0))
+                && app.world().get::<SliderThumb>(*child).is_none()
+        })
+        .expect("overlay disc");
+    let (_, overlay_size) = laid_out_centre(&app, overlay);
+    assert!(
+        overlay_size.x > 40.0,
+        "hover disc grows toward 48 dp, got {}",
+        overlay_size.x
+    );
+
+    // Pressing the handle still reaches the root/native pipeline,
+    // and dragging it moves the value.
+    set_mouse_button(&mut app, window, true);
+    assert_eq!(
+        app.world().entity(slider).get::<PickingInteraction>(),
+        Some(&PickingInteraction::Pressed),
+        "the thumb press reaches the slider root"
+    );
+    for offset in [20.0, 40.0, 60.0] {
+        move_mouse(
+            &mut app,
+            window,
+            centre + bevy::math::Vec2::new(offset, 0.0),
+        );
+    }
+    tick(&mut app, Duration::from_millis(50));
+    let dragged = app
+        .world()
+        .get::<Md3SliderState>(slider)
+        .expect("slider state")
+        .value;
+    set_mouse_button(&mut app, window, false);
+    assert!(
+        dragged > 0.35,
+        "dragging the thumb from 0.25 moves the value up, got {dragged}"
+    );
+}
+
+/// The range slider's upper handle carries the same observers as the
+/// primary one; hovering or dragging it must reach the root the
+/// same way (hover without blocking, press/drag still owned by the
+/// upper handle).
+#[test]
+fn real_mouse_hover_and_drag_on_range_upper_thumb_reach_root() {
+    use bevy::picking::hover::PickingInteraction;
+
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(480.0),
+            height: Val::Px(120.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::range()
+            .bounds(0.0, 1.0)
+            .value(0.25)
+            .range_end(0.75)
+            .length(240.0)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let mut handles = thumb_handles(&app, slider);
+    assert_eq!(handles.len(), 2, "range slider has two handles");
+    handles.sort_by(|a, b| {
+        laid_out_centre(&app, *a)
+            .0
+            .x
+            .partial_cmp(&laid_out_centre(&app, *b).0.x)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let upper = handles[1];
+    let centre = settle_centre(&mut app, upper);
+
+    move_mouse(&mut app, window, centre);
+    assert_eq!(
+        app.world().entity(slider).get::<PickingInteraction>(),
+        Some(&PickingInteraction::Hovered),
+        "hover over the upper handle hovers the range root"
+    );
+    assert!(
+        interaction(&app, slider).hovered,
+        "the mirrored interaction state hovers the range root"
+    );
+
+    set_mouse_button(&mut app, window, true);
+    for offset in [15.0, 30.0] {
+        move_mouse(
+            &mut app,
+            window,
+            centre + bevy::math::Vec2::new(offset, 0.0),
+        );
+    }
+    tick(&mut app, Duration::from_millis(50));
+    let end = app
+        .world()
+        .get::<Md3SliderState>(slider)
+        .expect("slider state")
+        .range_end;
+    set_mouse_button(&mut app, window, false);
+    assert!(
+        end > 0.76,
+        "dragging the upper handle moves range_end up from 0.75, got {end}"
+    );
+}
+
+/// Vertical sliders mount the same handles along the other axis;
+/// hover delivery over the thumb must hold there too.
+#[test]
+fn real_mouse_hover_on_vertical_thumb_reaches_slider_root() {
+    use bevy::picking::hover::PickingInteraction;
+    use bevy_ui_material::components::selection::Md3SliderOrientation;
+
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(120.0),
+            height: Val::Px(480.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::new()
+            .bounds(0.0, 1.0)
+            .value(0.25)
+            .length(240.0)
+            .orientation(Md3SliderOrientation::Vertical)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let thumb = thumb_handles(&app, slider)
+        .into_iter()
+        .next()
+        .expect("vertical thumb handle");
+    let centre = settle_centre(&mut app, thumb);
+
+    move_mouse(&mut app, window, centre);
+    assert_eq!(
+        app.world().entity(slider).get::<PickingInteraction>(),
+        Some(&PickingInteraction::Hovered),
+        "the picking backend hovers the vertical slider root over its thumb"
+    );
+    assert!(
+        interaction(&app, slider).hovered,
+        "the mirrored interaction state hovers the vertical slider root"
+    );
 }

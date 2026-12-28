@@ -10,6 +10,7 @@ use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::input_focus::AcquireFocus;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
+use bevy::picking::Pickable;
 use bevy::picking::events::{PointerClick, PointerDrag, PointerPress, PointerRelease};
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::EntityEvent;
@@ -365,6 +366,9 @@ impl Md3TextSelectionToolbar {
                         },
                         TextColor(scheme.on_surface),
                         ThemeTextColor::new(SemanticToken::OnSurface),
+                        // Decorative label: the hit belongs to the
+                        // toolbar button root.
+                        Pickable::IGNORE,
                     ));
                 });
             }

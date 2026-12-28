@@ -948,6 +948,20 @@ impl Md3Slider {
                         ..Node::default()
                     },
                     BackgroundColor(handle_color),
+                    // The handle must stay hoverable for its press/drag
+                    // observers below, but it must not block the root
+                    // beneath it: with the default blocking `Pickable`
+                    // the pointer resting on the thumb hovers only the
+                    // handle, `PickingInteraction::Hovered` never lands
+                    // on the root, and the hover overlay disc plus the
+                    // raised thumb shadow never engage (Flutter shows
+                    // both). Non-blocking hoverable handles deliver
+                    // hover to root and handle alike while press/drag
+                    // events still reach the thumb observers.
+                    Pickable {
+                        should_block_lower: false,
+                        is_hoverable: true,
+                    },
                     ChildOf(entity),
                 ))
                 .id();

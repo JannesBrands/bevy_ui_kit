@@ -1382,15 +1382,6 @@ reason = "Only the disc tint over the track and at the disc edge differs (geomet
 
 [[difference]]
 case = "switch"
-shot = "selected"
-area = [44, 32, 80, 64]
-shape = 5
-tone = 5.3
-hue = 6.0
-reason = "Only the disc tint over the track differs (area is exactly disc intersect track; disc over surface, thumb, track spans and colours are identical, e.g. (64,30) dp (241,234,246) and thumb (233,221,255) on both sides): kit (99,80,144) against Flutter (101,85,143) over the primary track, at most 6/255, from the ripple shader backdrop conversion (it assumes the surface behind the disc)."
-
-[[difference]]
-case = "switch"
 shot = "press_selected_100ms"
 area = [39, 29, 84, 68]
 shape = 136
@@ -1410,11 +1401,29 @@ reason = "On the way back at 150 ms the kit still shows the selected colours (so
 [[difference]]
 case = "slider"
 shot = "hover"
-area = [82, 24, 130, 74]
-shape = 47
-tone = 45.3
-hue = 4.0
-reason = "Flutter's hover overlay disc (48 dp at the thumb) and its raised thumb shadow (elevation 6) are missing in the kit hover picture (surface colour at (106,64) dp against Flutter (210,204,214)): the pointer rests on the thumb handle, which stays pickable for its press observers, so the root never mirrors hovered and the overlay reaction never forwards (the track segments ignore picking, so hover lands everywhere except on the handle itself). Track span, heights and thumb position now match."
+area = [96, 61, 116, 71]
+shape = 12
+tone = 11.1
+hue = 1.8
+reason = "Thumb-shadow far edge below the thumb (the hover disc and raised shadow now paint; position, size and colours of thumb and track are identical): the elevation-6 shadow falls off slightly differently at its far edge (at (106,64) dp kit (222,217,226) against Flutter (210,204,214), at (106,68) dp kit (234,228,238) against (224,218,229)) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation, same mechanism as the press_100ms entry below."
+
+[[difference]]
+case = "slider"
+shot = "hover"
+area = [118, 47, 122, 49]
+shape = 7
+tone = 6.9
+hue = 2.2
+reason = "Disc/shadow falloff right of the thumb at centre height: sampled (120,48) dp kit (211,205,215) against Flutter (216,209,222), at most 7/255; disc position and size (48 dp at the thumb centre), track spans and thumb geometry are identical. Same elevation-shadow falloff mechanism as the press_100ms entries."
+
+[[difference]]
+case = "slider"
+shot = "hover"
+area = [92, 39, 95, 44]
+shape = 6
+tone = 5.8
+hue = 2.1
+reason = "Disc tint at its left edge above the thumb: sampled (93,41) dp kit (235,230,239) against Flutter (240,233,245), at most 6/255; disc position and size (48 dp at the thumb centre) and all track/thumb geometry are identical. The halo is a plain alpha node blended in linear space where Flutter blends in sRGB (same mechanism as the press_100ms disc-tint entry)."
 
 [[difference]]
 case = "slider"

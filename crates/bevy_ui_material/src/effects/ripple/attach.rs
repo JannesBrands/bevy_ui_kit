@@ -7,9 +7,9 @@
 
 use super::material::Md3RippleMaterial;
 use super::state::{
-    Md3RipplePaintTarget, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState,
-    Md3SplashFactory, PRESSED_STATE_ALPHA, SPARKLE_CONSTANT_SEED, physical_corner_radii,
-    ripple_scale_factor,
+    Md3RippleBackdropRect, Md3RipplePaintTarget, Md3RippleSparkleSeed, Md3RippleSplashAlpha,
+    Md3RippleState, Md3SplashFactory, PRESSED_STATE_ALPHA, SPARKLE_CONSTANT_SEED,
+    physical_corner_radii, ripple_scale_factor,
 };
 use crate::core::interaction::Md3InteractionState;
 use crate::effects::state_layer::{Md3ResolvedStateTint, Md3StateLayerFade};
@@ -23,7 +23,8 @@ use bevy::color::{Alpha as _, Color, LinearRgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
-use bevy::ui::{BackgroundColor, BorderColor, ComputedNode};
+use bevy::math::Vec4;
+use bevy::ui::{BackgroundColor, BorderColor, ComputedNode, UiGlobalTransform};
 use bevy::ui_render::prelude::MaterialNode;
 use bevy_ui_foundation::display::{UiOpacity, effective_opacity_of};
 use bevy_ui_foundation::numeric::{finite_or, fraction_or};
@@ -54,6 +55,91 @@ pub(crate) fn backdrop_of(
     .find(|color| color.alpha() >= 1.0)
     .unwrap_or(surface)
     .to_linear()
+}
+
+/// Shader uniforms for a [`Md3RippleBackdropRect`] sibling surface:
+/// its rect in the paint node's physical pixel space, its corner
+/// radii, and its (linearised) background colour.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct RippleBackdropRectUniforms {
+    /// `(min_x, min_y, max_x, max_y)` from the paint node's top-left,
+    /// in physical pixels (the shader's `size` space).
+    pub rect: Vec4,
+    /// Per-corner radii `(tl, tr, br, bl)` in physical pixels.
+    pub radii: Vec4,
+    /// Source background colour, linearised.
+    pub color: LinearRgba,
+}
+
+/// Computes the backdrop-rect uniforms for `source` behind `paint`
+/// from their laid-out transforms, or `None` when either node has no
+/// usable layout yet (headless hosts, pre-layout spawn frames).
+///
+/// Rects are worked out in logical pixels (both nodes' global
+/// centres and sizes, following the ripple-origin sync convention)
+/// and scaled into the paint node's physical pixel space with the
+/// same sanitised factor the shader's `scale_factor` uniform uses.
+pub(crate) fn backdrop_rect_uniforms(
+    paint_global: &UiGlobalTransform,
+    paint_node: &ComputedNode,
+    source_global: &UiGlobalTransform,
+    source_node: &ComputedNode,
+    source_color: Color,
+) -> Option<RippleBackdropRectUniforms> {
+    let logical_min = |global: &UiGlobalTransform, node: &ComputedNode| {
+        let inverse = node.inverse_scale_factor;
+        let inverse = if inverse.is_finite() && inverse > 0.0 {
+            inverse
+        } else {
+            1.0
+        };
+        let size = node.size() * inverse;
+        let centre = global.to_scale_angle_translation().2 * inverse;
+        (centre - size * 0.5, size)
+    };
+    let (paint_min, _) = logical_min(paint_global, paint_node);
+    let (source_min, source_size) = logical_min(source_global, source_node);
+    if source_size.x <= 0.0 || source_size.y <= 0.0 {
+        return None;
+    }
+    let scale = ripple_scale_factor(paint_node.inverse_scale_factor);
+    let min = (source_min - paint_min) * scale;
+    let max = min + source_size * scale;
+    let source_inverse = source_node.inverse_scale_factor;
+    let source_inverse = if source_inverse.is_finite() && source_inverse > 0.0 {
+        source_inverse
+    } else {
+        1.0
+    };
+    let radii = source_node.border_radius;
+    let corner = |corner: bevy::math::Vec2| corner.x * source_inverse * scale;
+    Some(RippleBackdropRectUniforms {
+        rect: Vec4::new(min.x, min.y, max.x, max.y),
+        radii: Vec4::new(
+            corner(radii.top_left),
+            corner(radii.top_right),
+            corner(radii.bottom_right),
+            corner(radii.bottom_left),
+        ),
+        color: source_color.to_linear(),
+    })
+}
+
+/// Resolves the backdrop-rect uniforms for `paint_entity` from its
+/// [`Md3RippleBackdropRect`] component, if any.
+pub(crate) fn resolve_backdrop_rect(
+    component: Option<Md3RippleBackdropRect>,
+    paint_entity: Entity,
+    rects: &Query<(&UiGlobalTransform, &ComputedNode)>,
+    source_color: impl Fn(Entity) -> Option<Color>,
+) -> Option<(Entity, Color, RippleBackdropRectUniforms)> {
+    let source = component?.source;
+    let color = source_color(source)?;
+    let (paint_global, paint_node) = rects.get(paint_entity).ok()?;
+    let (source_global, source_node) = rects.get(source).ok()?;
+    let uniforms =
+        backdrop_rect_uniforms(paint_global, paint_node, source_global, source_node, color)?;
+    Some((source, color, uniforms))
 }
 
 /// Per-side border colours of `border`, linearised and scaled by the
@@ -115,6 +201,8 @@ pub fn attach_md3_ripple_materials_system(
     computed_nodes: Query<&ComputedNode>,
     backgrounds: Query<&BackgroundColor>,
     borders: Query<&BorderColor>,
+    rects: Query<(&UiGlobalTransform, &ComputedNode)>,
+    backdrop_rects: Query<&Md3RippleBackdropRect>,
 ) {
     let Some(theme) = theme.as_deref() else {
         return;
@@ -186,6 +274,12 @@ pub fn attach_md3_ripple_materials_system(
             .map_or(1.0, |computed| computed.inverse_scale_factor);
         let (border_left, border_top, border_right, border_bottom) =
             border_side_uniforms(borders.get(paint_entity).ok(), opacity_factor);
+        let backdrop_rect = resolve_backdrop_rect(
+            backdrop_rects.get(paint_entity).ok().copied(),
+            paint_entity,
+            &rects,
+            |source| backgrounds.get(source).ok().map(|background| background.0),
+        );
         let material = Md3RippleMaterial {
             base_color,
             state_layer_color,
@@ -215,6 +309,9 @@ pub fn attach_md3_ripple_materials_system(
             // Initial frame only: the update system re-resolves the
             // pressed splash colour every frame.
             splash_color: state_layer_color,
+            backdrop_rect: backdrop_rect.map_or(Vec4::ZERO, |u| u.2.rect),
+            backdrop_rect_radii: backdrop_rect.map_or(Vec4::ZERO, |u| u.2.radii),
+            backdrop_rect_color: backdrop_rect.map_or(LinearRgba::NONE, |u| u.2.color),
         };
         commands
             .entity(paint_entity)

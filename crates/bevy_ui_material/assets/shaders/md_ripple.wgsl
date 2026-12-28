@@ -57,7 +57,10 @@
 //! 144 border_color_right     vec4<f32>  16 B
 //! 160 border_color_bottom    vec4<f32>  16 B
 //! 176 splash_color           vec4<f32>  16 B
-//! 192 total                            192 B  (multiple of 16, valid uniform)
+//! 192 backdrop_rect          vec4<f32>  16 B  (min.xy, max.zw; node-top-left px)
+//! 208 backdrop_rect_radii    vec4<f32>  16 B  (tl, tr, br, bl, physical px)
+//! 224 backdrop_rect_color    vec4<f32>  16 B  (sibling surface behind the node)
+//! 240 total                            240 B  (multiple of 16, valid uniform)
 //! ```
 //!
 //! Interop note: `corner_radii_px` is a `vec4<f32>` and must be stored as a
@@ -127,6 +130,15 @@ struct Md3RippleMaterial {
     // (pressed overlay / ThemeData.splashColor); only RGB is read, the
     // disc alpha comes from `splash_alpha` × the alpha progress.
     splash_color: vec4<f32>,
+    // Coloured sibling rect behind this node (min/max corners in
+    // physical px from the node's top-left) with per-corner radii
+    // and its background colour: pixels inside the rect assume that
+    // colour as the blend destination instead of `backdrop_color`
+    // (see `assumed_dst`). Zero-area rect / transparent colour
+    // disables it.
+    backdrop_rect: vec4<f32>,
+    backdrop_rect_radii: vec4<f32>,
+    backdrop_rect_color: vec4<f32>,
 };
 
 @group(1) @binding(0)
@@ -282,7 +294,22 @@ fn bevy_sd_inset_rounded_box(
 // replaced by the node's own border colour inside the border ring (with
 // Bevy's anti-aliased coverage, and the nearest side's colour at corners).
 fn assumed_dst(in: UiVertexOutput, p: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
-    let backdrop = material.backdrop_color.rgb;
+    var backdrop = material.backdrop_color.rgb;
+    // A coloured sibling rect painted behind this node (the switch
+    // track under its reaction disc): inside the rect the framebuffer
+    // holds the sibling colour, outside it the plain backdrop. The
+    // rect edge blends over one pixel like the node mask.
+    let rect = material.backdrop_rect;
+    let rect_size = rect.zw - rect.xy;
+    let rect_alpha = clamp(material.backdrop_rect_color.a, 0.0, 1.0);
+    if (rect_alpha > 0.0 && rect_size.x > 0.0 && rect_size.y > 0.0) {
+        let centre = (rect.xy + rect.zw) * 0.5;
+        let q = p + size * 0.5 - centre;
+        let radii = clamp_corner_radii(rect_size, material.backdrop_rect_radii);
+        let distance = sd_rounded_box_asymmetric(q, rect_size * 0.5, radii);
+        let coverage = 1.0 - smoothstep(-1.0, 1.0, distance);
+        backdrop = mix(backdrop, material.backdrop_rect_color.rgb, coverage * rect_alpha);
+    }
     // Border widths (left, top, right, bottom) in physical px.
     let widths = in.border_widths;
     if (max(max(widths.x, widths.y), max(widths.z, widths.w)) <= 0.0) {

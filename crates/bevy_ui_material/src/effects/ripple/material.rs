@@ -44,11 +44,12 @@ static MD3_RIPPLE_SHADER: Mutex<Option<Handle<Shader>>> = Mutex::new(None);
 /// Uniform block consumed by `assets/shaders/md_ripple.wgsl`.
 ///
 /// Field order and types must match the shader struct exactly; the automatic
-/// `encase`/`ShaderType` layout produces the documented 192-byte uniform
+/// `encase`/`ShaderType` layout produces the documented 240-byte uniform
 /// (see the byte-offset table in the WGSL header — `scale_factor` occupies
 /// the former padding slot at offset `72`, `corner_radii_px` stays
-/// 16-byte aligned at offset `80`, and the per-side border colours follow
-/// `backdrop_color` at offsets `112`-`160`).
+/// 16-byte aligned at offset `80`, the per-side border colours follow
+/// `backdrop_color` at offsets `112`-`160`, and the backdrop-rect
+/// triple closes the block at offsets `192`-`240`).
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
 pub struct Md3RippleMaterial {
     /// Base surface colour of the widget.
@@ -172,6 +173,21 @@ pub struct Md3RippleMaterial {
     /// RGB is read.
     #[uniform(0)]
     pub splash_color: LinearRgba,
+    /// Coloured sibling rect behind the paint target, as
+    /// `(min_x, min_y, max_x, max_y)` in physical pixels from the
+    /// paint node's top-left (see `Md3RippleBackdropRect`). A
+    /// zero-area rect disables the rect destination.
+    #[uniform(0)]
+    pub backdrop_rect: Vec4,
+    /// Per-corner radii of [`Self::backdrop_rect`] in physical pixels
+    /// as `(tl, tr, br, bl)`.
+    #[uniform(0)]
+    pub backdrop_rect_radii: Vec4,
+    /// Background colour of the backdrop-rect source, linearised.
+    /// Pixels inside the rect assume this destination instead of
+    /// [`Self::backdrop_color`]; alpha `0.0` disables the rect.
+    #[uniform(0)]
+    pub backdrop_rect_color: LinearRgba,
 }
 
 impl Default for Md3RippleMaterial {
@@ -195,6 +211,9 @@ impl Default for Md3RippleMaterial {
             border_color_right: LinearRgba::NONE,
             border_color_bottom: LinearRgba::NONE,
             splash_color: LinearRgba::WHITE,
+            backdrop_rect: Vec4::ZERO,
+            backdrop_rect_radii: Vec4::ZERO,
+            backdrop_rect_color: LinearRgba::NONE,
         }
     }
 }
