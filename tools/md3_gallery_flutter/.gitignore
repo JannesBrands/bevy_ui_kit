@@ -47,5 +47,5 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Generated parity-driver captures (see ../README.md)
+# Generated reference captures (see ../README.md)
 /screenshots/

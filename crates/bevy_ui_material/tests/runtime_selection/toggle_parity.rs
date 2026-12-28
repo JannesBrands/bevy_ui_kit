@@ -110,7 +110,7 @@ fn assert_mouse_hover_lands(app: &mut App, window: Entity, entity: Entity) {
 /// Hover over the centre of a checkbox (its indicator box) must reach the
 /// root through the real picking pipeline: the indicator is hit-ignored,
 /// so `PickingInteraction::Hovered` lands on the root instead of stopping
-/// at the child (the parity replay showed pixel-identical rest/hover
+/// at the child (a replay showed pixel-identical rest/hover
 /// pictures because the child took the hover).
 #[test]
 fn real_mouse_hover_reaches_checkbox_root_over_indicator() {

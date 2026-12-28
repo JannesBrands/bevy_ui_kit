@@ -323,10 +323,10 @@ pub struct CupertinoExpansionChanged {
 /// header (title + rotating chevron, `:176-191`) over the child body in
 /// `fade`/`scroll` transition modes. The vendored Flutter gallery demos
 /// the widget (`cupertino.dart:537`), as does the Bevy gallery
-/// (`cupertino_extra.rs:236`); parity-snapshot kind diffs against Flutter
-/// `Text` leaves stem from the Flutter snapshot emitter's allowlist not
-/// covering `CupertinoExpansionTile` (it covers material `ExpansionTile`
-/// only), not from this widget's structure.
+/// (`cupertino_extra.rs:236`); a kind difference against Flutter `Text`
+/// leaves stems from the Flutter side not covering
+/// `CupertinoExpansionTile` (it covers material `ExpansionTile` only),
+/// not from this widget's structure.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CupertinoExpansionTile {
     title: String,

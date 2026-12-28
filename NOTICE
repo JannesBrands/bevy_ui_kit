@@ -47,9 +47,8 @@ https://github.com/flutter/packages/tree/main/packages/material_ui),
 BSD-3-Clause under the Flutter Authors; its LICENSE file governs that
 directory. The only local adjustment is the `pubspec.yaml` dependency
 change documented in `tools/README.md`. `tools/md3_gallery_flutter/` is
-the Flutter parity gallery app (sections mirroring the Bevy gallery, plus
-the pointer-replay parity driver test), vendored as part of the parity
-reference; the gallery's own code is dual-licensed MIT OR Apache-2.0, and
+the Flutter parity gallery app (sections mirroring the Bevy gallery),
+vendored as part of the parity reference; the gallery's own code is dual-licensed MIT OR Apache-2.0, and
 its `Inter-Variable.ttf` font is under the SIL Open Font License 1.1
 (text alongside the font in `tools/md3_gallery_flutter/assets/fonts/`).
 See `tools/README.md`. Note that the bundled CupertinoIcons.ttf font file

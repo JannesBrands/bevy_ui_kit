@@ -312,7 +312,7 @@ pub(super) fn on_text_field_pointer_release(
 /// Flutter's `TextField` long-press recognizer (`kLongPressTimeout` =
 /// 500 ms, `gestures/constants.dart:29`) behaves like a tap for a mouse
 /// press and selects the word on touch; the crate surfaces the canonical
-/// `onLongPress` event for parity drivers and hosts. The latch is the
+/// `onLongPress` event for drivers and hosts. The latch is the
 /// exact one the ripple runtime uses
 /// (`advance_md3_touch_long_press`): `Time` deltas only, one-shot per
 /// press, and a press that leaves the tap slop first is a drag and never

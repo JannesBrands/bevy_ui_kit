@@ -282,7 +282,7 @@ fn clear_button_clears_the_field_without_dropping_focus() {
 /// button; the field must still count as focused while the press is held,
 /// otherwise `sync_clear_actions_system` sets `Display::None` before the
 /// release and picking never synthesizes a `PointerClick` for the button
-/// (the parity driver's `text_field_focus_and_clear` failure, where the
+/// (an earlier replay's `text_field_focus_and_clear` failure, where the
 /// release landed on the field instead). After the click the value is empty
 /// and focus is back on the native editor, not the hidden button.
 #[test]

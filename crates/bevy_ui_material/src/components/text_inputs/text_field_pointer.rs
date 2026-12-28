@@ -26,7 +26,7 @@
 //! selection in place.
 //!
 //! Md-inputs WP-6/T18 adds the click half of the same gesture: hosts
-//! that drive [`PointerClick`] directly (headless parity drivers,
+//! that drive [`PointerClick`] directly (headless drivers,
 //! synthetic streams without press/drag) get tap-to-caret and
 //! double-click word selection from
 //! [`on_text_field_pointer_click_place`], latched on

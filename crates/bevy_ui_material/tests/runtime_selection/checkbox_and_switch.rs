@@ -142,7 +142,7 @@ fn checkbox_activate_native_value_and_tristate_cycle() {
 /// reports checked/mixed only (`checkbox.dart` › `Semantics(checked: …,
 /// mixed: …)`), `Switch` reports toggled only (`switch.dart`), and a
 /// standalone `Radio` always reports a checked bool (`raw_radio.dart`).
-/// The parity snapshot reads `a11y.selected` straight from `Md3A11yMeta`,
+/// The parity comparison reads `a11y.selected` straight from `Md3A11yMeta`,
 /// so the meta must stay unselected in every value state while `toggled`
 /// tracks the value; the visual selected state lives on the interaction
 /// state and the `Md3Selected` marker instead.

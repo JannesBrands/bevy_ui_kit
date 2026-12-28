@@ -197,29 +197,8 @@ fn section_filter_cli() -> Option<String> {
         .clone()
 }
 
-/// Per-scenario section-filter override for the parity interaction driver.
-///
-/// The outer `None` means "no override, consult the `--section` CLI value";
-/// `Some(inner)` pins the filter to `inner` (`None` inner = explicitly show
-/// every section) until the driver replaces it. The interactive gallery and
-/// the capture mode never set an override, so their behaviour is unchanged.
-static SECTION_FILTER_OVERRIDE: std::sync::Mutex<Option<Option<String>>> =
-    std::sync::Mutex::new(None);
-
-/// Pins the section filter used by subsequent preview spawns (driver only).
-pub fn set_section_filter_override(filter: Option<String>) {
-    if let Ok(mut guard) = SECTION_FILTER_OVERRIDE.lock() {
-        *guard = Some(filter);
-    }
-}
-
-/// Effective section filter: the driver override when set, else `--section`.
+/// Effective section filter: the `--section` CLI value, if any.
 pub(super) fn section_filter() -> Option<String> {
-    if let Ok(guard) = SECTION_FILTER_OVERRIDE.lock()
-        && guard.is_some()
-    {
-        return guard.clone().unwrap();
-    }
     section_filter_cli()
 }
 

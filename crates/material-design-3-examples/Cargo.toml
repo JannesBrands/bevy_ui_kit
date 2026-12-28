@@ -6,7 +6,7 @@ rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Gallery and parity interaction driver examples for bevy_ui_material"
+description = "Gallery and widget-parity driver examples for bevy_ui_material"
 publish = false
 
 [features]
@@ -50,8 +50,9 @@ bevy = { workspace = true, default-features = false, features = [
     "x11",
 ] }
 
-# Only the parity interaction driver example uses `serde_json`; the library
-# (`src/gallery.rs`) and the thin `gallery` binary do not. Examples are dev
+# Only the `widget_parity` example uses `serde_json` (to parse
+# `tools/widget_parity/cases.json`); the library (`src/gallery.rs`) and the
+# thin `gallery` binary do not. Examples are dev
 # targets, so this belongs here rather than in `[dependencies]` (where the
 # workspace `unused_dependencies` lint fires for the library target).
 [dev-dependencies]
@@ -59,9 +60,6 @@ serde_json = { workspace = true }
 
 [[example]]
 name = "gallery"
-
-[[example]]
-name = "parity_interaction_driver"
 
 [[example]]
 name = "widget_parity"

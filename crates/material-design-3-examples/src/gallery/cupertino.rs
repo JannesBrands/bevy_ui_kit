@@ -510,7 +510,7 @@ fn spawn_selection_section(
     // Flutter's `CupertinoMenuAnchor` takes an arbitrary trigger child
     // (usually a button) plus `CupertinoMenuItem`s; the crate widget owns
     // both, so the demo is a labelled trigger opening three items. The
-    // labels are unique across the gallery so the parity driver can target
+    // labels are unique across the gallery so the `ParityKey` lookup can target
     // the trigger and items by text.
     let menu = CupertinoMenuAnchor::new("Menu Anchor")
         .item("Archive")

@@ -26,8 +26,8 @@ pub(super) fn spawn_selection_section(commands: &mut Commands, grid: Entity, the
     // propagation and Activate is targeted (non-bubbling), so neither a
     // root PointerClick nor a root Activate observer can see field-button
     // taps. The handler walks the event target's ancestors for the dial
-    // ParityKeys. Registered once per process (section respawns on driver
-    // resets must not accumulate observers).
+    // ParityKeys. Registered once per process (section respawns must
+    // not accumulate observers).
     static TIME_PICKER_OPENER_REGISTERED: std::sync::atomic::AtomicBool =
         std::sync::atomic::AtomicBool::new(false);
     if !TIME_PICKER_OPENER_REGISTERED.swap(true, std::sync::atomic::Ordering::Relaxed) {
@@ -761,10 +761,8 @@ pub(super) fn spawn_selection_section(commands: &mut Commands, grid: Entity, the
 /// node's rect matches Flutter's while the caption stays a plain unkeyed
 /// `Text` leaf beneath it.
 ///
-/// The wrapper still reports the generic `node` kind: naming it `InkWell` is
-/// an emitter-side promotion (the Cupertino sized-box precedent in the
-/// driver's `sole_picker_child_kind`), deliberately not forced from the
-/// gallery layer.
+/// The wrapper still reports the generic `node` kind: naming it `InkWell`
+/// is a gallery-side labelling choice, deliberately not forced here.
 fn spawn_menu_toggle(
     commands: &mut Commands,
     parent: Entity,
