@@ -22,9 +22,9 @@ pub use snackbar::{
 };
 pub use snackbar_queue::{
     Md3EnterExitCurve, Md3SnackbarActionButton, Md3SnackbarBehaviorTag, Md3SnackbarClipContent,
-    Md3SnackbarCloseButton, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarShown,
-    Md3SnackbarTrailingRow, Md3SnackbarTransition, Md3StandaloneDismissed, Md3StandaloneSnackbar,
-    SNACKBAR_ACTION_OVERFLOW_THRESHOLD, advance_snackbar_transitions_system,
+    Md3SnackbarClipWrapper, Md3SnackbarCloseButton, Md3SnackbarEntry, Md3SnackbarQueue,
+    Md3SnackbarShown, Md3SnackbarTrailingRow, Md3SnackbarTransition, Md3StandaloneDismissed,
+    Md3StandaloneSnackbar, SNACKBAR_ACTION_OVERFLOW_THRESHOLD, advance_snackbar_transitions_system,
     despawn_exited_standalone_snackbars_system, emit_snackbar_shown_system,
     sync_snackbar_transition_nodes_system,
 };

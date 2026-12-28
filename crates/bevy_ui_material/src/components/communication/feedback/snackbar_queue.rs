@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::Children;
+use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query, Res};
@@ -715,10 +715,20 @@ pub fn despawn_exited_standalone_snackbars_system(
         (Entity, &Md3SnackbarTransition),
         (With<Md3StandaloneSnackbar>, With<Md3StandaloneDismissed>),
     >,
+    parents: Query<&ChildOf>,
+    clip_wrappers: Query<(), With<Md3SnackbarClipWrapper>>,
 ) {
     for (entity, transition) in &surfaces {
         if transition.exiting && transition.exit >= 1.0 {
-            commands.entity(entity).despawn();
+            // Despawn the clip wrapper (which owns the surface) so no
+            // empty wrapper with the surface's inset padding is left behind.
+            let root = parents.get(entity).map_or(entity, ChildOf::parent);
+            let root = if clip_wrappers.get(root).is_ok() {
+                root
+            } else {
+                entity
+            };
+            commands.entity(root).despawn();
         }
     }
 }
@@ -739,6 +749,21 @@ pub fn advance_snackbar_transitions_system(
         transition.advance(delta_secs, reduced_motion);
     }
 }
+
+/// Clip wrapper around a snackbar surface.
+///
+/// Mirrors Flutter's `ClipRect` around the bar (`snack_bar.dart` ›
+/// `Hero`/`ClipRect`/`Align(heightFactor:)`): the wrapper carries the
+/// floating inset as its padding (Flutter's `Padding(padding: margin, …)`
+/// inside the `ClipRect`, `snack_bar.dart:818-823,880`) plus the surface's
+/// width, grows and shrinks with the surface's animated height, and clips
+/// everything inside it — including the elevation shadow — to its padding
+/// box. A fixed bar therefore casts no shadow above its top edge, exactly
+/// as Flutter paints it; a floating bar's shadow stays visible inside the
+/// inset padding but not past the wrapper. Teardown despawns the wrapper
+/// (which takes the surface with it), never the surface alone.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Md3SnackbarClipWrapper;
 
 /// Full-height content wrapper inside a snackbar's clip surface.
 ///

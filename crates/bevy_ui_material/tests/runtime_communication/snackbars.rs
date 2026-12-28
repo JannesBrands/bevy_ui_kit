@@ -703,12 +703,19 @@ fn floating_snackbar_close_icon_dismisses_the_entry() {
     assert!(entry.has_close_icon());
     assert_eq!(entry.width_dp, Some(320.0));
 
-    let node = app
-        .world()
-        .entity(snackbar)
-        .get::<Node>()
-        .expect("snackbar node")
-        .clone();
+    // Width/margin live on the clip wrapper around the surface.
+    let node = {
+        let wrapper = app
+            .world()
+            .get::<bevy::ecs::hierarchy::ChildOf>(snackbar)
+            .expect("surface parent")
+            .parent();
+        app.world()
+            .entity(wrapper)
+            .get::<Node>()
+            .expect("snackbar clip wrapper node")
+            .clone()
+    };
     let content_node = app
         .world()
         .entity(
@@ -732,13 +739,20 @@ fn floating_snackbar_close_icon_dismisses_the_entry() {
         EPS,
         "the close icon consumes the end padding",
     );
-    // F27: a set width zeroes the floating margin (Flutter asserts
+    // F27: a set width zeroes the floating inset (Flutter asserts
     // width/margin exclusivity, `snack_bar.dart:297`); without a width the
-    // `EdgeInsets.fromLTRB(15, 5, 15, 10)` inset applies.
-    assert_close(px(node.margin.left), 0.0, EPS, "width zeroes the inset");
-    assert_close(px(node.margin.right), 0.0, EPS, "width zeroes the inset");
-    assert_close(px(node.margin.top), 0.0, EPS, "width zeroes the inset");
-    assert_close(px(node.margin.bottom), 0.0, EPS, "width zeroes the inset");
+    // `EdgeInsets.fromLTRB(15, 5, 15, 10)` inset applies as the clip
+    // wrapper's padding. `node` is that wrapper.
+    assert_close(px(node.padding.left), 0.0, EPS, "width zeroes the inset");
+    assert_close(px(node.padding.right), 0.0, EPS, "width zeroes the inset");
+    assert_close(px(node.padding.top), 0.0, EPS, "width zeroes the inset");
+    assert_close(px(node.padding.bottom), 0.0, EPS, "width zeroes the inset");
+    assert_close(
+        px(node.margin.left),
+        0.0,
+        EPS,
+        "the inset is padding, not margin",
+    );
     assert_close(px(node.width), 320.0, EPS, "explicit floating width");
 
     let id = push(
@@ -928,6 +942,26 @@ fn standalone_snackbar_exits_and_despawns_on_own_dismissal() {
     use bevy_ui_material::components::communication::Md3Dismissed;
 
     let SnackbarRig { mut app, snackbar } = SnackbarRig::spawn();
+    // Flutter clips the bar (and its elevation shadow) to the `ClipRect`
+    // around it: the surface sits inside a clip wrapper that carries the
+    // placement, so no shadow bleeds above a fixed bar's top edge.
+    let clip_wrapper = {
+        use bevy::ecs::hierarchy::ChildOf;
+        use bevy_ui_material::components::communication::feedback::Md3SnackbarClipWrapper;
+
+        let wrapper = app
+            .world()
+            .get::<ChildOf>(snackbar)
+            .expect("surface has a clip wrapper parent")
+            .parent();
+        assert!(
+            app.world().get::<Md3SnackbarClipWrapper>(wrapper).is_some(),
+            "the surface's parent is the clip wrapper"
+        );
+        let wrapper_node = app.world().get::<Node>(wrapper).expect("wrapper node");
+        assert_eq!(wrapper_node.overflow, Overflow::clip());
+        wrapper
+    };
     // Finish the entrance so the exit starts from the settled state.
     pump(&mut app, SNACKBAR_TRANSITION_DURATION_SECS);
     let entered = app
@@ -959,5 +993,9 @@ fn standalone_snackbar_exits_and_despawns_on_own_dismissal() {
     assert!(
         app.world().get::<Md3SnackbarTransition>(snackbar).is_none(),
         "standalone snackbar despawns once its exit completes"
+    );
+    assert!(
+        app.world().get::<Node>(clip_wrapper).is_none(),
+        "the clip wrapper despawns with the surface instead of lingering"
     );
 }

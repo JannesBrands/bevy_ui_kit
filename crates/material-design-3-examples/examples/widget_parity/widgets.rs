@@ -508,6 +508,32 @@ pub(crate) fn spawn_widget(
                 .disabled()
                 .spawn(commands, root, theme);
         }
+        // Flutter: the snackbar_action case with
+        // `behavior: SnackBarBehavior.floating` — the bar floats inside the
+        // default 15/5/15/10 inset with its shadow visible in the inset.
+        "snackbar_floating" => {
+            let window_host = spawn_window_host(commands, root);
+            commands.entity(window_host).with_children(|parent| {
+                Md3Scaffold::new().spawn(
+                    parent,
+                    theme,
+                    |_| {},
+                    |_| {},
+                    |_| {},
+                    None::<Md3ScaffoldNoFabSlot>,
+                );
+            });
+            let button = md_filled_button(commands, root, theme, "Show snackbar");
+            commands.entity(button).observe(
+                move |_: On<Activate>, mut messenger: ResMut<Md3ScaffoldMessenger>| {
+                    let _ = messenger.show(
+                        Md3Snackbar::new("File deleted")
+                            .floating()
+                            .with_action("Undo"),
+                    );
+                },
+            );
+        }
         _ => return false,
     }
     true

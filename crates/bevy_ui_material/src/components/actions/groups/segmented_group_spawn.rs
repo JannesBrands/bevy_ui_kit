@@ -402,14 +402,19 @@ fn populate_segmented_group(
     }
 
     let mut items = Vec::with_capacity(len);
-    let mut previous_disabled = true;
+    let effective_disabled: Vec<bool> = spec
+        .segments
+        .iter()
+        .map(|segment| group_disabled || segment.disabled)
+        .collect();
     for (index, segment) in spec.segments.iter().enumerate() {
         let is_selected = selected.contains(&index);
-        let effective_disabled = group_disabled || segment.disabled;
         // A divider is enabled when either neighbouring segment is
         // (`segmented_button.dart:1119-1121` `_RenderSegmentedButton`).
-        let divider_enabled = !previous_disabled || !effective_disabled;
-        previous_disabled = effective_disabled;
+        let divider_enabled =
+            index > 0 && (!effective_disabled[index - 1] || !effective_disabled[index]);
+        let trailing_divider_enabled =
+            index + 1 < len && (!effective_disabled[index] || !effective_disabled[index + 1]);
         let item = spawn_segment(
             commands,
             root,
@@ -426,6 +431,7 @@ fn populate_segmented_group(
                 vertical,
                 expanded,
                 divider_enabled,
+                trailing_divider_enabled,
                 shrink_wrap,
                 visual_height_dp,
                 rtl,

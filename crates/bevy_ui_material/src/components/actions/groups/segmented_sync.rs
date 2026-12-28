@@ -40,6 +40,9 @@ pub(super) struct SegmentedRepaintLayout {
     pub(super) text_scale: f32,
     /// Whether the group lays out right-to-left (padding sides mirror).
     pub(super) rtl: bool,
+    /// Whether the group stacks segments vertically (divider halves sit
+    /// on the top/bottom padding sides instead of the left/right ones).
+    pub(super) vertical: bool,
     /// `(group root, interior segment width, painted group width)` to
     /// resize in place; `None` for expanded or vertical groups, whose
     /// segment sizes the layout owns.
@@ -110,6 +113,7 @@ impl SegmentedRepaintLayout {
         Self {
             text_scale,
             rtl: direction.is_rtl() && !vertical,
+            vertical,
             resize,
         }
     }

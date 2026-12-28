@@ -317,14 +317,20 @@ fn segmented_group_outline_and_equal_widths_match_m3() {
         // The group pill is 40 dp; each segment fill is the 38 dp inner
         // area so the 1 dp group outline stays visible.
         assert_px(surface.height, 38.0);
-        // The group owns the outline; only the leading divider remains.
+        // The group owns the outline; dividers are centred on the segment
+        // boundaries (Flutter `strokeAlign: 0.0`), so each segment paints
+        // the 0.5 dp half on its boundary sides only.
         if index == 0 {
             assert_px(surface.border.left, 0.0);
         } else {
-            assert_px(surface.border.left, 1.0);
+            assert_px(surface.border.left, 0.5);
         }
         assert_px(surface.border.top, 0.0);
-        assert_px(surface.border.right, 0.0);
+        if index + 1 == items.len() {
+            assert_px(surface.border.right, 0.0);
+        } else {
+            assert_px(surface.border.right, 0.5);
+        }
         assert_px(surface.border.bottom, 0.0);
         assert_eq!(
             app.world().get::<ThemeBorderColor>(spec.surface),

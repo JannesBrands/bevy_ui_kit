@@ -85,7 +85,7 @@ fn segmented_compact_density_lowers_bar_and_floor() {
 }
 
 /// WP-5: RTL segmented groups reverse the row, mirror the end radii, and
-/// put the divider on the right (leading) edge.
+/// centre each divider half on the boundary's right (leading) side.
 #[test]
 fn rtl_segmented_group_mirrors_radii_and_divider() {
     use bevy_ui_material::LayoutDirection;
@@ -131,8 +131,11 @@ fn rtl_segmented_group_mirrors_radii_and_divider() {
         .get::<Node>(surface_of(items[1]))
         .expect("node")
         .border;
-    assert_eq!(second_border.right, Val::Px(1.0));
-    assert_eq!(second_border.left, Val::Px(0.0));
+    // The centred divider splits across the boundary: the second segment
+    // paints its half on both boundary sides (right towards the first,
+    // left towards the third).
+    assert_eq!(second_border.right, Val::Px(0.5));
+    assert_eq!(second_border.left, Val::Px(0.5));
 }
 
 /// WP-2: per-segment tooltips attach to the segment root.
@@ -363,4 +366,102 @@ fn action_labels_shrink_to_available_width() {
     );
     shrinkable(label_text(group, "A very long segment label"));
     shrinkable(label_text(chip, "A very long chip label"));
+}
+
+/// WP-2: a divider keeps the enabled outline while either neighbour is
+/// enabled and drops to the disabled tint only between two disabled
+/// segments.
+#[test]
+fn segmented_divider_follows_neighbour_states() {
+    use bevy::app::App;
+    use bevy_ui_material::SemanticToken;
+    use bevy_ui_material::foundations::theme::ThemeBorderColor;
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let group = {
+        let mut commands = app.world_mut().commands();
+        Md3SegmentedButton::new(Md3SegmentedButtonState::Single)
+            .segment("A")
+            .segment("B")
+            .segment_disabled(true)
+            .segment("C")
+            .segment_disabled(true)
+            .segment("D")
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let items = app
+        .world()
+        .entity(group)
+        .get::<SegmentedButton>()
+        .expect("group")
+        .items
+        .clone();
+    let surface_of = |app: &App, item: Entity| {
+        app.world()
+            .entity(item)
+            .get::<Md3SegmentItem>()
+            .expect("item")
+            .surface
+    };
+    // Dividers centre on the boundaries, so "B" (disabled) carries the
+    // enabled outline on its left half (boundary with enabled "A") and
+    // the disabled tint on its right half (boundary with disabled "C"):
+    // mixed halves keep explicit per-side colours and no theme binding,
+    // which would repaint every side with the outline role.
+    let outline = theme.color_scheme().color(SemanticToken::Outline);
+    let border_of = |app: &App, item: Entity| {
+        *app.world()
+            .entity(surface_of(app, item))
+            .get::<bevy::prelude::BorderColor>()
+            .expect("surface border colour")
+    };
+    let b_border = border_of(&app, items[1]);
+    assert_eq!(b_border.left, outline);
+    assert_ne!(b_border.right, outline);
+    assert!(
+        app.world()
+            .get::<ThemeBorderColor>(surface_of(&app, items[1]))
+            .is_none()
+    );
+    // "C" mirrors that: disabled tint towards "B", enabled outline towards
+    // enabled "D".
+    let c_border = border_of(&app, items[2]);
+    assert_ne!(c_border.left, outline);
+    assert_eq!(c_border.right, outline);
+    assert!(
+        app.world()
+            .get::<ThemeBorderColor>(surface_of(&app, items[2]))
+            .is_none()
+    );
+    // The end segments paint a single enabled half each (trailing for
+    // "A", leading for "D") and keep the enabled outline binding.
+    assert_eq!(border_of(&app, items[0]).right, outline);
+    assert_eq!(
+        app.world()
+            .get::<ThemeBorderColor>(surface_of(&app, items[0]))
+            .map(|binding| binding.0),
+        Some(SemanticToken::Outline)
+    );
+    assert_eq!(border_of(&app, items[3]).left, outline);
+    assert_eq!(
+        app.world()
+            .get::<ThemeBorderColor>(surface_of(&app, items[3]))
+            .map(|binding| binding.0),
+        Some(SemanticToken::Outline)
+    );
+    // Disabled selected fill is transparent in Flutter: no container token
+    // anywhere on the disabled segments' surfaces.
+    for item in [items[1], items[2]] {
+        assert!(
+            app.world()
+                .get::<bevy_ui_material::foundations::theme::ThemeBackgroundColor>(surface_of(
+                    &app, item
+                ))
+                .is_none()
+        );
+    }
 }

@@ -29,8 +29,11 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::time::Time;
 
+use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::query::With;
+
 use crate::components::communication::feedback::{
-    Md3Snackbar, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarTransition,
+    Md3Snackbar, Md3SnackbarClipWrapper, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarTransition,
 };
 use crate::core::events::{DismissReason, Md3Dismissed};
 use crate::foundations::theme::Md3Theme;
@@ -313,7 +316,21 @@ pub fn sync_md3_scaffold_messenger_system(
     entities: Query<Entity>,
     scaffolds: Query<&Md3ScaffoldState>,
     mut transitions: Query<&mut Md3SnackbarTransition>,
+    parents: Query<&ChildOf>,
+    clip_wrappers: Query<(), With<Md3SnackbarClipWrapper>>,
 ) {
+    // Despawning a hosted surface removes its clip wrapper too (the
+    // wrapper owns the surface and carries its inset padding), so no empty
+    // wrapper is left in the snackbar host.
+    let despawn_surface = |commands: &mut Commands, surface: Entity| {
+        let root = parents
+            .get(surface)
+            .ok()
+            .map(ChildOf::parent)
+            .filter(|parent| clip_wrappers.get(*parent).is_ok())
+            .unwrap_or(surface);
+        commands.entity(root).despawn();
+    };
     for (entity, reason) in std::mem::take(&mut messenger.pending_events) {
         commands.trigger(Md3Dismissed { entity, reason });
     }
@@ -343,7 +360,7 @@ pub fn sync_md3_scaffold_messenger_system(
                 let target = entry
                     .and_then(|entry| entry.entity)
                     .unwrap_or(current.surface);
-                commands.entity(current.surface).despawn();
+                despawn_surface(&mut commands, current.surface);
                 commands.trigger(Md3Dismissed {
                     entity: target,
                     reason,
@@ -363,7 +380,7 @@ pub fn sync_md3_scaffold_messenger_system(
                     let target = entry
                         .and_then(|entry| entry.entity)
                         .unwrap_or(current.surface);
-                    commands.entity(current.surface).despawn();
+                    despawn_surface(&mut commands, current.surface);
                     commands.trigger(Md3Dismissed {
                         entity: target,
                         reason,
@@ -383,7 +400,7 @@ pub fn sync_md3_scaffold_messenger_system(
                 // Removed externally: the action/close observers and the
                 // legacy timer already reported the dismissal, so the
                 // surface just goes away.
-                commands.entity(current.surface).despawn();
+                despawn_surface(&mut commands, current.surface);
                 active = None;
             } else if current.source == Md3MessengerSource::Own {
                 // Flutter creates the dismissal timer only once the
