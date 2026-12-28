@@ -204,7 +204,7 @@ pub struct Md3A11yProjected;
 /// Accessibility metadata attached to an MD3 widget entity.
 ///
 /// Preset facade (WP-5/A-07): MD3 widgets spawn this component as their declarative a11y data
-/// (the parity driver reads it), and the projection system converts it onto foundation
+/// (the driver reads it), and the projection system converts it onto foundation
 /// [`SemanticsProperties`], whose sync is the single `AccessibilityNode` writer.
 ///
 /// New code should spawn `SemanticsProperties` directly. This facade and its role/toggle/live

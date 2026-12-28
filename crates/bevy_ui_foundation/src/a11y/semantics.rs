@@ -190,7 +190,7 @@ pub struct SemanticsProperties {
     pub error_hint: Option<String>,
     /// Character-counter text such as `3/8` (carried over from
     /// `Md3A11yMeta` in WP-5/A-07). Data-only, like
-    /// [`Self::current_length`]: preserved for parity drivers/hosts,
+    /// [`Self::current_length`]: preserved for drivers/hosts,
     /// never published onto the node.
     pub counter_text: Option<String>,
     /// Placeholder text displayed for an empty field (carried over
@@ -1341,7 +1341,7 @@ const fn is_interactive_role(role: Role) -> bool {
 ///
 /// Windowless hosts keep syncing unconditionally: there is no
 /// platform tree to spend the saved string allocations on, and
-/// headless tests / parity drivers read the ECS nodes directly (the
+/// headless tests / drivers read the ECS nodes directly (the
 /// same reason upstream Bevy widgets write their nodes ungated).
 pub(crate) fn accessibility_sync_enabled(
     requested: Option<&AccessibilityRequested>,

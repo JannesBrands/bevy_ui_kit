@@ -151,7 +151,7 @@ const fn input_role(input_type: Option<SemanticsInputType>) -> Option<Role> {
 /// traversal order plus an optional grouping name.
 ///
 /// Data-only in AccessKit 0.24 (no sort-key carrier); retained on
-/// [`SemanticsProperties::sort_key`] for parity drivers and hosts.
+/// [`SemanticsProperties::sort_key`] for drivers and hosts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SemanticsSortKey {
     /// Placement ordinal; lower values are traversed first.
@@ -223,7 +223,7 @@ impl SemanticsStringAttribute {
 ///
 /// The plain [`SemanticsProperties::label`] / `value` / `hint` strings
 /// stay the published AccessKit carriers; attributed variants carry
-/// spans for parity drivers and hosts without node output.
+/// spans for drivers and hosts without node output.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AttributedString {
     /// Plain text content.

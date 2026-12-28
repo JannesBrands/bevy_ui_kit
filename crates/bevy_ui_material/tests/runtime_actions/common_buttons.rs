@@ -42,7 +42,7 @@ use bevy_ui_material::SemanticToken;
 /// Parity classification evidence (`elevated_button_click`): every
 /// common-button variant spawns through the same `spawn_action_parts`
 /// path with a native `Button` root, so an `Elevated` variant emits the
-/// same `Activate` on click as `Filled` (the event the parity driver maps
+/// same `Activate` on click as `Filled` (the event a replay driver maps
 /// to `onPressed`). The parity-run miss was the driver's unresolved
 /// target — no click was ever delivered — not widget emission.
 #[test]

@@ -147,12 +147,13 @@ pub struct GalleryRoot;
 
 /// Semantic widget key shared with the Flutter gallery's `ValueKey`s.
 ///
-/// The interaction parity driver resolves `{"key": "..."}` scenario targets
-/// through this marker, so a Bevy showcase widget answers to the same key as
-/// its Flutter counterpart (for example `cupertino.switch`).
+/// Gallery code also reads it back to identify a showcase widget (for
+/// example the time-dial card in `selection.rs`), so a Bevy showcase
+/// widget answers to the same key as its Flutter counterpart (for
+/// example `cupertino.switch`).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParityKey(
-    /// Semantic key resolved by the parity interaction driver.
+    /// Semantic key shared with the Flutter gallery's `ValueKey`s.
     pub &'static str,
 );
 
@@ -259,19 +260,12 @@ impl Breakpoint {
 pub struct GalleryLayout {
     /// Currently selected viewport preset.
     breakpoint: Breakpoint,
-    /// Optional exact preview width in logical pixels, overriding
-    /// `breakpoint` while set. The parity interaction driver pins the
-    /// Cupertino showcases to 620 px (the Flutter driver's
-    /// `breakpoint_px`), which no preset matches; the interactive gallery
-    /// never sets this, so its behaviour is unchanged.
-    pub width_override_px: Option<f32>,
 }
 
 impl GalleryLayout {
-    /// Preview width currently in effect (override, else breakpoint preset).
+    /// Preview width currently in effect (the breakpoint preset).
     fn preview_width_px(&self) -> f32 {
-        self.width_override_px
-            .unwrap_or_else(|| self.breakpoint.width_px())
+        self.breakpoint.width_px()
     }
 }
 
@@ -362,7 +356,6 @@ use actions::spawn_actions_section;
 pub(crate) use animation::{
     animate_loading_orbs, animate_motion_demo, refresh_demo_palette, track_virtual_list_stats,
 };
-pub use capture::set_section_filter_override;
 use capture::{
     CaptureSession, capture_dir_from_args, family_from_args, gallery_window,
     log_interactive_window_geometry, run_capture_session, section_filter,
@@ -591,9 +584,8 @@ impl SchemeKey {
 /// Workspace root derived from this crate's manifest dir
 /// (`crates/material-design-3-examples` → repo root).
 ///
-/// Shared by the gallery binary and the parity interaction driver (which
-/// depends on this crate) so the assets path is computed in exactly one
-/// place.
+/// Used by the gallery binary so the assets path is computed in exactly
+/// one place.
 #[must_use]
 pub fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -661,11 +653,9 @@ fn md3_scrollbar_drag_color(scheme: &Md3ColorScheme) -> Color {
 
 /// Registers the gallery's startup and update systems (14 update systems).
 ///
-/// Single registration point shared by the interactive gallery (`run`) and
-/// the parity interaction driver (which depends on this crate), so
-/// a system added here runs under replay automatically instead of drifting
-/// between two duplicated lists. Order is preserved from the original
-/// gallery registration.
+/// Single registration point for the interactive gallery (`run`), so a
+/// system added here cannot drift between two duplicated lists. Order is
+/// preserved from the original gallery registration.
 pub fn register_gallery_systems(app: &mut App) {
     app.add_systems(Startup, setup)
         .add_systems(
@@ -910,8 +900,8 @@ pub fn setup(
     layout: ResMut<GalleryLayout>,
     asset_server: Res<AssetServer>,
 ) {
-    // `run` inserts the CLI-selected family; the parity driver re-runs
-    // `setup` on reset without inserting one, so it needs the default here.
+    // `run` inserts the CLI-selected family; default here so a bare
+    // `setup` run without one still has a family.
     commands.init_resource::<GalleryFamily>();
     let inter: Handle<Font> = asset_server.load("fonts/Inter-Variable.ttf");
     commands.insert_resource(Md3TextFontOverride::new(inter));

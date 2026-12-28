@@ -143,7 +143,7 @@ fn press_with_modifiers(app: &mut App, key_code: KeyCode, logical_key: Key, modi
 /// Presses the clear button's glyph and reproduces the pointer-focus steal a
 /// full picking host performs on that press.
 ///
-/// The parity driver feeds real window events, so the press lands on the
+/// A replay driver feeds real window events, so the press lands on the
 /// glyph text child, `PointerFocusPlugin` requests focus for it, and the
 /// `TabIndex` resolver focuses the clear button itself. The headless app used
 /// here has no `PointerFocusPlugin`, so the focus move is applied explicitly

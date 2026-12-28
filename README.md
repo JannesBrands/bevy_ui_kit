@@ -119,7 +119,7 @@ crates/
   bevy_ui_foundation/         # design-system-agnostic base primitives
   bevy_ui_cupertino/          # Cupertino (Apple HIG) widgets
   bevy_ui_material/           # Material Design 3 widgets
-  material-design-3-examples/ # gallery + parity driver examples
+  material-design-3-examples/ # gallery + widget-parity driver examples
   widget_samples/             # interactive WASM widget samples (3 family binaries)
 docs/                         # mdBook docs site with one guide per widget sample
 samples/manifest.toml         # sample IDs, routes, docs paths, iframe targets

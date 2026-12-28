@@ -499,7 +499,7 @@ pub(crate) fn sync_preview_width(
     // breakpoint (the column count itself changes), so the width is synced
     // from the measured row width instead. This lives in `sync_preview_width`
     // — an existing system registered by the shared
-    // `register_gallery_systems` — so it runs under parity replay too.
+    // `register_gallery_systems`.
     // Writes are change-gated so the
     // sync does not fight layout every frame.
     let rows: Vec<(Entity, f32)> = cards_rows

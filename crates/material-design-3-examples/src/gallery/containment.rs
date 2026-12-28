@@ -285,7 +285,7 @@ fn spawn_interactive_card_toggle(commands: &mut Commands, card: Entity, theme: &
 /// (`containment.dart:59-72`): basic, with icon, full-screen. A former
 /// fourth "Dialog at text scale 2.0" stage existed only on the Bevy side;
 /// its extra 240 dp stage shifted every dialog stage below it by one slot
-/// (250 dp with the row gap) in the parity snapshots.
+/// (250 dp with the row gap).
 struct DialogPreview<'a> {
     title: &'a str,
     supporting: &'a str,
@@ -466,10 +466,9 @@ fn spawn_dialog_open_button(
 /// Tags a stage sheet with the Flutter stage's `ValueKey`.
 ///
 /// The key is `containment-bottom-sheet-<title>` or
-/// `containment-side-sheet-<title>`, so the parity driver resolves
-/// `{"key": ...}` scenario targets on the Bevy side exactly as on the Flutter
-/// side. Gallery-spawned once per stage, so leaking the formatted key is
-/// acceptable here.
+/// `containment-side-sheet-<title>`, matching the Flutter stage's
+/// `ValueKey` on the Bevy side. Gallery-spawned once per stage, so
+/// leaking the formatted key is acceptable here.
 pub(super) fn tag_sheet_parity_key(
     commands: &mut Commands,
     sheet: Entity,

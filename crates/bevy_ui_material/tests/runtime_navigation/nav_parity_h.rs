@@ -54,7 +54,7 @@ fn icon_of(app: &App, item: Entity) -> Entity {
 }
 
 fn tick_ms(app: &mut App, ms: u64) {
-    // The parity driver advances virtual time in 10 ms frames.
+    // The replay driver advances virtual time in 10 ms frames.
     let mut left = ms;
     while left > 0 {
         let step = left.min(10);

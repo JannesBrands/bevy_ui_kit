@@ -132,9 +132,9 @@ jobs:
         run: cargo test -p bevy_ui_foundation --no-default-features
 
       # Example targets are not built by `cargo test --workspace`, so
-      # without this step the gallery/driver unit tests (incl. the
-      # shared build_helpers tests) would never run in CI.
-      - name: Run example tests (gallery + parity driver)
+      # without this step the gallery/driver unit tests would never
+      # run in CI.
+      - name: Run example tests (gallery + drivers)
         run: cargo test -p material-design-3-examples --examples
 
   # Reports coverage into the job log only (no artifact upload action).

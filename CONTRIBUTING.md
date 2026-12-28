@@ -31,7 +31,7 @@ Contributions are welcome. This workspace targets Bevy 0.20 and Rust 1.100+ (edi
 - All repository tooling is native Rust or Bash.
   There is no Python anywhere in this repo: no `.py` files and no Python tooling.
   Do not add any.
-- Optional, only for the Flutter parity reference: install a Flutter SDK to run the vendored Dart gallery and its parity driver test under `tools/` (see `tools/README.md`).
+- Optional, only for the Flutter parity reference: install a Flutter SDK to run the vendored Dart gallery and its tests under `tools/` (see `tools/README.md`).
   That Dart code is the upstream reference implementation this workspace is ported against, not repo tooling.
   No Cargo build depends on it.
 

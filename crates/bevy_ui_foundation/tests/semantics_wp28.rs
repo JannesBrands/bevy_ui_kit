@@ -87,7 +87,7 @@ fn obscured_forces_password_input_and_masks_the_published_value() {
     assert_eq!(node.value(), Some("\u{2022}".repeat(7).as_str()));
     assert_ne!(node.value(), Some("e\u{301}secret"));
     assert_eq!(node.character_lengths(), &[3; 7]);
-    // Data-side raw value is preserved for hosts/parity drivers.
+    // Data-side raw value is preserved for hosts/drivers.
     assert_eq!(properties.value.as_deref(), Some("e\u{301}secret"));
 
     // Explicit obscured=false stays a normal text input and emits the

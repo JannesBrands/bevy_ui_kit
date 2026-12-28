@@ -6,9 +6,8 @@ Bevy gallery in `crates/material-design-3-examples`, built on the vendored
 `material_ui` 1.12.0 package in `../material_ui/`.
 
 It is vendored with build output, captured screenshots and golden-failure
-artifacts removed. See `../README.md` for provenance, layout, how to run
-the parity driver test (`test/parity_interaction_driver_test.dart`), and
-what was deliberately not vendored.
+artifacts removed. See `../README.md` for provenance, layout, and what
+was deliberately not vendored.
 
 ## Licensing
 

@@ -503,7 +503,7 @@ fn empty_field_caret_has_preferred_height_and_blinks_from_focus() {
         )
     };
     assert!(visible(&app), "caret visible right after focus gain");
-    // Tick in 10 ms frames, exactly like the parity driver: summing
+    // Tick in 10 ms frames, exactly like the replay driver: summing
     // fifty 10 ms `f32` deltas lands just below 0.5 s, so the
     // 500 ms boundary pins the phase rounding in the blink pass.
     let frames = |app: &mut App, count: u32| {
