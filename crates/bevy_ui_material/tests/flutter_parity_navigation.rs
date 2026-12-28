@@ -42,7 +42,7 @@ use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
 use bevy::ui::widget::Text;
-use bevy::ui::{BackgroundColor, BorderRadius, Display, Overflow, Val};
+use bevy::ui::{BackgroundColor, BorderRadius, Display, Overflow, OverflowAxis, Val};
 use bevy::ui_widgets::Activate;
 
 use bevy_ui_material::components::navigation::{
@@ -534,7 +534,8 @@ fn tabs_primary_indicator_matches_flutter() {
 
     let pills = selected_indicators(&mut app);
     assert_eq!(pills.len(), 1);
-    assert_eq!(node(&app, pills[0]).height, Val::Px(3.0));
+    // Painted 3 dp bar; node is the pill half (see `tab_custom::spawn_tab`).
+    assert_eq!(node(&app, pills[0]).height, Val::Px(6.0));
     assert_eq!(
         app.world()
             .entity(pills[0])
@@ -595,7 +596,13 @@ fn tabs_scrollable_exposes_viewport() {
     });
     app.update();
 
-    assert_eq!(node(&app, tabs).overflow, Overflow::scroll_x());
+    assert_eq!(
+        node(&app, tabs).overflow,
+        Overflow {
+            x: OverflowAxis::Scroll,
+            y: OverflowAxis::Clip,
+        }
+    );
     assert!(
         app.world()
             .entity(tabs)
@@ -829,7 +836,7 @@ fn tabs_primary_indicator_geometry_matches_flutter() {
     assert_eq!(pills.len(), 1);
     let pill = node(&app, pills[0]);
     assert_eq!(pill.width, Val::Px(24.0));
-    assert_eq!(pill.border_radius, BorderRadius::px(3.0, 3.0, 0.0, 0.0));
+    assert_eq!(pill.border_radius, BorderRadius::px(3.0, 3.0, 3.0, 3.0));
 }
 
 /// After selecting a secondary tab, Flutter keeps the label on `onSurface`.

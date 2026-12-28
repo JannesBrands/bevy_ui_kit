@@ -157,11 +157,13 @@ fn wp12_spawn_geometry_honours_paddings_and_icon_margin() {
         .expect("tab icon");
     assert_eq!(node(&app, icon).margin.bottom, Val::Px(10.0));
 
-    // Secondary indicator insets by label padding + indicator padding.
+    // Secondary indicator (tab size) spans the slot deflated only by
+    // the 4 dp indicator padding; the 24 dp label padding does not
+    // inset it (`material/tabs.dart:610-629`).
     let indicator = indicator_of(&app, items[0]).expect("secondary indicator");
     let indicator_node = node(&app, indicator);
-    assert_eq!(indicator_node.left, Val::Px(28.0));
-    assert_eq!(indicator_node.right, Val::Px(28.0));
+    assert_eq!(indicator_node.left, Val::Px(4.0));
+    assert_eq!(indicator_node.right, Val::Px(4.0));
     assert_eq!(indicator_node.bottom, Val::Px(0.0));
 
     // Explicit strip icon margin wins over the variant default.
@@ -197,9 +199,11 @@ fn wp12_primary_indicator_padding_shrinks_the_spawned_bar() {
     let indicator = indicator_of(&app, items[0]).expect("primary indicator");
     let indicator_node = node(&app, indicator);
     // The centred 24 dp fallback bar deflates by 3 dp on both sides.
+    // Bottom is -3: the pill-half node shifted down by its radius
+    // (painted bottom edge at the strip bottom, see `tab_custom`).
     assert_eq!(indicator_node.width, Val::Px(18.0));
     assert_eq!(indicator_node.margin.left, Val::Px(-9.0));
-    assert_eq!(indicator_node.bottom, Val::Px(0.0));
+    assert_eq!(indicator_node.bottom, Val::Px(-3.0));
 }
 
 #[test]

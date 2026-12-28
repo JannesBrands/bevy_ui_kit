@@ -29,7 +29,8 @@ use bevy::picking::Pickable;
 use bevy::picking::events::{PointerDrag, PointerDragEnd};
 use bevy::ui::{
     AlignItems, BackgroundColor, FlexDirection, IgnoreScroll, JustifyContent, Node, Overflow,
-    PositionType, Pressed, RelativeCursorPosition, ScrollPosition, UiRect, Val, ZIndex,
+    OverflowAxis, PositionType, Pressed, RelativeCursorPosition, ScrollPosition, UiRect, Val,
+    ZIndex,
 };
 use bevy::ui_widgets::{SelectedTab, TabList, tablist_self_update};
 use bevy_ui_foundation::numeric::finite_or;
@@ -547,9 +548,9 @@ impl<A: Bundle> Md3Tabs<A> {
     /// animation is set explicitly, the size selects Flutter's default mode
     /// (elastic for label size, linear for tab size). Unset, primary
     /// strips use label size and secondary strips tab size (Flutter's
-    /// `material/tabs.dart:2798` and `:2877` defaults); pass
-    /// [`Md3TabIndicatorSize::Tab`] explicitly to restore the centred
-    /// 24 dp primary bar geometry.
+    /// `material/tabs.dart:2798` and `:2877` defaults): label size spans
+    /// the measured label, tab size the whole tab slot
+    /// (`material/tabs.dart:610-629`).
     #[must_use]
     pub const fn indicator_size(mut self, size: Md3TabIndicatorSize) -> Self {
         self.style.indicator_size = Some(size);
@@ -604,9 +605,9 @@ impl<A: Bundle> Md3Tabs<A> {
 
     /// Overrides the horizontal indicator padding in dp
     /// (`TabBar.indicatorPadding` horizontal component,
-    /// `material/tabs.dart:619-629`; md-nav WP-12, NAV-14). Primary
-    /// indicators shrink by this amount on both sides; secondary lines
-    /// inset by it on top of the label padding.
+    /// `material/tabs.dart:619-629`; md-nav WP-12, NAV-14). Every
+    /// indicator rect deflates by this amount on both sides, primary
+    /// and secondary alike; the tab label padding never insets it.
     #[must_use]
     pub const fn indicator_padding_x_dp(mut self, padding_dp: f32) -> Self {
         self.style.indicator_padding_x_dp = if padding_dp.is_finite() && padding_dp >= 0.0 {
@@ -950,8 +951,18 @@ impl<A: Bundle> Md3Tabs<A> {
                 } else {
                     JustifyContent::FlexStart
                 },
+                // Scrollable strips clip vertically too: the primary
+                // label indicator paints the top half of a pill that
+                // extends one radius below the strip's bottom edge
+                // (see `tab_custom::spawn_tab`), and Flutter's
+                // `SingleChildScrollView` clips hard on both axes
+                // (`tabs.dart:2141-2150`). The foundation scroll sync
+                // applies the same axis mapping for `HardEdge`.
                 overflow: if scrollable {
-                    Overflow::scroll_x()
+                    Overflow {
+                        x: OverflowAxis::Scroll,
+                        y: OverflowAxis::Clip,
+                    }
                 } else {
                     Overflow::clip()
                 },

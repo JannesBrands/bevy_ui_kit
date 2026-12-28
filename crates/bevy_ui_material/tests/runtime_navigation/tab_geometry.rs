@@ -37,11 +37,13 @@ fn tabs_indicator_geometry_matches_the_flutter_gallery() {
         .entity(indicator)
         .get::<Node>()
         .expect("indicator");
-    // Without a measured label the bar is the centred 24 dp fallback with
-    // 3 dp top corners.
+    // Without a measured label the bar is the centred 24 dp fallback,
+    // painted as the top half of a 3 dp-radius pill (see
+    // `tab_custom::spawn_tab`): Flutter's painted shape is a 3 dp bar
+    // with 3 dp top corners (`material/tabs.dart:1625-1635`).
     assert_eq!(node.width, Val::Px(24.0));
-    assert_eq!(node.height, Val::Px(3.0));
-    assert_eq!(node.border_radius, BorderRadius::px(3.0, 3.0, 0.0, 0.0));
+    assert_eq!(node.height, Val::Px(6.0));
+    assert_eq!(node.border_radius, BorderRadius::px(3.0, 3.0, 3.0, 3.0));
     assert_eq!(node.position_type, PositionType::Absolute);
     assert_eq!(node.left, Val::Percent(50.0));
     // Stock Flutter default (`indicatorPadding: EdgeInsets.zero`,
@@ -49,7 +51,7 @@ fn tabs_indicator_geometry_matches_the_flutter_gallery() {
     // edge. The 12 dp inset is the Flutter *gallery's* explicit
     // `indicatorPadding`, not the framework default (md-nav WP-12,
     // re-audit NAV-09).
-    assert_eq!(node.bottom, Val::Px(0.0));
+    assert_eq!(node.bottom, Val::Px(-3.0));
     assert_eq!(node.margin.left, Val::Px(-12.0));
 
     // Primary indicators have the label size by default
@@ -68,8 +70,9 @@ fn tabs_indicator_geometry_matches_the_flutter_gallery() {
     assert_eq!(node.width, Val::Px(70.0));
     assert_eq!(node.margin.left, Val::Px(-35.0));
 
-    // Secondary tabs keep `TabBarIndicatorSize.tab`: a 2 dp line inset by the
-    // tab's 16 dp content padding, also painted above the strip.
+    // Secondary tabs keep `TabBarIndicatorSize.tab`: a 2 dp line over
+    // the whole slot (deflated only by `indicatorPadding`, 0 here),
+    // also painted above the strip (`material/tabs.dart:610-629`).
     let secondary = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::new(["A", "B"])
             .variant(Md3TabsVariant::Secondary)
@@ -92,8 +95,8 @@ fn tabs_indicator_geometry_matches_the_flutter_gallery() {
         .get::<Node>()
         .expect("secondary indicator");
     assert_eq!(node.position_type, PositionType::Absolute);
-    assert_eq!(node.left, Val::Px(16.0));
-    assert_eq!(node.right, Val::Px(16.0));
+    assert_eq!(node.left, Val::Px(0.0));
+    assert_eq!(node.right, Val::Px(0.0));
     // Framework default bottom `0` (see the primary assertion above).
     assert_eq!(node.bottom, Val::Px(0.0));
     assert_eq!(node.height, Val::Px(2.0));
@@ -154,11 +157,11 @@ fn tabs_icon_only_draw_label_and_tab_indicators_like_flutter() {
         .get::<Node>()
         .expect("primary icon indicator node");
     assert_eq!(node.width, Val::Px(24.0), "label size = the 24 dp icon");
-    assert_eq!(node.height, Val::Px(3.0));
-    assert_eq!(node.border_radius, BorderRadius::px(3.0, 3.0, 0.0, 0.0));
+    assert_eq!(node.height, Val::Px(6.0));
+    assert_eq!(node.border_radius, BorderRadius::px(3.0, 3.0, 3.0, 3.0));
     assert_eq!(node.left, Val::Percent(50.0));
     assert_eq!(node.margin.left, Val::Px(-12.0));
-    assert_eq!(node.bottom, Val::Px(0.0));
+    assert_eq!(node.bottom, Val::Px(-3.0));
     assert_eq!(
         app.world()
             .entity(indicator)
@@ -207,8 +210,8 @@ fn tabs_icon_only_draw_label_and_tab_indicators_like_flutter() {
     assert_eq!(node.left, Val::Percent(50.0));
     assert_eq!(node.width, Val::Px(24.0));
 
-    // Secondary defaults to tab size: the 2 dp line inset by the 16 dp
-    // label padding, square corners.
+    // Secondary defaults to tab size: the 2 dp line over the whole
+    // slot, square corners (`material/tabs.dart:2877`, `:610-629`).
     let secondary = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::from_specs([
             Md3TabSpec::icon(Md3IconId::Home),
@@ -233,8 +236,8 @@ fn tabs_icon_only_draw_label_and_tab_indicators_like_flutter() {
         .entity(secondary_indicator)
         .get::<Node>()
         .expect("secondary icon indicator node");
-    assert_eq!(node.left, Val::Px(16.0));
-    assert_eq!(node.right, Val::Px(16.0));
+    assert_eq!(node.left, Val::Px(0.0));
+    assert_eq!(node.right, Val::Px(0.0));
     assert_eq!(node.width, Val::Auto);
     assert_eq!(node.height, Val::Px(2.0));
     assert_eq!(node.bottom, Val::Px(0.0));
@@ -303,8 +306,8 @@ fn tabs_icon_and_label_indicator_sits_on_the_strip_bottom_by_default() {
     assert_eq!(node.position_type, PositionType::Absolute);
     // The gallery's 8 dp icon-and-label inset is explicit there; the
     // stock framework default is `0` (md-nav WP-12, re-audit NAV-09).
-    assert_eq!(node.bottom, Val::Px(0.0));
-    assert_eq!(node.height, Val::Px(3.0));
+    assert_eq!(node.bottom, Val::Px(-3.0));
+    assert_eq!(node.height, Val::Px(6.0));
     assert_eq!(node.width, Val::Px(24.0));
 }
 

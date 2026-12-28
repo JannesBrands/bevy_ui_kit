@@ -223,8 +223,13 @@ fn wp1_default_primary_indicator_takes_measured_label_width() {
         Val::Px(80.0),
         "long label settles at its measured width, not 24 dp"
     );
-    assert_eq!(settled.height, Val::Px(3.0));
-    assert_eq!(settled.border_radius, BorderRadius::px(3.0, 3.0, 0.0, 0.0));
+    // Painted shape is Flutter's 3 dp bar with 3 dp top corners; the
+    // node is the pill half described in `tab_custom::spawn_tab`
+    // (height `weight + radius`, radius on all corners, shifted down
+    // by the radius, strip-clipped at its bottom edge).
+    assert_eq!(settled.height, Val::Px(6.0));
+    assert_eq!(settled.bottom, Val::Px(-3.0));
+    assert_eq!(settled.border_radius, BorderRadius::px(3.0, 3.0, 3.0, 3.0));
 
     // The short label trims below 24 dp: the 24 dp figure is only the
     // unmeasured-label fallback, not a floor for measured labels.
@@ -236,10 +241,13 @@ fn wp1_default_primary_indicator_takes_measured_label_width() {
 }
 
 #[test]
-fn wp1_explicit_tab_size_restores_centred_24dp_primary_bar() {
-    // Migration path (NAV-01/02): explicit tab size restores the centred
-    // 24 dp bar, now at Flutter's tab-size weight of 2 dp and square
-    // corners (`material/tabs.dart:1625-1635`, `:2862-2867`).
+fn wp1_explicit_tab_size_spans_the_whole_tab_slot() {
+    // Explicit tab size (NAV-01/02): Flutter's tab branch keeps the
+    // whole tab slot (`material/tabs.dart:610-629` — only the label
+    // branch narrows the rect), at the tab-size weight of 2 dp with
+    // square corners (`material/tabs.dart:1625-1635`, `:2862-2867`).
+    // There is no centred 24 dp bar in stock Flutter; 24 dp stays the
+    // unmeasured-label placeholder only.
     let mut app = test_app_with_keyboard();
     let tabs = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::new(["A", "Longlabel"])
@@ -256,7 +264,7 @@ fn wp1_explicit_tab_size_restores_centred_24dp_primary_bar() {
     finish_tab_indicator(&mut app);
     tick(&mut app, Duration::from_millis(100));
     let settled = node(&app, indicator);
-    assert_eq!(settled.width, Val::Px(24.0));
+    assert_eq!(settled.width, Val::Px(200.0), "tab size = the tab slot");
     assert_eq!(settled.height, Val::Px(2.0));
     assert_eq!(settled.border_radius, BorderRadius::px(0.0, 0.0, 0.0, 0.0));
 }
@@ -270,10 +278,13 @@ fn wp1_spawn_geometry_follows_resolved_weight_and_radius() {
     // effective default.
     let mut app = test_app_with_keyboard();
     let cases: [(Md3TabsVariant, Option<f32>, f32, f32); 3] = [
-        // (variant, raw weight, painted height, top radius)
-        (Md3TabsVariant::Primary, None, 3.0, 3.0),
-        (Md3TabsVariant::Primary, Some(0.0), 3.0, 3.0),
-        (Md3TabsVariant::Primary, Some(5.0), 5.0, 5.0),
+        // (variant, raw weight, pill node height, pill radius): the
+        // node paints the top half of a pill of height `weight +
+        // radius` (radius = weight for label-size primary), shifted
+        // down by the radius and clipped by the strip at its bottom.
+        (Md3TabsVariant::Primary, None, 6.0, 3.0),
+        (Md3TabsVariant::Primary, Some(0.0), 6.0, 3.0),
+        (Md3TabsVariant::Primary, Some(5.0), 10.0, 5.0),
     ];
     for (variant, weight, expected_height, expected_radius) in cases {
         let strip = spawn_ui(&mut app, |parent, theme| {
@@ -295,14 +306,22 @@ fn wp1_spawn_geometry_follows_resolved_weight_and_radius() {
         let indicator = indicator_of(&app, items[0].0).expect("indicator");
         let spawned = node(&app, indicator);
         assert_eq!(spawned.height, Val::Px(expected_height));
+        assert_eq!(spawned.bottom, Val::Px(-expected_radius));
         assert_eq!(
             spawned.border_radius,
-            BorderRadius::px(expected_radius, expected_radius, 0.0, 0.0)
+            BorderRadius::px(
+                expected_radius,
+                expected_radius,
+                expected_radius,
+                expected_radius
+            )
         );
     }
 
-    // Secondary default is unchanged: tab-width line inset by 16 dp,
-    // 2 dp thick, square corners.
+    // Secondary default: the whole tab slot (tab size,
+    // `_TabsSecondaryDefaultsM3` `material/tabs.dart:2877`), deflated
+    // only by `indicatorPadding` (0 here), 2 dp thick, square corners.
+    // The 16 dp label padding does not inset it (`:610-629`).
     let strip = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::new(["A", "B"])
             .variant(Md3TabsVariant::Secondary)
@@ -319,8 +338,8 @@ fn wp1_spawn_geometry_follows_resolved_weight_and_radius() {
         .collect();
     let indicator = indicator_of(&app, items[0].0).expect("secondary indicator");
     let spawned = node(&app, indicator);
-    assert_eq!(spawned.left, Val::Px(16.0));
-    assert_eq!(spawned.right, Val::Px(16.0));
+    assert_eq!(spawned.left, Val::Px(0.0));
+    assert_eq!(spawned.right, Val::Px(0.0));
     assert_eq!(spawned.width, Val::Auto);
     assert_eq!(spawned.height, Val::Px(2.0));
     // Square corners: the layout pass normalises a zero radius to
