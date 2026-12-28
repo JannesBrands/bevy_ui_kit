@@ -1,7 +1,7 @@
 //! Eased selection transitions shared by the toggles.
 
 use super::checkbox::{Md3CheckboxState, Md3CheckboxStyleProperties};
-use super::chip::{CHIP_AVATAR_DP, Md3ChipAvatar, Md3ChipCheckmark, Md3ChipState};
+use super::chip::{CHIP_AVATAR_DP, ChipLeading, Md3ChipAvatar, Md3ChipCheckmark, Md3ChipState};
 use super::common::{
     CHECKBOX_GLYPH_DP, Md3CheckboxGlyph, Md3CheckboxIndicator, RADIO_DOT_DP,
     checkbox_border_token_for_state, checkbox_fill_token, checkbox_glyph_scale,
@@ -121,11 +121,19 @@ fn selection_easing_curve(
         // `Interval(1 - 50/195, 1)` reverse tails (`chip.dart:1062-1070`),
         // and a custom `select_duration_secs` scales the tails with the
         // controller instead of silently keeping the 195 ms fractions.
+        // Flutter's `CurvedAnimation` evaluates the reverse curve
+        // directly on the reversing controller (`animations.dart:444-466`):
+        // the checkmark amount is `Interval(0.743, 1).transform(1)` at
+        // the start of the reverse and reaches 0 as soon as the
+        // controller crosses the interval begin (50 ms in). A
+        // from-to segment needs the flipped interval to land on the
+        // same values.
         (Md3SelectionTransitionKind::Chip, true) => EasingCurve::try_interval(
             1.0 - (CHIP_CHECKMARK_REVERSE_SECS / chip_select_secs).clamp(0.0, 1.0),
             1.0,
             EasingCurve::FastOutSlowIn,
         )
+        .and_then(EasingCurve::try_flipped)
         .unwrap_or(EasingCurve::FastOutSlowIn),
         (Md3SelectionTransitionKind::Chip, false) => EasingCurve::try_interval(
             1.0 - (CHIP_CHECKMARK_FORWARD_SECS / chip_select_secs).clamp(0.0, 1.0),
@@ -815,6 +823,15 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                 let checkmark_allowed = chips
                     .get(entity)
                     .map_or(true, |state| state.show_checkmark.unwrap_or(true));
+                // Slot-capable chips (no avatar/icon competing for the
+                // slot) animate the checkmark node's width with the
+                // drawer instead of unmounting it at the settle; see
+                // `chip_checkmark_slot_capable` in the chip tokens.
+                let slot_capable = chips.get(entity).is_ok_and(|state| {
+                    state.show_checkmark.unwrap_or(true)
+                        && matches!(state.leading, ChipLeading::None | ChipLeading::Checkmark)
+                        && (state.kind.is_toggling() || state.leading.is_checkmark())
+                });
                 for child in candidates {
                     if let Ok((mut node, mut text, mut color, mark, mut transform)) =
                         chip_marks.get_mut(child)
@@ -828,6 +845,16 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                         color.0 = color.0.with_alpha(mark.base_alpha * scale);
                         if checkmark_allowed && (progress > 0.0 || transition.curve.to > 0.0) {
                             node.display = Display::Flex;
+                            if slot_capable {
+                                node.width = Val::Px(mark.slot_width_dp * scale);
+                            }
+                        } else if slot_capable {
+                            // Settled dismissed: stay mounted at width 0
+                            // (no glyph space reserved) so the drawer can
+                            // animate from here on the next selection.
+                            node.display = Display::Flex;
+                            node.width = Val::Px(0.0);
+                            text.0.clear();
                         } else {
                             node.display = Display::None;
                             // Settled hidden: clear the glyph so the slot

@@ -5,8 +5,9 @@ use super::super::common::{
 };
 use super::super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind};
 use super::tokens::{
-    chip_label_padding_dp, chip_paint_color, chip_paint_token, chip_show_checkmark,
-    chip_visual_tokens, resolve_chip_background,
+    ChipPaint, chip_background_color, chip_background_token, chip_checkmark_slot_capable,
+    chip_label_padding_dp, chip_paint_color, chip_paint_token, chip_painted_height_dp,
+    chip_show_checkmark, chip_visual_tokens, resolve_chip_background,
 };
 use super::{
     CHIP_AVATAR_DP, CHIP_ICON_DP, ChipLeading, Md3Chip, Md3ChipAvatar, Md3ChipBorderOverlay,
@@ -27,7 +28,7 @@ use crate::effects::highlights::Md3StackedHighlights;
 use crate::effects::ripple::{Md3RipplePaintTarget, Md3RipplePhase, Md3RippleState};
 use crate::effects::state_layer::{Md3BaseElevation, Md3StateLayerFade};
 use crate::foundations::color::SemanticToken;
-use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
+use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeShadowColor};
 use crate::foundations::state_property::resolve_state_property;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
 use crate::foundations::theme_geometry_sync::{Md3ThemeGeometryBinding, Md3ThemeGeometryHints};
@@ -41,7 +42,7 @@ use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Text, TextColor};
-use bevy::text::{FontSize, TextFont, TextLayout};
+use bevy::text::{FontSize, LineHeight, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, Display, InteractionDisabled,
     JustifyContent, Node, PositionType, UiRect, UiTransform, Val,
@@ -84,7 +85,7 @@ impl Md3Chip {
             theme_data.disabled_color,
             spawn_interaction,
         );
-        let background_token = chip_paint_token(tokens.background);
+        let background_token = chip_background_token(tokens.background, state.disabled);
         let border_token = chip_paint_token(tokens.border);
 
         let mut a11y = Md3A11yMeta::new(Md3A11yRole::Button).with_label(state.label.clone());
@@ -128,6 +129,18 @@ impl Md3Chip {
         };
         let show_avatar = (state.leading.is_avatar() || avatar_host.is_some()) && !show_checkmark;
         let show_leading_icon = leading_icon.is_some() && !show_checkmark && !show_avatar;
+        // Chips whose leading slot is the checkmark slot in both selection
+        // states keep the slot inset from spawn and animate the checkmark
+        // node width (see `chip_checkmark_slot_capable`); avatar/icon
+        // slots keep the spawn snapshot.
+        let slot_capable = !show_avatar
+            && !show_leading_icon
+            && chip_checkmark_slot_capable(
+                state.kind,
+                state.leading.is_checkmark(),
+                matches!(state.leading, ChipLeading::None | ChipLeading::Checkmark),
+                state.show_checkmark,
+            );
         // `chip_defaults_m3.g.dart:49-50`: enabled leading icons use
         // `primary`; delete icons follow the selected content role.
         let icon_token = SemanticToken::Primary;
@@ -135,7 +148,7 @@ impl Md3Chip {
         // Disabled chip defaults: container and outline use `onSurface` at
         // 12 %, label and trailing icon `onSurface` at 38 %
         // (`chip_defaults_m3.g.dart:42-47`, `filter_chip_defaults_m3.g.dart:44-52`).
-        let background_color = chip_paint_color(tokens.background, &scheme);
+        let background_color = chip_background_color(tokens.background, &scheme, state.disabled);
         let border_color = chip_paint_color(tokens.border, &scheme);
         let (content_color, checkmark_color) = if disabled {
             (
@@ -165,29 +178,57 @@ impl Md3Chip {
                 self.tap_target_size,
             ),
         );
-        let root_height_dp = tap_footprint.max(32.0);
+        let root_height_dp = tap_footprint;
         let label_padding = self
             .label_padding_dp
             .unwrap_or_else(|| chip_label_padding_dp(theme.effective_text_scale()));
+        // The label style defaults to `labelLarge` (`chip.dart:1367,2506`:
+        // theme label style merged with the widget's, framework default
+        // `labelLarge`); an explicit widget/theme token replaces it.
+        let label_style_token: Option<TypeScaleToken> = self.label_style.or(theme_data.label_style);
+        let effective_label_token = label_style_token.unwrap_or(TypeScaleToken::LabelLarge);
+        let label_type_style = effective_label_token.style();
+        let label_height_dp = label_type_style.line_height_sp * theme.effective_text_scale();
+        let padding_vertical_dp = self.padding_dp.map_or(16.0, |padding| 2.0 * padding);
+        // Painted height: Flutter's `_RenderChip` height plus the ink
+        // decoration's 1 dp frame (`chip.dart:1837-1841,1946-1975,1432`);
+        // see `chip_painted_height_dp`. The padded tap target floors only
+        // the layout box (`chip.dart:1490-1498`), so the root height is
+        // the tap footprint floored at the painted height (shrink-wrap
+        // chips lay out at exactly the painted height).
+        let painted_height_dp =
+            chip_painted_height_dp(label_height_dp, padding_vertical_dp, theme.visual_density);
+        // Checkmark slot width: Flutter lays the avatar/checkmark box out
+        // at `contentSize` (`chip.dart:1880-1888,1950-1953`).
+        let checkmark_slot_dp = (32.0 - padding_vertical_dp).max(label_height_dp).max(0.0);
+        let root_height_dp = root_height_dp.max(painted_height_dp);
         // B02/WP-5 (re-audit P1): Flutter insets the label by `padding`
         // (all 8, `chip.dart:2543`) plus `labelPadding` (horizontal 8 → 4
-        // with text scale, `chip.dart:2554-2562`), so the label starts
-        // 16 dp from the outer edge at scale 1 (`chip.dart:2084` label
-        // offset = padding + labelPadding) and a chip is label + 32 dp
-        // wide. A visible leading slot (avatar, leading icon, checkmark)
-        // starts at the 8 dp padding instead, with `labelPadding` as the
-        // slot-to-label gap via `column_gap` below. Node padding sits
-        // inside the 1 dp border, so each Flutter inset loses 1 dp here.
-        // Padding is a spawn-time snapshot: a slot that only appears on a
-        // later selection inherits the no-slot inset (pre-existing
-        // compromise, repaint never rewrites paint padding).
-        let slot_visible_at_spawn = show_avatar || show_leading_icon || show_checkmark;
+        // with text scale, `chip.dart:2554-2562`), so the label text
+        // starts 17 dp from the painted edge at scale 1 (the ink
+        // decoration's 1 dp frame around the 16 dp `chip.dart:2084`
+        // label offset) and a chip is label + 34 dp wide. A visible
+        // leading slot (avatar, leading icon, checkmark) starts at the
+        // 8 dp padding instead, with `labelPadding` as the slot-to-label
+        // gap via `column_gap` below.
+        // Padding is a spawn-time snapshot for avatar/icon slots. A
+        // checkmark slot (`slot_capable`) instead keeps the slot inset
+        // from spawn: its node width animates with the selection (0 when
+        // dismissed), so the label inset it adds through the column gap
+        // matches Flutter's drawer in both states.
+        let slot_visible_at_spawn =
+            show_avatar || show_leading_icon || show_checkmark || slot_capable;
         let (pad_left, pad_right) = self.padding_dp.map_or_else(
             || {
+                // Node padding sits inside the 1 dp border, while
+                // Flutter's insets count from the ink decoration's
+                // outer edge (1 dp frame + 8 dp padding + label
+                // padding), so each side nets 8 dp of Node padding
+                // where Flutter insets a plain 8.
                 let (left, right) = if slot_visible_at_spawn {
-                    (7.0, 7.0 + label_padding)
+                    (8.0, 8.0 + label_padding)
                 } else {
-                    (7.0 + label_padding, 7.0 + label_padding)
+                    (8.0 + label_padding, 8.0 + label_padding)
                 };
                 if theme.direction.is_rtl() {
                     (right, left)
@@ -277,10 +318,16 @@ impl Md3Chip {
                     corner_radii_px: ripple_radii,
                 },
                 Md3StateLayerFade::default(),
-                // Stacked M3 highlights (Flutter paints hover under
-                // pressed on a hovered press, `ink_well.dart:1352-1372`,
-                // re-audit A02) at the default fade alphas.
-                Md3StackedHighlights::default(),
+                // Plain `InkWell` highlights: `RawChip`'s `InkWell` sets
+                // no `overlayColor` (`chip.dart:1411-1428`), so hover,
+                // focus, pressed, and splash resolve from the theme ink
+                // colours (black 4 %, grey highlight/splash at 40 %,
+                // `theme_data.dart:467-468,500-502`) through
+                // `ink_well.dart:1033-1040,1093-1096` — not the M3 `on*`
+                // state-layer tokens button styles use. Hover still
+                // stacks under pressed on a hovered press
+                // (`ink_well.dart:1352-1372`).
+                Md3StackedHighlights::plain(),
             ))
             .id();
         if let Some(cursor) = mouse_cursor {
@@ -289,10 +336,10 @@ impl Md3Chip {
                 .insert(Md3MouseCursor::from_property(cursor));
         }
         // WP-29-1/B18: chips follow the effective theme's density and
-        // tap-target policy at runtime (`chip.dart:1488-1499`), with the
-        // 32 dp visual height fixed and the footprint controlling the
-        // rest (the explicit root height must be rewritten alongside the
-        // minimum).
+        // tap-target policy at runtime (`chip.dart:1488-1499`): the
+        // painted height resolved at spawn above floors the root, and
+        // the tap footprint controls the rest (the explicit root height
+        // must be rewritten alongside the minimum).
         let resolved_tap = crate::components::actions::buttons::tap_target_material(
             crate::components::actions::buttons::resolve_tap_target_size(
                 theme,
@@ -308,7 +355,7 @@ impl Md3Chip {
         commands.entity(entity).insert((
             geometry_binding,
             Md3ThemeGeometryHints {
-                fixed_min_height_dp: Some(32.0),
+                fixed_min_height_dp: Some(painted_height_dp),
                 write_explicit_height: true,
                 ..Md3ThemeGeometryHints::default()
             },
@@ -328,7 +375,7 @@ impl Md3Chip {
                 .insert(Md3BaseElevation::new(resting_elevation).with_pressed_level(pressed));
         }
 
-        // The 32 dp painted surface centred in the tap target: background,
+        // The painted surface centred in the tap target: background,
         // border, padding, and every content child live here (the
         // segmented-button pattern), while interaction/ripple stay on the
         // root and paint through `Md3RipplePaintTarget`. A foreground
@@ -350,12 +397,14 @@ impl Md3Chip {
                     } else {
                         bevy::prelude::FlexDirection::Row
                     },
-                    // 32 dp painted height (`_kChipHeight`, `chip.dart:36`):
-                    // the Flutter vertical padding (8 top/bottom,
-                    // `chip.dart:2543`) is accounted by this floor plus
-                    // centering; a taller scaled label grows the node past
-                    // the minimum through its content (`chip.dart:1837-1841`).
-                    min_height: Val::Px(32.0),
+                    // Painted height from Flutter's `_RenderChip` sizing
+                    // (`chip.dart:1837-1841,1946-1975`): the 32 dp floor
+                    // (`_kChipHeight`) under padding (8 top/bottom,
+                    // `chip.dart:2543`) plus the label's line height,
+                    // density-adjusted — see `chip_painted_height_dp`.
+                    // Taller content (a scaled avatar) can still grow the
+                    // node past this minimum.
+                    min_height: Val::Px(painted_height_dp),
                     // B02: content insets are Flutter `padding` (8) plus
                     // `labelPadding` (horizontal 8 → 4 at text scale 2,
                     // `chip.dart:2554-2562`), minus the 1 dp border the
@@ -383,11 +432,20 @@ impl Md3Chip {
                 },
                 BackgroundColor(background_color),
                 // The paint border's width keeps the layout and the fill
-                // inset, but it never paints: the foreground overlay is
-                // the only border painter, so the ring's anti-aliased
-                // edge blends exactly once (as it did when the paint
-                // node carried the border alone).
-                BorderColor::all(Color::NONE),
+                // inset. Where the frame border is transparent (selected
+                // and elevated rows), the border ring itself paints the
+                // container colour: Bevy fills only the padding box with
+                // the background, so a transparent ring would show the
+                // backdrop 1 dp inside the painted edge where Flutter
+                // fills the whole shape under its border. Where the
+                // frame draws a side, the paint border stays transparent
+                // and the foreground overlay is the only border painter,
+                // so the ring blends exactly once.
+                BorderColor::all(if matches!(tokens.border, ChipPaint::Transparent) {
+                    background_color
+                } else {
+                    Color::NONE
+                }),
                 // The shadow paints on this surface, not on the taller
                 // square tap-target root, so it follows the chip corners.
                 ThemeElevation::new(resting_elevation),
@@ -396,6 +454,26 @@ impl Md3Chip {
             ))
             .id();
         commands.entity(entity).insert(Md3RipplePaintTarget(paint));
+        // Shadow colour: Flutter's flat chip defaults resolve
+        // `shadowColor` to transparent (only the elevated variants use
+        // the scheme shadow role; `action_chip.dart:309-311`,
+        // `filter_chip.dart:364-366`, `choice_chip.dart:331-333`;
+        // `InputChip` and plain `Chip` never cast). The elevation
+        // *value* still animates on press (`pressElevation`), but a
+        // flat chip paints no shadow at any elevation.
+        let casts_shadow = elevated
+            && matches!(
+                chip_kind,
+                Md3ChipKind::Assist
+                    | Md3ChipKind::Filter
+                    | Md3ChipKind::Choice
+                    | Md3ChipKind::Suggestion
+            );
+        if !casts_shadow {
+            commands
+                .entity(paint)
+                .insert(ThemeShadowColor::new(Color::NONE));
+        }
         // WP-20-1/F03: carry the resolved properties so repaints keep
         // the widget > theme order (see `Md3ChipThemeOverrides`).
         if self.background_color.is_some()
@@ -431,10 +509,15 @@ impl Md3Chip {
                     .entity(paint)
                     .insert(ThemeBackgroundColor::new(token));
             }
-            // The border token lands only on the foreground overlay
-            // spawned last below (`Md3ChipBorderOverlay`); the paint
-            // node's border colour stays transparent so the ring
-            // blends exactly once.
+            // A transparent frame border paints the container colour into
+            // the paint ring (see the spawn bundle above), so it binds the
+            // background role; a drawn side binds only on the foreground
+            // overlay spawned last below (`Md3ChipBorderOverlay`).
+            if matches!(tokens.border, ChipPaint::Transparent)
+                && let Some(token) = background_token
+            {
+                commands.entity(paint).insert(ThemeBorderColor::new(token));
+            }
         }
         // Long-press tracking, like every other action surface: the gesture
         // state must exist for the track observers to record into it.
@@ -460,6 +543,7 @@ impl Md3Chip {
                 },
                 Md3ChipCheckmark {
                     base_alpha: checkmark_color.alpha(),
+                    slot_width_dp: checkmark_slot_dp,
                 },
                 Text::new(if show_checkmark { CHECK_GLYPH } else { "" }),
                 TextFont {
@@ -469,11 +553,20 @@ impl Md3Chip {
                 TextColor(checkmark_color),
                 TextLayout::justify(bevy::text::Justify::Center),
                 Node {
-                    display: if show_checkmark {
+                    // Slot-capable chips keep the node mounted at width 0
+                    // while dismissed so the selection transition can
+                    // animate the drawer width through it (Flutter
+                    // `chip.dart:1876-1888`); other chips unmount it.
+                    display: if show_checkmark || slot_capable {
                         Display::Flex
                     } else {
                         Display::None
                     },
+                    width: Val::Px(if show_checkmark {
+                        checkmark_slot_dp
+                    } else {
+                        0.0
+                    }),
                     align_items: AlignItems::Center,
                     justify_content: JustifyContent::Center,
                     ..Node::default()
@@ -614,21 +707,21 @@ impl Md3Chip {
             }
         }
 
-        // WP-20-1/F03: an explicit widget/theme label style replaces
-        // the flat 14 dp label size (scaled by the theme text scale).
-        let label_style_token: Option<TypeScaleToken> = self.label_style.or(theme_data.label_style);
-        let label_font_size = label_style_token.map_or_else(
-            || theme.scaled_sp(14.0),
-            |token| token.style().size_sp * theme.effective_text_scale(),
-        );
+        // The label carries the effective `labelLarge` style (weight 500,
+        // 0.1 dp tracking, 20 dp line height at scale 1); the typography
+        // binding below keeps it in step with theme typography edits.
+        let label_font_size = label_type_style.size_sp * theme.effective_text_scale();
         let chip_label = commands
             .spawn((
                 Md3ChipLabel,
                 Text::new(label.clone()),
                 TextFont {
                     font_size: FontSize::Px(label_font_size),
+                    weight: label_type_style.font_weight(),
                     ..TextFont::default()
                 },
+                label_type_style.letter_spacing(theme.effective_text_scale()),
+                LineHeight::RelativeToFont(label_type_style.line_height_ratio()),
                 TextColor(content_color),
                 // Chip labels never wrap (`chip.dart:1445-1451` maxLines 1,
                 // softWrap false) and shrink to the available width; the
@@ -654,16 +747,14 @@ impl Md3Chip {
                 .entity(chip_label)
                 .insert(ThemeTextColor::new(content_token));
         }
-        if let Some(token) = label_style_token {
-            commands
-                .entity(chip_label)
-                .insert(ThemeTypography::new(token));
-        }
+        commands
+            .entity(chip_label)
+            .insert(ThemeTypography::new(effective_label_token));
 
         if trailing_remove {
             // `RawChip` paints an 18 dp `Icons.cancel` affordance that reports
             // through `onDeleted` without toggling the chip itself. Its hit
-            // rect spans the full 32 dp chip height by icon-plus-padding
+            // rect spans the full painted chip height by icon-plus-padding
             // width (`chip.dart:2025-2031`), with its own ripple.
             let delete_color = if disabled {
                 disabled_content_color(&scheme)
@@ -705,10 +796,10 @@ impl Md3Chip {
                         corner_radii_px: delete_radii,
                     },
                     Md3StateLayerFade::default(),
-                    Md3StackedHighlights::default(),
+                    Md3StackedHighlights::plain(),
                     Node {
                         width: Val::Px(CHIP_ICON_DP + 6.0),
-                        height: Val::Px(32.0),
+                        height: Val::Px(painted_height_dp),
                         align_items: AlignItems::Center,
                         justify_content: JustifyContent::Center,
                         ..Node::default()

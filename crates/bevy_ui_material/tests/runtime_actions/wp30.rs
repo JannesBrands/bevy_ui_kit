@@ -72,9 +72,14 @@ fn wp30_chip_disable_stops_running_palette_transition() {
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
+    // A widget background override makes Flutter's tween endpoints
+    // differ, so selection animates; a framework-default chip snaps
+    // (covered in the chip runtime tests).
     let chip = {
         let mut commands = app.world_mut().commands();
-        Md3Chip::new("Tag", Md3ChipKind::Filter).spawn(&mut commands, parent, &theme)
+        Md3Chip::new("Tag", Md3ChipKind::Filter)
+            .background_color(StateProperty::constant(SemanticToken::Primary))
+            .spawn(&mut commands, parent, &theme)
     };
     app.update();
     let paint = children_of(&app, chip)[0];

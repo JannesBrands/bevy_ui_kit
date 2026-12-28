@@ -212,6 +212,9 @@ pub fn attach_md3_ripple_materials_system(
             border_color_top: border_top,
             border_color_right: border_right,
             border_color_bottom: border_bottom,
+            // Initial frame only: the update system re-resolves the
+            // pressed splash colour every frame.
+            splash_color: state_layer_color,
         };
         commands
             .entity(paint_entity)

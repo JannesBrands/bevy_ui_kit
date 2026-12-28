@@ -1242,11 +1242,11 @@ mod tests {
         );
         let expected = scheme.color(SemanticToken::Primary).to_linear();
         assert!(
-            (material.state_layer_color.red - expected.red).abs() < 1.0e-6
-                && (material.state_layer_color.green - expected.green).abs() < 1.0e-6
-                && (material.state_layer_color.blue - expected.blue).abs() < 1.0e-6,
+            (material.splash_color.red - expected.red).abs() < 1.0e-6
+                && (material.splash_color.green - expected.green).abs() < 1.0e-6
+                && (material.splash_color.blue - expected.blue).abs() < 1.0e-6,
             "disc tint is the pressed layer, got {:?} want {:?}",
-            material.state_layer_color,
+            material.splash_color,
             expected
         );
     }

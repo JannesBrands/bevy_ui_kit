@@ -103,15 +103,6 @@ hue = 13.0
 reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
 
 [[difference]]
-case = "tabs_primary"
-shot = "mouse_press_100ms"
-area = [160, 30, 198, 67]
-shape = 12
-tone = 7.4
-hue = 4.8
-reason = "The sparkle speckles land on different pixels although both sides use the seed 1337 (cause not known); the disc and the stacked highlights match."
-
-[[difference]]
 case = "textfield_filled"
 shot = "focus_100ms"
 area = [18, 18, 310, 86]
@@ -365,123 +356,6 @@ hue = 1.3
 reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
 
 [[difference]]
-case = "chip_assist"
-shot = "rest"
-area = [24, 28, 121, 68]
-shape = 51
-tone = 20.7
-hue = 2.7
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_assist"
-shot = "rest"
-area = [41, 42, 102, 54]
-shape = 224
-tone = 93.0
-hue = 3.8
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
-case = "chip_assist"
-shot = "hover"
-area = [24, 28, 121, 68]
-shape = 214
-tone = 81.7
-hue = 3.7
-reason = "Hover wash and chip height: at the same interior point the kit hover measures ~(235,229,237) against Flutter's ~(243,237,245), about twice the effective alpha, and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358). The chip root carries both Md3RippleState and Md3StackedHighlights at the 0.08 hover token (chip/spawn.rs:256-283; foundations/state_layer.rs:18), so one wash appears to paint twice; the exact sync step is not identified here."
-
-[[difference]]
-case = "chip_assist"
-shot = "press_100ms"
-area = [24, 28, 121, 68]
-shape = 190
-tone = 107.0
-hue = 5.4
-reason = "Pressed wash: the kit assist chip darkens to ~(151,148,154) at its centre against Flutter's ~(221,218,222), an effective linear alpha near 0.5, far above the 0.10 pressed token (foundations/state_layer.rs:22) on the Md3RippleState plus Md3StackedHighlights stack the chip root carries (chip/spawn.rs:256-283); the input chip on the same stack matches Flutter, so the extra darkening is assist-specific and its exact sync step is not identified here. The chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358)."
-
-[[difference]]
-case = "chip_assist"
-shot = "released"
-area = [24, 28, 121, 68]
-shape = 214
-tone = 81.7
-hue = 3.7
-reason = "Hover wash and chip height: at the same interior point the kit hover measures ~(235,229,237) against Flutter's ~(243,237,245), about twice the effective alpha, and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358). The chip root carries both Md3RippleState and Md3StackedHighlights at the 0.08 hover token (chip/spawn.rs:256-283; foundations/state_layer.rs:18), so one wash appears to paint twice; the exact sync step is not identified here."
-
-[[difference]]
-case = "chip_assist"
-shot = "left"
-area = [24, 28, 121, 68]
-shape = 51
-tone = 20.7
-hue = 2.7
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_assist"
-shot = "left"
-area = [41, 42, 102, 54]
-shape = 224
-tone = 93.0
-hue = 3.8
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
-case = "chip_assist_disabled"
-shot = "rest"
-area = [23, 28, 120, 68]
-shape = 51
-tone = 18.1
-hue = 1.0
-reason = "The border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom; the disabled outline colour itself matches Flutter's sRGB composite ((226,221,228) against (226,220,228))."
-
-[[difference]]
-case = "chip_assist_disabled"
-shot = "rest"
-area = [41, 42, 102, 54]
-shape = 86
-tone = 39.4
-hue = 1.2
-reason = "Disabled label ink colour now matches Flutter's sRGB composite (darkest (168,164,170) against (167,162,169)); the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp), so its position differs."
-
-[[difference]]
-case = "chip_assist_disabled"
-shot = "hover"
-area = [23, 28, 120, 68]
-shape = 51
-tone = 18.1
-hue = 1.0
-reason = "The border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom; the disabled outline colour itself matches Flutter's sRGB composite ((226,221,228) against (226,220,228))."
-
-[[difference]]
-case = "chip_assist_disabled"
-shot = "hover"
-area = [41, 42, 102, 54]
-shape = 86
-tone = 39.4
-hue = 1.2
-reason = "Disabled label ink colour now matches Flutter's sRGB composite (darkest (168,164,170) against (167,162,169)); the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp), so its position differs."
-
-[[difference]]
-case = "chip_filter"
-shot = "rest"
-area = [24, 28, 102, 68]
-shape = 51
-tone = 20.7
-hue = 2.8
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_filter"
-shot = "rest"
-area = [41, 42, 84, 54]
-shape = 180
-tone = 77.0
-hue = 2.0
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
 case = "chip_filter"
 shot = "select_30ms"
 area = [23, 28, 122, 68]
@@ -507,60 +381,6 @@ shape = 146
 tone = 92.1
 hue = 15.1
 reason = "Selection animation tail: at 195 ms the kit colour transition has settled but the checkmark/label position still differs from Flutter's (the drawer Interval ends at 195 ms, chip.dart:1062-1070; kit slot in chip/spawn.rs:456-491), over the area of the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
-
-[[difference]]
-case = "chip_filter"
-shot = "selected"
-area = [23, 28, 124, 68]
-shape = 25
-tone = 25.0
-hue = 18.0
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_filter"
-shot = "selected"
-area = [61, 41, 108, 54]
-shape = 160
-tone = 101.1
-hue = 6.0
-reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
-
-[[difference]]
-case = "chip_filter"
-shot = "selected"
-area = [36, 43, 56, 53]
-shape = 160
-tone = 102.4
-hue = 6.2
-reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
-
-[[difference]]
-case = "chip_filter"
-shot = "hover_selected"
-area = [23, 28, 124, 68]
-shape = 37
-tone = 30.4
-hue = 17.3
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_filter"
-shot = "hover_selected"
-area = [61, 40, 108, 54]
-shape = 150
-tone = 90.8
-hue = 5.6
-reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
-
-[[difference]]
-case = "chip_filter"
-shot = "hover_selected"
-area = [37, 43, 56, 53]
-shape = 150
-tone = 91.9
-hue = 5.2
-reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
 
 [[difference]]
 case = "chip_filter"
@@ -599,96 +419,6 @@ hue = 2.6
 reason = "Deselection animation tail: at 195 ms the kit colour has settled back but the checkmark/label geometry still differs (drawer reverse ends at 195 ms, chip.dart:1062-1070; kit slot chip/spawn.rs:456-491), over the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
 
 [[difference]]
-case = "chip_filter"
-shot = "deselected"
-area = [24, 28, 102, 68]
-shape = 51
-tone = 24.9
-hue = 2.6
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_filter"
-shot = "deselected"
-area = [39, 40, 84, 54]
-shape = 170
-tone = 68.7
-hue = 1.9
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
-case = "chip_filter_disabled"
-shot = "rest"
-area = [23, 28, 122, 68]
-shape = 89
-tone = 61.3
-hue = 2.0
-reason = "Disabled selected container and ink now match Flutter's sRGB composites (container (226,221,228) against (226,220,228); darkest label pixel (150,146,151) against (150,146,152)); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358) and narrower, so the container edges and label position differ."
-
-[[difference]]
-case = "chip_filter_disabled"
-shot = "hover"
-area = [23, 28, 122, 68]
-shape = 89
-tone = 61.3
-hue = 2.0
-reason = "Disabled selected container and ink now match Flutter's sRGB composites (container (226,221,228) against (226,220,228); darkest label pixel (150,146,151) against (150,146,152)); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358) and narrower, so the container edges and label position differ."
-
-[[difference]]
-case = "chip_input"
-shot = "rest"
-area = [24, 28, 86, 68]
-shape = 51
-tone = 20.4
-hue = 2.7
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_input"
-shot = "rest"
-area = [40, 42, 68, 53]
-shape = 180
-tone = 64.7
-hue = 1.7
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
-case = "chip_input"
-shot = "hover"
-area = [24, 28, 86, 68]
-shape = 51
-tone = 24.1
-hue = 2.4
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_input"
-shot = "hover"
-area = [40, 42, 68, 53]
-shape = 166
-tone = 57.3
-hue = 1.6
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
-case = "chip_input"
-shot = "press_100ms"
-area = [24, 28, 86, 68]
-shape = 52
-tone = 28.5
-hue = 2.8
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_input"
-shot = "press_100ms"
-area = [40, 39, 68, 58]
-shape = 154
-tone = 49.3
-hue = 4.6
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
 case = "chip_input"
 shot = "select_30ms"
 area = [23, 28, 109, 68]
@@ -699,120 +429,12 @@ reason = "Selection animation colour/phase: at 30 ms the kit cross-fade (Md3Sele
 
 [[difference]]
 case = "chip_input"
-shot = "select_100ms"
-area = [24, 28, 110, 68]
-shape = 140
-tone = 84.8
-hue = 37.3
-reason = "Selection animation colour/phase: at 100 ms the kit's linear-space cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(192,184,203) at the sampled interior point, darker than Flutter's ~(214,208,223) and darker than the settled selected colour both sides reach; the checkmark drawer width also differs (chip.dart:1062-1070)."
-
-[[difference]]
-case = "chip_input"
-shot = "selected"
-area = [23, 28, 109, 68]
-shape = 37
-tone = 30.4
-hue = 17.3
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_input"
-shot = "selected"
-area = [61, 41, 93, 54]
-shape = 150
-tone = 103.5
-hue = 5.6
-reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
-
-[[difference]]
-case = "chip_input"
-shot = "selected"
-area = [37, 43, 56, 53]
-shape = 128
-tone = 78.8
-hue = 33.2
-reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here. The input checkmark colour role matches Flutter's (primary when selected, input_chip.dart:320-324 on both sides); only the glyph position/coverage differs."
-
-[[difference]]
-case = "chip_input"
 shot = "deselect_100ms"
 area = [24, 28, 110, 68]
 shape = 180
 tone = 113.6
 hue = 5.7
 reason = "Deselection animation colour/phase: at 100 ms the kit cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(207,201,210) at the sampled interior point where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(235,230,237); the checkmark drawer reverse also lands differently (chip.dart:1062-1070)."
-
-[[difference]]
-case = "chip_input"
-shot = "deselected"
-area = [24, 28, 86, 68]
-shape = 51
-tone = 24.1
-hue = 2.4
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_input"
-shot = "deselected"
-area = [40, 42, 68, 53]
-shape = 166
-tone = 57.3
-hue = 1.6
-reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
-
-[[difference]]
-case = "chip_choice"
-shot = "rest"
-area = [23, 28, 126, 68]
-shape = 25
-tone = 25.0
-hue = 18.0
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_choice"
-shot = "rest"
-area = [58, 41, 108, 54]
-shape = 160
-tone = 111.7
-hue = 6.1
-reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
-
-[[difference]]
-case = "chip_choice"
-shot = "rest"
-area = [34, 43, 50, 53]
-shape = 160
-tone = 44.8
-hue = 5.6
-reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
-
-[[difference]]
-case = "chip_choice"
-shot = "hover"
-area = [23, 28, 126, 68]
-shape = 34
-tone = 34.0
-hue = 17.0
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
-
-[[difference]]
-case = "chip_choice"
-shot = "hover"
-area = [58, 41, 108, 54]
-shape = 150
-tone = 101.9
-hue = 6.0
-reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
-
-[[difference]]
-case = "chip_choice"
-shot = "hover"
-area = [34, 43, 49, 53]
-shape = 150
-tone = 41.3
-hue = 5.2
-reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
 
 [[difference]]
 case = "chip_choice"
@@ -842,14 +464,22 @@ hue = 51.0
 reason = "Deselection animation colour/phase: at 100 ms the kit chip has darkened to ~(146,141,152) at the sampled interior point with the checkmark still fully drawn, where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(226,222,227); the kit cross-fades the background over its 195 ms Md3SelectionTransition in linear space (toggles/transition.rs:59) and darkens mid-transition instead of fading straight to transparent/surface, and the checkmark drawer reverse lands differently (chip.dart:1062-1070)."
 
 [[difference]]
-case = "chip_choice"
-shot = "deselected"
-area = [24, 28, 106, 68]
-shape = 170
-tone = 101.8
-hue = 2.6
-reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows. The label in this area is also weight 400 against Flutter's 500 (chip/spawn.rs:628-631)."
+case = "chip_input"
+shot = "select_100ms"
+area = [24, 28, 104, 68]
+shape = 140
+tone = 98.6
+hue = 37.1
+reason = "Selection animation phase at 100 ms: the kit drives the checkmark slot width from its checkmark interval progress (~55% at 100 ms, the label starting ~5 dp left of Flutter's), while Flutter drives the slot from the separate 150 ms avatar-drawer controller, ~85% open at 100 ms (chip.dart:1040-1045,1876-1888); the kit checkmark glyph also scales/fades with the interval value where Flutter draws the stroke path progressively (chip.dart:2153-2167). The background no longer cross-fades mid-run on either side (both snap/resolve to the selected container at the toggle, chip.dart:1189-1194); the remaining interior gap is the fading mouse-press splash disc (measured ~(209,203,218) kit against ~(214,208,223) Flutter)."
 
+[[difference]]
+case = "chip_choice"
+shot = "deselect_30ms"
+area = [34, 28, 124, 68]
+shape = 148
+tone = 91.5
+hue = 17.3
+reason = "Deselection animation phase at 30 ms: the kit drives checkmark scale/alpha and slot width from the single flipped 50 ms reverse interval (slot ~60% closed, label ~6 dp left of Flutter), while Flutter fades the checkmark alpha over its 50 ms reverse tail with the full-size stroke path (chip.dart:2134-2144,1067-1070) and closes the drawer over the separate 100 ms reverse interval (chip.dart:1065-1070,1887), so at 30 ms Flutter still shows the full-size checkmark at reduced alpha with the label near its selected position. The fading press splash disc edge also lands differently (the kit InkRipple disc against Flutter's InkSparkle). Backgrounds match within ~5/255 (measured ~(216,213,217) kit against ~(221,217,221) Flutter at the sampled interior); the mid-transition darkening to ~(146,141,148) is gone."
 [[difference]]
 case = "fab"
 shot = "hover"

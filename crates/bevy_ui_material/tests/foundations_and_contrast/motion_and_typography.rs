@@ -409,11 +409,12 @@ fn ripple_and_shape_morph_wgsl_parse_and_validate() {
 
 #[test]
 fn uniform_struct_sizes_match_their_wgsl_layouts() {
-    // Documented uniform sizes: 176 B ripple (`effects/ripple/material.rs`,
+    // Documented uniform sizes: 192 B ripple (`effects/ripple/material.rs`,
     // byte-offset table in `md_ripple.wgsl`: `splash_alpha`/`sparkle_seed`
     // at 64/68, alignment padding, `corner_radii_px` vec4 at 80,
-    // `backdrop_color` at 96, the four per-side border colours at 112-160),
+    // `backdrop_color` at 96, the four per-side border colours at 112-160,
+    // `splash_color` at 176),
     // 64 B shape-morph (`effects/shape_morph.rs`).
-    assert_eq!(size_of::<Md3RippleMaterial>(), 176);
+    assert_eq!(size_of::<Md3RippleMaterial>(), 192);
     assert_eq!(size_of::<Md3ShapeMorphMaterial>(), 64);
 }

@@ -31,8 +31,8 @@ fn chip_border_rides_foreground_overlay_over_the_ink() {
     );
     assert_eq!(
         paint_node.padding.left,
-        Val::Px(15.0),
-        "plain-chip padding stays inside the 1 dp border"
+        Val::Px(8.0),
+        "a slot-capable chip keeps the slot inset (8 dp inside the border); the collapsed checkmark slot plus the 8 dp column gap lands the label at the plain-chip inset"
     );
 
     let paint_children = children_of(&app, paint);
@@ -139,17 +139,19 @@ fn borderless_chip_keeps_the_bordered_chip_width() {
         "the borderless elevated chip is exactly as wide/high as the bordered flat chip"
     );
     assert!(
-        (paint_size(elevated).y - 32.0).abs() < 1e-3,
-        "paint height stays the 32 dp chip height, got {}",
+        (paint_size(elevated).y - 38.0).abs() < 1e-3,
+        "paint height is Flutter's painted chip height at standard density, got {}",
         paint_size(elevated).y
     );
 
     // The geometry behind the equality: both paint nodes keep the
-    // 1 dp border slot and the plain-chip padding inside it.
+    // 1 dp border slot and the slot-capable padding inside it (8 dp
+    // left inset for the collapsed checkmark slot, labelPadding on
+    // the right).
     for paint in <[Entity; 2]>::from((flat_paint, elevated_paint)) {
         let node = app.world().get::<Node>(paint).expect("paint node");
         assert_eq!(node.border, bevy::ui::UiRect::all(Val::Px(1.0)));
-        assert_eq!(node.padding.left, Val::Px(15.0));
-        assert_eq!(node.padding.right, Val::Px(15.0));
+        assert_eq!(node.padding.left, Val::Px(8.0));
+        assert_eq!(node.padding.right, Val::Px(16.0));
     }
 }

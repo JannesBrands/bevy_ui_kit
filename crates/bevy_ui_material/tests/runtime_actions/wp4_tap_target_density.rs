@@ -70,7 +70,7 @@ fn wp4_theme_shrink_wrap_is_the_default_for_unset_specs() {
     // the tap-target policy deviates from the harness theme. Every spec
     // left at `None` must resolve to shrink-wrap: the footprint collapses
     // onto the painted size (40 dp actions, the 40 dp segmented bar, the
-    // 32 dp chip).
+    // painted chip height).
     let mut app = test_app();
     let parent = root(&mut app);
     let mut theme = current_theme(&app);
@@ -115,7 +115,7 @@ fn wp4_theme_shrink_wrap_is_the_default_for_unset_specs() {
     assert_eq!(root_node(&app, fab).min_height, Val::Px(40.0));
     assert_eq!(root_node(&app, fab).min_width, Val::Px(40.0));
     assert_eq!(root_node(&app, segmented).height, Val::Px(40.0));
-    assert_eq!(root_node(&app, chip).height, Val::Px(32.0));
+    assert_eq!(root_node(&app, chip).height, Val::Px(38.0));
     assert_eq!(root_node(&app, chip).min_width, Val::Px(0.0));
 }
 
