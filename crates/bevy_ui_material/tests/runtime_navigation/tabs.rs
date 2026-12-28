@@ -20,7 +20,9 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::prelude::Node;
 
-use bevy::ui::{BackgroundColor, ComputedNode, Overflow, ScrollPosition, UiRect, Val};
+use bevy::ui::{
+    BackgroundColor, ComputedNode, Overflow, OverflowAxis, ScrollPosition, UiRect, Val,
+};
 
 use bevy::ui_widgets::{ScrollArea, SelectedTab, ValueChange};
 use bevy_ui_foundation::ScrollViewState;
@@ -181,8 +183,12 @@ fn scrollable_tabs_expose_a_clamped_viewport_that_survives_selection() {
         .expect("scrollable tabs node");
     assert_eq!(
         node.overflow,
-        Overflow::scroll_x(),
-        "scrollable tabs clip and scroll horizontally (`destinations.rs:1008-1012`)"
+        Overflow {
+            x: OverflowAxis::Scroll,
+            y: OverflowAxis::Clip,
+        },
+        "scrollable tabs scroll horizontally and clip vertically \
+         (the pill indicator extends below the strip bottom)"
     );
     assert!(
         app.world()

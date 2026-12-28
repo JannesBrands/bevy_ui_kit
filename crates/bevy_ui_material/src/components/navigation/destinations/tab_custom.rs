@@ -322,15 +322,16 @@ pub(super) fn spawn_tab(
         // Flutter paints the primary indicator *behind* the label: with the
         // default label size it spans the measured label width (24 dp
         // fallback until the first layout measures it) and carries rounded
-        // top corners; explicit tab size keeps the centred 24 dp bar square
-        // (`material/tabs.dart:1619-1635`, `:2798`). Secondary tabs draw a
-        // full-tab-width 2 dp line inset by the tab's 16 dp content padding
-        // (`UnderlineTabIndicator`). Icon-only tabs draw one too: stock
-        // Flutter's `_getIndicator` has no icon exception
-        // (`material/tabs.dart:1588-1647`), and at label size the `Tab`
-        // widget is exactly its 24 dp icon (`tabs.dart:199-214`, `:610-618`),
-        // which is the centred 24 dp fallback above; at tab size it is the
-        // full slot (primary) or the secondary inset line. The old empty
+        // top corners; explicit tab size spans the whole slot square
+        // (`material/tabs.dart:1619-1635`, `:2798`, `:610-629`). Secondary
+        // tabs draw the same full-slot 2 dp line (their default size is
+        // tab, `_TabsSecondaryDefaultsM3` `:2877`), deflated only by
+        // `indicatorPadding` — the label padding does not inset it.
+        // Icon-only tabs draw one too: stock Flutter's `_getIndicator`
+        // has no icon exception (`material/tabs.dart:1588-1647`), and at
+        // label size the `Tab` widget is exactly its 24 dp icon
+        // (`tabs.dart:199-214`, `:610-618`), which is the centred 24 dp
+        // fallback above; at tab size it is the full slot. The old empty
         // indicator only mirrored this crate's own gallery, not stock
         // Flutter.
         {
@@ -342,6 +343,34 @@ pub(super) fn spawn_tab(
             // `indicatorPadding` horizontal (md-nav WP-12, NAV-14):
             // deflates the indicator rect on both sides.
             let indicator_pad_dp = style.resolved_indicator_padding_x_dp();
+            // Bevy clamps every corner radius component to half the node
+            // size (`ResolvedBorderRadius` in bevy_ui_render), so a 3 dp
+            // bar can never paint Flutter's 3 dp top corners: measured at
+            // DPR 2 the kit corners came out at ~1.65 dp effective radius
+            // where Flutter's RRect (`material/tabs.dart:1625-1635`,
+            // radius = effective weight) tapers the top row by ~1.3 dp.
+            // Paint the top half of a pill instead: node height
+            // `weight + radius` with the radius on all corners, shifted
+            // down by the radius. The strip clips at its bottom edge
+            // (`Overflow::clip` fixed, `{Scroll, Clip}` scrollable in
+            // `tabs.rs`), so only the top half — square bottom corners,
+            // true 3 dp top arcs — is visible. A custom
+            // `indicator_bottom_dp > 0` would expose the pill's lower
+            // half inside the strip, so it keeps the direct bar.
+            let pill = radius_dp > 0.0 && bottom_dp == 0.0;
+            let (node_height_dp, node_bottom_dp, node_radius) = if pill {
+                (
+                    weight_dp + radius_dp,
+                    -radius_dp,
+                    BorderRadius::px(radius_dp, radius_dp, radius_dp, radius_dp),
+                )
+            } else {
+                (
+                    weight_dp,
+                    bottom_dp,
+                    BorderRadius::px(radius_dp, radius_dp, 0.0, 0.0),
+                )
+            };
             let indicator_node = match variant {
                 Md3TabsVariant::Primary => {
                     let width_dp = 2.0f32
@@ -350,16 +379,18 @@ pub(super) fn spawn_tab(
                     Node {
                         position_type: PositionType::Absolute,
                         left: Val::Percent(50.0),
-                        bottom: Val::Px(bottom_dp),
+                        bottom: Val::Px(node_bottom_dp),
                         width: Val::Px(width_dp),
-                        height: Val::Px(weight_dp),
+                        height: Val::Px(node_height_dp),
                         margin: UiRect::left(Val::Px(-width_dp * 0.5)),
-                        border_radius: BorderRadius::px(radius_dp, radius_dp, 0.0, 0.0),
+                        border_radius: node_radius,
                         ..Default::default()
                     }
                 }
                 Md3TabsVariant::Secondary => {
-                    let inset_dp = style.resolved_label_padding_dp() + indicator_pad_dp;
+                    // Tab size (the secondary default): whole slot,
+                    // deflated only by `indicatorPadding`.
+                    let inset_dp = indicator_pad_dp;
                     Node {
                         position_type: PositionType::Absolute,
                         left: Val::Px(inset_dp),

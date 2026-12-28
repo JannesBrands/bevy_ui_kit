@@ -37,8 +37,9 @@ fn tab_indicator_slides_physically_from_the_old_tab_to_the_new_one() {
     let scheme = app.world().resource::<Md3Theme>().color_scheme();
 
     // Explicit tab size: Flutter's size-based default keeps this strip on
-    // the linear effect with the centred 24 dp bar (`material/tabs.dart:1706-1709`);
-    // the unset primary default is label size + elastic (md-nav WP-1).
+    // the linear effect, and the bar spans the whole tab slot
+    // (`material/tabs.dart:1706-1709`, `:610-629`); the unset primary
+    // default is label size + elastic (md-nav WP-1).
     let tabs = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::new(["Overview", "Projects", "Planning"])
             .indicator_size(Md3TabIndicatorSize::Tab)
@@ -88,8 +89,14 @@ fn tab_indicator_slides_physically_from_the_old_tab_to_the_new_one() {
         .entity(indicators[2])
         .get::<Node>()
         .expect("sliding indicator");
-    assert_eq!(node.width, Val::Px(24.0));
-    assert_eq!(node.margin.left, Val::Px(-12.0));
+    let Val::Px(start_width) = node.width else {
+        panic!("a sliding indicator has a pixel width");
+    };
+    assert!(
+        start_width > 24.0,
+        "tab size spans the slot, got {start_width}"
+    );
+    assert_eq!(node.margin.left, Val::Px(-start_width * 0.5));
     assert_eq!(
         app.world()
             .entity(indicators[0])
@@ -129,7 +136,7 @@ fn tab_indicator_slides_physically_from_the_old_tab_to_the_new_one() {
         mid_left > start_left && mid_left > start_left * 0.5,
         "the bar eases past halfway at 150 ms, start {start_left} mid {mid_left}"
     );
-    assert_eq!(node.width, Val::Px(24.0));
+    assert_eq!(node.width, Val::Px(start_width));
     let old_mid = text_color(&app, old_label);
     let new_mid = text_color(&app, new_label);
     assert_ne!(
@@ -161,8 +168,8 @@ fn tab_indicator_slides_physically_from_the_old_tab_to_the_new_one() {
         Val::Percent(50.0),
         "the settled bar returns to the tab centre"
     );
-    assert_eq!(node.margin.left, Val::Px(-12.0));
-    assert_eq!(node.width, Val::Px(24.0));
+    assert_eq!(node.margin.left, Val::Px(-start_width * 0.5));
+    assert_eq!(node.width, Val::Px(start_width));
     assert_eq!(text_color(&app, old_label), scheme.on_surface_variant);
     assert_eq!(text_color(&app, new_label), scheme.primary);
     assert_eq!(*selections.lock().expect("selection log"), vec![2]);
@@ -252,8 +259,8 @@ fn secondary_tab_indicator_interpolates_position_and_width() {
     };
     let mid_center = mid_left + mid_width * 0.5;
     // Piecewise adjacent interpolation passes through tab 1's geometry
-    // (centre 220 dp, width 168 dp) on the way to tab 2 (centre 360 dp,
-    // width 48 dp): at 150 ms the centre has moved right of its start and
+    // (centre 220 dp, width 200 dp) on the way to tab 2 (centre 360 dp,
+    // width 80 dp): at 150 ms the centre has moved right of its start and
     // the width lies between the two segment widths. The exact settled
     // insets are asserted below.
     assert!(
@@ -261,7 +268,7 @@ fn secondary_tab_indicator_interpolates_position_and_width() {
         "the secondary bar moves right through tab 1, start centre {start_center} mid {mid_center}"
     );
     assert!(
-        mid_width > 48.0 && mid_width < 168.0,
+        mid_width > 80.0 && mid_width < 200.0,
         "the secondary bar interpolates its width piecewise, got {mid_width}"
     );
 
@@ -271,8 +278,8 @@ fn secondary_tab_indicator_interpolates_position_and_width() {
         .entity(indicators[2])
         .get::<Node>()
         .expect("settled secondary indicator");
-    assert_eq!(node.left, Val::Px(16.0));
-    assert_eq!(node.right, Val::Px(16.0));
+    assert_eq!(node.left, Val::Px(0.0));
+    assert_eq!(node.right, Val::Px(0.0));
     assert_eq!(node.width, Val::Auto);
 }
 

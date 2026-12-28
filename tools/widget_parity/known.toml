@@ -258,15 +258,6 @@ reason = "Rasterization: a label stem covers full pixels in Flutter and two half
 [[difference]]
 case = "tabs_scrollable"
 shot = "selected"
-area = [273, 69, 276, 72]
-shape = 139
-tone = 25.8
-hue = 13.7
-reason = "Rasterization: the kit indicator's rounded right corner ends about 1 dp further right than Flutter's (x 275 against 274 at the bottom row, 2 dp at the top row), so its corner pixels differ."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "selected"
 area = [243, 46, 244, 52]
 shape = 0
 tone = 8.1
@@ -308,15 +299,6 @@ shape = 68
 tone = 10.7
 hue = 0.7
 reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [153, 69, 156, 72]
-shape = 139
-tone = 25.8
-hue = 13.7
-reason = "Rasterization: the kit indicator's rounded right corner ends about 1 dp further right than Flutter's (x 155 against 154 at the bottom row, 2 dp at the top row), so its corner pixels differ."
 
 [[difference]]
 case = "tabs_scrollable"

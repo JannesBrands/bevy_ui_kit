@@ -52,10 +52,10 @@ impl TabLayout {
 
     /// Returns the resting indicator `(left, width)` of tab `index`.
     ///
-    /// `label_padding_dp` / `indicator_padding_x_dp` are the strip's
-    /// resolved paddings (md-nav WP-12, NAV-14): the label padding
-    /// insets the secondary tab-size line, and the indicator padding
-    /// deflates the resulting rect on both sides like Flutter's
+    /// `label_padding_dp` is kept for signature stability (it no longer
+    /// insets anything: Flutter's tab-size rect is the whole tab slot,
+    /// `material/tabs.dart:610-629`); `indicator_padding_x_dp` deflates
+    /// the resulting rect on both sides like Flutter's
     /// `indicatorPadding` (`material/tabs.dart:619-629`).
     pub(super) fn indicator_rect_for(
         &self,
@@ -86,9 +86,18 @@ impl TabLayout {
 /// `material/tabs.dart:2798` and `:2877`).
 ///
 /// Label size trims to the measured label width; only an unmeasured label
-/// (`label_width == 0`) falls back to the tab geometry — the centred 24 dp
-/// primary bar or the tab-minus-32 secondary line. Tab size always uses that
-/// fallback geometry.
+/// (`label_width == 0`) falls back to the tab geometry. Tab size always
+/// uses the tab geometry: Flutter's `indicatorRect` only adjusts the rect
+/// in its label branch (`material/tabs.dart:610-618`); the tab branch
+/// keeps the whole tab slot (`tabLeft..tabRight` from the tab offsets,
+/// `:606-607`), for primary and secondary strips alike, deflated only by
+/// `indicatorPadding` (`:619-629`). The secondary default is tab size
+/// (`_TabsSecondaryDefaultsM3`, `:2877`), so its line spans the slot —
+/// the label padding does not inset it.
+#[allow(
+    unused_variables,
+    reason = "label padding kept in the signature for call-site stability; Flutter's tab branch does not use it"
+)]
 pub(super) const fn indicator_width_dp(
     rect: &TabLayoutRect,
     variant: Md3TabsVariant,
@@ -105,7 +114,10 @@ pub(super) const fn indicator_width_dp(
     let pad = positive_or(indicator_padding_x_dp, 0.0);
     let base = if label_sized && rect.label_width > 0.0 {
         rect.label_width.min(tab_width).max(0.0)
-    } else {
+    } else if label_sized {
+        // Unmeasured label: keep the pre-layout placeholder (Flutter
+        // always has a laid-out `Tab` width, so this only covers the
+        // frames before the first measurement lands).
         match variant {
             Md3TabsVariant::Primary => tab_width.min(TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP),
             Md3TabsVariant::Secondary => {
@@ -113,6 +125,8 @@ pub(super) const fn indicator_width_dp(
                 2.0f32.mul_add(-label_pad, tab_width).max(0.0)
             }
         }
+    } else {
+        tab_width.max(0.0)
     };
     // Flutter deflates the indicator rect by `indicatorPadding` on both
     // sides (`material/tabs.dart:619-629`; md-nav WP-12, NAV-14).
@@ -472,8 +486,11 @@ pub(super) fn reset_tab_indicator_node(
                 node.left = Val::Px((rect.width - width) * 0.5);
                 node.width = Val::Px(width);
             } else {
-                node.left = Val::Px(label_pad + pad);
-                node.right = Val::Px(label_pad + pad);
+                // Tab size: the whole slot, deflated only by
+                // `indicatorPadding` (Flutter `indicatorRect` tab branch,
+                // `material/tabs.dart:606-629`).
+                node.left = Val::Px(pad);
+                node.right = Val::Px(pad);
                 node.width = Val::Auto;
             }
         }

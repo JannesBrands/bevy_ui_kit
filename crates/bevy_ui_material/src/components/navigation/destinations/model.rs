@@ -188,10 +188,10 @@ pub const TABS_SECONDARY_INDICATOR_HEIGHT_DP: f32 = 2.0;
 
 /// Fallback width of a primary tab active indicator in dp.
 ///
-/// Used for tab-size indicators (centred bar, `min(tab width, 24)`) and
-/// for label-size indicators whose label has not been measured yet.
-/// Measured label-size indicators take the label width instead
-/// (Flutter's `indicatorRect` label branch, `material/tabs.dart:610-618`).
+/// Used only before the first measurement (spawn and unmeasured-layout
+/// resets): Flutter has no 24 dp tab-size bar — its tab branch spans the
+/// whole tab slot (`material/tabs.dart:606-629`), and its label branch
+/// takes the measured label width (`:610-618`).
 pub const TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP: f32 = 24.0;
 
 /// Horizontal label padding of one tab in density-independent pixels.
@@ -810,8 +810,9 @@ impl Md3TabIndicatorAnimation {
 /// Size the tab active indicator is trimmed to.
 ///
 /// Mirrors Flutter's `TabBarIndicatorSize` (`material/tabs.dart`): `Tab`
-/// spans the tab geometry (centred 24 dp primary bar, or the secondary line
-/// inset by 16 dp), `Label` trims to the measured label width (WP-7, N-16).
+/// spans the whole tab slot for both variants, `Label` trims to the
+/// measured label width (WP-7, N-16); both deflate only by
+/// `indicatorPadding` (`material/tabs.dart:610-629`).
 ///
 /// The size also selects the default [`Md3TabIndicatorAnimation`] the way
 /// Flutter does.

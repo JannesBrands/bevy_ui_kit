@@ -36,7 +36,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
-use bevy::ui::{BackgroundColor, BoxShadow, Display, Node, Overflow, Val};
+use bevy::ui::{BackgroundColor, BoxShadow, Display, Node, Overflow, OverflowAxis, Val};
 use bevy::ui_widgets::Activate;
 
 use bevy_ui_material::components::navigation::{
@@ -515,13 +515,15 @@ fn tabs_primary_and_secondary_switch_style_and_overflow() {
             .0,
         scheme.primary
     );
+    // Painted height is Flutter's 3 dp; the node is the pill half
+    // (height `weight + radius`, see `tab_custom::spawn_tab`).
     assert_eq!(
         app.world()
             .entity(selected_indicator)
             .get::<Node>()
             .expect("primary indicator node")
             .height,
-        Val::Px(3.0)
+        Val::Px(6.0)
     );
 
     app.world_mut().trigger(Activate { entity: tabs[2].0 });
@@ -565,7 +567,10 @@ fn tabs_primary_and_secondary_switch_style_and_overflow() {
             .get::<Node>()
             .expect("secondary tabs node")
             .overflow,
-        Overflow::scroll_x()
+        Overflow {
+            x: OverflowAxis::Scroll,
+            y: OverflowAxis::Clip,
+        }
     );
     assert!(
         app.world()

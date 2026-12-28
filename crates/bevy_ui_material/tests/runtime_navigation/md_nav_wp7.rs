@@ -124,7 +124,9 @@ fn wp7_zero_raw_weight_keeps_painted_variant_bar() {
     app.update();
     let items = tab_items(&mut app);
     let indicator = indicator_of(&app, items[0].0).expect("indicator");
-    assert_eq!(node(&app, indicator).height, Val::Px(3.0));
+    // Painted 3 dp bar with 3 dp top corners; node is the pill half
+    // (height `weight + radius` = 6, see `tab_custom::spawn_tab`).
+    assert_eq!(node(&app, indicator).height, Val::Px(6.0));
 }
 
 #[test]
@@ -380,7 +382,8 @@ fn wp7_label_size_indicator_uses_measured_label_widths() {
 #[test]
 fn wp7_fractional_value_places_indicator_between_tabs() {
     let mut app = test_app_with_keyboard();
-    // Explicit tab size keeps the linear 24 dp geometry this test pins;
+    // Explicit tab size keeps the linear effect this test pins, with
+    // the bar spanning the whole 120 dp tab slot (`material/tabs.dart:610-629`);
     // the unset primary default is label size + elastic (md-nav WP-1).
     let tabs = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::new(["A", "B", "C"])
@@ -404,7 +407,7 @@ fn wp7_fractional_value_places_indicator_between_tabs() {
     // tabs 1 and 2: slide geometry places its left at the host origin.
     let indicator = indicator_of(&app, items[2].0).expect("indicator");
     let indicator_node = node(&app, indicator);
-    assert_eq!(indicator_node.width, Val::Px(24.0));
+    assert_eq!(indicator_node.width, Val::Px(120.0));
     assert_eq!(
         indicator_node.left,
         Val::Px(0.0),
