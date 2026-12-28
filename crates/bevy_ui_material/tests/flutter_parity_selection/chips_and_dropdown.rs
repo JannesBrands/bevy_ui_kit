@@ -135,13 +135,14 @@ fn chip_unselected_border_is_outline_variant() {
 
 /// Ports `chip_test.dart` -> `RawChip` content padding.
 ///
-/// A chip insets its label 16 dp from the outer edge at text scale 1:
+/// A chip insets its label 17 dp from the painted edge at text scale 1:
 /// Flutter `padding` all(8) (`chip.dart:2543`) plus `labelPadding`
 /// horizontal 8 (`chip.dart:2554-2562`), composed at the label offset in
-/// `chip.dart:2084`. The paint Node carries 15 dp of padding inside its
-/// 1 dp border (15 + 1 = 16). An avatar starts at the 8 dp padding
-/// (7 dp Node padding) with `labelPadding` as the gap to the label
-/// (`chip.dart:2083-2084`).
+/// `chip.dart:2084`, plus the ink decoration's 1 dp frame. The paint
+/// Node carries 16 dp of padding inside its 1 dp border (16 + 1 = 17).
+/// An avatar starts at the 8 dp padding (8 dp Node padding inside the
+/// border, 9 dp from the painted edge) with `labelPadding` as the gap
+/// to the label (`chip.dart:2083-2084`).
 #[test]
 fn chip_content_padding_matches_raw_chip() {
     let mut app = test_app();
@@ -160,21 +161,21 @@ fn chip_content_padding_matches_raw_chip() {
     };
     settle(&mut app);
 
-    // Padding/geometry live on the 32 dp paint child; the root carries
-    // the 48 dp tap target.
+    // Padding/geometry live on the painted child (38 dp at standard
+    // density); the root carries the 48 dp tap target.
     let plain_root = node(&app, plain);
     assert!((px(plain_root.min_height) - 48.0).abs() < 1e-3);
     let plain_paint = children_of(&app, plain)[0];
     let plain_node = node(&app, plain_paint);
-    assert!((px(plain_node.padding.left) - 15.0).abs() < 1e-3);
-    assert!((px(plain_node.padding.right) - 15.0).abs() < 1e-3);
+    assert!((px(plain_node.padding.left) - 16.0).abs() < 1e-3);
+    assert!((px(plain_node.padding.right) - 16.0).abs() < 1e-3);
     assert!((px(plain_node.column_gap) - 8.0).abs() < 1e-3);
-    assert!((px(plain_node.min_height) - 32.0).abs() < 1e-3);
+    assert!((px(plain_node.min_height) - 38.0).abs() < 1e-3);
 
     let avatar_paint = children_of(&app, avatar)[0];
     let avatar_node = node(&app, avatar_paint);
-    assert!((px(avatar_node.padding.left) - 7.0).abs() < 1e-3);
-    assert!((px(avatar_node.padding.right) - 15.0).abs() < 1e-3);
+    assert!((px(avatar_node.padding.left) - 8.0).abs() < 1e-3);
+    assert!((px(avatar_node.padding.right) - 16.0).abs() < 1e-3);
     assert!((px(avatar_node.column_gap) - 8.0).abs() < 1e-3);
 }
 

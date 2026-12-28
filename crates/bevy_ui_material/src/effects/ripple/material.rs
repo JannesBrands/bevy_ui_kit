@@ -44,7 +44,7 @@ static MD3_RIPPLE_SHADER: Mutex<Option<Handle<Shader>>> = Mutex::new(None);
 /// Uniform block consumed by `assets/shaders/md_ripple.wgsl`.
 ///
 /// Field order and types must match the shader struct exactly; the automatic
-/// `encase`/`ShaderType` layout produces the documented 176-byte uniform
+/// `encase`/`ShaderType` layout produces the documented 192-byte uniform
 /// (see the byte-offset table in the WGSL header — `scale_factor` occupies
 /// the former padding slot at offset `72`, `corner_radii_px` stays
 /// 16-byte aligned at offset `80`, and the per-side border colours follow
@@ -163,6 +163,15 @@ pub struct Md3RippleMaterial {
     /// Bottom border colour (see [`Self::border_color_left`]).
     #[uniform(0)]
     pub border_color_bottom: LinearRgba,
+    /// Colour of the splash disc itself: Flutter resolves it
+    /// independently at the press edge (the pressed overlay colour,
+    /// or `ThemeData.splashColor` for plain `InkWell` surfaces), so
+    /// the disc must not inherit the live state layer's RGB (a
+    /// hover-only wash would otherwise paint the disc in the hover
+    /// ink). Alpha is carried by [`Self::splash_alpha`]; only the
+    /// RGB is read.
+    #[uniform(0)]
+    pub splash_color: LinearRgba,
 }
 
 impl Default for Md3RippleMaterial {
@@ -185,6 +194,7 @@ impl Default for Md3RippleMaterial {
             border_color_top: LinearRgba::NONE,
             border_color_right: LinearRgba::NONE,
             border_color_bottom: LinearRgba::NONE,
+            splash_color: LinearRgba::WHITE,
         }
     }
 }

@@ -255,11 +255,11 @@ fn selection_controls_cover_the_target_and_keep_compact_rows_compact() {
     assert!(app.world().get::<Checkbox>(switch).is_some());
 
     // The chip root is the 48 dp tap target; its paint child is the
-    // visual 32 dp chip surface.
+    // visual chip surface (38 dp painted height at standard density).
     let chip_node = node(&app, chip);
     assert_eq!(chip_node.min_height, Val::Px(48.0));
     let paint = children_of(&app, chip)[0];
-    assert_eq!(node(&app, paint).min_height, Val::Px(32.0));
+    assert_eq!(node(&app, paint).min_height, Val::Px(38.0));
     assert!(app.world().get::<Button>(chip).is_some());
 
     let mut spec = Md3LayoutSpec::default()

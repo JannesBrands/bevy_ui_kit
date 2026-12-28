@@ -95,14 +95,14 @@ pub(crate) fn ripple_idle_settled(
         && !palette_present
 }
 
-/// Bit-exact encoding of a ripple material's uniforms (42 `f32`s).
+/// Bit-exact encoding of a ripple material's uniforms (46 `f32`s).
 /// The fingerprint stores these so an asset edited outside the
 /// update system is detected on the next frame.
 ///
 /// Keep in lock-step with [`Md3RippleMaterial`]'s fields; the
 /// trailing assertion in the tests covers the field count.
-pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 42] {
-    let mut bits = [0u32; 42];
+pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 46] {
+    let mut bits = [0u32; 46];
     let mut index = 0usize;
     macro_rules! push {
         ($value:expr) => {{
@@ -139,7 +139,8 @@ pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 42] {
     push_linear!(material.border_color_top);
     push_linear!(material.border_color_right);
     push_linear!(material.border_color_bottom);
-    debug_assert_eq!(index, 42, "material_bits must encode every uniform");
+    push_linear!(material.splash_color);
+    debug_assert_eq!(index, 46, "material_bits must encode every uniform");
     bits
 }
 
@@ -214,13 +215,13 @@ pub(crate) struct RippleIdleFingerprint {
     pub material_node: Option<AssetId<Md3RippleMaterial>>,
     /// Uniform bits of the material asset as last written (or as
     /// found when no write was needed).
-    pub material_bits: Option<[u32; 42]>,
+    pub material_bits: Option<[u32; 46]>,
 }
 
 /// UTF-8-free sanity anchor: the uniform encoding covers the whole
 /// [`Md3RippleMaterial`] (see [`material_bits`]).
 #[cfg(test)]
-const MATERIAL_UNIFORM_FLOATS: usize = 42;
+const MATERIAL_UNIFORM_FLOATS: usize = 46;
 
 #[cfg(test)]
 mod tests {

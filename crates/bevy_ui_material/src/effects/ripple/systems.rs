@@ -29,7 +29,7 @@ use crate::effects::state_layer::{
     PRESSED_STATE_FADE_SECS,
 };
 use crate::foundations::color::SemanticToken;
-use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
+use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeShadowColor};
 use crate::foundations::motion::reduced_secs;
 use crate::foundations::scheme_cache::{SchemeMemo, ThemeFingerprint};
 use crate::foundations::state_layer::{StateLayerAlphas, StateLayerTokens};
@@ -472,6 +472,7 @@ pub fn update_md3_ripple_materials_system(
         Option<&mut TextColor>,
         Option<&mut ThemeElevation>,
         Option<&mut BoxShadow>,
+        Option<&ThemeShadowColor>,
     )>,
     material_nodes: Query<&MaterialNode<Md3RippleMaterial>>,
     rects: Query<(&UiGlobalTransform, &ComputedNode)>,
@@ -539,7 +540,7 @@ pub fn update_md3_ripple_materials_system(
         let has_elevation = |entity| {
             palette_paints
                 .get(entity)
-                .is_ok_and(|(_, _, _, elevation, _)| elevation.is_some())
+                .is_ok_and(|(_, _, _, elevation, _, _)| elevation.is_some())
         };
         let elevation_entity = match (painted_surface, paint_target) {
             (Some(marker), _) => marker.painted,
@@ -698,7 +699,7 @@ pub fn update_md3_ripple_materials_system(
                 elevation_level: palette_paints
                     .get(elevation_entity)
                     .ok()
-                    .and_then(|(_, _, _, elevation, _)| elevation.copied()),
+                    .and_then(|(_, _, _, elevation, _, _)| elevation.copied()),
                 palette_present: palette.is_some(),
                 splash_alpha: splash_alpha_part.copied(),
                 sparkle_seed: sparkle_seed_part.copied(),
@@ -764,6 +765,12 @@ pub fn update_md3_ripple_materials_system(
         // single-scalar fade below, which stays attached by the builders
         // for back-compat but no longer drives `state_alpha` here.
         let mut stacked_color: Option<Color> = None;
+        // Splash disc colour, resolved independently of the live state
+        // layer (Flutter snapshots it at the press edge,
+        // `ink_well.dart:1093-1096`): the stacked pressed layer below,
+        // or the fade's pressed tint. `None` falls back to the state
+        // layer colour at the material write.
+        let mut splash_color: Option<Color> = None;
         if let Some(mut stacked) = stacked {
             let hovered = interaction.is_some_and(|state| state.hovered);
             let focused = interaction.is_some_and(|state| state.focused) && !pointer_focus;
@@ -791,6 +798,8 @@ pub fn update_md3_ripple_materials_system(
                 let fallback = context.resolve(scheme, ripple.state_layer_token);
                 let resolver = |token| context.resolve(scheme, token);
                 let composed = stacked.composed_with_resolver(Some(theme), fallback, resolver);
+                splash_color =
+                    Some(stacked.layers_with_resolver(Some(theme), fallback, resolver)[2].0);
                 let alpha = composed.to_srgba().alpha;
                 if alpha <= f32::EPSILON {
                     // No channel is active, but a splash released
@@ -812,6 +821,7 @@ pub fn update_md3_ripple_materials_system(
                 }
             } else {
                 let composed = stacked.composed(None, Color::BLACK);
+                splash_color = Some(stacked.layers(None, Color::BLACK)[2].0);
                 let alpha = composed.to_srgba().alpha;
                 (composed, alpha)
             };
@@ -828,6 +838,30 @@ pub fn update_md3_ripple_materials_system(
             let (hover_alpha, focus_alpha) =
                 fade.effective_hover_focus_alphas(effective_theme.as_deref());
             let pressed_alpha = fade.pressed_alpha;
+            // Splash disc colour: the fade's pressed tint, resolved
+            // against a pressed-only state (not the live hover/focus
+            // tint the fading splash outlives).
+            {
+                let mut pressed_state = interaction.copied().unwrap_or_default();
+                pressed_state.pressed = true;
+                pressed_state.hovered = false;
+                pressed_state.focused = false;
+                pressed_state.dragged = false;
+                pressed_state.disabled = false;
+                splash_color = Some(
+                    match fade.resolve_state_tint(&pressed_state, ripple.state_layer_token) {
+                        Md3ResolvedStateTint::Color(color) => color,
+                        Md3ResolvedStateTint::Token(token) => {
+                            effective_theme.as_ref().map_or(Color::BLACK, |theme| {
+                                let scheme = scheme_memo.scheme(theme, scheme_cache.as_deref_mut());
+                                let context =
+                                    nearest_theme_context(entity, &contexts, &scoped_theme.parents);
+                                context.resolve(scheme, token)
+                            })
+                        }
+                    },
+                );
+            }
             let hover_duration_secs = fade.hover_duration_secs;
             // Single-source precedence (disabled > dragged > pressed >
             // hovered > focused) from `StateLayerTokens::resolve`; the
@@ -928,7 +962,7 @@ pub fn update_md3_ripple_materials_system(
             };
             // The level lives on the painted surface; the transition
             // itself stays on the root with the base binding.
-            let paint_dp = if let Ok((_, _, _, Some(mut elevation), _)) =
+            let paint_dp = if let Ok((_, _, _, Some(mut elevation), _, _)) =
                 palette_paints.get_mut(elevation_entity)
             {
                 let previous_level = *elevation;
@@ -969,22 +1003,36 @@ pub fn update_md3_ripple_materials_system(
                 None
             };
 
-            if let Some(dp) = paint_dp {
+            // A transparent `ThemeShadowColor` override (Flutter's
+            // per-widget `Material.shadowColor`, e.g. flat chips)
+            // suppresses the shadow entirely, exactly like the generic
+            // elevation sync; a non-transparent override colours it.
+            let shadow_override = palette_paints
+                .get(elevation_entity)
+                .ok()
+                .and_then(|(_, _, _, _, _, override_color)| override_color.copied());
+            if let Some(dp) = paint_dp
+                && !shadow_override.is_some_and(ThemeShadowColor::is_transparent)
+                && let Some(theme_cow) = effective_theme.as_ref()
+            {
                 // Paint the interpolated shadow in the same frame; the generic
                 // elevation sync would otherwise observe the change a frame
                 // later and snap to the target.
-                if let Some(theme_cow) = effective_theme.as_ref() {
+                {
                     let scheme = scheme_memo.scheme(theme_cow, scheme_cache.as_deref_mut());
-                    let expected =
-                        ElevationLevel::box_shadow_at_dp(dp, scheme.color(SemanticToken::Shadow));
-                    if let Ok((_, _, _, _, Some(mut shadow))) =
+                    let shadow_color = shadow_override.map_or_else(
+                        || scheme.color(SemanticToken::Shadow),
+                        ThemeShadowColor::color,
+                    );
+                    let expected = ElevationLevel::box_shadow_at_dp(dp, shadow_color);
+                    if let Ok((_, _, _, _, Some(mut shadow), _)) =
                         palette_paints.get_mut(elevation_entity)
                         && *shadow != expected
                     {
                         *shadow = expected;
                     } else if palette_paints
                         .get(elevation_entity)
-                        .is_ok_and(|(_, _, _, _, shadow)| shadow.is_none())
+                        .is_ok_and(|(_, _, _, _, shadow, _)| shadow.is_none())
                     {
                         commands.entity(elevation_entity).insert(expected);
                     }
@@ -1029,41 +1077,51 @@ pub fn update_md3_ripple_materials_system(
             };
 
             for target in container_targets {
-                if let Ok((Some(mut background), _, _, _, _)) = palette_paints.get_mut(target)
+                if let Ok((Some(mut background), _, _, _, _, _)) = palette_paints.get_mut(target)
                     && background.0 != container
                 {
                     background.0 = container;
                 }
             }
             for target in content_targets {
-                if let Ok((_, _, Some(mut text), _, _)) = palette_paints.get_mut(target)
+                if let Ok((_, _, Some(mut text), _, _, _)) = palette_paints.get_mut(target)
                     && text.0 != content
                 {
                     text.0 = content;
                 }
             }
             for target in border_targets {
-                if let Ok((_, Some(mut border_color), _, _, _)) = palette_paints.get_mut(target) {
+                if let Ok((_, Some(mut border_color), _, _, _, _)) = palette_paints.get_mut(target)
+                {
                     let expected = BorderColor::all(border);
                     if *border_color != expected {
                         *border_color = expected;
                     }
                 }
             }
-            if tween_elevation && let Some(theme_cow) = effective_theme.as_ref() {
+            let palette_shadow_override = palette_paints
+                .get(elevation_entity)
+                .ok()
+                .and_then(|(_, _, _, _, _, override_color)| override_color.copied());
+            if tween_elevation
+                && !palette_shadow_override.is_some_and(ThemeShadowColor::is_transparent)
+                && let Some(theme_cow) = effective_theme.as_ref()
+            {
                 let scheme = scheme_memo.scheme(theme_cow, scheme_cache.as_deref_mut());
-                let expected = ElevationLevel::box_shadow_at_dp(
-                    elevation_dp,
-                    scheme.color(SemanticToken::Shadow),
+                let shadow_color = palette_shadow_override.map_or_else(
+                    || scheme.color(SemanticToken::Shadow),
+                    ThemeShadowColor::color,
                 );
-                if let Ok((_, _, _, _, Some(mut shadow))) = palette_paints.get_mut(elevation_entity)
+                let expected = ElevationLevel::box_shadow_at_dp(elevation_dp, shadow_color);
+                if let Ok((_, _, _, _, Some(mut shadow), _)) =
+                    palette_paints.get_mut(elevation_entity)
                     && *shadow != expected
                 {
                     *shadow = expected;
                 } else if elevation_dp > 0.0
                     && palette_paints
                         .get(elevation_entity)
-                        .is_ok_and(|(_, _, _, _, shadow)| shadow.is_none())
+                        .is_ok_and(|(_, _, _, _, shadow, _)| shadow.is_none())
                 {
                     commands.entity(elevation_entity).insert(expected);
                 }
@@ -1141,6 +1199,14 @@ pub fn update_md3_ripple_materials_system(
                 .resolve(scheme, ripple.state_layer_token)
                 .to_linear()
         };
+        // Splash disc colour (RGB only; alpha rides `splash_alpha`):
+        // the pressed layer/tint resolved above, falling back to the
+        // state layer colour on the instant path.
+        let splash_color = splash_color.map_or(state_layer_color, |color| {
+            let mut linear = color.to_linear();
+            linear.alpha = 1.0;
+            linear
+        });
         // Splash strength is the press-edge snapshot, deliberately not
         // the live state alpha: it must survive the whole fade-out at
         // the pressed value the press resolved to (Flutter fades the
@@ -1185,6 +1251,7 @@ pub fn update_md3_ripple_materials_system(
             && existing.border_color_top == border_top
             && existing.border_color_right == border_right
             && existing.border_color_bottom == border_bottom
+            && existing.splash_color == splash_color
         {
             if let Some(fingerprint) = &idle_fingerprint {
                 ripple_locals
@@ -1220,6 +1287,7 @@ pub fn update_md3_ripple_materials_system(
         material.border_color_top = border_top;
         material.border_color_right = border_right;
         material.border_color_bottom = border_bottom;
+        material.splash_color = splash_color;
         drop(material);
 
         // Record the just-written uniforms so the next idle frame

@@ -233,7 +233,8 @@ fn wp29_segmented_toggle_chip_geometry_follow_theme_at_runtime() {
     assert_eq!(chip_node.min_width, Val::Px(40.0));
 
     // Shrink-wrap: segmented collapses to its 32 dp compact bar, toggle
-    // cross floor drops, chip collapses to the 32 dp visual height.
+    // cross floor drops, chip collapses to its painted height (the
+    // spawn-resolved 38 dp floor at standard density).
     app.world_mut()
         .resource_mut::<Md3Theme>()
         .material_tap_target_size = Md3MaterialTapTargetSize::ShrinkWrap;
@@ -250,7 +251,7 @@ fn wp29_segmented_toggle_chip_geometry_follow_theme_at_runtime() {
     assert_eq!(toggle_cell_node.min_width, Val::Px(32.0));
     assert_eq!(toggle_cell_node.min_height, Val::Px(32.0));
     let chip_node = app.world().get::<Node>(chip).expect("chip node");
-    assert_eq!(chip_node.height, Val::Px(32.0));
+    assert_eq!(chip_node.height, Val::Px(38.0));
     assert_eq!(chip_node.min_width, Val::Px(0.0));
 }
 

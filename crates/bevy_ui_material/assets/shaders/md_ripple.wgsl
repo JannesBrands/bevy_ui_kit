@@ -56,7 +56,8 @@
 //! 128 border_color_top       vec4<f32>  16 B
 //! 144 border_color_right     vec4<f32>  16 B
 //! 160 border_color_bottom    vec4<f32>  16 B
-//! 176 total                            176 B  (multiple of 16, valid uniform)
+//! 176 splash_color           vec4<f32>  16 B
+//! 192 total                            192 B  (multiple of 16, valid uniform)
 //! ```
 //!
 //! Interop note: `corner_radii_px` is a `vec4<f32>` and must be stored as a
@@ -122,6 +123,10 @@ struct Md3RippleMaterial {
     border_color_top: vec4<f32>,
     border_color_right: vec4<f32>,
     border_color_bottom: vec4<f32>,
+    // Splash disc colour, resolved independently at the press edge
+    // (pressed overlay / ThemeData.splashColor); only RGB is read, the
+    // disc alpha comes from `splash_alpha` × the alpha progress.
+    splash_color: vec4<f32>,
 };
 
 @group(1) @binding(0)
@@ -422,7 +427,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     // Md3StateLayerFade::pressed_alpha moves the splash with it.
     let splash_alpha = clamp(material.splash_alpha, 0.0, 1.0);
 
-    let ripple_rgb = layer;
+    let ripple_rgb = to_srgb(material.splash_color.rgb);
     var ripple_alpha = 0.0;
     // White speckle layer (InkSparkle only); Flutter's sparkles are always
     // white (`ink_sparkle.dart`: "The sparkles are always white").

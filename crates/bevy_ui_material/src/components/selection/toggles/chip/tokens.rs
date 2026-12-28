@@ -142,6 +142,40 @@ pub(super) const fn chip_paint_token(paint: ChipPaint) -> Option<SemanticToken> 
     }
 }
 
+/// Resolves a chip *background* paint to a concrete colour.
+///
+/// An enabled transparent background paints the opaque `surface` canvas:
+/// Flutter's chip `Material` carries no colour override, so it paints the
+/// theme canvas colour under the transparent ink decoration
+/// (`chip.dart:1404-1408`, `material.dart` canvas default). Painting the
+/// canvas keeps the press-elevation shadow the paint surface carries
+/// occluded inside the chip (Flutter casts that shadow outside the shape
+/// only), instead of showing it through a transparent node. Disabled
+/// transparent backgrounds stay transparent: disabled chips cast no
+/// elevation shadow, and their tint compositing is owned elsewhere.
+pub(super) fn chip_background_color(
+    paint: ChipPaint,
+    scheme: &crate::foundations::color::Md3ColorScheme,
+    disabled: bool,
+) -> Color {
+    match paint {
+        ChipPaint::Transparent if !disabled => scheme.color(SemanticToken::Surface),
+        other => chip_paint_color(other, scheme),
+    }
+}
+
+/// Returns the theme-binding role of a chip *background* paint (see
+/// [`chip_background_color`] for the enabled-transparent canvas rule).
+pub(super) const fn chip_background_token(
+    paint: ChipPaint,
+    disabled: bool,
+) -> Option<SemanticToken> {
+    match paint {
+        ChipPaint::Transparent if !disabled => Some(SemanticToken::Surface),
+        other => chip_paint_token(other),
+    }
+}
+
 /// Resolves the painted chip background with widget and theme overrides.
 ///
 /// The widget background property wins, then the concrete theme
@@ -231,6 +265,44 @@ pub(super) const fn chip_show_checkmark(
                 kind,
                 Md3ChipKind::Filter | Md3ChipKind::Choice | Md3ChipKind::Input
             ))
+}
+
+/// Returns the painted chip height in dp (Flutter `_RenderChip` sizing,
+/// `chip.dart:1946-1975`, plus the 1 dp `ShapeDecoration` padding the ink
+/// layer adds around it, `chip.dart:1432-1438`):
+/// `max(32, labelHeight + paddingVertical + labelPaddingVertical) +
+/// densityDy / 2 + 2`, where `densityDy` is the vertical
+/// `VisualDensity.baseSizeAdjustment` (`vertical * 4`,
+/// `theme_data.dart:3307-3314`). The label padding is horizontal-only in
+/// the framework defaults (`chip.dart:2554-2562`), so its vertical share
+/// is `0`. At standard density with the 20 dp `labelLarge` line height
+/// and 16 dp of vertical padding this is 38 dp (the parity reference);
+/// at compact desktop density (`dy = -8`) it is 34 dp. The padded tap
+/// target (`chip.dart:1490-1498`) floors the *layout* box only and never
+/// grows the painted chip.
+pub(super) fn chip_painted_height_dp(
+    label_height_dp: f32,
+    padding_vertical_dp: f32,
+    density: crate::foundations::visual_density::Md3VisualDensity,
+) -> f32 {
+    let density_dy = density.sanitised().base_size_adjustment_dp().1;
+    ((label_height_dp + padding_vertical_dp).max(32.0) + density_dy / 2.0 + 2.0).max(0.0)
+}
+
+/// Returns `true` when the chip's leading slot is the checkmark slot in
+/// both selection states: the kind can show a checkmark when selected and
+/// no avatar or leading icon competes for the slot. Such chips reserve
+/// the slot inset at spawn and animate the checkmark node's width with
+/// the selection transition (Flutter's avatar drawer,
+/// `chip.dart:1876-1888`), instead of inheriting a spawn-time
+/// no-slot padding snapshot.
+pub(super) const fn chip_checkmark_slot_capable(
+    kind: Md3ChipKind,
+    leading_is_checkmark: bool,
+    leading_is_plain_slot: bool,
+    show_checkmark: Option<bool>,
+) -> bool {
+    leading_is_plain_slot && chip_show_checkmark(kind, leading_is_checkmark, true, show_checkmark)
 }
 
 #[cfg(test)]

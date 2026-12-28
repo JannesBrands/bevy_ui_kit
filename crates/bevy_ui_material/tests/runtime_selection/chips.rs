@@ -14,10 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use bevy::app::App;
 use bevy::ecs::observer::On;
-use std::time::Duration;
-
-use bevy::color::Alpha as _;
 use bevy::prelude::{Entity, Node, Text};
+use std::time::Duration;
 
 use bevy::ui::{
     BackgroundColor, BorderRadius, BoxShadow, Display, InteractionDisabled, Pressed, UiTransform,
@@ -113,9 +111,9 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
     // real release sequence would: the reverse run starts from progress 1.
     tick(&mut app, Duration::from_millis(200));
 
-    // Deselecting restores the flat framework row (`filter_chip.dart`): a
-    // transparent background (Flutter `null`, no theme binding) and the
-    // `outlineVariant` border.
+    // Deselecting restores the flat framework row (`filter_chip.dart`):
+    // the ink colour is `null`, so the chip `Material`'s opaque surface
+    // canvas shows, with the `outlineVariant` border.
     click_pointer(&mut app, chip);
     assert!(!chip_state(&app, chip).selected);
     assert_eq!(*toggles.lock().expect("toggle log"), vec![true, false]);
@@ -126,8 +124,8 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
     );
     assert_eq!(
         background_token(&app, paint),
-        None,
-        "a flat unselected chip paints no background (Flutter null)"
+        Some(SemanticToken::Surface),
+        "a flat unselected chip paints the Material surface canvas (Flutter null ink colour)"
     );
     assert_eq!(
         text_token(&app, label),
@@ -150,12 +148,16 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
         "the glyph survives until the reverse run settles"
     );
     tick(&mut app, Duration::from_millis(200));
+    let settled_checkmark = app.world().get::<Node>(checkmark).expect("checkmark node");
     assert_eq!(
-        app.world()
-            .get::<Node>(checkmark)
-            .expect("checkmark node")
-            .display,
-        Display::None
+        settled_checkmark.display,
+        Display::Flex,
+        "the settled slot-capable checkmark stays mounted at width 0"
+    );
+    assert_eq!(
+        settled_checkmark.width,
+        Val::Px(0.0),
+        "the settled deselected slot reserves no width"
     );
     assert_eq!(
         app.world().get::<Text>(checkmark).expect("checkmark").0,
@@ -167,9 +169,12 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
         .get::<BackgroundColor>(paint)
         .expect("chip background")
         .0;
-    assert!(
-        background.alpha().abs() < f32::EPSILON,
-        "deselecting returns the flat filter chip to a transparent background, got {background:?}"
+    assert_eq!(
+        background,
+        current_theme(&app)
+            .color_scheme()
+            .color(SemanticToken::Surface),
+        "deselecting returns the flat filter chip to the surface canvas"
     );
 }
 
@@ -271,8 +276,11 @@ fn chip_variants_follow_the_crate_contract() {
         disabled_color(&scheme, 0.12)
     );
     // The input chip asserted `secondaryContainer` above, before its
-    // click deselected it; flat unselected it now paints transparent.
-    assert_eq!(background_token(&app, paint_of(&app, input)), None);
+    // click deselected it; flat unselected it now paints the surface canvas.
+    assert_eq!(
+        background_token(&app, paint_of(&app, input)),
+        Some(SemanticToken::Surface)
+    );
 
     // Elevated, unselected chips sit on `surfaceContainerLow`.
     assert!(chip_state(&app, elevated).elevated);
@@ -422,10 +430,12 @@ fn chip_checkmark_reverse_runs_inside_full_select_controller() {
     assert!((scale_of(&app) - 1.0).abs() < f32::EPSILON);
 
     // Deselecting runs the full 195 ms select controller in reverse
-    // (`chip.dart:42`); the checkmark's 50 ms `_kCheckmarkReverseDuration`
-    // (`chip.dart:44`) is the `Interval(1 - 50/195, 1)` tail of that run,
-    // so the checkmark stays fully painted until ~145 ms and unmounts
-    // only as the controller settles at 195 ms.
+    // (`chip.dart:42`). Flutter's `CurvedAnimation` evaluates the
+    // reverse curve directly on the reversing controller
+    // (`animations.dart:444-466`), so the checkmark's 50 ms reverse
+    // tail (`Interval(1 - 50/195, 1)`, `chip.dart:44,1067-1070`) fades
+    // it out over the *first* 50 ms of the reverse and it is gone
+    // well before the controller settles at 195 ms.
     activate(&mut app, chip);
     assert!(!chip_state(&app, chip).selected);
     assert_eq!(
@@ -436,25 +446,30 @@ fn chip_checkmark_reverse_runs_inside_full_select_controller() {
         Display::Flex,
         "the checkmark stays mounted while the reverse run plays"
     );
-    tick(&mut app, Duration::from_millis(100));
+    tick(&mut app, Duration::from_millis(25));
     let scale = scale_of(&app);
     assert!(
-        scale > 0.95,
-        "at 100 ms of the 195 ms reverse the checkmark tail has not started, got {scale}"
+        (0.3..0.95).contains(&scale),
+        "at 25 ms the reverse tail is mid-fade, got {scale}"
+    );
+    tick(&mut app, Duration::from_millis(75));
+    assert!(
+        scale_of(&app).abs() < f32::EPSILON,
+        "at 100 ms of the reverse the checkmark is gone, got {}",
+        scale_of(&app)
     );
     tick(&mut app, Duration::from_millis(100));
     assert!(
         scale_of(&app).abs() < f32::EPSILON,
         "the reverse settles at 195 ms"
     );
+    let settled = app.world().get::<Node>(checkmark).expect("chip checkmark");
     assert_eq!(
-        app.world()
-            .get::<Node>(checkmark)
-            .expect("chip checkmark")
-            .display,
-        Display::None,
-        "the settled reverse unmounts the checkmark"
+        settled.display,
+        Display::Flex,
+        "the settled reverse leaves the slot mounted at width 0"
     );
+    assert_eq!(settled.width, Val::Px(0.0));
 }
 
 /// WP-5/Z-11: at runtime, selecting an avatar chip with
@@ -780,12 +795,13 @@ fn chip_label_padding_lerps_with_text_scale() {
     let avatar_node = app.world().get::<Node>(chip_paint).expect("chip node");
     assert_eq!(avatar_node.column_gap, Val::Px(4.0));
     // Plain inset at scale 2: Flutter padding 8 + label padding 4 = 12 dp
-    // from the outer edge (`chip.dart:2543,2554-2562`); Node padding sits
-    // inside the 1 dp border, so 11 dp here.
+    // from the `RenderChip` edge, 13 dp from the painted edge including
+    // the ink frame (`chip.dart:2543,2554-2562`); the 1 dp border sits
+    // inside that edge, so 12 dp of Node padding here.
     let plain_paint = children_of(&app, plain)[0];
     let plain_node = app.world().get::<Node>(plain_paint).expect("chip node");
-    assert_eq!(plain_node.padding.left, Val::Px(11.0));
-    assert_eq!(plain_node.padding.right, Val::Px(11.0));
+    assert_eq!(plain_node.padding.left, Val::Px(12.0));
+    assert_eq!(plain_node.padding.right, Val::Px(12.0));
 }
 
 /// WP-5: RTL chips reverse their slots (avatar at the right edge with the
@@ -812,17 +828,20 @@ fn rtl_chip_mirrors_avatar_side() {
         node.flex_direction,
         bevy::prelude::FlexDirection::RowReverse
     );
-    // Leading (avatar) side in RTL: Flutter padding 8 from the outer
-    // edge = 7 dp Node padding inside the 1 dp border; trailing label
-    // inset 8 + labelPadding 8 = 16 outer = 15 dp Node padding.
-    assert_eq!(node.padding.right, Val::Px(7.0));
-    assert_eq!(node.padding.left, Val::Px(15.0));
+    // Leading (avatar) side in RTL: Flutter padding 8 from the painted
+    // edge (ink frame included) = 8 dp Node padding inside the 1 dp
+    // border; trailing label inset 8 + labelPadding 8 + frame 1 = 17
+    // outer = 16 dp Node padding.
+    assert_eq!(node.padding.right, Val::Px(8.0));
+    assert_eq!(node.padding.left, Val::Px(16.0));
 }
 
-/// WP-7: chips carry a 48 dp tap-target root around the 32 dp paint child,
+/// WP-7: chips carry a 48 dp tap-target root around the painted surface
+/// (38 dp at standard density: the 20 dp `labelLarge` line height plus
+/// 16 dp of vertical padding over the 32 dp floor, plus the ink frame),
 /// with ripple state on the root aimed at the paint surface.
 #[test]
-fn chip_footprint_is_48_with_32_paint() {
+fn chip_footprint_is_48_with_painted_height_paint() {
     use bevy_ui_material::effects::ripple::{Md3RipplePaintTarget, Md3RippleState};
 
     let mut app = test_app();
@@ -843,7 +862,7 @@ fn chip_footprint_is_48_with_32_paint() {
             .get::<Node>(paint)
             .expect("paint node")
             .min_height,
-        Val::Px(32.0)
+        Val::Px(38.0)
     );
     assert!(app.world().get::<Md3RippleState>(chip).is_some());
     assert_eq!(
@@ -886,8 +905,8 @@ fn choice_toggles_and_plain_stays_unselected() {
     let plain_paint = children_of(&app, plain)[0];
     assert_eq!(
         background_token(&app, plain_paint),
-        None,
-        "plain chips paint no selected container"
+        Some(SemanticToken::Surface),
+        "plain chips paint the surface canvas, not a selected container"
     );
 }
 
@@ -940,7 +959,7 @@ fn chip_avatar_entity_and_stretched_delete() {
     let delete = labeled_descendant(&app, chip, "Remove Anna");
     assert_eq!(
         app.world().get::<Node>(delete).expect("delete node").height,
-        Val::Px(32.0),
+        Val::Px(38.0),
         "the delete hit rect spans the full chip paint height"
     );
     assert!(app.world().get::<Md3RippleState>(delete).is_some());
@@ -969,9 +988,11 @@ fn chip_tooltip_attaches_to_root() {
 /// checkmark. The state sync used to force the checkmark node to
 /// `Display::Flex` with the glyph mounted; with no transition running
 /// nothing hid it again, so the label sat right of centre — and a later
-/// theme change re-triggered the same wrong sync.
+/// theme change re-triggered the same wrong sync. Slot-capable chips
+/// now stay mounted at width 0 with the glyph unmounted (the width is
+/// what the selection drawer animates), which reserves no space.
 #[test]
-fn unselected_chip_checkmark_stays_hidden_after_sync_and_theme_change() {
+fn unselected_chip_checkmark_stays_collapsed_after_sync_and_theme_change() {
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
@@ -988,14 +1009,13 @@ fn unselected_chip_checkmark_stays_hidden_after_sync_and_theme_change() {
     for _ in 0..3 {
         tick(&mut app, Duration::from_millis(50));
     }
+    let node = app.world().get::<Node>(checkmark).expect("checkmark node");
     assert_eq!(
-        app.world()
-            .get::<Node>(checkmark)
-            .expect("checkmark node")
-            .display,
-        Display::None,
-        "unselected chip checkmark node must stay hidden after sync"
+        node.display,
+        Display::Flex,
+        "unselected chip checkmark node stays mounted at width 0 after sync"
     );
+    assert_eq!(node.width, Val::Px(0.0));
     assert_eq!(
         app.world().get::<Text>(checkmark).expect("checkmark").0,
         "",
@@ -1009,14 +1029,13 @@ fn unselected_chip_checkmark_stays_hidden_after_sync_and_theme_change() {
     for _ in 0..3 {
         tick(&mut app, Duration::from_millis(50));
     }
+    let node = app.world().get::<Node>(checkmark).expect("checkmark node");
     assert_eq!(
-        app.world()
-            .get::<Node>(checkmark)
-            .expect("checkmark node")
-            .display,
-        Display::None,
-        "theme change must not resurrect the unselected checkmark slot"
+        node.display,
+        Display::Flex,
+        "theme change must not resurrect the unselected checkmark slot width"
     );
+    assert_eq!(node.width, Val::Px(0.0));
     assert_eq!(
         app.world().get::<Text>(checkmark).expect("checkmark").0,
         "",
@@ -1118,3 +1137,6 @@ fn chip_label_truncates_with_ellipsis_in_narrow_parent() {
 
 #[path = "chips_border.rs"]
 mod chips_border;
+
+#[path = "chips_painted.rs"]
+mod chips_painted;

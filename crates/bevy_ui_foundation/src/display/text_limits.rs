@@ -927,6 +927,33 @@ fn content_width_changed(applied: f32, content: f32) -> bool {
     applied < 0.0 || applied.to_bits() != content.to_bits()
 }
 
+/// Whether the currently shaped (truncated) text still fits
+/// `content_width` entirely: freshly shaped for the current sections,
+/// within the line limit, no line wider than the box, and nothing
+/// cropped past the last line. Used to settle a truncation whose own
+/// shrinkage narrowed the node instead of restoring it (see the
+/// width/structure gate in [`apply_ui_text_limits_system`]).
+fn truncated_still_fits(
+    block: &ComputedTextBlock,
+    current: &[(Entity, String)],
+    state: &UiTextTruncationState,
+    limits: &UiTextLimits,
+    content_width: f32,
+) -> bool {
+    let block_entities: Vec<Entity> = block.entities().iter().map(|entry| entry.entity).collect();
+    let current_entities: Vec<Entity> = current.iter().map(|&(e, _)| e).collect();
+    if block_entities != current_entities {
+        return false;
+    }
+    let lines = shaped_lines(block);
+    let limit = limits.max_lines.unwrap_or(usize::MAX);
+    lines.len() <= limit
+        && lines
+            .last()
+            .is_some_and(|last| last.range_end >= state.applied.len())
+        && lines.iter().all(|line| line.advance <= content_width)
+}
+
 /// Reconciles `state`'s sections against the hierarchy's current
 /// section strings (root first, then spans depth-first), matching by
 /// entity: a section whose entity string differs from its applied
@@ -1100,6 +1127,20 @@ pub fn apply_ui_text_limits_system(
                 // Layout already describes the applied (full) text:
                 // safe to re-evaluate against it right away.
                 state.pending_reevaluation = true;
+            } else if width_dirty
+                && !structure_dirty
+                && content_width < state.applied_content_width
+                && truncated_still_fits(block, &current, &state, &limits, content_width)
+            {
+                // The node's own shrinkage after truncation (an
+                // auto-width parent following the shortened text)
+                // re-enters here every other frame: restore would
+                // re-truncate at the old width and oscillate forever.
+                // The applied text still fits the shrunken box, so
+                // keep it and stamp the new width as settled.
+                state.applied_content_width = content_width;
+                state.applied_inputs = Some(current_inputs);
+                continue;
             } else {
                 // The truncated text hides part of the originals;
                 // restore them and let the next shaping pass describe

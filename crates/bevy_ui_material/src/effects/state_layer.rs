@@ -12,7 +12,7 @@
 //! `ThemeElevation` by one level and restore it afterwards (Flutter:
 //! `ElevatedButton` `1 → 3`, FAB `6 → 8`).
 
-use bevy::color::{Alpha, Color, Mix};
+use bevy::color::{Alpha, Color};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 
@@ -865,6 +865,41 @@ pub struct Md3ActionPaletteTransition {
     pub border_entities: Vec<Entity>,
 }
 
+/// Mixes two colours in premultiplied space.
+///
+/// A straight (non-premultiplied) mix toward a transparent endpoint
+/// drags the RGB toward transparent black as the alpha falls, so the
+/// blended colour painted over a backdrop lands *darker than both
+/// endpoints* mid-transition. Premultiplying first keeps the RGB of the
+/// opaque endpoint intact while its alpha interpolates, which is how a
+/// translucent colour painted over a surface actually blends. For the
+/// common opaque-to-opaque case both mixes coincide.
+fn premultiplied_mix(from: Color, to: Color, t: f32) -> Color {
+    // Endpoints return the authored colours verbatim (the
+    // premultiply/divide round-trip would drift by float ulps).
+    if t <= 0.0 {
+        return from;
+    }
+    if t >= 1.0 {
+        return to;
+    }
+    let from = from.to_srgba();
+    let to = to.to_srgba();
+    let t = t.clamp(0.0, 1.0);
+    let alpha = from.alpha.mul_add(1.0 - t, to.alpha * t);
+    if alpha <= f32::EPSILON {
+        return Color::NONE;
+    }
+    let mix_premultiplied =
+        |a: f32, b: f32| (a * from.alpha).mul_add(1.0 - t, b * to.alpha * t) / alpha;
+    Color::Srgba(bevy::color::Srgba::new(
+        mix_premultiplied(from.red, to.red).clamp(0.0, 1.0),
+        mix_premultiplied(from.green, to.green).clamp(0.0, 1.0),
+        mix_premultiplied(from.blue, to.blue).clamp(0.0, 1.0),
+        alpha.clamp(0.0, 1.0),
+    ))
+}
+
 impl Md3ActionPaletteTransition {
     /// Starts a palette transition between the two colour/elevation pairs.
     #[must_use]
@@ -956,21 +991,23 @@ impl Md3ActionPaletteTransition {
     /// Returns the current blended container colour.
     #[must_use]
     pub fn container_color(&self) -> Color {
-        self.from_container
-            .mix(&self.to_container, self.eased_progress())
+        premultiplied_mix(
+            self.from_container,
+            self.to_container,
+            self.eased_progress(),
+        )
     }
 
     /// Returns the current blended content colour.
     #[must_use]
     pub fn content_color(&self) -> Color {
-        self.from_content
-            .mix(&self.to_content, self.eased_progress())
+        premultiplied_mix(self.from_content, self.to_content, self.eased_progress())
     }
 
     /// Returns the current blended border colour.
     #[must_use]
     pub fn border_color(&self) -> Color {
-        self.from_border.mix(&self.to_border, self.eased_progress())
+        premultiplied_mix(self.from_border, self.to_border, self.eased_progress())
     }
 
     /// Returns the current blended elevation in `dp`.
@@ -1250,6 +1287,39 @@ mod tests {
             .with_duration(0.0);
         assert!(snapped.is_settled());
         assert_eq!(snapped.container_color(), white);
+    }
+
+    #[test]
+    fn palette_transition_mixes_toward_transparent_in_premultiplied_space() {
+        use bevy::color::Color;
+
+        use super::Md3ActionPaletteTransition;
+        // A straight mix toward transparent black would halve the RGB
+        // as the alpha falls, landing darker than both endpoints over
+        // a backdrop. Premultiplied mixing keeps the opaque endpoint's
+        // RGB intact at the interpolated alpha.
+        let container = Color::srgb(0.8, 0.4, 0.2);
+        let mut transition = Md3ActionPaletteTransition::new(
+            container,
+            Color::NONE,
+            container,
+            Color::NONE,
+            0.0,
+            0.0,
+        )
+        .with_duration(1.0);
+        transition.advance(0.5);
+        let blended = transition.container_color().to_srgba();
+        assert!(
+            blended.alpha > 0.1 && blended.alpha < 0.9,
+            "mid-transition alpha interpolates, got {blended:?}"
+        );
+        assert!(
+            (blended.red - 0.8).abs() < 1.0e-4
+                && (blended.green - 0.4).abs() < 1.0e-4
+                && (blended.blue - 0.2).abs() < 1.0e-4,
+            "RGB survives the fade to transparent, got {blended:?}"
+        );
     }
 
     #[test]
