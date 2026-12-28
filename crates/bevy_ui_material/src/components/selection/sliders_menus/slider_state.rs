@@ -1370,6 +1370,19 @@ pub(crate) struct Md3SliderOverlayState {
     pub(super) was_focused: bool,
     /// Whether the previous frame was hovered, for the hover-entry edge.
     pub(super) was_hovered: bool,
+    /// Whether a thumb handle held the pointer last frame (per the
+    /// picking `HoverMap`): the handles stay blocking-pickable for
+    /// their press observers, so the root's own `PickingInteraction`
+    /// never reports hover while the pointer rests on a thumb. The
+    /// advance loop mirrors that hover onto the root's
+    /// `Md3InteractionState::hovered` (and clears it back to the
+    /// root's own picking state when the thumb loses the pointer),
+    /// instead of making the handles non-blocking — non-blocking
+    /// handles would also hover the root in the `HoverMap`, and
+    /// `bevy_picking` would then deliver a second, direct
+    /// press/drag event instance to the root that the native
+    /// slider reads as a track click.
+    pub(super) thumb_hovered: bool,
 }
 
 /// Set while a pointer drag (not a plain tap) owns the slider.

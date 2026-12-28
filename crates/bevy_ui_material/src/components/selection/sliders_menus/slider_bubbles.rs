@@ -38,12 +38,13 @@ pub(super) fn advance_slider_bubbles(
     sliders: &Query<(
         Entity,
         &Md3SliderState,
-        &Md3InteractionState,
+        &mut Md3InteractionState,
         &Children,
         Option<&mut Md3SliderTapAnimation>,
         Option<&mut Md3SliderEnableTransition>,
         Option<&mut Md3SliderOverlayState>,
         Option<&Md3SliderStyleProperties>,
+        Option<&bevy::picking::hover::PickingInteraction>,
     )>,
     dt_secs: f32,
     reduced_motion: bool,
@@ -53,7 +54,7 @@ pub(super) fn advance_slider_bubbles(
     for (mut bubble, mut node, mut transform, _children, _, _) in bubbles {
         // WP-6/SL4: focus shows the bubble; the 500 ms release hold
         // keeps it briefly after a drag ends.
-        if let Ok((_, state, interaction, _, _, _, _, _)) = sliders.get(bubble.slider) {
+        if let Ok((_, state, interaction, _, _, _, _, _, _)) = sliders.get(bubble.slider) {
             if interaction.dragged {
                 if bubble.hold_remaining.is_some() {
                     bubble.hold_remaining = None;

@@ -540,11 +540,14 @@ fn thumb_handles(app: &App, slider: Entity) -> Vec<Entity> {
 /// the raised (elevation 6) thumb shadow while the pointer rests on
 /// the handle, but a blocking pickable handle kept
 /// `PickingInteraction::Hovered` off the root, so the overlay
-/// reaction never forwarded. Press and drag on the handle must keep
+/// reaction never forwarded. The advance loop mirrors the thumb's
+/// `HoverMap` entry onto the root's interaction flag instead of
+/// making the handle non-blocking (which would deliver a second,
+/// direct press/drag instance to the root — see the thumb-press
+/// regressions below). Press and drag on the handle must keep
 /// working through the same pipeline.
 #[test]
 fn real_mouse_hover_on_thumb_reaches_slider_root_and_drag_still_works() {
-    use bevy::picking::hover::PickingInteraction;
     use bevy::ui_widgets::SliderThumb;
 
     let (mut app, window) = slider_picking_app();
@@ -573,14 +576,9 @@ fn real_mouse_hover_on_thumb_reaches_slider_root_and_drag_still_works() {
     let centre = settle_centre(&mut app, thumb);
 
     move_mouse(&mut app, window, centre);
-    assert_eq!(
-        app.world().entity(slider).get::<PickingInteraction>(),
-        Some(&PickingInteraction::Hovered),
-        "the picking backend hovers the slider root over its thumb"
-    );
     assert!(
         interaction(&app, slider).hovered,
-        "the mirrored interaction state hovers the slider root"
+        "the mirrored interaction state hovers the slider root over its thumb"
     );
 
     // The overlay reaction forwards on hover entry: the 48 dp halo
@@ -607,11 +605,6 @@ fn real_mouse_hover_on_thumb_reaches_slider_root_and_drag_still_works() {
     // Pressing the handle still reaches the root/native pipeline,
     // and dragging it moves the value.
     set_mouse_button(&mut app, window, true);
-    assert_eq!(
-        app.world().entity(slider).get::<PickingInteraction>(),
-        Some(&PickingInteraction::Pressed),
-        "the thumb press reaches the slider root"
-    );
     for offset in [20.0, 40.0, 60.0] {
         move_mouse(
             &mut app,
@@ -634,12 +627,10 @@ fn real_mouse_hover_on_thumb_reaches_slider_root_and_drag_still_works() {
 
 /// The range slider's upper handle carries the same observers as the
 /// primary one; hovering or dragging it must reach the root the
-/// same way (hover without blocking, press/drag still owned by the
-/// upper handle).
+/// same way (hover mirrored from the handle, press/drag still
+/// owned by the upper handle).
 #[test]
 fn real_mouse_hover_and_drag_on_range_upper_thumb_reach_root() {
-    use bevy::picking::hover::PickingInteraction;
-
     let (mut app, window) = slider_picking_app();
     let parent = app
         .world_mut()
@@ -673,14 +664,9 @@ fn real_mouse_hover_and_drag_on_range_upper_thumb_reach_root() {
     let centre = settle_centre(&mut app, upper);
 
     move_mouse(&mut app, window, centre);
-    assert_eq!(
-        app.world().entity(slider).get::<PickingInteraction>(),
-        Some(&PickingInteraction::Hovered),
-        "hover over the upper handle hovers the range root"
-    );
     assert!(
         interaction(&app, slider).hovered,
-        "the mirrored interaction state hovers the range root"
+        "hover over the upper handle hovers the range root (mirrored)"
     );
 
     set_mouse_button(&mut app, window, true);
@@ -708,7 +694,6 @@ fn real_mouse_hover_and_drag_on_range_upper_thumb_reach_root() {
 /// hover delivery over the thumb must hold there too.
 #[test]
 fn real_mouse_hover_on_vertical_thumb_reaches_slider_root() {
-    use bevy::picking::hover::PickingInteraction;
     use bevy_ui_material::components::selection::Md3SliderOrientation;
 
     let (mut app, window) = slider_picking_app();
@@ -738,13 +723,289 @@ fn real_mouse_hover_on_vertical_thumb_reaches_slider_root() {
     let centre = settle_centre(&mut app, thumb);
 
     move_mouse(&mut app, window, centre);
-    assert_eq!(
-        app.world().entity(slider).get::<PickingInteraction>(),
-        Some(&PickingInteraction::Hovered),
-        "the picking backend hovers the vertical slider root over its thumb"
-    );
     assert!(
         interaction(&app, slider).hovered,
-        "the mirrored interaction state hovers the vertical slider root"
+        "the mirrored interaction state hovers the vertical slider root over its thumb"
     );
+}
+
+/// Observable snapshot of one thumb-press scenario phase.
+struct ThumbPressSnapshot {
+    value: f32,
+    range_end: f32,
+    value_changes: Vec<f32>,
+    changed: usize,
+    starts: usize,
+    hovered: bool,
+}
+
+/// Drives one real-picking thumb press 8 dp right of the handle
+/// centre (plus an optional +40 dp drag in four steps) on a 240 dp
+/// slider at value 0.25 (range end 0.75) and snapshots value,
+/// native `ValueChange` stream, Md3 change/start counts, and the
+/// mirrored hover flag after press, after drag, and after release.
+///
+/// The asserted baselines are the pre-fix (blocking handle)
+/// measurements. Making the handles non-blocking instead delivers
+/// a second, direct press/drag event instance to the root (every
+/// hovered entity receives the event), which the native slider
+/// reads as a track click: duplicated `ValueChange`s, a snap on
+/// range-thumb presses, and the lower value following an upper
+/// thumb press. These snapshots fail under that variant and under
+/// blocking handles without the hover mirror.
+#[allow(clippy::too_many_arguments, reason = "one scenario knob per parameter")]
+fn thumb_press_scenario(
+    range: bool,
+    upper: bool,
+    mode: bevy_ui_material::components::selection::Md3SliderAllowedInteraction,
+    steps: Option<u32>,
+    drag: bool,
+) -> (ThumbPressSnapshot, ThumbPressSnapshot, ThumbPressSnapshot) {
+    use bevy::ecs::observer::On;
+    use bevy::ui_widgets::ValueChange;
+    use bevy_ui_material::components::selection::Md3SliderChangeStart;
+    use bevy_ui_material::core::events::Md3SliderChanged;
+    use std::sync::{Arc, Mutex};
+
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(480.0),
+            height: Val::Px(120.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let mut builder = if range {
+        Md3Slider::range().value(0.25).range_end(0.75)
+    } else {
+        Md3Slider::new().value(0.25)
+    };
+    builder = builder
+        .bounds(0.0, 1.0)
+        .length(240.0)
+        .allowed_interaction(mode)
+        .steps(steps);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        builder.spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let vc_log: Arc<Mutex<Vec<f32>>> = Arc::new(Mutex::new(Vec::new()));
+    let changed_log: Arc<Mutex<Vec<(f32, Option<f32>, bool)>>> = Arc::new(Mutex::new(Vec::new()));
+    let starts_log: Arc<Mutex<Vec<(f32, Option<f32>)>>> = Arc::new(Mutex::new(Vec::new()));
+    {
+        let sink = Arc::clone(&vc_log);
+        app.world_mut()
+            .entity_mut(slider)
+            .observe(move |event: On<ValueChange<f32>>| {
+                sink.lock().expect("vc log").push(event.value);
+            });
+        let sink = Arc::clone(&changed_log);
+        app.world_mut()
+            .entity_mut(slider)
+            .observe(move |event: On<Md3SliderChanged>| {
+                sink.lock().expect("changed log").push((
+                    event.value,
+                    event.range_end,
+                    event.committed,
+                ));
+            });
+        let sink = Arc::clone(&starts_log);
+        app.world_mut()
+            .entity_mut(slider)
+            .observe(move |event: On<Md3SliderChangeStart>| {
+                sink.lock()
+                    .expect("starts log")
+                    .push((event.value, event.range_end));
+            });
+    }
+    let snapshot = |app: &App| {
+        let state = app.world().get::<Md3SliderState>(slider).expect("state");
+        ThumbPressSnapshot {
+            value: state.value,
+            range_end: state.range_end,
+            value_changes: vc_log.lock().expect("vc log").clone(),
+            changed: changed_log.lock().expect("changed log").len(),
+            starts: starts_log.lock().expect("starts log").len(),
+            hovered: interaction(app, slider).hovered,
+        }
+    };
+
+    let mut handles = thumb_handles(&app, slider);
+    handles.sort_by(|a, b| {
+        laid_out_centre(&app, *a)
+            .0
+            .x
+            .partial_cmp(&laid_out_centre(&app, *b).0.x)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let thumb = if upper {
+        *handles.last().expect("upper handle")
+    } else {
+        handles[0]
+    };
+    let centre = settle_centre(&mut app, thumb);
+    let press_at = centre + bevy::math::Vec2::new(8.0, 0.0);
+    move_mouse(&mut app, window, press_at);
+    set_mouse_button(&mut app, window, true);
+    tick(&mut app, Duration::from_millis(50));
+    let after_press = snapshot(&app);
+
+    if drag {
+        for frac in [0.25_f32, 0.5, 0.75, 1.0] {
+            let p = press_at.lerp(press_at + bevy::math::Vec2::new(40.0, 0.0), frac);
+            move_mouse(&mut app, window, p);
+        }
+        tick(&mut app, Duration::from_millis(50));
+    }
+    let after_drag = snapshot(&app);
+    set_mouse_button(&mut app, window, false);
+    tick(&mut app, Duration::from_millis(50));
+    let after_release = snapshot(&app);
+    (after_press, after_drag, after_release)
+}
+
+/// Pressing the standard thumb 8 dp beside its centre matches the
+/// blocking-handle baseline exactly: one snap `ValueChange` to the
+/// press position, one Md3 change per phase, and the mirrored
+/// hover flag set. A non-blocking handle doubles the native
+/// `ValueChange`; blocking without the mirror loses the flag.
+#[test]
+fn thumb_press_offset_matches_blocking_baseline() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    let (press, _, release) = thumb_press_scenario(
+        false,
+        false,
+        Md3SliderAllowedInteraction::TapAndSlide,
+        None,
+        false,
+    );
+    assert!(press.hovered, "thumb hover mirrors onto the root");
+    assert!(
+        (press.value - 0.2917).abs() < 0.001,
+        "press snap matches the blocking baseline, got {}",
+        press.value
+    );
+    assert_eq!(press.value_changes.len(), 1, "one native ValueChange");
+    assert_eq!(press.changed, 1);
+    assert_eq!(release.value_changes.len(), 1, "no duplicate on release");
+    assert_eq!(release.changed, 2, "press change + release commit");
+    assert_eq!(release.starts, 1);
+}
+
+/// A press on the upper range thumb must not move the lower value:
+/// the native snap payload at the press position is suppressed by
+/// the upper-thumb ownership marker. With non-blocking handles the
+/// root's direct press instance races that marker and the lower
+/// value jumps toward the upper thumb.
+#[test]
+fn range_upper_thumb_press_does_not_move_lower_value() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    let (press, _, release) = thumb_press_scenario(
+        true,
+        true,
+        Md3SliderAllowedInteraction::TapAndSlide,
+        None,
+        false,
+    );
+    assert!(press.hovered, "upper-thumb hover mirrors onto the root");
+    assert_eq!(press.value, 0.25, "lower value untouched by upper press");
+    assert_eq!(press.range_end, 0.75);
+    assert_eq!(press.changed, 0, "snap payload suppressed");
+    assert_eq!(release.value, 0.25);
+    assert_eq!(release.range_end, 0.75);
+    assert_eq!(release.value_changes.len(), 1, "single suppressed payload");
+}
+
+/// A press on the lower range thumb is a complete no-op at the
+/// native level in the baseline (the handle carries `SliderThumb`,
+/// so the native press branch stops propagation): no snap payload,
+/// no gesture start. Non-blocking handles let the root's direct
+/// instance snap the value and fire a gesture instead.
+#[test]
+fn range_lower_thumb_press_is_noop_at_native_level() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    let (press, _, release) = thumb_press_scenario(
+        true,
+        false,
+        Md3SliderAllowedInteraction::TapAndSlide,
+        None,
+        false,
+    );
+    assert!(press.hovered, "lower-thumb hover mirrors onto the root");
+    assert_eq!(press.value, 0.25);
+    assert!(press.value_changes.is_empty(), "no native payload");
+    assert_eq!(press.starts, 0, "no gesture started");
+    assert_eq!(release.value, 0.25);
+    assert!(release.value_changes.is_empty());
+}
+
+/// Dragging the thumb in slide modes emits each native drag payload
+/// exactly once and lands on the blocking baseline value; tapOnly
+/// suppresses the slide payloads during the drag (they still reach
+/// the native stream once each, as in the baseline).
+#[test]
+fn thumb_drag_emits_each_value_change_once() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    for mode in [
+        Md3SliderAllowedInteraction::SlideOnly,
+        Md3SliderAllowedInteraction::SlideThumb,
+    ] {
+        let (press, drag_end, _) = thumb_press_scenario(false, false, mode, None, true);
+        assert!(press.value_changes.is_empty(), "{mode:?}: no press payload");
+        assert_eq!(
+            drag_end.value_changes.len(),
+            4,
+            "{mode:?}: one payload per drag step"
+        );
+        assert!(
+            (drag_end.value - 0.4583).abs() < 0.001,
+            "{mode:?}: relative drag lands on the baseline, got {}",
+            drag_end.value
+        );
+    }
+
+    let (_, drag_end, _) = thumb_press_scenario(
+        false,
+        false,
+        Md3SliderAllowedInteraction::TapOnly,
+        None,
+        true,
+    );
+    assert_eq!(
+        drag_end.value_changes.len(),
+        5,
+        "tapOnly: snap payload plus four suppressed drag payloads, each once"
+    );
+    assert!(
+        (drag_end.value - 0.2917).abs() < 0.001,
+        "tapOnly: slide suppressed during the drag, got {}",
+        drag_end.value
+    );
+}
+
+/// Discrete slider: pressing beside the centre snaps to the same
+/// stop as the baseline with a single native payload.
+#[test]
+fn discrete_thumb_press_emits_one_payload() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    let (press, _, release) = thumb_press_scenario(
+        false,
+        false,
+        Md3SliderAllowedInteraction::TapAndSlide,
+        Some(4),
+        false,
+    );
+    assert!(press.hovered, "discrete thumb hover mirrors onto the root");
+    assert_eq!(press.value, 0.25, "snap lands back on the same stop");
+    assert_eq!(press.value_changes.len(), 1);
+    assert_eq!(release.value_changes.len(), 1);
 }
