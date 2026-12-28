@@ -31,6 +31,7 @@ use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::foundations::elevation::ThemeElevation;
+use bevy_ui_material::foundations::state_layer::disabled_color_for;
 
 use bevy_ui_material::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor,
@@ -489,13 +490,15 @@ fn disabled_navigation_destination_builder_blocks_and_dims() {
             .0,
         SemanticToken::OnSurfaceVariant
     );
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let expected = disabled_color_for(&scheme, scheme.color(SemanticToken::OnSurfaceVariant), 0.38);
     assert_eq!(
         app.world()
             .entity(disabled_label)
             .get::<ThemeColorAlpha>()
             .expect("disabled label alpha binding")
             .get(),
-        0.38
+        expected.to_srgba().alpha
     );
     let alpha = app
         .world()
@@ -506,8 +509,8 @@ fn disabled_navigation_destination_builder_blocks_and_dims() {
         .to_srgba()
         .alpha;
     assert!(
-        (alpha - 0.38).abs() < 0.001,
-        "disabled labels dim to 38 % onSurfaceVariant, got {alpha}"
+        (alpha - expected.to_srgba().alpha).abs() < 0.001,
+        "disabled labels dim to the solved 38 % onSurfaceVariant, got {alpha}"
     );
 
     let selections = observe_selection(&mut app, bar);

@@ -1,6 +1,7 @@
 //! Animation systems of the text field and search view.
 
 use bevy::color::{Alpha, Color};
+use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{Changed, Has, Or, With, Without};
@@ -25,10 +26,11 @@ use crate::foundations::theme::{
 };
 
 use super::markers::{
-    Md3SearchBarContainer, Md3SearchSuggestionButton, Md3SearchViewBarrier, Md3SearchViewDivider,
-    Md3SearchViewHeading, Md3SearchViewIcon, Md3SearchViewPanel, Md3TextFieldContainer,
-    Md3TextFieldCounterText, Md3TextFieldHoverLayer, Md3TextFieldLabelText,
-    Md3TextFieldPlaceholderText, Md3TextFieldShellStyle, Md3TextFieldValueText,
+    Md3SearchBarContainer, Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton,
+    Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeading, Md3SearchViewIcon,
+    Md3SearchViewPanel, Md3TextFieldContainer, Md3TextFieldCounterText, Md3TextFieldHoverLayer,
+    Md3TextFieldLabelText, Md3TextFieldPlaceholderText, Md3TextFieldShellStyle,
+    Md3TextFieldValueText,
 };
 use super::motion::{
     LABEL_TRANSITION_SECS, Md3SearchAnchorMotion, Md3SearchViewMotion, Md3TextFieldMotion,
@@ -78,6 +80,69 @@ use super::visual_sync::visit_descendants;
 /// A reused focused row therefore keeps focus with no rescue; only a
 /// despawned focused row goes through the pending-focus restore queued behind
 /// the despawns (see `restore_search_view_row_focus`).
+/// Repaints a disabled search bar's concrete tints on a theme change.
+///
+/// The disabled bar paints solved `onSurface` tints directly (no
+/// theme bindings, so the token mirror cannot overwrite them), and
+/// the solved alphas are scheme-dependent — without this pass a
+/// light-to-dark switch keeps the light alphas on the dark scheme.
+/// Gated on the theme resource changing; writes only on difference.
+pub(super) fn sync_search_bar_disabled_system(
+    theme: Option<Res<Md3Theme>>,
+    parents: Query<&ChildOf>,
+    disabled_roots: Query<(), With<Md3Disabled>>,
+    mut containers: Query<
+        (
+            Entity,
+            &mut BackgroundColor,
+            &mut BorderColor,
+            Option<&ThemeBackgroundColor>,
+        ),
+        With<Md3SearchBarContainer>,
+    >,
+    mut texts: Query<
+        (Entity, &mut TextColor, Option<&ThemeTextColor>),
+        Or<(With<Md3SearchQueryText>, With<Md3SearchPlaceholderText>)>,
+    >,
+) {
+    let Some(theme) = theme else {
+        return;
+    };
+    if !theme.is_changed() {
+        return;
+    }
+    let scheme = theme.color_scheme();
+    let disabled_container = disabled_color(&scheme, DISABLED_CONTAINER_OPACITY);
+    let disabled_content = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
+    let under_disabled_root = |mut entity: Entity| {
+        for _ in 0..8 {
+            if disabled_roots.contains(entity) {
+                return true;
+            }
+            let Ok(parent) = parents.get(entity) else {
+                return false;
+            };
+            entity = parent.parent();
+        }
+        false
+    };
+    for (entity, mut background, mut border, binding) in &mut containers {
+        if binding.is_none() && under_disabled_root(entity) {
+            if background.0 != disabled_container {
+                background.0 = disabled_container;
+            }
+            if border.top != disabled_container {
+                *border = BorderColor::all(disabled_container);
+            }
+        }
+    }
+    for (entity, mut color, binding) in &mut texts {
+        if binding.is_none() && under_disabled_root(entity) && color.0 != disabled_content {
+            color.0 = disabled_content;
+        }
+    }
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive search-view reconcile: hash compare, slot recycling, spawn fallback"

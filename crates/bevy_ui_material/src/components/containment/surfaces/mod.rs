@@ -19,7 +19,9 @@ mod simple_dialog;
 
 pub use dialog_viewport::Md3DialogAlignment;
 pub(crate) use dialog_viewport::sync_md3_dialog_viewport_system;
-pub use shape_sync::{sync_card_theme_bindings_system, sync_theme_shape_system};
+pub use shape_sync::{
+    sync_card_disabled_system, sync_card_theme_bindings_system, sync_theme_shape_system,
+};
 
 pub use card::{
     CARD_CORNER_RADIUS_DP, Md3Card, Md3CardBorderOverlay, Md3CardClipBehavior, Md3CardVariant,

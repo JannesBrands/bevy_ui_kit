@@ -26,6 +26,7 @@ use crate::core::assets::Md3IconId;
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::safe_area_sync::Md3SafeAreaPolicy;
+use crate::foundations::state_layer::{disabled_color, disabled_color_for, srgb_matched_alpha};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 use bevy::color::{Alpha, Color};
@@ -326,7 +327,7 @@ pub(super) fn spawn_destination_item(
     let drawer_background = layout == Md3DestinationLayout::Drawer && selected;
     let root_background = if disabled {
         if drawer_background {
-            scheme.color(SemanticToken::OnSurface).with_alpha(0.12)
+            disabled_color(&scheme, 0.12)
         } else {
             Color::NONE
         }
@@ -490,7 +491,7 @@ pub(super) fn spawn_destination_item(
     // (`navigation_bar_defaults_m3.g.dart:37,57`,
     // `navigation_drawer_defaults_m3.g.dart:41,55`), but `onSurface` in
     // the rail (WP-4, N-38; `navigation_rail.dart:716-726`). WP-29-1
-    // (NAV-12): keep the role bound with `ThemeTextColor(...).with_alpha(0.38)`
+    // (NAV-12): keep the role bound with `ThemeTextColor(...).with_alpha(<solved 38 %>)`
     // instead of freezing a static colour, so a host `text_theme` /
     // `typography` slot colour cannot overwrite the 38 % dim and runtime
     // theme switches re-resolve it (`navigation_bar.dart:1453-1454`).
@@ -500,14 +501,18 @@ pub(super) fn spawn_destination_item(
         }
         Md3DestinationLayout::Bar | Md3DestinationLayout::Drawer => SemanticToken::OnSurfaceVariant,
     };
-    let disabled_color = scheme.color(disabled_role).with_alpha(0.38);
+    let disabled_ink = disabled_color_for(&scheme, scheme.color(disabled_role), 0.38);
+    // The solved 38 % alpha for the `ThemeColorAlpha` bindings below:
+    // binding the nominal 0.38 would paint paler in Bevy's linear
+    // blend than Flutter's sRGB blend of the disabled role.
+    let disabled_alpha = srgb_matched_alpha(scheme.color(disabled_role), scheme.surface, 0.38);
     let icon_color = if disabled {
-        disabled_color
+        disabled_ink
     } else {
         scheme.color(icon_token)
     };
     let label_color = if disabled {
-        disabled_color
+        disabled_ink
     } else {
         scheme.color(label_token)
     };
@@ -529,7 +534,7 @@ pub(super) fn spawn_destination_item(
                     valid_positive_dp(options.indicator_height_dp).unwrap_or(default_height);
                 let indicator_background = if selected {
                     if disabled {
-                        scheme.color(SemanticToken::OnSurface).with_alpha(0.12)
+                        disabled_color(&scheme, 0.12)
                     } else {
                         scheme.color(options.indicator)
                     }
@@ -597,7 +602,7 @@ pub(super) fn spawn_destination_item(
             Md3DestinationLayout::RailExpanded => {
                 let indicator_background = if selected {
                     if disabled {
-                        scheme.color(SemanticToken::OnSurface).with_alpha(0.12)
+                        disabled_color(&scheme, 0.12)
                     } else {
                         scheme.color(options.indicator)
                     }
@@ -738,7 +743,7 @@ pub(super) fn spawn_destination_item(
             ));
             if let Some(token) = label_theme_token {
                 if disabled {
-                    label.insert(ThemeTextColor::new(token).with_alpha(0.38));
+                    label.insert(ThemeTextColor::new(token).with_alpha(disabled_alpha));
                 } else {
                     label.insert(ThemeTextColor::new(token));
                 }
@@ -748,7 +753,7 @@ pub(super) fn spawn_destination_item(
             {
                 let visibility = if selected { 1.0 } else { 0.0 };
                 let alpha = if disabled {
-                    visibility * 0.38
+                    visibility * disabled_alpha
                 } else {
                     visibility
                 };
@@ -806,10 +811,19 @@ pub(super) fn spawn_destination_icon(
     let filled = selected && destination.selected_icon.is_some();
     let entity = spawn_icon(parent, icon, icon_size_dp, filled, token, color, theme);
     if destination.disabled {
+        // The binding multiplies the resolved token colour, so it
+        // carries the solved alpha for that foreground over the
+        // scheme surface (the nominal 0.38 would paint paler).
+        let scheme = theme.color_scheme();
+        let fg = token.map_or(color, |token| scheme.color(token));
         parent
             .commands()
             .entity(entity)
-            .insert(ThemeColorAlpha::new(0.38));
+            .insert(ThemeColorAlpha::new(srgb_matched_alpha(
+                fg,
+                scheme.surface,
+                0.38,
+            )));
     }
     if destination.selected_icon.is_some() {
         parent

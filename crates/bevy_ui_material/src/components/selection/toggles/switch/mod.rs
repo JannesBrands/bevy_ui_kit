@@ -29,12 +29,12 @@ use crate::effects::Md3RippleState;
 use crate::effects::ripple::{Md3RippleBackdropRect, Md3RipplePaintTarget};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable};
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{StateLayerTokens, disabled_color_for};
 use crate::foundations::state_property::{
     Md3StateProperty, Md3SwitchThemeData, resolve_state_property,
 };
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -382,9 +382,11 @@ impl Md3Switch {
             let track_color = if state.checked {
                 disabled_container_color(&scheme)
             } else {
-                scheme
-                    .color(SemanticToken::SurfaceContainerHighest)
-                    .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
+                disabled_color_for(
+                    &scheme,
+                    scheme.color(SemanticToken::SurfaceContainerHighest),
+                    StateLayerTokens::DISABLED_CONTAINER,
+                )
             };
             let thumb_color = if state.checked {
                 scheme.color(SemanticToken::Surface)
@@ -879,9 +881,11 @@ impl SwitchVisuals<'_, '_> {
                     background.0 = if checked {
                         disabled_container_color(scheme)
                     } else {
-                        scheme
-                            .color(SemanticToken::SurfaceContainerHighest)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
+                        disabled_color_for(
+                            scheme,
+                            scheme.color(SemanticToken::SurfaceContainerHighest),
+                            StateLayerTokens::DISABLED_CONTAINER,
+                        )
                     };
                     // WP-1/S4: selected > disabled for the outline.
                     *border = BorderColor::all(if checked {

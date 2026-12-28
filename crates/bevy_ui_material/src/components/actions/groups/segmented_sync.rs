@@ -14,6 +14,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::prelude::DetectChanges;
+use bevy::ui::BorderColor;
 
 use crate::components::actions::buttons::resolve_tap_target_size;
 use crate::foundations::theme::Md3Theme;
@@ -318,5 +319,20 @@ pub(crate) fn sync_segmented_button_system(
             &repaint_layout,
             &mut commands,
         );
+        // The group pill's outline is a concrete colour while the
+        // group is disabled (the enabled pill rides the
+        // `ThemeBorderColor` binding instead): repaint the solved
+        // disabled tint for the current scheme. The pill is the one
+        // root child that is not a segment item.
+        if spec.disabled
+            && let Some(pill) = pending
+                .children
+                .iter()
+                .find(|child| !spec.items.contains(child))
+        {
+            commands
+                .entity(*pill)
+                .insert(BorderColor::all(spec.style.group_border(&scheme, true)));
+        }
     }
 }

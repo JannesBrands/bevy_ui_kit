@@ -31,7 +31,9 @@ use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable};
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{
+    StateLayerTokens, disabled_color_for, srgb_blended_color, srgb_matched_color_to,
+};
 use crate::foundations::state_property::{Md3SliderThemeData, Md3StateProperty};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use bevy::color::{Alpha, Color};
@@ -468,42 +470,65 @@ impl Md3Slider {
         // field) paint through the same token bindings; disabled
         // themed roles keep the M3 disabled alphas.
         let (active_track_color, inactive_track_color, handle_color) = if state.disabled {
+            // Each disabled role re-solves its nominal alpha against
+            // the scheme surface (themed tokens included): Bevy's
+            // linear blend of the nominal 38 %/12 % paints paler than
+            // Flutter's sRGB blend (disabled active track measured
+            // (194,190,196) against Flutter's (168,163,170)).
+            let disabled_role = |token: SemanticToken, alpha: f32| {
+                disabled_color_for(&scheme, scheme.color(token), alpha)
+            };
+            // The active segment paints over the inactive track node,
+            // not over the scheme surface, so its tint solves to
+            // Flutter's surface blend (168,163,170) over the painted
+            // disabled inactive colour (Flutter paints the two spans
+            // disjointly over the surface; solving the nominal alpha
+            // against `surface` here would composite twice and land
+            // at (150,146,151)).
+            let inactive_painted = srgb_blended_color(
+                scheme.color(disabled_inactive_token_opt.unwrap_or(SemanticToken::OnSurface)),
+                scheme.surface,
+                StateLayerTokens::DISABLED_CONTAINER,
+            );
+            let active_fg =
+                scheme.color(disabled_active_token_opt.unwrap_or(SemanticToken::OnSurface));
+            let active_color = srgb_matched_color_to(
+                active_fg,
+                inactive_painted,
+                srgb_blended_color(
+                    active_fg,
+                    scheme.surface,
+                    StateLayerTokens::DISABLED_CONTENT,
+                ),
+                StateLayerTokens::DISABLED_CONTENT,
+            );
             (
-                disabled_active_token_opt.map_or_else(
-                    || {
-                        scheme
-                            .color(SemanticToken::OnSurface)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
-                    },
-                    |token| {
-                        scheme
-                            .color(token)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
-                    },
+                active_color,
+                disabled_role(
+                    disabled_inactive_token_opt.unwrap_or(SemanticToken::OnSurface),
+                    StateLayerTokens::DISABLED_CONTAINER,
                 ),
-                disabled_inactive_token_opt.map_or_else(
-                    || {
-                        scheme
-                            .color(SemanticToken::OnSurface)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
-                    },
-                    |token| {
-                        scheme
-                            .color(token)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
-                    },
-                ),
+                // The 2023 default thumb is Flutter's pre-blended
+                // opaque `alphaBlend(onSurface@38%, surface)`
+                // (`slider.dart:2222`): uniform over the track, unlike
+                // a translucent tint. The 2024 default and themed
+                // tokens stay translucent tints (solved alpha).
                 disabled_thumb_token_opt.map_or_else(
                     || {
-                        scheme
-                            .color(SemanticToken::OnSurface)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                        if state.generation.is_2024() {
+                            disabled_role(
+                                SemanticToken::OnSurface,
+                                StateLayerTokens::DISABLED_CONTENT,
+                            )
+                        } else {
+                            srgb_blended_color(
+                                scheme.on_surface,
+                                scheme.surface,
+                                StateLayerTokens::DISABLED_CONTENT,
+                            )
+                        }
                     },
-                    |token| {
-                        scheme
-                            .color(token)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
-                    },
+                    |token| disabled_role(token, StateLayerTokens::DISABLED_CONTENT),
                 ),
             )
         } else {

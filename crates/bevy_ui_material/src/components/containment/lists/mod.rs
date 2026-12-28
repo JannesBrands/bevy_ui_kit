@@ -42,6 +42,7 @@ mod transition;
 pub(crate) use baseline_metrics::sync_md3_list_item_text_baselines_system;
 pub use container::Md3List;
 pub use item::Md3ListItem;
+pub(crate) use item::sync_list_item_disabled_system;
 pub use section_header::md_section_header;
 pub use spec::{
     LIST_ITEM_BASELINE_FRACTION, LIST_ITEM_END_PADDING_DP, LIST_ITEM_MIN_LEADING_WIDTH_DP,

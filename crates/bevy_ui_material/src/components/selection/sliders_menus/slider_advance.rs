@@ -12,17 +12,19 @@
 use super::slider_bubbles::advance_slider_bubbles;
 use super::slider_paint::{paint_slider_thumb, resize_slider_thumb};
 use super::slider_state::{
-    Md3SliderActiveTrack, Md3SliderEnableTransition, Md3SliderInactiveTrack, Md3SliderOrientation,
-    Md3SliderOverlay, Md3SliderOverlayState, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack,
-    Md3SliderState, Md3SliderStopDot, Md3SliderStyleProperties, Md3SliderTapAnimation,
-    Md3SliderTrailingTrack, Md3SliderUpperThumb, Md3SliderValueBubble, SLIDER_DEFAULT_LENGTH_DP,
-    SLIDER_ENABLE_SECS, SLIDER_OVERLAY_SECS, SLIDER_SECONDARY_ALPHA, slider_active_span_for,
-    slider_percent, slider_secondary_span, slider_secondary_track_color,
+    Md3SliderActiveTrack, Md3SliderEnableTransition, Md3SliderGeneration, Md3SliderInactiveTrack,
+    Md3SliderOrientation, Md3SliderOverlay, Md3SliderOverlayState, Md3SliderPrimaryThumb,
+    Md3SliderSecondaryTrack, Md3SliderState, Md3SliderStopDot, Md3SliderStyleProperties,
+    Md3SliderTapAnimation, Md3SliderTrailingTrack, Md3SliderUpperThumb, Md3SliderValueBubble,
+    SLIDER_DEFAULT_LENGTH_DP, SLIDER_ENABLE_SECS, SLIDER_OVERLAY_SECS, SLIDER_SECONDARY_ALPHA,
+    slider_active_span_for, slider_percent, slider_secondary_span, slider_secondary_track_color,
 };
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::ThemeElevation;
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{
+    StateLayerTokens, disabled_color_for, srgb_blended_color, srgb_matched_color_to,
+};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 use bevy::color::{Alpha, Color, Mix};
 use bevy::ecs::entity::Entity;
@@ -43,15 +45,76 @@ enum SliderPaintRole {
 }
 
 /// Disabled-role colour: the resolved disabled token (or the M3
-/// `onSurface` fallback) at the role's disabled alpha.
+/// `onSurface` fallback) at the role's disabled alpha, re-solved
+/// against the scheme surface so the linear blend lands on
+/// Flutter's sRGB result.
 fn slider_disabled_role_color(
     scheme: &Md3ColorScheme,
     token: Option<SemanticToken>,
     alpha: f32,
 ) -> Color {
-    scheme
-        .color(token.unwrap_or(SemanticToken::OnSurface))
-        .with_alpha(alpha)
+    disabled_color_for(
+        scheme,
+        scheme.color(token.unwrap_or(SemanticToken::OnSurface)),
+        alpha,
+    )
+}
+
+/// Disabled active-track colour: the segment paints over the
+/// inactive track node, so its tint solves against the painted
+/// disabled inactive colour instead of the scheme surface (see the
+/// spawn path in `slider/mod.rs`).
+fn slider_disabled_active_color(
+    scheme: &Md3ColorScheme,
+    active_token: Option<SemanticToken>,
+    inactive_token: Option<SemanticToken>,
+) -> Color {
+    let inactive_painted = srgb_blended_color(
+        scheme.color(inactive_token.unwrap_or(SemanticToken::OnSurface)),
+        scheme.surface,
+        StateLayerTokens::DISABLED_CONTAINER,
+    );
+    let active_fg = scheme.color(active_token.unwrap_or(SemanticToken::OnSurface));
+    srgb_matched_color_to(
+        active_fg,
+        inactive_painted,
+        srgb_blended_color(
+            active_fg,
+            scheme.surface,
+            StateLayerTokens::DISABLED_CONTENT,
+        ),
+        StateLayerTokens::DISABLED_CONTENT,
+    )
+}
+
+/// Disabled thumb colour: the 2023 default has no themed token and
+/// Flutter pre-blends it against `surface`
+/// (`Color.alphaBlend(onSurface.withOpacity(0.38), surface)`,
+/// `slider.dart:2222`), so it paints opaque and uniform over the
+/// track; the 2024 default and themed tokens paint the solved
+/// translucent tint (mirrors the spawn path in `slider/mod.rs`).
+fn slider_disabled_thumb_color(
+    scheme: &Md3ColorScheme,
+    token: Option<SemanticToken>,
+    generation: Md3SliderGeneration,
+) -> Color {
+    match token {
+        Some(token) => disabled_color_for(
+            scheme,
+            scheme.color(token),
+            StateLayerTokens::DISABLED_CONTENT,
+        ),
+        None if generation.is_2024() => disabled_color_for(
+            scheme,
+            scheme.on_surface,
+            StateLayerTokens::DISABLED_CONTENT,
+        ),
+        None => srgb_blended_color(
+            scheme.on_surface,
+            scheme.surface,
+            StateLayerTokens::DISABLED_CONTENT,
+        ),
+    }
 }
 
 /// Syncs one painted child's theme binding to a settled live paint.
@@ -185,6 +248,13 @@ pub(crate) fn advance_slider_value_indicators_system(
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
+    // A theme change re-solves the direct disabled paints below (the
+    // settled branch writes only on difference, so this costs one
+    // pass): without it a disabled slider keeps the old scheme's
+    // solved alphas — and the 2023 thumb its old blended colour.
+    let theme_changed = theme
+        .as_ref()
+        .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed);
 
     advance_slider_bubbles(&mut bubbles, &sliders, dt_secs, reduced_motion);
 
@@ -392,7 +462,7 @@ pub(crate) fn advance_slider_value_indicators_system(
         // re-resolve their paints against the living interaction even
         // when no animation run is in flight.
         let has_live_style = style.is_some_and(Md3SliderStyleProperties::has_any_property);
-        if !tap_dirty && !fade_dirty && !overlay_follow && !has_live_style {
+        if !tap_dirty && !fade_dirty && !overlay_follow && !has_live_style && !theme_changed {
             continue;
         }
         // Effective interaction mirrors the toggle repaint snapshot:
@@ -692,7 +762,9 @@ pub(crate) fn advance_slider_value_indicators_system(
                                 &live_disabled.secondary_track.map_or_else(
                                     || slider_secondary_track_color(scheme, state.generation, true),
                                     |token| {
-                                        scheme.color(token).with_alpha(
+                                        disabled_color_for(
+                                            scheme,
+                                            scheme.color(token),
                                             if state.generation.is_2024() {
                                                 0.38
                                             } else {
@@ -704,19 +776,19 @@ pub(crate) fn advance_slider_value_indicators_system(
                                 disabled_mix,
                             ),
                         Some(SliderPaintRole::Thumb) => scheme.color(live_enabled.thumb).mix(
-                            &slider_disabled_role_color(
+                            &slider_disabled_thumb_color(
                                 scheme,
                                 live_disabled.thumb,
-                                StateLayerTokens::DISABLED_CONTENT,
+                                state.generation,
                             ),
                             disabled_mix,
                         ),
                         Some(SliderPaintRole::ActiveTrack) | None => {
                             scheme.color(live_enabled.active_track).mix(
-                                &slider_disabled_role_color(
+                                &slider_disabled_active_color(
                                     scheme,
                                     live_disabled.active_track,
-                                    StateLayerTokens::DISABLED_CONTENT,
+                                    live_disabled.inactive_track,
                                 ),
                                 disabled_mix,
                             )
@@ -792,6 +864,14 @@ pub(crate) fn advance_slider_value_indicators_system(
                     if let (Some(mut background), Some(scheme)) = (background, scheme.as_ref()) {
                         let color = if role == SliderPaintRole::SecondaryTrack {
                             slider_secondary_track_color(scheme, state.generation, true)
+                        } else if role == SliderPaintRole::Thumb {
+                            slider_disabled_thumb_color(scheme, disabled_token, state.generation)
+                        } else if role == SliderPaintRole::ActiveTrack {
+                            slider_disabled_active_color(
+                                scheme,
+                                disabled_token,
+                                live_disabled.inactive_track,
+                            )
                         } else {
                             slider_disabled_role_color(scheme, disabled_token, disabled_alpha)
                         };

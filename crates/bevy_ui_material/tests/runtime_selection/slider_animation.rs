@@ -26,6 +26,7 @@ use bevy_ui_material::components::selection::{
 use bevy_ui_material::core::interaction::Md3InteractionState;
 
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::{srgb_blended_color, srgb_matched_color_to};
 
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
 
@@ -562,7 +563,8 @@ fn slider_enable_disable_crossfades_over_seventy_five_milliseconds() {
 
     // Disabling cross-fades colours over 75 ms on `Curves.easeInOut`
     // (`slider.dart:628,1210`); halfway through, the active track is a
-    // midpoint mix between `primary` and disabled `onSurface` at 38 %.
+    // midpoint mix between `primary` and disabled `onSurface` at the
+    // solved 38 %.
     app.world_mut()
         .get_mut::<Md3SliderState>(slider)
         .expect("slider state")
@@ -575,9 +577,17 @@ fn slider_enable_disable_crossfades_over_seventy_five_milliseconds() {
     );
     tick(&mut app, Duration::from_millis(37));
     let mid = track_color(&app).to_srgba();
+    let solved_alpha = srgb_matched_color_to(
+        scheme.on_surface,
+        srgb_blended_color(scheme.on_surface, scheme.surface, 0.12),
+        srgb_blended_color(scheme.on_surface, scheme.surface, 0.38),
+        0.38,
+    )
+    .to_srgba()
+    .alpha;
     assert!(
-        (mid.alpha - 0.68).abs() < 0.08,
-        "mid-fade alpha sits between 1.0 and 0.38, got {}",
+        (mid.alpha - (1.0 + solved_alpha) / 2.0).abs() < 0.08,
+        "mid-fade alpha sits between 1.0 and the solved 38 % ({solved_alpha}), got {}",
         mid.alpha
     );
     let primary = scheme.primary.to_srgba();
@@ -590,7 +600,7 @@ fn slider_enable_disable_crossfades_over_seventy_five_milliseconds() {
     tick(&mut app, Duration::from_millis(38));
     let settled = track_color(&app).to_srgba();
     assert!(
-        (settled.alpha - 0.38).abs() < 0.01
+        (settled.alpha - solved_alpha).abs() < 0.01
             && (settled.red - disabled.red).abs() < 0.02
             && (settled.green - disabled.green).abs() < 0.02
             && (settled.blue - disabled.blue).abs() < 0.02,

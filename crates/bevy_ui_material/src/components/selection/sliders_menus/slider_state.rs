@@ -10,6 +10,7 @@ use crate::core::events::Md3SliderChanged;
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::shape::ShapeSpec;
+use crate::foundations::state_layer::disabled_color;
 use crate::foundations::state_property::{Md3StateProperty, resolve_state_property};
 use crate::u32_to_f32;
 use bevy::color::{Alpha, Color};
@@ -1219,7 +1220,7 @@ pub(super) fn slider_secondary_track_color(
             Md3SliderGeneration::M2023 => 0.12,
             Md3SliderGeneration::M2024 => 0.38,
         };
-        scheme.color(SemanticToken::OnSurface).with_alpha(alpha)
+        disabled_color(scheme, alpha)
     } else {
         scheme
             .color(SemanticToken::Primary)
@@ -1591,9 +1592,7 @@ pub(super) fn slider_tick_color(
         };
     }
     if disabled {
-        return scheme
-            .color(SemanticToken::OnSurface)
-            .with_alpha(SLIDER_TICK_ALPHA);
+        return disabled_color(scheme, SLIDER_TICK_ALPHA);
     }
     if active {
         scheme
@@ -1796,6 +1795,7 @@ mod tests {
     };
     use crate::core::interaction::Md3InteractionState;
     use crate::foundations::color::{Md3ColorScheme, SemanticToken};
+    use crate::foundations::state_layer::disabled_color;
     use crate::foundations::state_property::Md3StateProperty;
     use bevy::color::Alpha;
 
@@ -1884,11 +1884,11 @@ mod tests {
         }
         assert_eq!(
             slider_secondary_track_color(&scheme, Md3SliderGeneration::M2023, true),
-            scheme.color(SemanticToken::OnSurface).with_alpha(0.12)
+            disabled_color(&scheme, 0.12)
         );
         assert_eq!(
             slider_secondary_track_color(&scheme, Md3SliderGeneration::M2024, true),
-            scheme.color(SemanticToken::OnSurface).with_alpha(0.38)
+            disabled_color(&scheme, 0.38)
         );
     }
 
@@ -1908,7 +1908,7 @@ mod tests {
         );
         assert_eq!(
             slider_tick_color(&scheme, Md3SliderGeneration::M2023, 0.1, 0.0, 0.5, true),
-            scheme.color(SemanticToken::OnSurface).with_alpha(0.38)
+            disabled_color(&scheme, 0.38)
         );
         // 2024: both roles at 100 % (onPrimary / onSecondaryContainer);
         // disabled active is onInverseSurface, inactive plain onSurface.

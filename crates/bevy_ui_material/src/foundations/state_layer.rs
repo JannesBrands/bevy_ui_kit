@@ -67,8 +67,31 @@ pub fn srgb_matched_alpha(fg: Color, backdrop: Color, nominal_alpha: f32) -> f32
         nominal.mul_add(fg_srgb.green - bg_srgb.green, bg_srgb.green),
         nominal.mul_add(fg_srgb.blue - bg_srgb.blue, bg_srgb.blue),
         1.0,
-    ))
-    .to_linear();
+    ));
+    srgb_matched_alpha_to(fg, backdrop, desired, nominal)
+}
+
+/// Returns the alpha landing Bevy's linear blend of `fg` over
+/// `backdrop` on the opaque `target` colour.
+///
+/// This is the least-squares fit of [`srgb_matched_alpha`] with the
+/// wanted result given directly instead of as a nominal alpha over
+/// `backdrop`, for paint stacks whose layering differs from
+/// Flutter's: Flutter
+/// paints the slider's active and inactive spans disjointly over
+/// the surface, while the kit composites the active segment over
+/// the inactive track node — target is Flutter's blend over the
+/// surface, backdrop is the kit's real underlay. `fallback_nominal`
+/// is returned when foreground and backdrop coincide (every alpha
+/// paints the same colour).
+#[must_use]
+pub fn srgb_matched_alpha_to(
+    fg: Color,
+    backdrop: Color,
+    target: Color,
+    fallback_nominal: f32,
+) -> f32 {
+    let desired = target.to_linear();
     let fg_linear = fg.to_linear();
     let bg_linear = backdrop.to_linear();
     let mut numerator = 0.0_f32;
@@ -83,9 +106,7 @@ pub fn srgb_matched_alpha(fg: Color, backdrop: Color, nominal_alpha: f32) -> f32
         denominator = delta.mul_add(delta, denominator);
     }
     if denominator <= f32::EPSILON {
-        // Foreground and backdrop coincide in linear space: every
-        // alpha paints the same colour, so keep Flutter's nominal.
-        return nominal;
+        return fallback_nominal.clamp(0.0, 1.0);
     }
     (numerator / denominator).clamp(0.0, 1.0)
 }
@@ -105,11 +126,74 @@ pub fn srgb_matched_alpha(fg: Color, backdrop: Color, nominal_alpha: f32) -> f32
 /// per-backdrop paint path (the ripple material) instead.
 #[must_use]
 pub fn disabled_color(scheme: &Md3ColorScheme, nominal_alpha: f32) -> Color {
-    scheme.on_surface.with_alpha(srgb_matched_alpha(
-        scheme.on_surface,
-        scheme.surface,
-        nominal_alpha,
+    disabled_color_for(scheme, scheme.on_surface, nominal_alpha)
+}
+
+/// Returns `fg` at Flutter's nominal `nominal_alpha`, re-solved so
+/// Bevy's linear blend over `backdrop` equals Flutter's sRGB blend
+/// over that backdrop (see [`srgb_matched_alpha`]).
+///
+/// For the disabled default tints whose foreground is not `onSurface`
+/// (a themed token, `surfaceContainerHighest`, `onSurfaceVariant`, …)
+/// or whose real backdrop is not the scheme `surface` (a snack bar's
+/// `inverseSurface`, a card fill, a menu panel): solving against the
+/// scheme surface there would aim at the wrong backdrop and can move
+/// the painted result the wrong way, so callers pass the backdrop
+/// they paint over.
+#[must_use]
+pub fn srgb_matched_color(fg: Color, backdrop: Color, nominal_alpha: f32) -> Color {
+    fg.with_alpha(srgb_matched_alpha(fg, backdrop, nominal_alpha))
+}
+
+/// Returns `fg` at the alpha that lands Bevy's linear blend over
+/// `backdrop` on the opaque `target` colour (see
+/// [`srgb_matched_alpha_to`]).
+#[must_use]
+pub fn srgb_matched_color_to(
+    fg: Color,
+    backdrop: Color,
+    target: Color,
+    fallback_nominal: f32,
+) -> Color {
+    fg.with_alpha(srgb_matched_alpha_to(
+        fg,
+        backdrop,
+        target,
+        fallback_nominal,
     ))
+}
+
+/// Returns the opaque sRGB blend of `fg` at `nominal_alpha` over
+/// `backdrop` — Flutter's `Color.alphaBlend(fg.withOpacity(a), backdrop)`.
+///
+/// Some Flutter defaults pre-blend their translucent colour against
+/// the surface instead of painting it translucent (the 2023/M2
+/// slider's `disabledThumbColor` is
+/// `alphaBlend(onSurface.withOpacity(0.38), surface)`), so the paint
+/// is opaque and uniform over whatever sits underneath (the slider
+/// track). That result cannot be expressed as a translucent tint:
+/// solving the alpha against `backdrop` would still composite over
+/// the real underlay. The blend is computed in encoded sRGB space
+/// and returned as an opaque colour, so Bevy paints the same bytes
+/// over any backdrop.
+#[must_use]
+pub fn srgb_blended_color(fg: Color, backdrop: Color, nominal_alpha: f32) -> Color {
+    let nominal = nominal_alpha.clamp(0.0, 1.0);
+    let fg = fg.to_srgba();
+    let bg = backdrop.to_srgba();
+    Color::srgb(
+        nominal.mul_add(fg.red - bg.red, bg.red),
+        nominal.mul_add(fg.green - bg.green, bg.green),
+        nominal.mul_add(fg.blue - bg.blue, bg.blue),
+    )
+}
+
+/// Returns the disabled tint of foreground `fg` at Flutter's nominal
+/// `nominal_alpha`, re-solved against the scheme `surface` (see
+/// [`disabled_color`] for the backdrop caveat).
+#[must_use]
+pub fn disabled_color_for(scheme: &Md3ColorScheme, fg: Color, nominal_alpha: f32) -> Color {
+    srgb_matched_color(fg, scheme.surface, nominal_alpha)
 }
 
 /// Per-surface state-layer alphas fed into [`StateLayerTokens::resolve`].
@@ -338,6 +422,154 @@ mod tests {
             raised.to_srgba().red,
             light.on_surface.to_srgba().red,
             "foreground RGB is kept"
+        );
+    }
+
+    #[test]
+    fn disabled_helpers_match_flutter_for_other_foregrounds_and_backdrops() {
+        use bevy::color::Alpha as _;
+
+        use super::{disabled_color_for, srgb_matched_color};
+        use crate::foundations::color::{Md3ColorScheme, SemanticToken};
+
+        let light = Md3ColorScheme::default_light();
+        // A non-`onSurface` foreground (`onSurfaceVariant`, the bar/drawer
+        // disabled role) solved against the scheme surface.
+        for token in [SemanticToken::OnSurfaceVariant, SemanticToken::OnPrimary] {
+            let fg = light.color(token);
+            for nominal in [0.12, 0.38] {
+                let solved = disabled_color_for(&light, fg, nominal);
+                assert_eq!(solved.to_srgba().red, fg.to_srgba().red, "RGB kept");
+                let got = painted(fg, solved.alpha(), light.surface);
+                let want = flutter_painted(fg, nominal, light.surface);
+                for (g, w) in got.iter().zip(want) {
+                    assert!(
+                        (g - w).abs() <= 1,
+                        "{token:?} nominal {nominal}: solved paints {got:?}, Flutter {want:?}"
+                    );
+                }
+            }
+        }
+        // An inverted backdrop (snack-bar action on `inverseSurface`):
+        // solving against the light scheme `surface` instead would aim
+        // at the wrong backdrop, the explicit-backdrop helper lands on
+        // Flutter's blend.
+        let fg = light.color(SemanticToken::InverseOnSurface);
+        let bg = light.color(SemanticToken::InverseSurface);
+        let solved = srgb_matched_color(fg, bg, 0.38);
+        let got = painted(fg, solved.alpha(), bg);
+        let want = flutter_painted(fg, 0.38, bg);
+        for (g, w) in got.iter().zip(want) {
+            assert!(
+                (g - w).abs() <= 1,
+                "inverse backdrop: solved paints {got:?}, Flutter {want:?}"
+            );
+        }
+        let naive = painted(fg, 0.38, bg);
+        let miss = naive
+            .iter()
+            .zip(want)
+            .map(|(g, w)| (g - w).abs())
+            .max()
+            .unwrap_or(0);
+        assert!(miss >= 4, "nominal 0.38 unexpectedly matches Flutter");
+    }
+
+    #[test]
+    fn srgb_blended_color_is_the_opaque_flutter_blend() {
+        use bevy::color::Alpha as _;
+
+        use super::srgb_blended_color;
+
+        // The 2023 slider thumb: `alphaBlend(onSurface@38%, surface)` is
+        // opaque, so it paints the same (168,163,170)-class bytes over
+        // the active track as over the surface — a translucent solved
+        // tint would darken over the track instead.
+        let fg = Color::srgb_u8(0x1D, 0x1B, 0x20);
+        let bg = Color::srgb_u8(0xFE, 0xF7, 0xFF);
+        let blended = srgb_blended_color(fg, bg, 0.38);
+        assert_eq!(blended.alpha(), 1.0, "pre-blend is opaque");
+        let srgb = blended.to_srgba();
+        #[allow(clippy::cast_possible_truncation, reason = "byte rounding helper")]
+        let got = [
+            (srgb.red * 255.0).round() as i32,
+            (srgb.green * 255.0).round() as i32,
+            (srgb.blue * 255.0).round() as i32,
+        ];
+        let want = flutter_painted(fg, 0.38, bg);
+        assert_eq!(got, want, "bytes equal Flutter's alphaBlend");
+        // Opaque: painting it over the dark disabled active track
+        // still lands on the same bytes (the uniform Flutter thumb).
+        let track = Color::srgb_u8(0xA8, 0xA3, 0xAA);
+        assert_eq!(painted(blended, 1.0, track), want);
+        // Edges: 0 % is the backdrop, 100 % is the foreground (byte-wise;
+        // the sRGB round-trip through linear is not float-exact).
+        assert_eq!(
+            painted(srgb_blended_color(fg, bg, 0.0), 1.0, bg),
+            [0xFE, 0xF7, 0xFF]
+        );
+        assert_eq!(
+            painted(srgb_blended_color(fg, bg, 1.0), 1.0, bg),
+            [0x1D, 0x1B, 0x20]
+        );
+    }
+
+    #[test]
+    fn srgb_matched_color_to_hits_the_surface_target_over_another_backdrop() {
+        use bevy::color::Alpha as _;
+
+        use super::{srgb_blended_color, srgb_matched_alpha, srgb_matched_color_to};
+
+        // The disabled slider stack: Flutter paints the active span
+        // as onSurface@38% over the surface (168,163,170-class bytes),
+        // the kit composites it over the painted inactive track
+        // (onSurface@12% over surface). Solving the nominal alpha
+        // against the inactive backdrop targets the wrong bytes
+        // (151-class); solving *to* the surface-blend target over
+        // the inactive backdrop lands on Flutter's bytes.
+        let fg = Color::srgb_u8(0x1D, 0x1B, 0x20);
+        let surface = Color::srgb_u8(0xFE, 0xF7, 0xFF);
+        let inactive_painted = srgb_blended_color(fg, surface, 0.12);
+        let target = srgb_blended_color(fg, surface, 0.38);
+        let solved = srgb_matched_color_to(fg, inactive_painted, target, 0.38);
+        let got = painted(fg, solved.alpha(), inactive_painted);
+        let want = flutter_painted(fg, 0.38, surface);
+        for (g, w) in got.iter().zip(want) {
+            assert!(
+                (g - w).abs() <= 1,
+                "target-solved paints {got:?}, Flutter {want:?}"
+            );
+        }
+        // The surface-solved alpha (the pre-fix behaviour) misses
+        // wide over this backdrop, or this test proves nothing.
+        let naive_alpha = srgb_matched_alpha(fg, surface, 0.38);
+        let naive = painted(fg, naive_alpha, inactive_painted);
+        let miss = naive
+            .iter()
+            .zip(want)
+            .map(|(g, w)| (g - w).abs())
+            .max()
+            .unwrap_or(0);
+        assert!(
+            miss >= 4,
+            "surface-solved alpha unexpectedly matches: {naive:?}"
+        );
+        // And the nominal-over-backdrop solve targets the blend over
+        // the inactive colour instead — equally off the Flutter bytes.
+        let wrong = painted(
+            fg,
+            srgb_matched_alpha(fg, inactive_painted, 0.38),
+            inactive_painted,
+        );
+        let miss = wrong
+            .iter()
+            .zip(want)
+            .map(|(g, w)| (g - w).abs())
+            .max()
+            .unwrap_or(0);
+        assert!(
+            miss >= 4,
+            "backdrop-nominal solve unexpectedly matches: {wrong:?}"
         );
     }
 

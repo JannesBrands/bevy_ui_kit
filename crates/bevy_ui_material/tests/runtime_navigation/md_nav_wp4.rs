@@ -9,7 +9,6 @@ use super::{destinations, navigation_items, subtree};
 
 use std::time::Duration;
 
-use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::prelude::Node;
 use bevy::text::TextColor;
@@ -22,6 +21,7 @@ use bevy_ui_material::components::navigation::{
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::layout::Md3ScrollViewport;
+use bevy_ui_material::foundations::state_layer::disabled_color_for;
 use bevy_ui_material::foundations::theme::Md3Theme;
 use bevy_ui_material::foundations::typography::TypeScaleToken;
 
@@ -282,7 +282,7 @@ fn wp4_disabled_rail_uses_on_surface_bar_uses_on_surface_variant() {
     let items = navigation_items(&mut app);
     assert_eq!(
         disabled_icon_color(&app, items[1].0),
-        scheme.color(SemanticToken::OnSurface).with_alpha(0.38)
+        disabled_color_for(&scheme, scheme.color(SemanticToken::OnSurface), 0.38)
     );
 
     let mut app = test_app();
@@ -295,9 +295,7 @@ fn wp4_disabled_rail_uses_on_surface_bar_uses_on_surface_variant() {
     let items = children_of(&app, bar);
     assert_eq!(
         disabled_icon_color(&app, items[1]),
-        scheme
-            .color(SemanticToken::OnSurfaceVariant)
-            .with_alpha(0.38)
+        disabled_color_for(&scheme, scheme.color(SemanticToken::OnSurfaceVariant), 0.38)
     );
 }
 

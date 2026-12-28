@@ -1060,6 +1060,21 @@ pub(crate) struct Md3MenuTransition {
     /// the display sync repaints row backgrounds from this colour
     /// whenever the highlight moves (md-inputs WP-8/T08).
     pub(super) highlight_color: Color,
+    /// Panel background role, kept so a theme change can re-resolve
+    /// `surface_color` (and the disabled-row backdrop) for the new
+    /// scheme instead of keeping the spawn palette.
+    pub(super) background_token: SemanticToken,
+    /// Explicit builder background colour, if any (paints as a
+    /// snapshot surface; the disabled-row backdrop when set).
+    pub(super) background_override: Option<Color>,
+    /// Resolved surface tint colour, if any.
+    pub(super) surface_tint_color: Option<Color>,
+    /// Resolved elevation in dp (the surface-tint step).
+    pub(super) elevation_dp: f32,
+    /// Border role for the vibrant/explicit-side outline, if any.
+    pub(super) border_token: Option<SemanticToken>,
+    /// Explicit side colour, if any (wins over `border_token`).
+    pub(super) side_color: Option<Color>,
     /// Dropdown-kind focus watch (WP-A01): keyboard focus has been inside
     /// the menu or its anchor subtree since the menu opened.
     ///

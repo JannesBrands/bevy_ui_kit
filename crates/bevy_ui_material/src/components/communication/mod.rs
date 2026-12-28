@@ -225,6 +225,7 @@ impl Plugin for Md3CommunicationPlugin {
             PostUpdate,
             feedback::sync_snackbar_transition_nodes_system.before(UiSystems::Layout),
         );
+        app.add_systems(PostUpdate, feedback::sync_snackbar_disabled_action_system);
         app.init_resource::<Md3CommunicationRegistered>();
     }
 }

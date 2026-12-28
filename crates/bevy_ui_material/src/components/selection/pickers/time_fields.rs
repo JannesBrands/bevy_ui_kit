@@ -10,6 +10,7 @@ use super::time_handlers::{
 use super::time_state::{Md3TimePickerField, Md3TimePickerOrientation, Md3TimePickerState};
 use super::time_visuals::{
     Md3PeriodBadge, Md3PeriodButton, Md3PeriodSegment, Md3TimeFieldValue, Md3TimeInputField,
+    Md3TimeSeparatorText,
 };
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::components::text_inputs::{
@@ -492,6 +493,9 @@ pub(super) fn spawn_time_input(
             .unwrap_or(SemanticToken::OnSurfaceVariant),
         TypeScaleToken::HeadlineLarge,
     );
+    commands
+        .entity(separator)
+        .insert(Md3TimeSeparatorText { picker });
     if state.disabled {
         commands
             .entity(separator)

@@ -611,6 +611,11 @@ fn register_md3_core_update_chain(app: &mut App) {
             )
                 .chain()
                 .after(sync_md3_safe_area_system),
+        )
+        .add_systems(
+            Update,
+            components::containment::surfaces::sync_card_disabled_system
+                .after(sync_theme_colors_system),
         );
 }
 

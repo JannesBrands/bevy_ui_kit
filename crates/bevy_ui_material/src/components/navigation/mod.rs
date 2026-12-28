@@ -152,6 +152,8 @@ impl Plugin for Md3NavigationPlugin {
                 // token paint (opaque) wins the frame race against the
                 // faded paint depending on executor scheduling.
                 destinations::sync_navigation_surface_state_system.after(sync_theme_colors_system),
+                destinations::sync_navigation_disabled_system
+                    .after(destinations::sync_navigation_surface_state_system),
                 // Edge strips read the transition progress the surface
                 // sync advanced this frame.
                 destinations::sync_navigation_drawer_edge_strips_system

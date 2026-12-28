@@ -34,6 +34,7 @@ use bevy_ui_material::core::events::{Md3Date, Md3TimePicked};
 use bevy_ui_material::core::states::Md3Disabled;
 
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::disabled_color;
 
 use bevy_ui_material::foundations::theme::ThemeTextColor;
 
@@ -751,6 +752,7 @@ fn disabled_time_picker_dims_actions_and_fields_and_blocks_confirmation() {
             .spawn(&mut commands, parent, &theme)
     };
     app.update();
+    let solved_alpha = disabled_color(&theme.color_scheme(), 0.38).to_srgba().alpha;
 
     for label in ["Cancel", "OK"] {
         let action = labeled_descendant(&app, picker, label);
@@ -774,8 +776,8 @@ fn disabled_time_picker_dims_actions_and_fields_and_blocks_confirmation() {
             .to_srgba()
             .alpha;
         assert!(
-            (alpha - 0.38).abs() < 0.001,
-            "{label} dims to 38 % onSurface, got {alpha}"
+            (alpha - solved_alpha).abs() < 0.001,
+            "{label} dims to the solved 38 % onSurface, got {alpha}"
         );
     }
 
@@ -795,8 +797,8 @@ fn disabled_time_picker_dims_actions_and_fields_and_blocks_confirmation() {
         .to_srgba()
         .alpha;
     assert!(
-        (alpha - 0.38).abs() < 0.001,
-        "disabled HH:MM digits dim to 38 %, got {alpha}"
+        (alpha - solved_alpha).abs() < 0.001,
+        "disabled HH:MM digits dim to the solved 38 %, got {alpha}"
     );
 
     let picked = observe_time_picked(&mut app, picker);

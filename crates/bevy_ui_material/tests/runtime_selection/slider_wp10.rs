@@ -28,11 +28,14 @@ use bevy::ui_widgets::{Slider as UiSlider, TrackClick};
 use bevy_ui_foundation::{SemanticsDecrement, SemanticsIncrement, SemanticsSetValue};
 use bevy_ui_material::SliderValue;
 use bevy_ui_material::components::selection::{
-    Md3Slider, Md3SliderAllowedInteraction, Md3SliderChangeStart,
+    Md3Slider, Md3SliderAllowedInteraction, Md3SliderChangeStart, Md3SliderGeneration,
 };
 use bevy_ui_material::core::a11y::Md3A11yRole;
 use bevy_ui_material::core::events::Md3SliderChanged;
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::{
+    disabled_color, srgb_blended_color, srgb_matched_color_to,
+};
 
 /// Records `(value, range_end, committed)` tuples for slider events.
 type SliderEventLog = Arc<Mutex<Vec<(f32, Option<f32>, bool)>>>;
@@ -96,6 +99,98 @@ fn primary_thumb(app: &App, slider: Entity) -> Entity {
                 .is_some_and(|node| node.width == Val::Px(20.0))
         })
         .expect("primary thumb")
+}
+
+/// The disabled thumb is generation-dependent in Flutter: the 2023
+/// default pre-blends `onSurface@38%` over `surface`
+/// (`Color.alphaBlend`, `slider.dart:2222`) and paints opaque over
+/// the track, while the 2024 default stays the translucent tint
+/// (alpha re-solved for Bevy's linear blend).
+#[test]
+fn disabled_thumb_paint_per_generation() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let scheme = theme.color_scheme();
+
+    let spawn_disabled = |app: &mut App, generation: Md3SliderGeneration| {
+        let mut commands = app.world_mut().commands();
+        let slider = Md3Slider::new()
+            .value(0.5)
+            .generation(generation)
+            .disabled()
+            .spawn(&mut commands, parent, &theme);
+        app.update();
+        slider
+    };
+    let thumb_color = |app: &App, slider: Entity, wide: bool| {
+        let thumb = children_of(app, slider)
+            .into_iter()
+            .find(|child| {
+                app.world().get::<Node>(*child).is_some_and(|node| {
+                    if wide {
+                        node.width == Val::Px(20.0)
+                    } else {
+                        node.width == Val::Px(4.0) && node.height == Val::Px(44.0)
+                    }
+                })
+            })
+            .expect("thumb");
+        app.world()
+            .get::<BackgroundColor>(thumb)
+            .expect("thumb background")
+            .0
+    };
+
+    let disabled_2023 = spawn_disabled(&mut app, Md3SliderGeneration::M2023);
+    let blended = srgb_blended_color(scheme.on_surface, scheme.surface, 0.38);
+    assert_eq!(blended.alpha(), 1.0);
+    assert_eq!(
+        thumb_color(&app, disabled_2023, true),
+        blended,
+        "2023 disabled thumb is the opaque alphaBlend over surface"
+    );
+
+    // The active segment paints over the inactive track node, so its
+    // tint solves against the painted inactive colour (12 % over
+    // surface), landing on Flutter's (168,163,170) instead of the
+    // double-composited (150,146,151); the inactive track itself
+    // solves against the surface. (Children 0/1 are the inactive /
+    // active track nodes, as in `slider_idle_writes`.)
+    let track_children = children_of(&app, disabled_2023);
+    let inactive_bg = app
+        .world()
+        .get::<BackgroundColor>(track_children[0])
+        .expect("inactive background")
+        .0;
+    assert_eq!(
+        inactive_bg,
+        disabled_color(&scheme, 0.12),
+        "disabled inactive track is the solved 12 % tint"
+    );
+    let active_bg = app
+        .world()
+        .get::<BackgroundColor>(track_children[1])
+        .expect("active background")
+        .0;
+    let inactive_painted = srgb_blended_color(scheme.on_surface, scheme.surface, 0.12);
+    assert_eq!(
+        active_bg,
+        srgb_matched_color_to(
+            scheme.on_surface,
+            inactive_painted,
+            srgb_blended_color(scheme.on_surface, scheme.surface, 0.38),
+            0.38,
+        ),
+        "disabled active track solves to the surface blend over the inactive backdrop"
+    );
+
+    let disabled_2024 = spawn_disabled(&mut app, Md3SliderGeneration::M2024);
+    assert_eq!(
+        thumb_color(&app, disabled_2024, false),
+        disabled_color(&scheme, 0.38),
+        "2024 disabled thumb is the solved translucent tint"
+    );
 }
 
 /// T05: `SemanticsIncrement` steps by the shared keyboard step

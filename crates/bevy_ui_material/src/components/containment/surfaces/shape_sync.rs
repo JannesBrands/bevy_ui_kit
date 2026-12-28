@@ -18,21 +18,30 @@
 //! (`retarget_action_shape` / radii morph) remains the only writer of
 //! their radii, so the token snapshot can never clobber a morph target.
 
+use std::collections::HashMap;
+
 use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::lifecycle::RemovedComponents;
-use bevy::ecs::query::{Changed, Without};
+use bevy::ecs::query::{Changed, With, Without};
 use bevy::ecs::system::{Query, Res};
 use bevy::math::Vec4;
-use bevy::ui::Node;
+use bevy::text::TextColor;
+use bevy::ui::{BackgroundColor, BorderColor, Node};
 
 use crate::components::containment::shape_to_border_radius;
+use crate::components::containment::surfaces::card::Md3CardBorderOverlay;
+use crate::core::states::Md3Disabled;
 use crate::effects::Md3ShapeMorphState;
 use crate::effects::ripple::Md3RippleState;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::shape::{ShapeSpec, ThemeShape};
-use crate::foundations::theme::Md3Theme;
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color, srgb_matched_color,
+};
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
 use crate::foundations::theme_scope::{ScopedThemeQueries, ThemeScope, ThemeSnapshot};
 
 /// Re-derives [`Node::border_radius`] from a changed [`ThemeShape`].
@@ -81,6 +90,10 @@ pub struct Md3CardThemeSource {
     pub default_shape: ShapeSpec,
     /// Variant default elevation when neither builder nor theme set one.
     pub default_elevation: ElevationLevel,
+    /// Whether the spawn fill came from the disabled tint (no
+    /// explicit colour): the disabled repaint system may then
+    /// re-solve the root background for a new scheme.
+    pub disabled_tint_background: bool,
 }
 
 /// Re-resolves card [`ThemeShape`]/[`ThemeElevation`] bindings from
@@ -168,6 +181,95 @@ pub fn sync_card_theme_bindings_system(
                 );
             if *elevation_binding != resolved {
                 *elevation_binding = resolved;
+            }
+        }
+    }
+}
+
+/// Re-solves a disabled card's concrete tints on a theme change.
+///
+/// The disabled fill, outline and content inks are spawn snapshots
+/// (their alphas are scheme-dependent), so a light-to-dark switch
+/// would keep the old scheme's solved values. Content solves over
+/// the card fill itself, mirroring the spawn paint. Gated on the
+/// theme change; writes only on difference.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "ECS system parameters are injected by position; grouping them would invent a throwaway config type"
+)]
+pub fn sync_card_disabled_system(
+    theme: Option<Res<Md3Theme>>,
+    parents: Query<&ChildOf>,
+    disabled_roots: Query<(), With<Md3Disabled>>,
+    mut cards: Query<(
+        Entity,
+        &Md3CardThemeSource,
+        &mut BackgroundColor,
+        Option<&ThemeBackgroundColor>,
+    )>,
+    mut overlays: Query<
+        (Entity, &mut BorderColor, Option<&ThemeBorderColor>),
+        With<Md3CardBorderOverlay>,
+    >,
+    mut texts: Query<(Entity, &mut TextColor, Option<&ThemeTextColor>)>,
+) {
+    let Some(theme) = theme else {
+        return;
+    };
+    if !theme.is_changed() {
+        return;
+    }
+    let scheme = theme.color_scheme();
+    let disabled_container = disabled_color(&scheme, DISABLED_CONTAINER_OPACITY);
+    // Phase 1: disabled card roots — repaint the tint fill and
+    // remember each root's current fill as the content backdrop.
+    let mut card_fill: HashMap<Entity, bevy::color::Color> = HashMap::new();
+    for (entity, source, mut background, binding) in &mut cards {
+        if !disabled_roots.contains(entity) {
+            continue;
+        }
+        if source.disabled_tint_background
+            && binding.is_none()
+            && background.0 != disabled_container
+        {
+            background.0 = disabled_container;
+        }
+        card_fill.insert(entity, background.0);
+    }
+    if card_fill.is_empty() {
+        return;
+    }
+    let card_root_of = |mut entity: Entity| {
+        for _ in 0..6 {
+            if card_fill.contains_key(&entity) {
+                return Some(entity);
+            }
+            let Ok(parent) = parents.get(entity) else {
+                return None;
+            };
+            entity = parent.parent();
+        }
+        None
+    };
+    // Phase 2: foreground border overlays of disabled cards.
+    for (entity, mut border, binding) in &mut overlays {
+        if binding.is_none() && card_root_of(entity).is_some() && border.top != disabled_container {
+            *border = BorderColor::all(disabled_container);
+        }
+    }
+    // Phase 3: title/supporting inks solve over the card fill.
+    for (entity, mut color, binding) in &mut texts {
+        if binding.is_some() {
+            continue;
+        }
+        if let Some(root) = card_root_of(entity) {
+            let expected = srgb_matched_color(
+                scheme.on_surface,
+                card_fill[&root],
+                DISABLED_CONTENT_OPACITY,
+            );
+            if color.0 != expected {
+                color.0 = expected;
             }
         }
     }

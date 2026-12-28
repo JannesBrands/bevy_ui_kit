@@ -10,6 +10,7 @@ use bevy_ui_material::components::selection::{
     Md3ShowValueIndicator, Md3Slider, Md3SliderGeneration,
 };
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::disabled_color;
 
 fn px(app: &bevy::app::App, entity: bevy::ecs::entity::Entity, v: Val) -> f32 {
     let _ = (app, entity);
@@ -257,8 +258,8 @@ fn secondary_hidden_past_value_and_disabled_color_per_generation() {
                 .get::<BackgroundColor>(secondary)
                 .expect("secondary background")
                 .0,
-            scheme.on_surface.with_alpha(alpha),
-            "disabled secondary alpha is generation-dependent"
+            disabled_color(&scheme, alpha),
+            "disabled secondary alpha is generation-dependent (solved)"
         );
     }
 }

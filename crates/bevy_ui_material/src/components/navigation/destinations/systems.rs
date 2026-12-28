@@ -26,6 +26,7 @@ use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::effects::Md3RippleState;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::safe_area_sync::Md3SafeAreaPolicy;
+use crate::foundations::state_layer::srgb_matched_alpha;
 use crate::foundations::theme::{
     Md3SchemeCache, Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, resolve_scheme,
 };
@@ -385,7 +386,12 @@ pub(crate) fn sync_navigation_surface_state_system(
                     } else {
                         collapsed_alpha
                     }) * if anim_snapshot.is_some_and(|(_, a)| a.disabled) {
-                        0.38
+                        // The rail disabled label role is `onSurface`
+                        // over the scheme surface: solve its 38 % per
+                        // frame so a runtime theme switch re-solves too.
+                        scheme.as_ref().map_or(0.38, |scheme| {
+                            srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.38)
+                        })
                     } else {
                         1.0
                     };

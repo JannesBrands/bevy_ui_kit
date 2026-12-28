@@ -732,6 +732,7 @@ pub(crate) struct SegmentedVisuals<'w, 's> {
     pub(super) glyph_texts: Query<'w, 's, &'static mut Text>,
     pub(super) button_icons: Query<'w, 's, &'static mut crate::core::assets::Md3ButtonIcon>,
     pub(super) tabs: Query<'w, 's, (), bevy::ecs::query::With<TabIndex>>,
+    pub(super) borders: Query<'w, 's, &'static mut BorderColor>,
 }
 
 /// Repaints every segment for `selected` and synchronises each mirror.
@@ -770,6 +771,8 @@ pub(super) fn apply_segmented_selection(
             }
         }
     }
+    let disabled_container = disabled_color(scheme, DISABLED_CONTAINER_OPACITY);
+    let mut previous_disabled = true;
     for child in group_items {
         let Ok(entry) = visuals.items.get(*child) else {
             continue;
@@ -784,6 +787,24 @@ pub(super) fn apply_segmented_selection(
         let seg_show_checkmark = entry.show_checkmark;
         let entry_disabled = group_disabled || entry.disabled;
         let selected_now = selected.contains(&entry_index);
+        // The divider border is a concrete colour (enabled outline or
+        // the solved disabled tint, mirroring the spawn paint in
+        // `spawn_segment`): repaint it here so a theme change — whose
+        // solved alpha differs per scheme — reaches it too. A divider
+        // is enabled while either neighbour is
+        // (`segmented_button.dart:1119-1121`).
+        let divider_enabled = !previous_disabled || !entry_disabled;
+        previous_disabled = entry_disabled;
+        let divider_color = if divider_enabled && !group_disabled {
+            style.enabled_border(scheme)
+        } else {
+            disabled_container
+        };
+        if let Ok(mut border) = visuals.borders.get_mut(surface)
+            && border.top != divider_color
+        {
+            *border = BorderColor::all(divider_color);
+        }
 
         // The segment padding follows its slot state: a segment gaining
         // (or losing) the checkmark switches between the 12/16 dp icon

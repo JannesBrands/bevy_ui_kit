@@ -38,9 +38,9 @@ use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes_rest::{Md3DropdownMenuThemeData, Md3MenuAnchorThemeData};
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{StateLayerTokens, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeTextColor};
-use bevy::color::Alpha;
+use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -103,7 +103,7 @@ pub struct Md3DropdownArrow {
 /// Mirrors the parts of Flutter's `DropdownMenu` that the crate can drive
 /// headlessly: the trigger label, the selected entry, and the open state of
 /// the attached [`Md3Menu`].
-#[derive(Component, Debug, Clone, PartialEq, Eq)]
+#[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
     reason = "public Flutter-parity state; flags mirror independent DropdownMenu properties (open/disabled/select_only/filter suppression)"
@@ -158,6 +158,11 @@ pub struct Md3DropdownMenuState {
     /// tell external writes to this state apart from external
     /// writes to the inner field state (controller bridge).
     pub(super) last_synced_text: String,
+    /// Explicit `disabledColor` from the builder theme data, kept so
+    /// the frame sync can repaint the concrete disabled caret and
+    /// supporting line for a new scheme (the solved default tint is
+    /// scheme-dependent).
+    pub(super) disabled_color: Option<Color>,
 }
 
 /// Builder for a Material Design 3 dropdown menu.
@@ -662,11 +667,9 @@ impl Md3DropdownMenu {
             let color = if disabled {
                 // `DropdownMenuThemeData.disabledColor` paints the
                 // disabled supporting text when set.
-                theme_data.disabled_color.unwrap_or_else(|| {
-                    scheme
-                        .color(SemanticToken::OnSurface)
-                        .with_alpha(StateLayerTokens::DISABLED_CONTENT)
-                })
+                theme_data
+                    .disabled_color
+                    .unwrap_or_else(|| disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT))
             } else {
                 scheme.color(token)
             };
@@ -744,9 +747,7 @@ impl Md3DropdownMenu {
                     // Flutter dims a disabled suffix icon to `onSurface`
                     // at 38 %; an explicit `disabledColor` wins.
                     theme_data.disabled_color.unwrap_or_else(|| {
-                        scheme
-                            .color(SemanticToken::OnSurface)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                        disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT)
                     })
                 } else {
                     scheme.color(SemanticToken::OnSurfaceVariant)
@@ -828,6 +829,7 @@ impl Md3DropdownMenu {
             close_behavior,
             select_only,
             last_synced_text: initial_text,
+            disabled_color: theme_data.disabled_color,
         });
 
         // WP-26-9/MAT-18: field keyboard ownership (Flutter

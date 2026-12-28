@@ -31,7 +31,7 @@ use crate::foundations::elevation::{
     ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable, ThemeShadowColor,
 };
 use crate::foundations::shape::{ShapeSpec, ThemeShape};
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{StateLayerTokens, srgb_matched_color};
 use crate::foundations::state_property::resolve_state_property;
 use crate::foundations::theme::{
     LayoutDirection, Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeContext, ThemeTextColor,
@@ -550,6 +550,16 @@ impl Md3Menu {
         let selected_index = state.selected_index.or(state.initial_selected_index);
         let highlighted_index = state.highlighted_index;
         let highlight_color = scheme.color(SemanticToken::OnSurface).with_alpha(0.12);
+        // Disabled-row ink re-solved over the panel surface above: the
+        // nominal 38 % would paint paler in Bevy's linear blend. The
+        // fade system multiplies `base_alpha` (this colour's alpha)
+        // by the stagger opacity, so both numbers come from here.
+        let disabled_row_color = srgb_matched_color(
+            scheme.color(SemanticToken::OnSurface),
+            surface_color,
+            StateLayerTokens::DISABLED_CONTENT,
+        );
+        let disabled_row_alpha = disabled_row_color.alpha();
         let menu_placement = state.portal_placement(theme.direction);
         let density_horizontal = theme.visual_density.horizontal();
         let effective_text_scale = theme.effective_text_scale();
@@ -617,6 +627,16 @@ impl Md3Menu {
                     border_color: side_color.unwrap_or_else(|| {
                         border_token.map_or(Color::NONE, |token| scheme.color(token))
                     }),
+                    background_token,
+                    background_override: self.background_color,
+                    surface_tint_color: anchor_style
+                        .as_ref()
+                        .and_then(|style| style.surface_tint_color),
+                    elevation_dp: elevation_override
+                        .as_ref()
+                        .map_or(ElevationLevel::Level2.dp(), |elevation| elevation.dp()),
+                    border_token,
+                    side_color,
                     highlight_color,
                     focus_was_inside: false,
                     announced_open: open,
@@ -809,7 +829,7 @@ impl Md3Menu {
                     Md3MenuItemFade {
                         index,
                         base_alpha: if item_disabled {
-                            StateLayerTokens::DISABLED_CONTENT
+                            disabled_row_alpha
                         } else {
                             1.0
                         },
@@ -901,16 +921,12 @@ impl Md3Menu {
             // (`menu_item_button.dart` / M3 disabled content token). The colour
             // is set directly because the theme bindings cannot carry alpha.
             let label_color = if item_disabled {
-                scheme
-                    .color(SemanticToken::OnSurface)
-                    .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                disabled_row_color
             } else {
                 scheme.color(SemanticToken::OnSurface)
             };
             let icon_color = if item_disabled {
-                scheme
-                    .color(SemanticToken::OnSurface)
-                    .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                disabled_row_color
             } else {
                 scheme.color(SemanticToken::OnSurfaceVariant)
             };

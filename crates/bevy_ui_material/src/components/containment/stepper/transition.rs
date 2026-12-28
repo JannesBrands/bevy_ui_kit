@@ -14,11 +14,15 @@ use super::state::{
     Md3StepContent, Md3StepControlButton, Md3StepControlKind, Md3StepHeader, Md3StepperState,
     STEPPER_CONTENT_BOTTOM_DP, STEPPER_HEADER_PADDING_DP, step_control_disabled,
 };
+use super::widgets::{Md3StepConnector, Md3StepDimmedLabel, Md3StepMarkerPaint};
 use crate::core::a11y::{Md3A11yMeta, Md3FocusRing};
 use crate::core::events::Activate;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::motion::DurationToken;
+use crate::foundations::state_layer::{
+    DISABLED_CONTENT_OPACITY, disabled_color, disabled_color_for,
+};
 use crate::foundations::theme::{Md3Theme, ThemeColorAlpha};
 use crate::foundations::typography::TypeScaleToken;
 use crate::usize_to_f32;
@@ -30,8 +34,9 @@ use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::EntityEvent;
+use bevy::text::TextColor;
 use bevy::time::Time;
-use bevy::ui::{ComputedNode, InteractionDisabled, Node, UiRect, Val};
+use bevy::ui::{BackgroundColor, ComputedNode, InteractionDisabled, Node, UiRect, Val};
 use bevy_ui_foundation::motion::ReducedMotionStyle;
 use bevy_ui_foundation::{EasingCurve, TickerGate, TimedCurve};
 
@@ -430,6 +435,79 @@ const fn collapse_step_body(node: &mut Node, alpha: &mut ThemeColorAlpha) {
     node.height = Val::Px(0.0);
     node.padding = UiRect::ZERO;
     *alpha = ThemeColorAlpha::new(0.0);
+}
+
+/// Re-solves step marker, connector and dimmed-label paints on a
+/// theme change: all three are concrete spawn snapshots (the solved
+/// disabled tint is scheme-dependent), so without this pass a
+/// light-to-dark switch keeps the old scheme's colours. Gated on
+/// the theme change; writes land only on difference. Split from the
+/// transition system above to stay under the system-parameter limit.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "registered by Md3ContainmentPlugin through the stepper module's pub(crate) re-export"
+)]
+pub(crate) fn sync_stepper_disabled_paints_system(
+    theme: Option<Res<Md3Theme>>,
+    children: Query<&Children>,
+    mut markers: Query<
+        (Entity, &Md3StepMarkerPaint, &mut BackgroundColor),
+        (With<Md3StepMarkerPaint>, Without<Md3StepConnector>),
+    >,
+    mut connectors: Query<
+        (&Md3StepConnector, &mut BackgroundColor),
+        (With<Md3StepConnector>, Without<Md3StepMarkerPaint>),
+    >,
+    mut dimmed_labels: Query<&mut TextColor, With<Md3StepDimmedLabel>>,
+    mut texts: Query<&mut TextColor, Without<Md3StepDimmedLabel>>,
+) {
+    if !theme
+        .as_ref()
+        .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed)
+    {
+        return;
+    }
+    let Some(scheme) = theme.as_deref().map(Md3Theme::color_scheme) else {
+        return;
+    };
+    let tint = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
+    for (marker_entity, paint, mut background) in &mut markers {
+        let expected = if paint.tint_background {
+            tint
+        } else {
+            scheme.color(paint.background_token)
+        };
+        if background.0 != expected {
+            background.0 = expected;
+        }
+        if paint.dimmed_text
+            && let Ok(kids) = children.get(marker_entity)
+        {
+            let ink = disabled_color_for(
+                &scheme,
+                scheme.color(paint.content_token),
+                DISABLED_CONTENT_OPACITY,
+            );
+            for kid in kids.iter().copied() {
+                if let Ok(mut color) = texts.get_mut(kid)
+                    && color.0 != ink
+                {
+                    color.0 = ink;
+                }
+            }
+        }
+    }
+    for (connector, mut background) in &mut connectors {
+        let expected = scheme.color(connector.token);
+        if background.0 != expected {
+            background.0 = expected;
+        }
+    }
+    for mut color in &mut dimmed_labels {
+        if color.0 != tint {
+            color.0 = tint;
+        }
+    }
 }
 
 /// Advances the step cross-fade of every spawned stepper.

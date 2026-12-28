@@ -1374,38 +1374,110 @@ reason = "Thumb shadow and disc tint around the thumb: position, size and colour
 [[difference]]
 case = "slider_disabled"
 shot = "rest"
-area = [49, 40, 281, 62]
-shape = 73
-tone = 73.0
-hue = 4.0
-reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inactive, thumb shadow, spans and thumb position all match): the kit disabled active track measures (194,190,196) against Flutter (168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults). Hovering, pressing and releasing change neither picture, as in Flutter (see the hover/press_100ms/released entries)."
+area = [52, 46, 96, 56]
+shape = 9
+tone = 6.4
+hue = 2.3
+reason = "Thumb-shadow left falloff over the active track: the disabled colours now match (active track, inactive track and thumb core measure within 1/255 of Flutter at (70,48), (200,48) and (106,48) dp); the elevation shadow's left falloff over the grey active span differs — at (52,50) dp kit (188,183,190) against Flutter (168,163,170) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation (same mechanism as the slider/rest shadow entries)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "rest"
+area = [100, 60, 112, 62]
+shape = 4
+tone = 3.0
+hue = 0.3
+reason = "Thumb-shadow far edge below the thumb: sampled (105,60) dp kit (232,226,234) against Flutter (246,240,248), at most 14/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
+
+[[difference]]
+case = "slider_disabled"
+shot = "rest"
+area = [116, 47, 119, 56]
+shape = 5
+tone = 2.8
+hue = 1.1
+reason = "Thumb-shadow right falloff: sampled (116,50.5) dp kit (222,217,224) against Flutter (239,233,241), at most 17/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
 
 [[difference]]
 case = "slider_disabled"
 shot = "hover"
-area = [49, 40, 281, 62]
-shape = 73
-tone = 73.0
-hue = 4.0
-reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inactive, thumb shadow, spans and thumb position all match): the kit disabled active track measures (194,190,196) against Flutter (168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults). Hovering, pressing and releasing change neither picture, as in Flutter (see the hover/press_100ms/released entries)."
+area = [52, 46, 96, 56]
+shape = 9
+tone = 6.4
+hue = 2.3
+reason = "Thumb-shadow left falloff over the active track: the disabled colours now match (active track, inactive track and thumb core measure within 1/255 of Flutter at (70,48), (200,48) and (106,48) dp); the elevation shadow's left falloff over the grey active span differs — at (52,50) dp kit (188,183,190) against Flutter (168,163,170) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation (same mechanism as the slider/rest shadow entries)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "hover"
+area = [100, 60, 112, 62]
+shape = 4
+tone = 3.0
+hue = 0.3
+reason = "Thumb-shadow far edge below the thumb: sampled (105,60) dp kit (232,226,234) against Flutter (246,240,248), at most 14/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
+
+[[difference]]
+case = "slider_disabled"
+shot = "hover"
+area = [116, 47, 119, 56]
+shape = 5
+tone = 2.8
+hue = 1.1
+reason = "Thumb-shadow right falloff: sampled (116,50.5) dp kit (222,217,224) against Flutter (239,233,241), at most 17/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
 
 [[difference]]
 case = "slider_disabled"
 shot = "press_100ms"
-area = [49, 40, 281, 62]
-shape = 73
-tone = 73.0
-hue = 4.0
-reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inactive, thumb shadow, spans and thumb position all match): the kit disabled active track measures (194,190,196) against Flutter (168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults). Hovering, pressing and releasing change neither picture, as in Flutter (see the hover/press_100ms/released entries)."
+area = [52, 46, 96, 56]
+shape = 9
+tone = 6.4
+hue = 2.3
+reason = "Thumb-shadow left falloff over the active track: the disabled colours now match (active track, inactive track and thumb core measure within 1/255 of Flutter at (70,48), (200,48) and (106,48) dp); the elevation shadow's left falloff over the grey active span differs — at (52,50) dp kit (188,183,190) against Flutter (168,163,170) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation (same mechanism as the slider/rest shadow entries)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "press_100ms"
+area = [100, 60, 112, 62]
+shape = 4
+tone = 3.0
+hue = 0.3
+reason = "Thumb-shadow far edge below the thumb: sampled (105,60) dp kit (232,226,234) against Flutter (246,240,248), at most 14/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
+
+[[difference]]
+case = "slider_disabled"
+shot = "press_100ms"
+area = [116, 47, 119, 56]
+shape = 5
+tone = 2.8
+hue = 1.1
+reason = "Thumb-shadow right falloff: sampled (116,50.5) dp kit (222,217,224) against Flutter (239,233,241), at most 17/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
 
 [[difference]]
 case = "slider_disabled"
 shot = "released"
-area = [49, 40, 281, 62]
-shape = 73
-tone = 73.0
-hue = 4.0
-reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inactive, thumb shadow, spans and thumb position all match): the kit disabled active track measures (194,190,196) against Flutter (168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults). Hovering, pressing and releasing change neither picture, as in Flutter (see the hover/press_100ms/released entries)."
+area = [52, 46, 96, 56]
+shape = 9
+tone = 6.4
+hue = 2.3
+reason = "Thumb-shadow left falloff over the active track: the disabled colours now match (active track, inactive track and thumb core measure within 1/255 of Flutter at (70,48), (200,48) and (106,48) dp); the elevation shadow's left falloff over the grey active span differs — at (52,50) dp kit (188,183,190) against Flutter (168,163,170) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation (same mechanism as the slider/rest shadow entries)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "released"
+area = [100, 60, 112, 62]
+shape = 4
+tone = 3.0
+hue = 0.3
+reason = "Thumb-shadow far edge below the thumb: sampled (105,60) dp kit (232,226,234) against Flutter (246,240,248), at most 14/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
+
+[[difference]]
+case = "slider_disabled"
+shot = "released"
+area = [116, 47, 119, 56]
+shape = 5
+tone = 2.8
+hue = 1.1
+reason = "Thumb-shadow right falloff: sampled (116,50.5) dp kit (222,217,224) against Flutter (239,233,241), at most 17/255; thumb and track geometry and colours are identical — same elevation-shadow mechanism as the slider/rest entry."
 
 [[difference]]
 case = "card_elevation_6"

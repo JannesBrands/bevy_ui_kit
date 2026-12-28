@@ -29,6 +29,7 @@ use bevy_ui_material::components::navigation::{
 };
 use bevy_ui_material::foundations::elevation::ThemeElevation;
 use bevy_ui_material::foundations::shape::ShapeSpec;
+use bevy_ui_material::foundations::state_layer::disabled_color_for;
 use bevy_ui_material::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor,
 };
@@ -52,13 +53,16 @@ fn assert_disabled_label_binding(
         role,
         "{context}: disabled role token"
     );
+    // The binding carries the solved 38 % alpha (Bevy's linear blend
+    // of it lands on Flutter's sRGB 38 % blend); `expected` is that
+    // solved colour.
     assert_eq!(
         app.world()
             .get::<ThemeColorAlpha>(label)
             .unwrap_or_else(|| panic!("{context}: ThemeColorAlpha binding"))
             .get(),
-        0.38,
-        "{context}: disabled alpha stays 38 %"
+        expected.alpha(),
+        "{context}: disabled alpha is the solved 38 %"
     );
     let color = app
         .world()
@@ -66,8 +70,8 @@ fn assert_disabled_label_binding(
         .unwrap_or_else(|| panic!("{context}: TextColor"))
         .0;
     assert!(
-        (color.to_srgba().alpha - 0.38).abs() < 0.001,
-        "{context}: painted alpha is 38 %, got {}",
+        (color.to_srgba().alpha - expected.alpha()).abs() < 0.001,
+        "{context}: painted alpha is the solved 38 %, got {}",
         color.to_srgba().alpha
     );
     assert!(
@@ -105,9 +109,8 @@ fn wp29_disabled_destination_labels_keep_38_percent_under_colored_typography_the
     settle(&mut app);
     let bar_disabled = item_of(&app, bar, 1);
     let bar_label = label_of(&app, bar_disabled, "Destination 1");
-    let expected_bar = scheme
-        .color(SemanticToken::OnSurfaceVariant)
-        .with_alpha(0.38);
+    let expected_bar =
+        disabled_color_for(&scheme, scheme.color(SemanticToken::OnSurfaceVariant), 0.38);
     assert_disabled_label_binding(
         &app,
         bar_label,
@@ -135,7 +138,7 @@ fn wp29_disabled_destination_labels_keep_38_percent_under_colored_typography_the
     });
     settle(&mut app);
     let rail_label = label_of(&app, item_of(&app, rail, 1), "Destination 1");
-    let expected_rail = scheme.color(SemanticToken::OnSurface).with_alpha(0.38);
+    let expected_rail = disabled_color_for(&scheme, scheme.color(SemanticToken::OnSurface), 0.38);
     assert_disabled_label_binding(
         &app,
         rail_label,
@@ -174,13 +177,16 @@ fn wp29_disabled_only_show_selected_label_keeps_38_percent_alpha() {
     });
     settle(&mut app);
     let label = label_of(&app, item_of(&app, bar, 1), "Destination 1");
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let expected_alpha =
+        disabled_color_for(&scheme, scheme.color(SemanticToken::OnSurfaceVariant), 0.38).alpha();
     assert_eq!(
         app.world()
             .get::<ThemeColorAlpha>(label)
             .expect("disabled fade alpha")
             .get(),
-        0.38,
-        "selected disabled label keeps the 38 % dim under onlyShowSelected"
+        expected_alpha,
+        "selected disabled label keeps the solved 38 % dim under onlyShowSelected"
     );
 }
 
