@@ -29,6 +29,7 @@ mod slider_bubbles;
 mod slider_indicator;
 mod slider_keyboard;
 mod slider_paint;
+mod slider_press;
 mod slider_semantics;
 mod slider_state;
 mod slider_state_ext;

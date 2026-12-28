@@ -202,6 +202,7 @@ pub(super) fn on_md3_slider_focused_key(
             } else {
                 None
             },
+            false,
             root_width,
             inset,
             &mut bubbles,
@@ -364,6 +365,7 @@ pub(super) fn on_md3_slider_upper_focused_key(
                 .show_value_indicator
                 .shows(state.steps.is_some(), true),
             state.label_end.as_deref(),
+            true,
             root_width,
             inset,
             &mut bubbles,

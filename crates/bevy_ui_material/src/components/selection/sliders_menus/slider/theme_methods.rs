@@ -15,11 +15,11 @@ use bevy::ui::{BackgroundColor, BorderColor, BorderRadius, Node, PositionType, U
 use super::super::slider_indicator::SliderTrackInset;
 use super::super::slider_paint::shape_border_radius;
 use super::super::slider_state::{
-    Md3ShowValueIndicator, Md3SliderAllowedInteraction, Md3SliderGeneration, Md3SliderKind,
-    Md3SliderMeasureThumb, Md3SliderOrientation, Md3SliderSize, Md3SliderState,
-    Md3SliderStyleProperties, Md3SliderTick, SLIDER_OVERLAY_DP, SLIDER_VALUE_BUBBLE_HEIGHT_DP,
-    display_fraction, slider_percent, slider_secondary_track_color, slider_tick_color,
-    slider_tick_is_active,
+    Md3ShowValueIndicator, Md3SliderAllowedInteraction, Md3SliderEndOverlay, Md3SliderGeneration,
+    Md3SliderKind, Md3SliderMeasureThumb, Md3SliderOrientation, Md3SliderOverlay, Md3SliderSize,
+    Md3SliderState, Md3SliderStyleProperties, Md3SliderTick, SLIDER_OVERLAY_DP,
+    SLIDER_VALUE_BUBBLE_HEIGHT_DP, display_fraction, slider_percent, slider_secondary_track_color,
+    slider_tick_color, slider_tick_is_active,
 };
 use super::Md3Slider;
 use crate::core::interaction::Md3InteractionState;
@@ -1053,4 +1053,75 @@ pub(super) fn spawn_measure_thumb(
         Pickable::IGNORE,
         ChildOf(slider),
     ));
+}
+
+/// Spawns the per-thumb overlay halos (`slider.dart`
+/// `_SliderOverlayShape`, `range_slider.dart:1897-1929`): a 48 dp
+/// circle centred on each thumb, below the handles so the thumbs
+/// paint over them.
+pub(super) fn spawn_overlay_discs(
+    commands: &mut Commands,
+    slider: Entity,
+    vertical: bool,
+    rtl: bool,
+    fraction: f32,
+    end_fraction: Option<f32>,
+    inset: SliderTrackInset,
+    theme_data: &Md3SliderThemeData,
+) {
+    // State-layer halos around the thumbs (`slider.dart`
+    // `_SliderOverlayShape`, `range_slider.dart:1897-1929`): a 48 dp
+    // circle centred on each thumb whose alpha the 100 ms reaction
+    // drives while that thumb is hovered or selected. They spawn
+    // below the handles so the thumbs paint over the halos.
+    let overlay_half = SLIDER_OVERLAY_DP / 2.0;
+    for (disc_fraction, disc_upper) in
+        core::iter::once((fraction, false)).chain(end_fraction.map(|end| (end, true)))
+    {
+        let (overlay_left, overlay_top, overlay_bottom, overlay_margin) = if vertical {
+            (
+                Val::Percent(50.0),
+                Val::Auto,
+                slider_percent(inset.position(disc_fraction)),
+                UiRect {
+                    left: Val::Px(-overlay_half),
+                    bottom: Val::Px(-overlay_half),
+                    ..UiRect::ZERO
+                },
+            )
+        } else {
+            (
+                slider_percent(inset.position(display_fraction(disc_fraction, rtl))),
+                Val::Percent(50.0),
+                Val::Auto,
+                UiRect {
+                    left: Val::Px(-overlay_half),
+                    top: Val::Px(-overlay_half),
+                    ..UiRect::ZERO
+                },
+            )
+        };
+        let disc = commands
+            .spawn((
+                Md3SliderOverlay { slider },
+                Node {
+                    position_type: PositionType::Absolute,
+                    width: Val::Px(SLIDER_OVERLAY_DP),
+                    height: Val::Px(SLIDER_OVERLAY_DP),
+                    left: overlay_left,
+                    top: overlay_top,
+                    bottom: overlay_bottom,
+                    margin: overlay_margin,
+                    border_radius: themed_overlay_radius(theme_data),
+                    ..Node::default()
+                },
+                BackgroundColor(Color::NONE),
+                Pickable::IGNORE,
+                ChildOf(slider),
+            ))
+            .id();
+        if disc_upper {
+            commands.entity(disc).insert(Md3SliderEndOverlay);
+        }
+    }
 }

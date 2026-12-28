@@ -534,6 +534,14 @@ pub(crate) fn spawn_widget(
                 },
             );
         }
+        // Flutter: RangeSlider(values: RangeValues(0.25, 0.75),
+        // onChanged:) held by a StatefulBuilder (0.0..=1.0 defaults).
+        "range_slider" => {
+            let _ = Md3Slider::range()
+                .value(0.25)
+                .range_end(0.75)
+                .spawn(commands, root, theme);
+        }
         _ => return false,
     }
     true

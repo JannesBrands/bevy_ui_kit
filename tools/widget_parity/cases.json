@@ -338,6 +338,15 @@
       {"wait": 1000}, {"shot": "shown"},
       {"move": [300, 110]}, {"wait": 500}, {"shot": "hover_action"},
       {"move": [30, 30]}, {"wait": 500}, {"shot": "left"}
+    ]},
+    {"id": "range_slider", "size": [328, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [106, 48]}, {"wait": 500}, {"shot": "hover_start"},
+      {"move": [170, 90]}, {"wait": 500},
+      {"move": [222, 48]}, {"wait": 500}, {"shot": "hover_end"},
+      {"down": [222, 48]}, {"wait": 100}, {"shot": "press_end"},
+      {"move": [260, 48]}, {"wait": 100}, {"shot": "drag_end"},
+      {"up": [260, 48]}, {"wait": 500}, {"shot": "released"}
     ]}
   ]
 }

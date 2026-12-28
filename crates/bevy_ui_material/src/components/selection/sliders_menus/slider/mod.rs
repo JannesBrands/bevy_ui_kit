@@ -4,27 +4,29 @@ mod theme_methods;
 
 use super::slider_indicator::{bubble_width, clamped_bubble_center_fraction, track_inset};
 use super::slider_keyboard::{on_md3_slider_focused_key, on_md3_slider_upper_focused_key};
+use super::slider_press::{
+    on_md3_slider_primary_thumb_press, on_md3_slider_upper_thumb_drag_start,
+    on_md3_slider_upper_thumb_press,
+};
 use super::slider_semantics::{
     on_md3_slider_semantics_decrement, on_md3_slider_semantics_increment,
     on_md3_slider_semantics_set_value,
 };
 use super::slider_state::{
     Md3SliderActiveTrack, Md3SliderEnableTransition, Md3SliderInactiveTrack, Md3SliderOrientation,
-    Md3SliderOverlay, Md3SliderOverlayState, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack,
-    Md3SliderState, Md3SliderStyleProperties, Md3SliderTapAnimation, Md3SliderTrailingTrack,
-    Md3SliderUpperThumb, Md3SliderValueBubble, Md3SliderValueBubbleText, SLIDER_DEFAULT_LENGTH_DP,
-    SLIDER_OVERLAY_DP, SLIDER_SECONDARY_ALPHA, SLIDER_TOUCH_TARGET_DP,
-    SLIDER_VALUE_BUBBLE_BOTTOM_DP, SLIDER_VALUE_BUBBLE_HEIGHT_DP, SLIDER_VALUE_BUBBLE_PADDING_DP,
-    clamped_text_scale, display_fraction, display_span_start, normalize, slider_active_span,
-    slider_percent, slider_secondary_span, slider_value_text,
+    Md3SliderOverlayState, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack, Md3SliderState,
+    Md3SliderStyleProperties, Md3SliderTapAnimation, Md3SliderTrailingTrack, Md3SliderUpperThumb,
+    Md3SliderValueBubble, Md3SliderValueBubbleText, SLIDER_DEFAULT_LENGTH_DP,
+    SLIDER_SECONDARY_ALPHA, SLIDER_TOUCH_TARGET_DP, SLIDER_VALUE_BUBBLE_BOTTOM_DP,
+    SLIDER_VALUE_BUBBLE_HEIGHT_DP, SLIDER_VALUE_BUBBLE_PADDING_DP, clamped_text_scale,
+    display_fraction, display_span_start, normalize, slider_active_span, slider_percent,
+    slider_secondary_span, slider_value_text,
 };
 use super::slider_state_ext::tick_layout_for_generation;
 use super::slider_stop::{slider_effective_track_gap_dp, slider_track_segments, spawn_stop_dot};
 use super::slider_systems::{
     on_md3_slider_drag_started, on_md3_slider_pointer_cancel, on_md3_slider_pointer_press,
-    on_md3_slider_pointer_release, on_md3_slider_primary_thumb_press, on_md3_slider_upper_drag,
-    on_md3_slider_upper_thumb_drag_start, on_md3_slider_upper_thumb_press,
-    on_md3_slider_value_changed,
+    on_md3_slider_pointer_release, on_md3_slider_upper_drag, on_md3_slider_value_changed,
 };
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::interaction::Md3InteractionState;
@@ -36,7 +38,7 @@ use crate::foundations::state_layer::{
 };
 use crate::foundations::state_property::{Md3SliderThemeData, Md3StateProperty};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
-use bevy::color::{Alpha, Color};
+use bevy::color::Alpha;
 use bevy::ecs::bundle::Bundle;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -386,6 +388,10 @@ impl Md3Slider {
                     was_focused: false,
                     was_hovered: false,
                     thumb_hovered: false,
+                    hovering_start: false,
+                    hovering_end: false,
+                    was_upper_focused: false,
+                    last_upper: None,
                 },
                 slider: UiSlider {
                     orientation: slider_orientation,
@@ -532,16 +538,29 @@ impl Md3Slider {
                 ),
             )
         } else {
+            // Range 2023 inactive: Flutter's M2 range defaults paint
+            // `primary.withOpacity(0.24)` over the surface (direct
+            // sRGB blend here, no token binding — see the advance
+            // loop's live paint).
+            let range2023_default_inactive = state.kind.is_range()
+                && !state.generation.is_2024()
+                && inactive_token_opt.is_none();
             (
                 scheme.color(active_token_opt.unwrap_or(SemanticToken::Primary)),
-                scheme.color(inactive_token_opt.unwrap_or(inactive_token)),
+                if range2023_default_inactive {
+                    srgb_blended_color(scheme.color(SemanticToken::Primary), scheme.surface, 0.24)
+                } else {
+                    scheme.color(inactive_token_opt.unwrap_or(inactive_token))
+                },
                 scheme.color(thumb_token_opt.unwrap_or(SemanticToken::Primary)),
             )
         };
         let active_track_token =
             (!state.disabled).then_some(active_token_opt.unwrap_or(SemanticToken::Primary));
-        let inactive_track_token =
-            (!state.disabled).then_some(inactive_token_opt.unwrap_or(inactive_token));
+        let range2023_default_inactive =
+            state.kind.is_range() && !state.generation.is_2024() && inactive_token_opt.is_none();
+        let inactive_track_token = (!state.disabled && !range2023_default_inactive)
+            .then_some(inactive_token_opt.unwrap_or(inactive_token));
         let cross_offset = Val::Px(-track_thickness / 2.0);
         let track_margin = if vertical {
             UiRect {
@@ -872,53 +891,19 @@ impl Md3Slider {
             ));
         }
 
-        // State-layer halo around the primary thumb (`slider.dart`
-        // `_SliderOverlayShape`): a 48 dp circle centred on the thumb whose
-        // alpha the 100 ms reaction drives while hovered/pressed/dragged.
-        // It spawns below the handles so the thumb paints over the halo.
-        {
-            let overlay_half = SLIDER_OVERLAY_DP / 2.0;
-            let (overlay_left, overlay_top, overlay_bottom, overlay_margin) = if vertical {
-                (
-                    Val::Percent(50.0),
-                    Val::Auto,
-                    slider_percent(inset.position(fraction)),
-                    UiRect {
-                        left: Val::Px(-overlay_half),
-                        bottom: Val::Px(-overlay_half),
-                        ..UiRect::ZERO
-                    },
-                )
-            } else {
-                (
-                    slider_percent(inset.position(fraction)),
-                    Val::Percent(50.0),
-                    Val::Auto,
-                    UiRect {
-                        left: Val::Px(-overlay_half),
-                        top: Val::Px(-overlay_half),
-                        ..UiRect::ZERO
-                    },
-                )
-            };
-            commands.spawn((
-                Md3SliderOverlay { slider: entity },
-                Node {
-                    position_type: PositionType::Absolute,
-                    width: Val::Px(SLIDER_OVERLAY_DP),
-                    height: Val::Px(SLIDER_OVERLAY_DP),
-                    left: overlay_left,
-                    top: overlay_top,
-                    bottom: overlay_bottom,
-                    margin: overlay_margin,
-                    border_radius: theme_methods::themed_overlay_radius(&theme_data),
-                    ..Node::default()
-                },
-                BackgroundColor(Color::NONE),
-                Pickable::IGNORE,
-                ChildOf(entity),
-            ));
-        }
+        theme_methods::spawn_overlay_discs(
+            commands,
+            entity,
+            vertical,
+            rtl,
+            fraction,
+            state
+                .kind
+                .is_range()
+                .then_some(state.normalized_range_end()),
+            inset,
+            &theme_data,
+        );
 
         theme_methods::spawn_measure_thumb(commands, entity, vertical, fraction, inset);
 
@@ -1055,107 +1040,124 @@ impl Md3Slider {
         }
 
         if state.value_label {
-            let label = state
-                .label_text
-                .map_or_else(|| slider_value_text(state.value), String::from);
-            // WP-6/SL4: generation-consistent bubble (2023 primary,
-            // 2024 inverse surface) with the 1.3-clamped label font.
-            let bubble_font = 14.0 * clamped_text_scale(theme, 1.3);
-            let width = bubble_width(&label, state.generation, bubble_font);
-            let (bubble_token, bubble_text_token) = if state.generation.is_2024() {
-                (
-                    state.generation.value_indicator_token(),
-                    SemanticToken::InverseOnSurface,
-                )
-            } else {
-                (
-                    state.generation.value_indicator_token(),
-                    SemanticToken::OnPrimary,
-                )
-            };
-            let bubble_token = value_indicator_token_opt.unwrap_or(bubble_token);
-            let clamped_fraction = clamped_bubble_center_fraction(
-                display_fraction(fraction, rtl),
-                inset.content_length(nominal_length),
-                width,
-            );
-            let bubble_bottom_dp = SLIDER_VALUE_BUBBLE_BOTTOM_DP
-                + if vertical {
-                    inset.start_dp
+            for (bubble_fraction, bubble_upper) in core::iter::once((fraction, false)).chain(
+                state
+                    .kind
+                    .is_range()
+                    .then_some((state.normalized_range_end(), true)),
+            ) {
+                let label = if bubble_upper {
+                    state
+                        .label_end
+                        .as_deref()
+                        .map_or_else(|| slider_value_text(state.range_end), String::from)
                 } else {
-                    match resolved_padding.unwrap_or(UiRect::ZERO).bottom {
-                        Val::Px(px) if px > 0.0 && px.is_finite() => px,
-                        _ => 0.0,
-                    }
+                    state
+                        .label_start
+                        .as_deref()
+                        .or(state.label_text.as_deref())
+                        .map_or_else(|| slider_value_text(state.value), String::from)
                 };
-            // `AlwaysVisible` seeds the indicator at its settled state; every
-            // other policy starts hidden and is revealed by a drag.
-            let initial_visible = state
-                .show_value_indicator
-                .shows(state.steps.is_some(), false);
-            let initial_progress = f32::from(u8::from(initial_visible));
-            // WP-27-1: themed bubble shape + stroke colour.
-            let (bubble_stroke_token, bubble_radius) =
-                theme_methods::themed_bubble(&theme_data, state.value_indicator_shape);
-            let bubble = commands
-                .spawn((
-                    Md3SliderValueBubble {
-                        slider: entity,
-                        visible: initial_visible,
-                        progress: initial_progress,
-                        from_progress: initial_progress,
-                        target_progress: initial_progress,
-                        elapsed: 0.0,
-                        hold_remaining: None,
-                    },
-                    // Flutter scales the indicator in (`slider.dart:2064`):
-                    // the node scales by the eased progress while the label
-                    // keeps its 14 dp font.
-                    UiTransform {
-                        scale: Vec2::splat(initial_progress),
-                        ..UiTransform::default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: slider_percent(inset.position(clamped_fraction)),
-                        bottom: Val::Px(bubble_bottom_dp),
-                        width: Val::Px(width),
-                        height: Val::Px(SLIDER_VALUE_BUBBLE_HEIGHT_DP),
-                        margin: UiRect {
-                            left: Val::Px(-width / 2.0),
-                            ..UiRect::ZERO
+                // WP-6/SL4: generation-consistent bubble (2023 primary,
+                // 2024 inverse surface) with the 1.3-clamped label font.
+                let bubble_font = 14.0 * clamped_text_scale(theme, 1.3);
+                let width = bubble_width(&label, state.generation, bubble_font);
+                let (bubble_token, bubble_text_token) = if state.generation.is_2024() {
+                    (
+                        state.generation.value_indicator_token(),
+                        SemanticToken::InverseOnSurface,
+                    )
+                } else {
+                    (
+                        state.generation.value_indicator_token(),
+                        SemanticToken::OnPrimary,
+                    )
+                };
+                let bubble_token = value_indicator_token_opt.unwrap_or(bubble_token);
+                let clamped_fraction = clamped_bubble_center_fraction(
+                    display_fraction(bubble_fraction, rtl),
+                    inset.content_length(nominal_length),
+                    width,
+                );
+                let bubble_bottom_dp = SLIDER_VALUE_BUBBLE_BOTTOM_DP
+                    + if vertical {
+                        inset.start_dp
+                    } else {
+                        match resolved_padding.unwrap_or(UiRect::ZERO).bottom {
+                            Val::Px(px) if px > 0.0 && px.is_finite() => px,
+                            _ => 0.0,
+                        }
+                    };
+                // `AlwaysVisible` seeds the indicator at its settled state; every
+                // other policy starts hidden and is revealed by a drag.
+                let initial_visible = state
+                    .show_value_indicator
+                    .shows(state.steps.is_some(), false);
+                let initial_progress = f32::from(u8::from(initial_visible));
+                // WP-27-1: themed bubble shape + stroke colour.
+                let (bubble_stroke_token, bubble_radius) =
+                    theme_methods::themed_bubble(&theme_data, state.value_indicator_shape);
+                let bubble = commands
+                    .spawn((
+                        Md3SliderValueBubble {
+                            slider: entity,
+                            visible: initial_visible,
+                            progress: initial_progress,
+                            from_progress: initial_progress,
+                            target_progress: initial_progress,
+                            elapsed: 0.0,
+                            hold_remaining: None,
+                            upper: bubble_upper,
                         },
-                        padding: UiRect::horizontal(Val::Px(SLIDER_VALUE_BUBBLE_PADDING_DP)),
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::Center,
-                        border: theme_methods::bubble_border(bubble_stroke_token),
-                        border_radius: bubble_radius,
-                        display: if initial_visible {
-                            Display::Flex
-                        } else {
-                            Display::None
+                        // Flutter scales the indicator in (`slider.dart:2064`):
+                        // the node scales by the eased progress while the label
+                        // keeps its 14 dp font.
+                        UiTransform {
+                            scale: Vec2::splat(initial_progress),
+                            ..UiTransform::default()
                         },
-                        ..Node::default()
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: slider_percent(inset.position(clamped_fraction)),
+                            bottom: Val::Px(bubble_bottom_dp),
+                            width: Val::Px(width),
+                            height: Val::Px(SLIDER_VALUE_BUBBLE_HEIGHT_DP),
+                            margin: UiRect {
+                                left: Val::Px(-width / 2.0),
+                                ..UiRect::ZERO
+                            },
+                            padding: UiRect::horizontal(Val::Px(SLIDER_VALUE_BUBBLE_PADDING_DP)),
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            border: theme_methods::bubble_border(bubble_stroke_token),
+                            border_radius: bubble_radius,
+                            display: if initial_visible {
+                                Display::Flex
+                            } else {
+                                Display::None
+                            },
+                            ..Node::default()
+                        },
+                        BackgroundColor(scheme.color(bubble_token)),
+                        ThemeBackgroundColor::new(bubble_token),
+                        Pickable::IGNORE,
+                        ChildOf(entity),
+                    ))
+                    .id();
+                theme_methods::stamp_bubble_stroke(commands, bubble, &scheme, bubble_stroke_token);
+                commands.spawn((
+                    Md3SliderValueBubbleText,
+                    Text::new(label),
+                    TextFont {
+                        font_size: FontSize::Px(bubble_font),
+                        ..TextFont::default()
                     },
-                    BackgroundColor(scheme.color(bubble_token)),
-                    ThemeBackgroundColor::new(bubble_token),
+                    TextColor(scheme.color(bubble_text_token)),
+                    ThemeTextColor::new(bubble_text_token),
                     Pickable::IGNORE,
-                    ChildOf(entity),
-                ))
-                .id();
-            theme_methods::stamp_bubble_stroke(commands, bubble, &scheme, bubble_stroke_token);
-            commands.spawn((
-                Md3SliderValueBubbleText,
-                Text::new(label),
-                TextFont {
-                    font_size: FontSize::Px(bubble_font),
-                    ..TextFont::default()
-                },
-                TextColor(scheme.color(bubble_text_token)),
-                ThemeTextColor::new(bubble_text_token),
-                Pickable::IGNORE,
-                ChildOf(bubble),
-            ));
+                    ChildOf(bubble),
+                ));
+            }
         }
 
         entity

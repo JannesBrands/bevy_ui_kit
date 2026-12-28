@@ -172,6 +172,8 @@ mod slider_animation;
 mod slider_idle_writes;
 #[path = "runtime_selection/slider_parity.rs"]
 mod slider_parity;
+#[path = "runtime_selection/slider_range_thumbs.rs"]
+mod slider_range_thumbs;
 #[path = "runtime_selection/slider_wp10.rs"]
 mod slider_wp10;
 #[path = "runtime_selection/sliders.rs"]

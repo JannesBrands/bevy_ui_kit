@@ -12,12 +12,13 @@
 use super::slider_bubbles::advance_slider_bubbles;
 use super::slider_paint::{paint_slider_thumb, resize_slider_thumb};
 use super::slider_state::{
-    Md3SliderActiveTrack, Md3SliderEnableTransition, Md3SliderGeneration, Md3SliderInactiveTrack,
-    Md3SliderOrientation, Md3SliderOverlay, Md3SliderOverlayState, Md3SliderPrimaryThumb,
-    Md3SliderSecondaryTrack, Md3SliderState, Md3SliderStopDot, Md3SliderStyleProperties,
-    Md3SliderTapAnimation, Md3SliderTrailingTrack, Md3SliderUpperThumb, Md3SliderValueBubble,
-    SLIDER_DEFAULT_LENGTH_DP, SLIDER_ENABLE_SECS, SLIDER_OVERLAY_SECS, SLIDER_SECONDARY_ALPHA,
-    slider_active_span_for, slider_percent, slider_secondary_span, slider_secondary_track_color,
+    Md3SliderActiveTrack, Md3SliderEnableTransition, Md3SliderEndOverlay, Md3SliderGeneration,
+    Md3SliderInactiveTrack, Md3SliderOrientation, Md3SliderOverlay, Md3SliderOverlayState,
+    Md3SliderPrimaryThumb, Md3SliderSecondaryTrack, Md3SliderState, Md3SliderStopDot,
+    Md3SliderStyleProperties, Md3SliderTapAnimation, Md3SliderTrailingTrack, Md3SliderUpperThumb,
+    Md3SliderValueBubble, SLIDER_DEFAULT_LENGTH_DP, SLIDER_ENABLE_SECS, SLIDER_OVERLAY_DP,
+    SLIDER_OVERLAY_SECS, SLIDER_SECONDARY_ALPHA, slider_active_span_for, slider_percent,
+    slider_secondary_span, slider_secondary_track_color,
 };
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
@@ -31,9 +32,14 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Has, With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
+use bevy::input_focus::InputFocus;
 use bevy::picking::hover::{HoverMap, PickingInteraction};
+use bevy::picking::pointer::PointerLocation;
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, ComputedNode, Display, Node, UiRect, UiTransform, Val};
+use bevy::ui::{
+    BackgroundColor, ComputedNode, Display, Node, UiGlobalTransform, UiRect, UiTransform, Val,
+};
+use bevy_ui_foundation::PointerSpace;
 
 /// Painted role of one slider child for the live/fade repaint paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -213,7 +219,7 @@ pub(crate) fn advance_slider_value_indicators_system(
         Option<&PickingInteraction>,
     )>,
     root_nodes: Query<
-        (&Node, Option<&ComputedNode>),
+        (&Node, Option<&ComputedNode>, Option<&UiGlobalTransform>),
         (
             With<Md3SliderState>,
             Without<Md3SliderValueBubble>,
@@ -224,6 +230,9 @@ pub(crate) fn advance_slider_value_indicators_system(
             Without<Md3SliderOverlay>,
         ),
     >,
+    pointers: Query<&PointerLocation>,
+    space: PointerSpace,
+    focus: Option<Res<InputFocus>>,
     mut parts: Query<
         (
             &mut Node,
@@ -237,6 +246,7 @@ pub(crate) fn advance_slider_value_indicators_system(
             Has<Md3SliderInactiveTrack>,
             Has<Md3SliderTrailingTrack>,
             Has<Md3SliderOverlay>,
+            Has<Md3SliderEndOverlay>,
             Has<Md3SliderSecondaryTrack>,
             Has<Md3SliderStopDot>,
         ),
@@ -389,6 +399,134 @@ pub(crate) fn advance_slider_value_indicators_system(
             false
         };
 
+        // --- Per-thumb hovering ------------------------------------------
+        // Flutter tracks which thumb's 48 dp overlay rect contains the
+        // pointer (`hoveringStartThumb`/`hoveringEndThumb`,
+        // `range_slider.dart:1738-1743,1820-1827`), independently of the
+        // whole-slider hover flag. Derive both from the pointer
+        // location when picking data exists; fall back to the handle
+        // `HoverMap` hits, then to the scripted root hover flag.
+        let vertical = matches!(state.orientation, Md3SliderOrientation::Vertical);
+        let rtl = theme
+            .as_deref()
+            .is_some_and(|theme| theme.direction.is_rtl())
+            && !vertical;
+        let inset = root_nodes.get(entity).map_or_else(
+            |_| {
+                super::slider_indicator::track_inset(
+                    UiRect::ZERO,
+                    vertical,
+                    SLIDER_DEFAULT_LENGTH_DP,
+                )
+            },
+            |(node, computed, _)| {
+                super::slider_indicator::measured_track_inset(
+                    node,
+                    computed,
+                    vertical,
+                    SLIDER_DEFAULT_LENGTH_DP,
+                )
+                .1
+            },
+        );
+        let (prev_hovering_start, prev_hovering_end, was_upper_focused, last_upper) = overlay_state
+            .as_deref()
+            .map_or((false, false, false, None), |reaction| {
+                (
+                    reaction.hovering_start,
+                    reaction.hovering_end,
+                    reaction.was_upper_focused,
+                    reaction.last_upper,
+                )
+            });
+        let upper_child = children.iter().copied().find(|child| {
+            parts
+                .get(*child)
+                .is_ok_and(|(_, _, _, _, _, _, upper, ..)| upper)
+        });
+        // The focused thumb paints its focus disc at full size
+        // (`range_slider.dart:1863-1895`); pointer selection moves
+        // focus to the selected thumb (`_startInteraction`,
+        // `:1601-1607`), so this reads `InputFocus` directly.
+        let focused_upper = upper_child
+            .is_some_and(|upper| focus.as_deref().and_then(InputFocus::get) == Some(upper));
+        let (root_centre_dp, root_size_dp) = root_nodes.get(entity).map_or_else(
+            |_| {
+                (
+                    bevy::math::Vec2::ZERO,
+                    bevy::math::Vec2::new(SLIDER_DEFAULT_LENGTH_DP, SLIDER_OVERLAY_DP),
+                )
+            },
+            |(_, computed, transform)| {
+                let (inv, size) = computed.map_or((1.0, bevy::math::Vec2::ZERO), |node| {
+                    (node.inverse_scale_factor(), node.size())
+                });
+                let centre = transform.map_or(bevy::math::Vec2::ZERO, |t| {
+                    t.to_scale_angle_translation().2 * inv
+                });
+                (centre, size * inv)
+            },
+        );
+        let thumb_centre_dp = |fraction: f32| {
+            let pos = inset.position(fraction);
+            if vertical {
+                bevy::math::Vec2::new(
+                    root_centre_dp.x,
+                    (0.5 - pos).mul_add(root_size_dp.y, root_centre_dp.y),
+                )
+            } else {
+                bevy::math::Vec2::new(
+                    (pos - 0.5).mul_add(root_size_dp.x, root_centre_dp.x),
+                    root_centre_dp.y,
+                )
+            }
+        };
+        let start_centre = thumb_centre_dp(super::slider_state::display_fraction(
+            displayed_fraction,
+            rtl,
+        ));
+        let end_centre = thumb_centre_dp(super::slider_state::display_fraction(
+            state.normalized_range_end(),
+            rtl,
+        ));
+        let in_overlay_rect = |centre: bevy::math::Vec2| {
+            let half = SLIDER_OVERLAY_DP / 2.0;
+            pointers.iter().any(|pointer| {
+                pointer.location.as_ref().is_some_and(|location| {
+                    let point = space.to_dp(location.position);
+                    (point.x - centre.x).abs() <= half && (point.y - centre.y).abs() <= half
+                })
+            })
+        };
+        let has_pointer_location = pointers.iter().any(|pointer| pointer.location.is_some());
+        let hover_hit = |want_upper: bool| {
+            hover_map.as_deref().is_some_and(|map| {
+                children.iter().any(|child| {
+                    parts
+                        .get(*child)
+                        .is_ok_and(|(_, _, _, _, _, primary, upper, ..)| {
+                            (if want_upper { upper } else { primary })
+                                && map.values().any(|hits| hits.contains_key(child))
+                        })
+                })
+            })
+        };
+        let (hovering_start, hovering_end) = if has_pointer_location {
+            (
+                in_overlay_rect(start_centre),
+                state.kind.is_range() && in_overlay_rect(end_centre),
+            )
+        } else if hover_map.is_some() {
+            (hover_hit(false), state.kind.is_range() && hover_hit(true))
+        } else {
+            // Picking-less hosts scripting the interaction flags:
+            // the root hover stands in for the start thumb.
+            (interaction.hovered, false)
+        };
+        let thumb_hover_changed =
+            hovering_start != prev_hovering_start || hovering_end != prev_hovering_end;
+        let upper_focus_changed = focused_upper != was_upper_focused;
+
         // --- Overlay halo reaction ---------------------------------------
         let mut overlay_progress = 0.0_f32;
         let overlay_dirty = if let Some(mut reaction) = overlay_state {
@@ -409,16 +547,30 @@ pub(crate) fn advance_slider_value_indicators_system(
             if release_edge || focus_loss {
                 reaction.overlay_suppressed = true;
             }
-            if hover_enter || focus_gain || (engaged && !reaction.was_engaged) {
+            // Per-thumb hover entry re-forwards too: Flutter's
+            // `hoveringStartThumb`/`hoveringEndThumb` setters call
+            // `_updateForHover` on every change
+            // (`range_slider.dart:1401-1432`).
+            let thumb_hover_enter =
+                (hovering_start && !prev_hovering_start) || (hovering_end && !prev_hovering_end);
+            if hover_enter || thumb_hover_enter || focus_gain || (engaged && !reaction.was_engaged)
+            {
                 reaction.overlay_suppressed = false;
             }
             reaction.was_engaged = engaged;
             reaction.was_focused = interaction.focused;
             reaction.was_hovered = interaction.hovered;
+            reaction.hovering_start = hovering_start;
+            reaction.hovering_end = hovering_end;
+            reaction.was_upper_focused = focused_upper;
+            // `_updateForHover` only shows the overlay while a thumb
+            // itself is hovered (`range_slider.dart:1421-1432`);
+            // focus forwards it for the single-slider path.
             let desired = f32::from(u8::from(
                 !state.disabled
                     && (engaged
-                        || ((interaction.hovered || interaction.focused)
+                        || (((interaction.hovered && (hovering_start || hovering_end))
+                            || interaction.focused)
                             && !reaction.overlay_suppressed)),
             ));
             if (reaction.target - desired).abs() > f32::EPSILON {
@@ -456,8 +608,13 @@ pub(crate) fn advance_slider_value_indicators_system(
         };
 
         // The halo also tracks the thumb while a drag moves it, even after
-        // the reaction itself has settled.
-        let overlay_follow = tap_dirty || overlay_dirty || interaction.dragged;
+        // the reaction itself has settled; per-thumb hover/focus edges
+        // repaint the discs even when the shared reaction is settled.
+        let overlay_follow = tap_dirty
+            || overlay_dirty
+            || interaction.dragged
+            || thumb_hover_changed
+            || upper_focus_changed;
         // WP-26-2/MAT-31: sliders carrying custom colour properties
         // re-resolve their paints against the living interaction even
         // when no animation run is in flight.
@@ -486,33 +643,7 @@ pub(crate) fn advance_slider_value_indicators_system(
             .enabled_paints(effective_interaction, state.generation)
             .value_indicator;
 
-        let vertical = matches!(state.orientation, Md3SliderOrientation::Vertical);
         let (active_start, active_span) = slider_active_span_for(state, displayed_fraction);
-        // WP-13/X3: horizontal paint mirrors under RTL.
-        let rtl = theme
-            .as_deref()
-            .is_some_and(|theme| theme.direction.is_rtl())
-            && !vertical;
-        // Logical fractions map through the track inset
-        // (`getPreferredRect`, `slider_parts.dart`).
-        let inset = root_nodes.get(entity).map_or_else(
-            |_| {
-                super::slider_indicator::track_inset(
-                    UiRect::ZERO,
-                    vertical,
-                    SLIDER_DEFAULT_LENGTH_DP,
-                )
-            },
-            |(node, computed)| {
-                super::slider_indicator::measured_track_inset(
-                    node,
-                    computed,
-                    vertical,
-                    SLIDER_DEFAULT_LENGTH_DP,
-                )
-                .1
-            },
-        );
         let thumb_percent = slider_percent(inset.position(super::slider_state::display_fraction(
             displayed_fraction,
             rtl,
@@ -534,26 +665,53 @@ pub(crate) fn advance_slider_value_indicators_system(
         let handle_size = state.handle_size_dp_for_interaction(
             interaction.pressed || interaction.focused || interaction.dragged,
         );
+        // Flutter paint selection (`range_slider.dart:1859-1860`): a
+        // thumb is selected when it was the last selection and the
+        // other thumb is not hovered. Non-range sliders paint their
+        // single overlay whenever the reaction runs.
+        let is_range = state.kind.is_range();
+        // Range 2023 inactive track: Flutter's M2 range defaults paint
+        // `primary.withOpacity(0.24)` (`range_slider.dart` M2 class),
+        // not the single slider's surface-container token. Painted as
+        // a direct sRGB blend over the surface with no token binding,
+        // like the disabled paints.
+        let range2023_default_inactive =
+            is_range && !state.generation.is_2024() && style_ref.inactive_track.is_none();
+        let start_selected = !is_range || (last_upper == Some(false) && !hovering_end);
+        let end_selected = is_range && last_upper == Some(true) && !hovering_start;
+        // Only range sliders paint a separate full-size focus disc
+        // (`range_slider.dart:1863-1895`); the single slider's focus
+        // merely forwards its one overlay reaction (`slider.dart`
+        // `_updateForFocus`), which `_endInteraction` still reverses.
+        let focused_start = is_range && focus.as_deref().and_then(InputFocus::get) == Some(entity);
+        let focused_end = focused_upper;
+        let upper_percent = slider_percent(inset.position(super::slider_state::display_fraction(
+            state.normalized_range_end(),
+            rtl,
+        )));
 
         let child_entities: Vec<Entity> = children.iter().copied().collect();
         for child in child_entities {
-            if tap_dirty && let Ok((_, mut bubble_node, _, _, _, _)) = bubbles.get_mut(child) {
+            if tap_dirty
+                && let Ok((bubble, mut bubble_node, _, _, _, _)) = bubbles.get_mut(child)
+                && !bubble.upper
+            {
                 // WP-6/SL4: keep the bubble on screen during tap runs.
                 let bubble_w = match bubble_node.width {
                     Val::Px(w) => w,
                     _ => 36.0,
                 };
-                let root_w =
-                    root_nodes
-                        .get(entity)
-                        .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
-                            super::slider_indicator::measured_track_length_dp(
-                                computed,
-                                if vertical { node.height } else { node.width },
-                                vertical,
-                                SLIDER_DEFAULT_LENGTH_DP,
-                            )
-                        });
+                let root_w = root_nodes.get(entity).map_or(
+                    SLIDER_DEFAULT_LENGTH_DP,
+                    |(node, computed, _)| {
+                        super::slider_indicator::measured_track_length_dp(
+                            computed,
+                            if vertical { node.height } else { node.width },
+                            vertical,
+                            SLIDER_DEFAULT_LENGTH_DP,
+                        )
+                    },
+                );
                 let clamped = super::slider_indicator::clamped_bubble_center_fraction(
                     super::slider_state::display_fraction(displayed_fraction, rtl),
                     inset.content_length(root_w),
@@ -577,6 +735,7 @@ pub(crate) fn advance_slider_value_indicators_system(
                 inactive_track,
                 trailing_track,
                 overlay,
+                end_overlay,
                 secondary,
                 stop_dot,
             )) = parts.get_mut(child)
@@ -616,7 +775,15 @@ pub(crate) fn advance_slider_value_indicators_system(
             if (primary || upper)
                 && let Some(mut elevation) = theme_elevation
             {
-                let target_dp = state.thumb_elevation_dp(overlay_progress);
+                // Only the selected thumb tweens its pressed elevation
+                // (`range_slider_parts.dart:858-860`); the other thumb
+                // rests at the unpressed elevation.
+                let selected = if upper { end_selected } else { start_selected };
+                let target_dp = if selected {
+                    state.thumb_elevation_dp(overlay_progress)
+                } else {
+                    state.thumb_elevation_dp(0.0)
+                };
                 if (elevation.dp() - target_dp).abs() > f32::EPSILON {
                     *elevation = ThemeElevation::at_dp(target_dp);
                 }
@@ -666,7 +833,7 @@ pub(crate) fn advance_slider_value_indicators_system(
             if stop_dot {
                 let root_length = root_nodes.get(entity).map_or(
                     SLIDER_DEFAULT_LENGTH_DP,
-                    |(root_node, computed)| {
+                    |(root_node, computed, _)| {
                         super::slider_indicator::measured_track_length_dp(
                             computed,
                             if vertical {
@@ -695,17 +862,37 @@ pub(crate) fn advance_slider_value_indicators_system(
                 }
             }
             if overlay_follow && overlay {
+                // Per-thumb disc (`range_slider.dart:1897-1929`): the
+                // end disc paints when the end thumb is selected or
+                // hovered, the start disc likewise; a keyboard-focused
+                // thumb always paints its disc at full size
+                // (`:1863-1895`, `AlwaysStoppedAnimation(1.0)`).
+                let (disc_percent, disc_visible, disc_focused) = if end_overlay {
+                    (upper_percent, end_selected || hovering_end, focused_end)
+                } else {
+                    (
+                        thumb_percent,
+                        start_selected || hovering_start,
+                        focused_start,
+                    )
+                };
                 if vertical {
-                    if node.bottom != thumb_percent {
-                        node.bottom = thumb_percent;
+                    if node.bottom != disc_percent {
+                        node.bottom = disc_percent;
                     }
-                } else if node.left != thumb_percent {
-                    node.left = thumb_percent;
+                } else if node.left != disc_percent {
+                    node.left = disc_percent;
                 }
                 // WP-6/SL5: halo radius tweens 0 -> 24 (diameter 48)
                 // with the reaction, at primary@0.10 full strength.
-                let progress = overlay_progress.clamp(0.0, 1.0);
-                let size = super::slider_state::SLIDER_OVERLAY_DP * progress;
+                let progress = if disc_focused {
+                    1.0
+                } else if disc_visible {
+                    overlay_progress.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let size = SLIDER_OVERLAY_DP * progress;
                 let size_val = Val::Px(size);
                 if node.width != size_val {
                     node.width = size_val;
@@ -730,7 +917,23 @@ pub(crate) fn advance_slider_value_indicators_system(
                     let overlay_token = style_ref
                         .overlay_token(effective_interaction)
                         .unwrap_or(SemanticToken::Primary);
-                    let color = scheme.color(overlay_token).with_alpha(0.10 * progress);
+                    // Range sliders paint the overlay at
+                    // `primary.withOpacity(0.12)` in both generations
+                    // (`range_slider.dart` M2/M3 defaults); the single
+                    // slider drives 0.10/0.08 by state. A focused
+                    // range thumb paints its focus disc under the
+                    // overlay disc, so the alphas stack.
+                    let base_alpha = if is_range { 0.12 } else { 0.10 };
+                    let alpha = if is_range && disc_focused && disc_visible {
+                        f32::mul_add(
+                            1.0 - base_alpha,
+                            -f32::mul_add(base_alpha, -overlay_progress.clamp(0.0, 1.0), 1.0),
+                            1.0,
+                        )
+                    } else {
+                        base_alpha * progress
+                    };
+                    let color = scheme.color(overlay_token).with_alpha(alpha);
                     if background.0 != color {
                         background.0 = color;
                     }
@@ -746,7 +949,16 @@ pub(crate) fn advance_slider_value_indicators_system(
                     // properties at the M3 alphas, `onSurface` otherwise).
                     let fade_color = match paint_role {
                         Some(SliderPaintRole::InactiveTrack) => {
-                            scheme.color(live_enabled.inactive_track).mix(
+                            let enabled_end = if range2023_default_inactive {
+                                srgb_blended_color(
+                                    scheme.color(SemanticToken::Primary),
+                                    scheme.surface,
+                                    0.24,
+                                )
+                            } else {
+                                scheme.color(live_enabled.inactive_track)
+                            };
+                            enabled_end.mix(
                                 &slider_disabled_role_color(
                                     scheme,
                                     live_disabled.inactive_track,
@@ -809,7 +1021,11 @@ pub(crate) fn advance_slider_value_indicators_system(
                                     Some(SLIDER_SECONDARY_ALPHA),
                                 ),
                                 Some(SliderPaintRole::InactiveTrack) => {
-                                    (Some(live_enabled.inactive_track), None)
+                                    if range2023_default_inactive {
+                                        (None, None)
+                                    } else {
+                                        (Some(live_enabled.inactive_track), None)
+                                    }
                                 }
                                 Some(SliderPaintRole::Thumb) => (Some(live_enabled.thumb), None),
                                 Some(SliderPaintRole::ActiveTrack) | None => {
@@ -875,6 +1091,18 @@ pub(crate) fn advance_slider_value_indicators_system(
                         } else {
                             slider_disabled_role_color(scheme, disabled_token, disabled_alpha)
                         };
+                        if background.0 != color {
+                            background.0 = color;
+                        }
+                    }
+                } else if role == SliderPaintRole::InactiveTrack && range2023_default_inactive {
+                    sync_slider_binding(&mut commands, child, None, None, binding, binding_alpha);
+                    if let (Some(mut background), Some(scheme)) = (background, scheme.as_ref()) {
+                        let color = srgb_blended_color(
+                            scheme.color(SemanticToken::Primary),
+                            scheme.surface,
+                            0.24,
+                        );
                         if background.0 != color {
                             background.0 = color;
                         }

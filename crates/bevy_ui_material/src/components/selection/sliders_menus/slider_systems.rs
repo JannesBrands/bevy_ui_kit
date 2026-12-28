@@ -11,12 +11,13 @@ use super::slider_paint::{paint_slider_secondary_track, paint_slider_span, paint
 use super::slider_state::{
     Md3RangeThumb, Md3ShowValueIndicator, Md3SliderActiveTrack, Md3SliderAllowedInteraction,
     Md3SliderChangeEnd, Md3SliderChangeStart, Md3SliderDragAnchor, Md3SliderGestureActive,
-    Md3SliderInactiveTrack, Md3SliderOrientation, Md3SliderOverlay, Md3SliderPointerDragging,
-    Md3SliderPointerGate, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack, Md3SliderState,
-    Md3SliderSuppressFinalPayload, Md3SliderTapAnimation, Md3SliderThumbPress, Md3SliderTick,
-    Md3SliderUpperThumb, Md3SliderUpperThumbActive, Md3SliderValueBubble, Md3SliderValueBubbleText,
-    SLIDER_DEFAULT_LENGTH_DP, SLIDER_TAP_BASE_SECS, default_range_thumb_selector, display_fraction,
-    logical_pointer_value, normalize, slider_active_span, slider_percent,
+    Md3SliderInactiveTrack, Md3SliderOrientation, Md3SliderOverlay, Md3SliderOverlayState,
+    Md3SliderPointerDragging, Md3SliderPointerGate, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack,
+    Md3SliderState, Md3SliderSuppressFinalPayload, Md3SliderTapAnimation, Md3SliderThumbPress,
+    Md3SliderTick, Md3SliderUpperThumb, Md3SliderUpperThumbActive, Md3SliderValueBubble,
+    Md3SliderValueBubbleText, SLIDER_DEFAULT_LENGTH_DP, SLIDER_TAP_BASE_SECS,
+    default_range_thumb_selector, display_fraction, logical_pointer_value, normalize,
+    slider_active_span, slider_percent,
 };
 use crate::core::a11y::Md3A11yMeta;
 use crate::core::interaction::Md3InteractionState;
@@ -69,6 +70,8 @@ pub(super) fn on_md3_slider_value_changed(
         Option<&Md3SliderDragAnchor>,
         Option<&Md3SliderThumbPress>,
         Option<&Md3SliderSuppressFinalPayload>,
+        Option<&mut Md3SliderOverlayState>,
+        Has<bevy::ui::Pressed>,
     )>,
     mut tap_animations: Query<&mut Md3SliderTapAnimation>,
     dragging: Query<(), With<Md3SliderPointerDragging>>,
@@ -153,6 +156,8 @@ pub(super) fn on_md3_slider_value_changed(
         anchor_ref,
         thumb_press,
         suppress_final,
+        mut overlay_reaction,
+        native_pressed,
     )) = sliders.get_mut(entity)
     else {
         return;
@@ -240,10 +245,21 @@ pub(super) fn on_md3_slider_value_changed(
     let gate_snapshot = gate.as_deref().copied();
     let anchor = anchor_ref.copied();
     let fallback_native = native_value.map_or(state.value, |value| value.0);
+    // A pointer snap/drag step is non-final and carries the native
+    // `Pressed` marker the native press handler inserts before
+    // emitting it; programmatic/host payloads are final or arrive
+    // without it. The track-snap payload of a real pointer press
+    // reaches this observer before the press observer's gate insert
+    // is applied — global observers (the native slider) run before
+    // entity observers and their queued trigger executes first — so
+    // the routing below must not require the gate to be visible yet
+    // for such payloads. Host-triggered gate-less payloads without
+    // `Pressed` keep the documented lower-handle semantics.
+    let pointer_payload = !change.is_final && native_pressed;
     let logical_value = logical_pointer_value(
         rtl_horizontal,
         dragging.contains(entity),
-        gate_snapshot.is_some(),
+        gate_snapshot.is_some() || pointer_payload,
         anchor,
         state.value,
         fallback_native,
@@ -277,12 +293,46 @@ pub(super) fn on_md3_slider_value_changed(
     // overlap pause (both thumbs within the touch radius at zero
     // displacement) suppresses the payload until a drag payload with
     // a non-zero cumulative delta decides. Programmatic payloads
-    // (no gate) keep the lower-handle reconcile path below.
+    // (final, no gate) keep the lower-handle reconcile path below;
+    // a gate-less non-final payload is the press snap racing the
+    // deferred gate insert and routes by the same selector.
     let mut routed_upper = false;
     let mut just_decided = false;
-    if state.kind.is_range() && gate_snapshot.is_some() && thumb_press.is_none() {
+    let prev_last_upper = overlay_reaction
+        .as_deref()
+        .and_then(|reaction| reaction.last_upper);
+    let focus_routed_thumb = |commands: &mut Commands,
+                              entity: Entity,
+                              children: &Children,
+                              thumb_a11ys: &mut Query<
+        &mut Md3A11yMeta,
+        (With<Md3SliderUpperThumb>, Without<Md3SliderState>),
+    >,
+                              upper: bool| {
+        if upper {
+            if let Some(upper_entity) = children
+                .iter()
+                .copied()
+                .find(|child| thumb_a11ys.get_mut(*child).is_ok())
+            {
+                focus_selected_thumb(commands, upper_entity);
+            }
+        } else {
+            focus_selected_thumb(commands, entity);
+        }
+    };
+    if state.kind.is_range()
+        && (gate_snapshot.is_some() || pointer_payload)
+        && thumb_press.is_none()
+    {
         if let Some(selection) = gate_snapshot.and_then(|gate| gate.range_upper) {
             routed_upper = selection;
+            if let Some(reaction) = overlay_reaction.as_deref_mut() {
+                reaction.last_upper = Some(selection);
+            }
+            if prev_last_upper != Some(selection) {
+                focus_routed_thumb(&mut commands, entity, children, &mut thumb_a11ys, selection);
+            }
         } else {
             let dx_dp = if dragging.contains(entity) {
                 change.value - anchor.map_or(fallback_native, |anchor| anchor.native)
@@ -309,14 +359,55 @@ pub(super) fn on_md3_slider_value_changed(
                         native: fallback_native,
                     });
                 }
+                // Flutter assigns the selector result (null) on a
+                // paused press, clearing any earlier selection.
+                if let Some(reaction) = overlay_reaction.as_deref_mut() {
+                    reaction.last_upper = None;
+                }
+                if gate_snapshot.is_none() {
+                    commands.entity(entity).insert(Md3SliderPointerGate {
+                        on_thumb: false,
+                        range_upper: None,
+                    });
+                }
                 commands.entity(entity).insert(SliderValue(state.value));
                 return;
             };
             routed_upper = matches!(thumb, Md3RangeThumb::End);
             just_decided = true;
+            if let Some(reaction) = overlay_reaction.as_deref_mut() {
+                reaction.last_upper = Some(routed_upper);
+            }
+            focus_routed_thumb(
+                &mut commands,
+                entity,
+                children,
+                &mut thumb_a11ys,
+                routed_upper,
+            );
             if let Some(gate) = gate.as_deref_mut() {
                 gate.range_upper = Some(routed_upper);
+            } else {
+                // Gate-less snap (see `pointer_payload` above): record
+                // the gesture so the following drag payloads keep the
+                // selection. Queued behind the press observer's own
+                // gate insert, this insert wins when both apply.
+                commands.entity(entity).insert(Md3SliderPointerGate {
+                    on_thumb: false,
+                    range_upper: Some(routed_upper),
+                });
             }
+        }
+    }
+    if thumb_press.is_some() {
+        if let Some(reaction) = overlay_reaction.as_deref_mut() {
+            // A primary-thumb press claims the start thumb for painting
+            // (the upper-thumb press path returned earlier via
+            // `Md3SliderUpperThumbActive`).
+            reaction.last_upper = Some(false);
+        }
+        if prev_last_upper != Some(false) {
+            focus_selected_thumb(&mut commands, entity);
         }
     }
 
@@ -374,6 +465,21 @@ pub(super) fn on_md3_slider_value_changed(
                 state.write_semantic_value(&mut thumb_a11y, state.range_end);
             }
         }
+    }
+
+    // A snap that decided the thumb records the drag anchor at the
+    // snapped position, so the following drag converts around the tap
+    // even if the press observer's gate insert (applied after this
+    // payload) cleared the selection it just recorded.
+    if just_decided && !dragging.contains(entity) {
+        commands.entity(entity).insert(Md3SliderDragAnchor {
+            logical: if routed_upper {
+                state.range_end
+            } else {
+                state.value
+            },
+            native: fallback_native,
+        });
     }
 
     // Discrete tap-to-position: Flutter fires `onChanged` with the tapped
@@ -512,6 +618,7 @@ pub(super) fn on_md3_slider_value_changed(
             .show_value_indicator
             .shows(state.steps.is_some(), !change.is_final),
         bubble_label,
+        routed_upper,
         root_width,
         inset,
         &mut bubbles,
@@ -522,6 +629,18 @@ pub(super) fn on_md3_slider_value_changed(
     }
 }
 
+/// Moves keyboard focus to the selected thumb (Flutter
+/// `_startInteraction` requests focus on the selected thumb,
+/// `range_slider.dart:1601-1607`), so arrows and the focus disc
+/// follow the pointer selection.
+pub(super) fn focus_selected_thumb(commands: &mut Commands, target: Entity) {
+    commands.queue(move |world: &mut bevy::ecs::world::World| {
+        if let Some(mut focus) = world.get_resource_mut::<bevy::input_focus::InputFocus>() {
+            focus.set(target, bevy::input_focus::FocusCause::Navigated);
+        }
+    });
+}
+
 /// Begins a pointer gesture on a slider: marks the gesture active and
 /// fires [`Md3SliderChangeStart`] with the current state.
 ///
@@ -530,7 +649,7 @@ pub(super) fn on_md3_slider_value_changed(
 /// once, mirroring Flutter's `_active` guard in `_startInteraction`
 /// (`slider.dart:1580-1610`). `already_active` is the caller's read of the
 /// active-gesture marker before this call queues its own insert.
-fn begin_slider_gesture(
+pub(super) fn begin_slider_gesture(
     commands: &mut Commands,
     entity: Entity,
     state: &Md3SliderState,
@@ -746,6 +865,7 @@ pub(super) fn on_md3_slider_pointer_release(
         } else {
             None
         },
+        false,
         root_width,
         inset,
         &mut bubbles,
@@ -926,13 +1046,25 @@ pub(super) fn on_md3_slider_pointer_press(
     // event entity has been traversed to this root, so the thumb
     // origin cannot be read here — the thumb-registered press
     // observers record it in `Md3SliderThumbPress` instead.
-    commands
-        .entity(slider)
-        .insert(Md3SliderPointerGate {
-            on_thumb: false,
-            range_upper: None,
-        })
-        .remove::<Md3SliderSuppressFinalPayload>();
+    // The gate insert is queued behind the snap payload the native
+    // global press observer already emitted for this press (its
+    // observer ran first and the value-change observer may have
+    // recorded the thumb selection into a gate of its own by the
+    // time this closure applies); never clobber a decided selection.
+    commands.queue(move |world: &mut bevy::ecs::world::World| {
+        let decided = world
+            .get::<Md3SliderPointerGate>(slider)
+            .is_some_and(|gate| gate.range_upper.is_some());
+        if !decided {
+            world.entity_mut(slider).insert(Md3SliderPointerGate {
+                on_thumb: false,
+                range_upper: None,
+            });
+        }
+        world
+            .entity_mut(slider)
+            .remove::<Md3SliderSuppressFinalPayload>();
+    });
     // `slideThumb` track presses never start an interaction
     // (Flutter `_startInteraction`, `slider.dart:1589-1593`); the
     // thumb-registered observers begin thumb gestures instead. The
@@ -941,135 +1073,6 @@ pub(super) fn on_md3_slider_pointer_press(
     if state.allowed_interaction.starts_gesture(false) {
         begin_slider_gesture(&mut commands, slider, state, gestures.contains(slider));
     }
-}
-
-/// Marks the upper thumb as the owner of the current pointer interaction.
-///
-/// Registered on the upper handle for both the press and the drag start:
-/// picking delivers the gesture to the hovered upper thumb before (and
-/// independently of) the root instance the native slider acts on, so the
-/// marker is in place before the first native payload of the interaction
-/// reaches [`on_md3_slider_value_changed`], which then suppresses it (see
-/// [`Md3SliderUpperThumbActive`]). The drag observer re-asserts the marker
-/// as a belt-and-braces measure for drags that begin without a press the
-/// upper handle saw.
-fn activate_upper_thumb(
-    target: Entity,
-    parents: &Query<&ChildOf>,
-    sliders: &Query<&Md3SliderState>,
-    uppers: &Query<(), With<Md3SliderUpperThumb>>,
-    mut commands: Commands,
-) {
-    let mut current = target;
-    let mut on_upper = uppers.contains(current);
-    let slider = loop {
-        if sliders.contains(current) {
-            break current;
-        }
-        let Ok(parent) = parents.get(current) else {
-            return;
-        };
-        current = parent.parent();
-        on_upper = on_upper || uppers.contains(current);
-    };
-    if on_upper {
-        // WP-10/T30: also record the thumb origin for the
-        // interaction-mode gate (the root observers cannot see it
-        // after pointer traversal rewrites the event entity).
-        commands
-            .entity(slider)
-            .insert((Md3SliderUpperThumbActive, Md3SliderThumbPress));
-    }
-}
-
-/// Marks the primary thumb press for the interaction-mode gate
-/// (WP-10/T30) and, in `slideThumb` mode, begins the gesture.
-///
-/// Registered on the primary thumb itself: pointer traversal
-/// rewrites the event entity to each ancestor, so only an observer
-/// on the thumb entity can tell the press landed there (the same
-/// reason the upper-thumb activation above is thumb-registered).
-/// In every other mode the root press observer begins the gesture.
-pub(super) fn on_md3_slider_primary_thumb_press(
-    press: On<bevy::picking::events::PointerPress>,
-    parents: Query<&ChildOf>,
-    sliders: Query<(&Md3SliderState, Has<InteractionDisabled>)>,
-    gestures: Query<(), With<Md3SliderGestureActive>>,
-    mut commands: Commands,
-) {
-    let mut current = press.entity;
-    let slider = loop {
-        if sliders.contains(current) {
-            break current;
-        }
-        let Ok(parent) = parents.get(current) else {
-            return;
-        };
-        current = parent.parent();
-    };
-    let Ok((state, disabled)) = sliders.get(slider) else {
-        return;
-    };
-    if disabled || state.disabled {
-        return;
-    }
-    commands.entity(slider).insert(Md3SliderThumbPress);
-    if state.allowed_interaction.requires_thumb() {
-        begin_slider_gesture(&mut commands, slider, state, gestures.contains(slider));
-    }
-}
-
-/// Marks the upper thumb as interaction owner on pointer press.
-///
-/// In `slideThumb` mode the thumb-registered observer also begins
-/// the gesture: pointer traversal rewrites the event entity to the
-/// root, whose press observer deliberately never begins a
-/// thumb-only gesture (WP-10/T30).
-pub(super) fn on_md3_slider_upper_thumb_press(
-    press: On<bevy::picking::events::PointerPress>,
-    parents: Query<&ChildOf>,
-    sliders: Query<&Md3SliderState>,
-    uppers: Query<(), With<Md3SliderUpperThumb>>,
-    gestures: Query<(), With<Md3SliderGestureActive>>,
-    mut commands: Commands,
-) {
-    // Resolve the slider first so the gesture can begin here when
-    // the mode requires a thumb start.
-    let mut current = press.entity;
-    let slider = loop {
-        if sliders.contains(current) {
-            break current;
-        }
-        let Ok(parent) = parents.get(current) else {
-            activate_upper_thumb(press.entity, &parents, &sliders, &uppers, commands);
-            return;
-        };
-        current = parent.parent();
-    };
-    let requires_thumb = sliders
-        .get(slider)
-        .is_ok_and(|state| state.allowed_interaction.requires_thumb() && !state.disabled);
-    activate_upper_thumb(
-        press.entity,
-        &parents,
-        &sliders,
-        &uppers,
-        commands.reborrow(),
-    );
-    if requires_thumb && let Ok(state) = sliders.get(slider) {
-        begin_slider_gesture(&mut commands, slider, state, gestures.contains(slider));
-    }
-}
-
-/// Marks the upper thumb as interaction owner when its drag starts.
-pub(super) fn on_md3_slider_upper_thumb_drag_start(
-    drag: On<PointerDragStart>,
-    parents: Query<&ChildOf>,
-    sliders: Query<&Md3SliderState>,
-    uppers: Query<(), With<Md3SliderUpperThumb>>,
-    commands: Commands,
-) {
-    activate_upper_thumb(drag.entity, &parents, &sliders, &uppers, commands);
 }
 
 /// Drags the upper handle of a range slider.
@@ -1263,6 +1266,7 @@ pub(super) fn on_md3_slider_upper_drag(
             .show_value_indicator
             .shows(state.steps.is_some(), true),
         state.label_end.as_deref(),
+        true,
         root_length_dp,
         inset,
         &mut bubbles,

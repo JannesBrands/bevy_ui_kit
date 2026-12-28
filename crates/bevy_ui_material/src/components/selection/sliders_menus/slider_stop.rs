@@ -11,9 +11,9 @@ use super::slider_indicator::{
 };
 use super::slider_paint::paint_slider_thumb;
 use super::slider_state::{
-    Md3SliderActiveTrack, Md3SliderInactiveTrack, Md3SliderKind, Md3SliderLeadingStopDot,
-    Md3SliderOrientation, Md3SliderOverlay, Md3SliderPrimaryThumb, Md3SliderState,
-    Md3SliderStopDot, Md3SliderTapAnimation, Md3SliderTick, Md3SliderTrailingTrack,
+    Md3SliderActiveTrack, Md3SliderEndOverlay, Md3SliderInactiveTrack, Md3SliderKind,
+    Md3SliderLeadingStopDot, Md3SliderOrientation, Md3SliderOverlay, Md3SliderPrimaryThumb,
+    Md3SliderState, Md3SliderStopDot, Md3SliderTapAnimation, Md3SliderTick, Md3SliderTrailingTrack,
     Md3SliderUpperThumb, Md3SliderValueBubble, SLIDER_DEFAULT_LENGTH_DP, display_fraction,
     display_span_start, normalize, slider_percent,
 };
@@ -255,7 +255,8 @@ pub(crate) fn sync_slider_track_geometry_system(
             Has<Md3SliderPrimaryThumb>,
             Has<Md3SliderUpperThumb>,
             Has<Md3SliderOverlay>,
-            Has<Md3SliderValueBubble>,
+            Has<Md3SliderEndOverlay>,
+            Option<&Md3SliderValueBubble>,
         ),
         (Without<Md3SliderState>, Without<Md3SliderTick>),
     >,
@@ -312,6 +313,7 @@ pub(crate) fn sync_slider_track_geometry_system(
                 primary_thumb,
                 upper_thumb,
                 overlay,
+                end_overlay,
                 bubble,
             )) = parts.get_mut(child)
             else {
@@ -322,15 +324,25 @@ pub(crate) fn sync_slider_track_geometry_system(
             } else if upper_thumb {
                 paint_slider_thumb(&mut node, vertical, upper_percent, None, None);
             } else if overlay {
+                let disc_percent = if end_overlay {
+                    upper_percent
+                } else {
+                    thumb_percent
+                };
                 if vertical {
-                    if node.bottom != thumb_percent {
-                        node.bottom = thumb_percent;
+                    if node.bottom != disc_percent {
+                        node.bottom = disc_percent;
                     }
-                } else if node.left != thumb_percent {
-                    node.left = thumb_percent;
+                } else if node.left != disc_percent {
+                    node.left = disc_percent;
                 }
-            } else if bubble {
-                position_bubble_node(&mut node, rtl, inset, fraction, content_length);
+            } else if let Some(bubble) = bubble {
+                let bubble_fraction = if bubble.upper {
+                    state.normalized_range_end()
+                } else {
+                    fraction
+                };
+                position_bubble_node(&mut node, rtl, inset, bubble_fraction, content_length);
             } else if active {
                 paint_segment(&mut node, vertical, rtl, inset, segments.active);
             } else if trailing {

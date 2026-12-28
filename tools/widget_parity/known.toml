@@ -1955,3 +1955,48 @@ shape = 1
 tone = 26.1
 hue = 8.0
 reason = "Rasterization: same Show snackbar button as the snackbar_action label entries — button colour matches exactly (101,85,143) at the sampled stem and the label sits at the same place; only this glyph stem's edge coverage differs (full pixels in Flutter, two half pixels in the kit)."
+
+[[difference]]
+case = "range_slider"
+shot = "hover_start"
+area = [82, 24, 130, 72]
+shape = 8
+tone = 8.3
+hue = 4.6
+reason = "Overlay disc tint around the hovered start thumb: disc position, size (48 dp) and thumb/track colours are identical; the disc tint differs by at most 8/255 (at (106,28) dp kit (241,235,245) against Flutter (235,227,241)) — the kit halo is a plain alpha node blended in linear space where Flutter blends in sRGB (same mechanism as the slider/hover entry)."
+
+[[difference]]
+case = "range_slider"
+shot = "hover_end"
+area = [198, 24, 246, 72]
+shape = 8
+tone = 8.3
+hue = 4.6
+reason = "Overlay disc tint around the hovered end thumb: disc position, size (48 dp) and thumb/track colours are identical; the disc tint differs by at most 8/255 (at (222,28) dp kit (241,235,245) against Flutter (235,227,241)) — linear-space alpha blending in the kit against Flutter's sRGB blending (same mechanism as the slider/hover entry)."
+
+[[difference]]
+case = "range_slider"
+shot = "press_end"
+area = [199, 24, 246, 72]
+shape = 20
+tone = 19.3
+hue = 7.2
+reason = "Pressed end-thumb shadow and stacked focus+overlay disc tint: disc position and size (48 dp) and thumb/track colours are identical; the elevation-6 shadow falls off slightly differently below the thumb (at (222,64) dp kit (211,204,216) against Flutter (191,183,200), at most 21/255) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow — and the stacked disc tint differs by at most 11/255 above the thumb (at (222,28) dp kit (228,221,234) against Flutter (219,210,229)) from linear-space alpha blending against Flutter's sRGB blending."
+
+[[difference]]
+case = "range_slider"
+shot = "drag_end"
+area = [237, 24, 284, 72]
+shape = 20
+tone = 19.3
+hue = 7.2
+reason = "Dragged end-thumb shadow and stacked focus+overlay disc tint: disc position and size (48 dp) at the dragged thumb and thumb/track colours are identical; the elevation-6 shadow falls off slightly differently below the thumb (at (260,64) dp kit (211,204,216) against Flutter (191,183,200), at most 21/255) — kit elevation-table shadow against Flutter drawShadow — and the stacked disc tint differs by at most 11/255 above the thumb (at (260,28) dp kit (228,221,234) against Flutter (219,210,229)) from linear-space alpha blending against Flutter's sRGB blending."
+
+[[difference]]
+case = "range_slider"
+shot = "released"
+area = [236, 24, 284, 72]
+shape = 8
+tone = 8.3
+hue = 4.6
+reason = "Focus disc tint around the released end thumb (the end thumb keeps keyboard focus after the drag, so its full disc remains): disc position, size (48 dp) and thumb/track colours are identical; the disc tint differs by at most 8/255 (at (260,28) dp kit (241,235,245) against Flutter (235,227,241)) — linear-space alpha blending in the kit against Flutter's sRGB blending (same mechanism as the slider/hover entry)."
