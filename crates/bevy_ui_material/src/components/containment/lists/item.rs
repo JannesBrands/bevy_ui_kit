@@ -1,10 +1,12 @@
 //! List item builder and spawn.
 
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::bundle::{Bundle, NoBundleEffect};
+use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
+use bevy::ecs::system::Query;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
@@ -34,19 +36,27 @@ use crate::effects::Md3RippleState;
 use crate::effects::state_layer::{INK_WELL_FOCUS_ALPHA, INK_WELL_HOVER_ALPHA, Md3StateLayerFade};
 use crate::effects::{Md3MaxSplashes, Md3StackedHighlights};
 use crate::foundations::color::SemanticToken;
-use crate::foundations::state_layer::DISABLED_CONTENT_OPACITY;
+use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use crate::foundations::typography::TypeScaleToken;
 
 /// Marks the headline text of a list item so runtime selection can repaint it
 /// with the correct role.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct Md3ListItemHeadlineText;
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the module is private to the lists module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
+)]
+pub(crate) struct Md3ListItemHeadlineText;
 
 /// Marks the supporting text of a list item so runtime selection can repaint it
 /// with the correct role.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct Md3ListItemSupportingText;
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the module is private to the lists module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
+)]
+pub(crate) struct Md3ListItemSupportingText;
 
 /// Marks the leading/trailing slot text (or icon glyph) of a list item.
 ///
@@ -56,7 +66,11 @@ pub(super) struct Md3ListItemSupportingText;
 /// headline and supporting text but never the slots, so the runtime keeps
 /// this marker to hold the slot role constant.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct Md3ListItemSlotText;
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the module is private to the lists module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
+)]
+pub(crate) struct Md3ListItemSlotText;
 
 /// Resolved content of one leading/trailing slot.
 ///
@@ -433,7 +447,7 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
         // `onSurface` at 38 % (`list_tile.dart` › `_ListTile` disabled
         // defaults). Painting a 12 % container would make a flat list tile
         // look like a filled card.
-        let disabled_content = scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY);
+        let disabled_content = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
         let text_token = if selected && !disabled {
             SemanticToken::Primary
         } else if disabled {
@@ -1031,4 +1045,55 @@ fn spawn_list_item_slot(
                 .insert(ChildOf(container_entity));
         }
     });
+}
+
+/// Re-solves a disabled list item's concrete content tint on a
+/// theme change (the headline/supporting/slot inks paint the solved
+/// 38 % directly, with no theme binding, and the solved alpha is
+/// scheme-dependent). Gated on the theme change; writes only on
+/// difference.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "registered by Md3ContainmentPlugin through the lists module's pub(crate) re-export"
+)]
+pub(crate) fn sync_list_item_disabled_system(
+    theme: Option<bevy::ecs::system::Res<Md3Theme>>,
+    parents: Query<&ChildOf>,
+    disabled_roots: Query<(), bevy::ecs::query::With<Md3Disabled>>,
+    mut texts: Query<
+        (Entity, &mut TextColor, Option<&ThemeTextColor>),
+        bevy::ecs::query::Or<(
+            bevy::ecs::query::With<Md3ListItemHeadlineText>,
+            bevy::ecs::query::With<Md3ListItemSupportingText>,
+            bevy::ecs::query::With<Md3ListItemSlotText>,
+        )>,
+    >,
+) {
+    let Some(theme) = theme else {
+        return;
+    };
+    if !theme.is_changed() {
+        return;
+    }
+    let expected = disabled_color(&theme.color_scheme(), DISABLED_CONTENT_OPACITY);
+    for (entity, mut color, binding) in &mut texts {
+        if binding.is_some() || color.0 == expected {
+            continue;
+        }
+        let mut cursor = entity;
+        let mut under_disabled = false;
+        for _ in 0..8 {
+            if disabled_roots.contains(cursor) {
+                under_disabled = true;
+                break;
+            }
+            let Ok(parent) = parents.get(cursor) else {
+                break;
+            };
+            cursor = parent.parent();
+        }
+        if under_disabled {
+            color.0 = expected;
+        }
+    }
 }

@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -19,6 +20,7 @@ use crate::core::layout::Md3EdgeInsets;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::ElevationLevel;
 use crate::foundations::motion::sample_cubic;
+use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, srgb_matched_color};
 use crate::foundations::theme::Md3Theme;
 
 use super::snackbar::{
@@ -794,6 +796,61 @@ const SNACKBAR_CLIP_CONTENT_MIN_HEIGHT_DP: f32 = 48.0;
 /// (`natural height × height_factor`, auto once fully shown), while the
 /// [`Md3SnackbarClipContent`] wrapper inside keeps its natural height and
 /// is clipped by the surface. The Y scale stays at `1.0` (no squash).
+///
+/// Re-solves a disabled snack-bar action label's tint on a theme
+/// change: the label paints the solved `inverseOnSurface` tint over
+/// the bar surface directly (no binding), and the solved alpha is
+/// scheme-dependent. Gated on the theme change; writes only on
+/// difference.
+pub fn sync_snackbar_disabled_action_system(
+    theme: Option<Res<Md3Theme>>,
+    entries: Query<&Md3SnackbarEntry>,
+    children: Query<&Children>,
+    mut texts: Query<&mut bevy::text::TextColor>,
+) {
+    let Some(theme) = theme else {
+        return;
+    };
+    if !theme.is_changed() {
+        return;
+    }
+    let scheme = theme.color_scheme();
+    for entry in &entries {
+        let Some(action) = &entry.action else {
+            continue;
+        };
+        if action.enabled {
+            continue;
+        }
+        let Some(button) = entry.action_entity else {
+            continue;
+        };
+        let backdrop_token = entry
+            .theme_data
+            .clone()
+            .unwrap_or_default()
+            .filled_from_opt(theme.snack_bar_theme.as_ref())
+            .background_color
+            .unwrap_or(SemanticToken::InverseSurface);
+        let expected = srgb_matched_color(
+            scheme.color(SemanticToken::InverseOnSurface),
+            scheme.color(backdrop_token),
+            DISABLED_CONTENT_OPACITY,
+        );
+        let Ok(kids) = children.get(button) else {
+            continue;
+        };
+        for kid in kids.iter().copied() {
+            if let Ok(mut color) = texts.get_mut(kid)
+                && color.0 != expected
+            {
+                color.0 = expected;
+            }
+        }
+    }
+}
+
+/// Re-asserts the snackbar clip-content row's in-flow geometry.
 ///
 /// The communication plugin registers this system in `PostUpdate` before
 /// `UiSystems::Layout`: the foundation dismissible slot sync (in

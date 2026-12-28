@@ -18,11 +18,13 @@ use crate::foundations::elevation::{
     ElevationLevel, ThemeElevation, ThemeShadowColor, apply_surface_tint,
 };
 use crate::foundations::shape::{ShapeSpec, ThemeShape};
-use crate::foundations::state_layer::{DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY};
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color, srgb_matched_color,
+};
 use crate::foundations::state_property::resolve_state_property;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeContext};
 use crate::foundations::typography::TypeScaleToken;
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::bundle::{Bundle, NoBundleEffect};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -689,7 +691,7 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
         // composites over.
         let background = match color {
             Some(explicit) => explicit,
-            None if disabled => scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY),
+            None if disabled => disabled_color(&scheme, DISABLED_CONTAINER_OPACITY),
             // WP-21-1/D1: the card fill is a final M3 component default and
             // paints its exact token (outlined `surface`, `card.dart:383`);
             // `ThemeContext::Card` escalation is for generic subtree
@@ -711,10 +713,14 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
             ThemeElevation::dp,
         );
         let background = apply_surface_tint(background, surface_tint_color, tint_elevation_dp);
-        let disabled_content = scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY);
+        // Disabled content sits on the card fill itself, so it re-solves
+        // over `background` (the 12 % disabled container by default)
+        // instead of the scheme surface.
+        let disabled_content =
+            srgb_matched_color(scheme.on_surface, background, DISABLED_CONTENT_OPACITY);
         let border_token = variant.border_token();
         let border = if disabled {
-            scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY)
+            disabled_color(&scheme, DISABLED_CONTAINER_OPACITY)
         } else {
             scheme.color(border_token.unwrap_or(SemanticToken::OutlineVariant))
         };
@@ -844,6 +850,7 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
             } else {
                 variant.elevation()
             },
+            disabled_tint_background: disabled && color.is_none(),
         });
 
         if border_token.is_some() && !border_on_foreground {

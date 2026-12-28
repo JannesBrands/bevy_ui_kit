@@ -46,8 +46,8 @@ use crate::core::a11y::Md3A11yMeta;
 use crate::core::form_order::{Md3FormFieldOrder, next_form_field_order};
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::SemanticToken;
+use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeBorderColor, ThemeTextColor};
-use bevy::color::Alpha;
 use bevy::picking::Pickable;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::TextFont;
@@ -509,6 +509,21 @@ pub(crate) fn sync_dropdown_menu_form_field_system(
     )>,
 ) {
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
+    // A disabled supporting line paints the solved tint directly
+    // (no theme binding); re-solve it when the scheme changes, even
+    // when no validator resolution runs this frame.
+    if theme
+        .as_ref()
+        .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed)
+        && let Some(scheme) = &scheme
+    {
+        let expected = disabled_color(scheme, DISABLED_CONTENT_OPACITY);
+        for (_, _, _, mut color, binding) in &mut lines {
+            if binding.is_none() && color.0 != expected {
+                color.0 = expected;
+            }
+        }
+    }
     let mut error_changed = false;
     let mut current_errors: Vec<(u64, Entity, String)> = Vec::new();
     for (root, dropdown, mut form, order) in &mut dropdowns {
@@ -561,7 +576,7 @@ pub(crate) fn sync_dropdown_menu_form_field_system(
                 }
                 if line_disabled {
                     if let Some(scheme) = &scheme {
-                        let expected = scheme.color(SemanticToken::OnSurface).with_alpha(0.38);
+                        let expected = disabled_color(scheme, DISABLED_CONTENT_OPACITY);
                         if color.0 != expected {
                             color.0 = expected;
                         }
@@ -598,7 +613,7 @@ pub(crate) fn sync_dropdown_menu_form_field_system(
                 let font_size = theme.as_deref().map_or(12.0, |theme| theme.scaled_sp(12.0));
                 let color = if line_disabled {
                     scheme.map_or(bevy::color::Color::NONE, |scheme| {
-                        scheme.color(SemanticToken::OnSurface).with_alpha(0.38)
+                        disabled_color(&scheme, DISABLED_CONTENT_OPACITY)
                     })
                 } else {
                     scheme.map_or(bevy::color::Color::NONE, |scheme| {

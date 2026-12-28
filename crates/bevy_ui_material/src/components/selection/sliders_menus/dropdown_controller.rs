@@ -10,20 +10,23 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
-use super::dropdown::{Md3DropdownArrow, Md3DropdownMenuState};
+use super::dropdown::{Md3DropdownArrow, Md3DropdownMenuState, Md3DropdownSupportingLine};
 use super::menu_state::{Md3MenuItem, Md3MenuState, Md3MenuTransition};
 use crate::components::text_inputs::Md3TextFieldState;
 use crate::core::a11y::{Md3A11yMeta, Md3FocusRing};
 use crate::core::events::Md3TextChanged;
 use crate::core::states::Md3Disabled;
+use crate::foundations::state_layer::{StateLayerTokens, disabled_color};
+use crate::foundations::theme::{Md3Theme, ThemeTextColor};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
 use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query};
+use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::math::Rot2;
+use bevy::text::TextColor;
 use bevy::ui::{InteractionDisabled, UiTransform};
 
 /// What selecting an entry does to open menus (md-inputs
@@ -286,13 +289,34 @@ pub(crate) fn handle_dropdown_menu_nav_key(
 pub(crate) fn sync_dropdown_menu_state_system(
     mut commands: Commands,
     mut focus: Option<bevy::ecs::system::ResMut<InputFocus>>,
+    theme: Option<Res<Md3Theme>>,
     mut dropdowns: Query<(Entity, &mut Md3DropdownMenuState)>,
     menus: Query<(&Md3MenuState, Option<&Md3MenuTransition>)>,
-    mut arrows: Query<(&Md3DropdownArrow, &mut UiTransform, &mut Md3A11yMeta)>,
+    mut arrows: Query<
+        (
+            &Md3DropdownArrow,
+            &mut UiTransform,
+            &mut Md3A11yMeta,
+            &mut TextColor,
+            Option<&ThemeTextColor>,
+        ),
+        With<Md3DropdownArrow>,
+    >,
+    mut supporting_lines: Query<
+        (
+            &Md3DropdownSupportingLine,
+            &mut TextColor,
+            Option<&ThemeTextColor>,
+        ),
+        bevy::ecs::query::Without<Md3DropdownArrow>,
+    >,
     trigger_tabs: Query<(), With<TabIndex>>,
     trigger_disabled: Query<(), With<Md3Disabled>>,
     mut text_fields: Query<&mut Md3TextFieldState>,
 ) {
+    let theme_changed = theme
+        .as_ref()
+        .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed);
     for (entity, mut dropdown) in &mut dropdowns {
         let trigger = dropdown.trigger;
         // WP-8/DD2: runtime disabled flips also reach the inner field.
@@ -371,6 +395,28 @@ pub(crate) fn sync_dropdown_menu_state_system(
         {
             focus.set(trigger, FocusCause::Navigated);
         }
+        // The disabled caret and supporting line paint concrete
+        // snapshot colours (themed `disabledColor` or the solved
+        // 38 % tint); re-solve them for the new scheme on a theme
+        // change so they do not keep the old scheme's alphas.
+        if dropdown.disabled
+            && theme_changed
+            && let Some(scheme) = theme.as_deref().map(Md3Theme::color_scheme)
+        {
+            let disabled_paint = dropdown
+                .disabled_color
+                .unwrap_or_else(|| disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT));
+            for (line, mut color, binding) in &mut supporting_lines {
+                if line.dropdown == entity && binding.is_none() && color.0 != disabled_paint {
+                    color.0 = disabled_paint;
+                }
+            }
+            for (arrow, _, _, mut color, binding) in &mut arrows {
+                if arrow.dropdown == entity && binding.is_none() && color.0 != disabled_paint {
+                    color.0 = disabled_paint;
+                }
+            }
+        }
         let Ok((menu, transition)) = menus.get(dropdown.menu) else {
             continue;
         };
@@ -380,7 +426,7 @@ pub(crate) fn sync_dropdown_menu_state_system(
         }
         let raw = transition.map_or_else(|| f32::from(u8::from(open)), |transition| transition.raw);
         let rotation = Rot2::radians(core::f32::consts::PI * raw);
-        for (arrow, mut transform, mut meta) in &mut arrows {
+        for (arrow, mut transform, mut meta, _, _) in &mut arrows {
             if arrow.dropdown != entity {
                 continue;
             }

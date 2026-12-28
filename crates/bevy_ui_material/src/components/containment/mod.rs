@@ -74,6 +74,7 @@ pub mod expansion;
 pub mod expansion_panel_list;
 mod expansion_slots;
 mod expansion_spawn;
+mod expansion_step;
 mod route_value;
 
 pub(crate) use route_value::attach_route_value_channel;
@@ -464,9 +465,13 @@ impl Plugin for Md3ContainmentPlugin {
                 (
                     stepper::animate_md3_stepper_transitions_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
+                    stepper::sync_stepper_disabled_paints_system
+                        .after(crate::foundations::theme::sync_theme_colors_system),
                     table::animate_md3_data_table_sort_arrows_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
                     lists::animate_md3_list_item_text_colors_system
+                        .after(crate::foundations::theme::sync_theme_colors_system),
+                    lists::sync_list_item_disabled_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
                 )
                     .chain(),

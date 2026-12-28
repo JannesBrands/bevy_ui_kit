@@ -87,6 +87,7 @@ impl Plugin for Md3ActionsPlugin {
                     buttons::sync_fab_system,
                     buttons::sync_extended_fab_system,
                     buttons::sync_fab_menu_system,
+                    fab_menu::sync_fab_menu_labels_system,
                     groups::sync_segmented_button_system,
                     groups::sync_split_button_system,
                     groups::sync_toggle_buttons_system,

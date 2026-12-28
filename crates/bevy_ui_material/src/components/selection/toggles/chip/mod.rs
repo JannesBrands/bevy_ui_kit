@@ -785,7 +785,7 @@ pub(in crate::components::selection) struct ChipVisuals<'w, 's> {
         (
             &'static mut Text,
             &'static mut TextColor,
-            &'static mut ThemeTextColor,
+            Option<&'static mut ThemeTextColor>,
             &'static mut TextFont,
             Option<&'static mut Node>,
             Has<Md3ChipCheckmark>,
@@ -1144,15 +1144,8 @@ impl ChipVisuals<'_, '_> {
                 node.width = Val::Px(CHIP_AVATAR_DP);
                 node.display = Display::Flex;
             }
-            let Ok((
-                mut text,
-                mut color,
-                mut theme_color,
-                mut font,
-                node,
-                is_checkmark,
-                is_slot_icon,
-            )) = self.visuals.get_mut(child)
+            let Ok((mut text, mut color, theme_color, mut font, node, is_checkmark, is_slot_icon)) =
+                self.visuals.get_mut(child)
             else {
                 continue;
             };
@@ -1175,7 +1168,18 @@ impl ChipVisuals<'_, '_> {
                 if let Some(scheme) = scheme {
                     color.0 = scheme.color(child_token);
                 }
-                theme_color.0 = child_token;
+                // The binding is optional in the query: a chip that
+                // was disabled (binding removed) and re-enables — or
+                // simply survives a theme change while disabled above
+                // — must still be reached here.
+                match theme_color {
+                    Some(mut theme_color) => theme_color.0 = child_token,
+                    None => {
+                        commands
+                            .entity(child)
+                            .insert(ThemeTextColor::new(child_token));
+                    }
+                }
             }
             if is_checkmark {
                 // The glyph text stays mounted in both directions so the reveal

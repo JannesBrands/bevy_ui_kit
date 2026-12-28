@@ -239,6 +239,7 @@ pub(crate) fn ensure_action_sync_runtime(commands: &mut Commands) {
                 sync_fab_system,
                 sync_extended_fab_system,
                 sync_fab_menu_system,
+                crate::components::actions::fab_menu::sync_fab_menu_labels_system,
                 crate::components::actions::groups::sync_segmented_button_system,
                 crate::components::actions::groups::sync_split_button_system,
                 crate::components::actions::groups::sync_toggle_buttons_system,

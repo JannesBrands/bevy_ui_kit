@@ -59,6 +59,7 @@ pub use state::{
     STEPPER_MAX_ICON_SIZE_DP, STEPPER_MIN_ICON_SIZE_DP, STEPPER_TITLE_GAP_DP,
     STEPPER_VERTICAL_HEADER_HEIGHT_DP, stepper_horizontal_header_height,
 };
+pub(crate) use transition::sync_stepper_disabled_paints_system;
 pub use transition::{
     Md3StepCancelled, Md3StepContinue, Md3StepOwner, Md3StepTapped, Md3StepperTransition,
     animate_md3_stepper_transitions_system,

@@ -20,9 +20,9 @@ use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::shape::ShapeSpec;
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{StateLayerTokens, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeBorderColor, ThemeTextColor};
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
@@ -216,6 +216,9 @@ pub struct Md3DropdownButtonState {
     /// border (WP-27-1/MAT-17; Flutter `underline`,
     /// `dropdown.dart:1188`), or `None` for the border underline.
     pub underline: Option<Entity>,
+    /// Trigger label entity (crate-internal repaint target for the
+    /// disabled label tint on theme changes).
+    pub(crate) label: Entity,
 }
 
 impl Md3DropdownButtonState {
@@ -686,9 +689,7 @@ impl Md3DropdownButton {
                 },
                 BackgroundColor(Color::NONE),
                 BorderColor::all(if disabled {
-                    scheme
-                        .color(SemanticToken::OnSurface)
-                        .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
+                    disabled_color(&scheme, StateLayerTokens::DISABLED_CONTAINER)
                 } else {
                     self.underline_color
                         .unwrap_or_else(|| scheme.color(SemanticToken::OutlineVariant))
@@ -721,9 +722,7 @@ impl Md3DropdownButton {
                     ..TextFont::default()
                 },
                 TextColor(if disabled {
-                    scheme
-                        .color(SemanticToken::OnSurface)
-                        .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                    disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT)
                 } else if is_hint {
                     scheme.color(SemanticToken::OnSurfaceVariant)
                 } else {
@@ -760,9 +759,7 @@ impl Md3DropdownButton {
                     },
                     TextColor(if disabled {
                         // Flutter dims a disabled icon to `onSurface` at 38 %.
-                        scheme
-                            .color(SemanticToken::OnSurface)
-                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                        disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT)
                     } else {
                         scheme.color(SemanticToken::OnSurfaceVariant)
                     }),
@@ -877,6 +874,7 @@ impl Md3DropdownButton {
             alignment: self.alignment,
             icon: self.icon,
             underline: self.underline,
+            label: label_entity,
         });
 
         // Trigger activation toggles the menu and rotates the caret.
@@ -1063,12 +1061,53 @@ impl Md3DropdownButton {
 /// collapsed. Writes are presence-checked, so steady frames stay
 /// write-free.
 pub(crate) fn sync_dropdown_button_state_system(
+    theme: Option<bevy::ecs::system::Res<Md3Theme>>,
     mut dropdowns: Query<(Entity, &mut Md3DropdownButtonState)>,
     menus: Query<(&Md3MenuState, Option<&super::menu_state::Md3MenuTransition>)>,
-    mut arrows: Query<(&Md3DropdownButtonArrow, &mut UiTransform)>,
+    mut arrows: Query<
+        (
+            &Md3DropdownButtonArrow,
+            &mut UiTransform,
+            &mut TextColor,
+            Option<&ThemeTextColor>,
+        ),
+        bevy::ecs::query::With<Md3DropdownButtonArrow>,
+    >,
     mut metas: Query<&mut Md3A11yMeta>,
+    mut trigger_borders: Query<&mut BorderColor>,
+    mut label_texts: Query<&mut TextColor, bevy::ecs::query::Without<Md3DropdownButtonArrow>>,
 ) {
+    let theme_changed = theme
+        .as_ref()
+        .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed);
     for (entity, mut dropdown) in &mut dropdowns {
+        // The disabled trigger paints concrete tints (underline at
+        // the solved 12 %, label/caret at the solved 38 %); re-solve
+        // them for the new scheme on a theme change.
+        if dropdown.disabled
+            && theme_changed
+            && let Some(scheme) = theme.as_deref().map(Md3Theme::color_scheme)
+        {
+            let disabled_content = disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT);
+            let disabled_container = disabled_color(&scheme, StateLayerTokens::DISABLED_CONTAINER);
+            if dropdown.show_underline
+                && dropdown.underline.is_none()
+                && let Ok(mut border) = trigger_borders.get_mut(dropdown.trigger)
+                && border.bottom != disabled_container
+            {
+                *border = BorderColor::all(disabled_container);
+            }
+            if let Ok(mut label) = label_texts.get_mut(dropdown.label)
+                && label.0 != disabled_content
+            {
+                label.0 = disabled_content;
+            }
+            for (arrow, _, mut color, binding) in &mut arrows {
+                if arrow.dropdown == entity && binding.is_none() && color.0 != disabled_content {
+                    color.0 = disabled_content;
+                }
+            }
+        }
         let Ok((menu, transition)) = menus.get(dropdown.menu) else {
             continue;
         };
@@ -1083,7 +1122,7 @@ pub(crate) fn sync_dropdown_button_state_system(
         }
         let raw = transition.map_or_else(|| f32::from(u8::from(open)), |transition| transition.raw);
         let rotation = Rot2::radians(core::f32::consts::PI * raw);
-        for (arrow, mut transform) in &mut arrows {
+        for (arrow, mut transform, _, _) in &mut arrows {
             if arrow.dropdown == entity && transform.rotation != rotation {
                 transform.rotation = rotation;
             }

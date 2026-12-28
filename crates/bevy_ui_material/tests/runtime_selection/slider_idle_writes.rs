@@ -29,6 +29,7 @@ use bevy_ui_material::components::selection::{
     Md3Slider, Md3SliderGeneration, Md3SliderOrientation, Md3SliderState,
 };
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::{srgb_blended_color, srgb_matched_color_to};
 use bevy_ui_material::foundations::state_property::Md3StateProperty;
 
 /// Probe state: the descendant entities under observation and the
@@ -366,16 +367,24 @@ fn slider_disable_fade_still_paints_and_then_settles() {
         .disabled = true;
     tick(&mut app, Duration::from_millis(37));
     let mid = track_color(&app).to_srgba();
+    let solved_alpha = srgb_matched_color_to(
+        scheme.on_surface,
+        srgb_blended_color(scheme.on_surface, scheme.surface, 0.12),
+        srgb_blended_color(scheme.on_surface, scheme.surface, 0.38),
+        0.38,
+    )
+    .to_srgba()
+    .alpha;
     assert!(
-        (mid.alpha - 0.69).abs() < 0.08,
-        "mid-fade alpha mixes toward the disabled alpha, got {}",
+        (mid.alpha - (1.0 + solved_alpha) / 2.0).abs() < 0.08,
+        "mid-fade alpha mixes toward the solved disabled alpha ({solved_alpha}), got {}",
         mid.alpha
     );
     tick_n(&mut app, Duration::from_millis(16), 10);
     let settled = track_color(&app).to_srgba();
     let disabled = scheme.on_surface.to_srgba();
     assert!(
-        (settled.alpha - 0.38).abs() < 0.01
+        (settled.alpha - solved_alpha).abs() < 0.01
             && (settled.red - disabled.red).abs() < 0.02
             && (settled.green - disabled.green).abs() < 0.02
             && (settled.blue - disabled.blue).abs() < 0.02,

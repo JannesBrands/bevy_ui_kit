@@ -12,7 +12,6 @@ use crate::core::events::{Activate, Md3Toggled};
 use crate::core::states::Md3Disabled;
 use crate::foundations::theme::Md3Theme;
 use bevy::app::Last;
-use bevy::color::Alpha;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -26,6 +25,11 @@ use bevy::prelude::{
     AlignItems, BackgroundColor, FlexDirection, FontSize, JustifyContent, Node, Text, TextColor,
     TextFont, UiRect, Val,
 };
+
+/// Marker on a visible FAB-menu action label pill (its fill and ink
+/// are spawn snapshots the theme-change sync below re-solves).
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Md3FabMenuActionLabel;
 
 /// Open/closed state of a [`FabMenu`].
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -293,12 +297,20 @@ fn spawn_visible_action_label(
             .style()
             .size_sp,
     );
+    // Disabled label ink re-solved over its pill backdrop
+    // (`surfaceContainerHigh` below): the nominal 38 % would paint
+    // paler in Bevy's linear blend than Flutter's sRGB blend.
     let content = if disabled {
-        scheme.on_surface.with_alpha(0.38)
+        crate::foundations::state_layer::srgb_matched_color(
+            scheme.on_surface,
+            scheme.color(SemanticToken::SurfaceContainerHigh),
+            0.38,
+        )
     } else {
         scheme.on_surface
     };
     commands.spawn((
+        Md3FabMenuActionLabel,
         Text::new(label.to_owned()),
         TextFont {
             font_size: FontSize::Px(label_size),
@@ -469,12 +481,65 @@ fn close_fab_menu(
         selected: false,
     });
 }
+/// Re-solves FAB-menu action label pills on a theme change: the
+/// pill fill is a concrete `surfaceContainerHigh` snapshot and a
+/// disabled menu's label ink is the solved 38 % tint over it, both
+/// scheme-dependent. Gated on the theme change; writes only on
+/// difference.
+pub(super) fn sync_fab_menu_labels_system(
+    theme: Option<bevy::ecs::system::Res<Md3Theme>>,
+    parents: Query<&ChildOf>,
+    disabled_roots: Query<(), bevy::ecs::query::With<Md3Disabled>>,
+    mut labels: Query<
+        (Entity, &mut TextColor, &mut BackgroundColor),
+        bevy::ecs::query::With<Md3FabMenuActionLabel>,
+    >,
+) {
+    use crate::foundations::color::SemanticToken;
+    use bevy::ecs::change_detection::DetectChanges as _;
+    let Some(theme) = theme else {
+        return;
+    };
+    if !theme.is_changed() {
+        return;
+    }
+    let scheme = theme.color_scheme();
+    let pill = scheme.color(SemanticToken::SurfaceContainerHigh);
+    let disabled_ink =
+        crate::foundations::state_layer::srgb_matched_color(scheme.on_surface, pill, 0.38);
+    for (entity, mut text, mut background) in &mut labels {
+        if background.0 != pill {
+            background.0 = pill;
+        }
+        let mut cursor = entity;
+        let mut under_disabled = false;
+        for _ in 0..6 {
+            if disabled_roots.contains(cursor) {
+                under_disabled = true;
+                break;
+            }
+            let Ok(parent) = parents.get(cursor) else {
+                break;
+            };
+            cursor = parent.parent();
+        }
+        let expected = if under_disabled {
+            disabled_ink
+        } else {
+            scheme.on_surface
+        };
+        if text.0 != expected {
+            text.0 = expected;
+        }
+    }
+}
+
+#[cfg(test)]
 #[allow(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "inline tests assert on the fixture entities they spawned"
 )]
-#[cfg(test)]
 mod tests {
     use super::*;
     use bevy::app::App;

@@ -565,6 +565,7 @@ pub(crate) struct ToggleButtonVisuals<'w, 's> {
     pub(super) tabs: Query<'w, 's, (), bevy::ecs::query::With<TabIndex>>,
     pub(super) fades: Query<'w, 's, &'static mut Md3StateLayerFade>,
     pub(super) stackeds: Query<'w, 's, &'static mut Md3StackedHighlights>,
+    pub(super) borders: Query<'w, 's, &'static mut BorderColor>,
 }
 
 /// Repaints every cell for `selected` and synchronises each mirror.
@@ -788,6 +789,7 @@ pub(crate) fn sync_toggle_buttons_system(
     };
     let scheme = theme.color_scheme();
     let pending: Vec<(
+        Entity,
         Vec<Entity>,
         Vec<usize>,
         bool,
@@ -796,8 +798,9 @@ pub(crate) fn sync_toggle_buttons_system(
     )> = roots
         .iter()
         .filter(|(_, root)| root.is_changed() || theme_dirty)
-        .map(|(_, root)| {
+        .map(|(root_entity, root)| {
             (
+                root_entity,
                 root.items.clone(),
                 root.selected.clone(),
                 root.disabled,
@@ -806,7 +809,21 @@ pub(crate) fn sync_toggle_buttons_system(
             )
         })
         .collect();
-    for (items, selected, disabled, theme_data, mouse_cursor) in pending {
+    for (root_entity, items, selected, disabled, theme_data, mouse_cursor) in pending {
+        // The group frame border is a concrete colour (the solved
+        // 12 % tint when no theme border colour is set), so a theme
+        // change must repaint it here — the cell repaint below only
+        // touches the cells. Written only on difference.
+        let frame_border = if toggle_render_border(theme_data) {
+            toggle_border_color(&scheme, false, disabled, theme_data)
+        } else {
+            Color::NONE
+        };
+        if let Ok(mut border) = visuals.borders.get_mut(root_entity)
+            && border.top != frame_border
+        {
+            *border = BorderColor::all(frame_border);
+        }
         apply_toggle_buttons_selection(
             &mut visuals,
             &items,

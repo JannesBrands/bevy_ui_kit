@@ -110,3 +110,4 @@ pub(crate) use systems::{
 )]
 pub(crate) use tab_indicator::{TabVisuals, advance_tab_indicator_animations_system};
 pub(crate) use tab_view::sync_tab_bar_view_system;
+pub(crate) use visuals::sync_navigation_disabled_system;

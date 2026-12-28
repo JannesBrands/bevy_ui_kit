@@ -1,12 +1,12 @@
 //! Time-picker dial repainting and animation.
 
 use super::common::{
-    DIAL_HAND_SECS, Md3TimeContainerTransition, Md3TimeDialHandAnimation, Md3TimePickerContent,
-    TIME_DIAL_DIAMETER_DP, TIME_DIAL_DIGIT_DP, TIME_DIAL_HAND_WIDTH_DP, TIME_DIAL_INNER_RADIUS_DP,
-    TIME_DIAL_RADIUS_DP, TIME_DIALOG_DIAL_DP, TIME_DIALOG_DIAL_INNER_RADIUS_DP,
-    TIME_DIALOG_DIAL_RADIUS_DP, TIME_DIALOG_DIGIT_DP, TIME_DIALOG_HAND_WIDTH_DP, angle_lerp,
-    period_segment_colors, picker_disabled_container, time_dialog_text_scale,
-    time_picker_mode_height,
+    DIAL_HAND_SECS, Md3PickerActionLabel, Md3TimeContainerTransition, Md3TimeDialHandAnimation,
+    Md3TimePickerContent, TIME_DIAL_DIAMETER_DP, TIME_DIAL_DIGIT_DP, TIME_DIAL_HAND_WIDTH_DP,
+    TIME_DIAL_INNER_RADIUS_DP, TIME_DIAL_RADIUS_DP, TIME_DIALOG_DIAL_DP,
+    TIME_DIALOG_DIAL_INNER_RADIUS_DP, TIME_DIALOG_DIAL_RADIUS_DP, TIME_DIALOG_DIGIT_DP,
+    TIME_DIALOG_HAND_WIDTH_DP, angle_lerp, period_segment_colors, picker_disabled_container,
+    picker_disabled_content, time_dialog_text_scale, time_picker_mode_height,
 };
 use super::dialog_host::Md3PickerDialogHost;
 use super::time_dial_spawn::{
@@ -158,6 +158,13 @@ pub(super) struct Md3TimeHeadline {
     pub(super) picker: Entity,
 }
 
+/// The `:` separator text of an input picker.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Md3TimeSeparatorText {
+    /// Owning time picker entity.
+    pub(super) picker: Entity,
+}
+
 /// One `HH` or `MM` value text of a dial headline or input picker.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Md3TimeFieldValue {
@@ -189,11 +196,15 @@ pub(super) struct Md3TimeInputField {
 /// Last state the visuals were synced from, used to skip the duplicate
 /// repaint when an observer sync and the `Changed` frame sync run in the
 /// same frame.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(super) struct Md3TimeVisualSnapshot {
     state: Md3TimePickerState,
     hour_invalid: bool,
     minute_invalid: bool,
+    /// Scheme the paints were resolved from: a theme change differs
+    /// here even when the picker state does not, so the sync does
+    /// not gate out the repaint a scheme switch needs.
+    scheme: Option<crate::foundations::color::Md3ColorScheme>,
 }
 
 /// Effective time-picker theme stamped by the builder at spawn
@@ -336,12 +347,15 @@ pub(in crate::components::selection) struct TimePickerVisuals<'w, 's> {
         'w,
         's,
         (
+            Entity,
             &'static mut Text,
             &'static mut TextColor,
-            &'static mut ThemeTextColor,
+            Option<&'static mut ThemeTextColor>,
             Option<&'static Md3TimeFieldValue>,
             Option<&'static Md3PeriodBadge>,
             Option<&'static mut Md3ButtonIcon>,
+            Option<&'static Md3TimeSeparatorText>,
+            Option<&'static Md3PickerActionLabel>,
         ),
     >,
     pub(super) input_boxes: Query<
@@ -469,10 +483,12 @@ impl TimePickerVisuals<'_, '_> {
                 }
             }
         }
+        let scheme = theme.map(Md3Theme::color_scheme);
         if let Ok(snapshot) = self.snapshots.get(picker)
             && snapshot.state == state
             && snapshot.hour_invalid == hour_invalid
             && snapshot.minute_invalid == minute_invalid
+            && snapshot.scheme == scheme
         {
             return;
         }
@@ -604,11 +620,18 @@ impl TimePickerVisuals<'_, '_> {
                 }
 
                 for child in children.iter().copied() {
-                    if let Ok((_, mut color, mut theme_color, ..)) = self.texts.get_mut(child) {
+                    if let Ok((_, _, mut color, theme_color, ..)) = self.texts.get_mut(child) {
                         if let Some(scheme) = scheme {
                             color.0 = scheme.color(text_token);
                         }
-                        theme_color.0 = text_token;
+                        match theme_color {
+                            Some(mut theme_color) => theme_color.0 = text_token,
+                            None => {
+                                commands
+                                    .entity(child)
+                                    .insert(ThemeTextColor::new(text_token));
+                            }
+                        }
                     }
                 }
             }
@@ -767,7 +790,18 @@ impl TimePickerVisuals<'_, '_> {
             }
         }
 
-        for (mut text, mut color, mut theme_color, field, badge, _button_icon) in &mut self.texts {
+        for (
+            entity,
+            mut text,
+            mut color,
+            theme_color,
+            field,
+            badge,
+            _button_icon,
+            separator,
+            action_label,
+        ) in &mut self.texts
+        {
             if let Some(field) = field {
                 // An invalid input keeps the user's typed digits on screen
                 // until a valid commit repaints them.
@@ -801,7 +835,29 @@ impl TimePickerVisuals<'_, '_> {
                         if let Some(scheme) = scheme {
                             color.0 = scheme.color(text_token);
                         }
-                        theme_color.0 = text_token;
+                        match theme_color {
+                            Some(mut theme_color) => theme_color.0 = text_token,
+                            None => {
+                                commands
+                                    .entity(entity)
+                                    .insert(ThemeTextColor::new(text_token));
+                            }
+                        }
+                    } else if state.disabled {
+                        // Input-mode digits paint the solved disabled
+                        // tint directly (their binding was removed at
+                        // spawn); re-solve it for the current scheme.
+                        if let Some(scheme) = scheme {
+                            color.0 = picker_disabled_content(&scheme);
+                        }
+                    } else if theme_color.is_none() {
+                        let token = picker_theme
+                            .input_text_color
+                            .unwrap_or(SemanticToken::OnSurface);
+                        if let Some(scheme) = scheme {
+                            color.0 = scheme.color(token);
+                        }
+                        commands.entity(entity).insert(ThemeTextColor::new(token));
                     }
                 }
                 continue;
@@ -815,16 +871,38 @@ impl TimePickerVisuals<'_, '_> {
                 let segment_pm = badge.segment_pm;
                 (if segment_pm { "PM" } else { "AM" }).clone_into(&mut text.0);
                 // WP-31/THEME-03: themed period segment labels,
-                // resolved with the spawn path.
-                let text_token = if state.disabled {
-                    SemanticToken::OnSurface
-                } else {
-                    period_segment_colors(&picker_theme, segment_pm == state.is_pm()).1
-                };
+                // resolved with the spawn path. Disabled segments
+                // paint the solved tint directly (binding removed at
+                // spawn), mirroring `spawn_period_segment`.
+                if state.disabled {
+                    if let Some(scheme) = scheme {
+                        color.0 = picker_disabled_content(&scheme);
+                    }
+                    continue;
+                }
+                let text_token =
+                    period_segment_colors(&picker_theme, segment_pm == state.is_pm()).1;
                 if let Some(scheme) = scheme {
                     color.0 = scheme.color(text_token);
                 }
-                theme_color.0 = text_token;
+                match theme_color {
+                    Some(mut theme_color) => theme_color.0 = text_token,
+                    None => {
+                        commands
+                            .entity(entity)
+                            .insert(ThemeTextColor::new(text_token));
+                    }
+                }
+            }
+            // The input separator and the Cancel/OK action labels
+            // paint the solved disabled tint directly at spawn;
+            // re-solve it here so a theme change reaches them too.
+            if state.disabled
+                && (separator.is_some_and(|separator| separator.picker == picker)
+                    || action_label.is_some())
+                && let Some(scheme) = scheme
+            {
+                color.0 = picker_disabled_content(&scheme);
             }
         }
 
@@ -928,7 +1006,9 @@ impl TimePickerVisuals<'_, '_> {
             }
             let glyph = material_symbol_glyph(&icon);
             for child in children.iter().copied() {
-                if let Ok((mut text, .., mut button_icon)) = self.texts.get_mut(child) {
+                if let Ok((_, mut text, _, _, _, _, mut button_icon, ..)) =
+                    self.texts.get_mut(child)
+                {
                     glyph.clone_into(&mut text.0);
                     // B22: keep the icon marker in step with the
                     // glyph so the icon font follows mode toggles.
@@ -972,6 +1052,7 @@ impl TimePickerVisuals<'_, '_> {
             state,
             hour_invalid,
             minute_invalid,
+            scheme,
         });
     }
 }

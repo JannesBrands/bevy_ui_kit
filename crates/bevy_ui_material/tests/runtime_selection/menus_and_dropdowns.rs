@@ -989,11 +989,9 @@ fn dropdown_filter_remaps_selection_by_index_with_duplicate_labels() {
 /// `onSurfaceVariant` theme binding.
 #[test]
 fn disabled_dropdown_arrow_is_dimmed_and_respects_disabled_color() {
-    use bevy::color::Alpha;
-
     use bevy_ui_material::components::selection::Md3DropdownButton;
     use bevy_ui_material::components::selection::sliders_menus::Md3DropdownArrow;
-    use bevy_ui_material::foundations::state_layer::StateLayerTokens;
+    use bevy_ui_material::foundations::state_layer::{StateLayerTokens, disabled_color};
     use bevy_ui_material::foundations::theme::ThemeTextColor;
 
     fn descendant_with<T: bevy::ecs::component::Component>(
@@ -1053,10 +1051,8 @@ fn disabled_dropdown_arrow_is_dimmed_and_respects_disabled_color() {
         .0;
     assert_eq!(
         plain_color,
-        scheme
-            .color(bevy_ui_material::SemanticToken::OnSurface)
-            .with_alpha(StateLayerTokens::DISABLED_CONTENT),
-        "disabled menu arrow paints onSurface at 38 %"
+        disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT),
+        "disabled menu arrow paints onSurface at the solved 38 %"
     );
     assert!(
         app.world().get::<ThemeTextColor>(plain_arrow).is_none(),
@@ -1099,10 +1095,8 @@ fn disabled_dropdown_arrow_is_dimmed_and_respects_disabled_color() {
         .0;
     assert_eq!(
         button_color,
-        scheme
-            .color(bevy_ui_material::SemanticToken::OnSurface)
-            .with_alpha(StateLayerTokens::DISABLED_CONTENT),
-        "disabled dropdown-button arrow paints onSurface at 38 %"
+        disabled_color(&scheme, StateLayerTokens::DISABLED_CONTENT),
+        "disabled dropdown-button arrow paints onSurface at the solved 38 %"
     );
     assert!(app.world().get::<ThemeTextColor>(button_arrow).is_none());
 }

@@ -16,6 +16,8 @@ use super::menu_submenu::Md3SubmenuPanel;
 use crate::core::events::Md3MenuOpened;
 use crate::core::layout::Md3ScrollViewport;
 use crate::foundations::breakpoints::Md3ViewportContext;
+use crate::foundations::color::SemanticToken;
+use crate::foundations::state_layer::{StateLayerTokens, srgb_matched_color};
 use crate::foundations::theme::{LayoutDirection, Md3Theme};
 use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
@@ -71,7 +73,7 @@ pub(crate) fn sync_menu_display_system(
         Option<&mut ScrollViewState>,
         Option<&mut Md3ScrollViewport>,
     )>,
-    rows: Query<(&Md3MenuItemIndex, &Md3MenuItemFade, &Children)>,
+    mut rows: Query<(&Md3MenuItemIndex, &mut Md3MenuItemFade, &Children)>,
     mut texts: Query<&mut TextColor>,
     parents: Query<&ChildOf>,
     anchors: Query<(&ComputedNode, &UiGlobalTransform)>,
@@ -81,6 +83,9 @@ pub(crate) fn sync_menu_display_system(
 ) {
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
+    let theme_changed = theme
+        .as_ref()
+        .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed);
 
     for (
         entity,
@@ -373,6 +378,54 @@ pub(crate) fn sync_menu_display_system(
             // panels size to their content, so nothing scrolls.
             node.overflow = Overflow::scroll_y();
         }
+        // The transition snapshot colours were resolved at spawn; on a
+        // theme change re-resolve them (and the disabled-row backdrop
+        // below) so the panel does not keep the old scheme's palette.
+        // Gated on the theme change itself, and placed before the
+        // settled-menu gate below: a settled panel is inactive, so
+        // the fade loop never runs for it again.
+        let disabled_row_color = if theme_changed {
+            theme.as_deref().map(|theme| {
+                let scheme = theme.color_scheme();
+                transition.surface_color = crate::foundations::elevation::apply_surface_tint(
+                    scheme.color(transition.background_token),
+                    transition.surface_tint_color,
+                    transition.elevation_dp,
+                );
+                transition.border_color = transition.side_color.unwrap_or_else(|| {
+                    transition
+                        .border_token
+                        .map_or(bevy::prelude::Color::NONE, |token| scheme.color(token))
+                });
+                transition.highlight_color =
+                    scheme.color(SemanticToken::OnSurface).with_alpha(0.12);
+                let backdrop = transition
+                    .background_override
+                    .unwrap_or_else(|| scheme.color(transition.background_token));
+                srgb_matched_color(
+                    scheme.color(SemanticToken::OnSurface),
+                    backdrop,
+                    StateLayerTokens::DISABLED_CONTENT,
+                )
+            })
+        } else {
+            None
+        };
+        if let Some(disabled_color) = disabled_row_color {
+            for row_child in children.iter().copied() {
+                let Ok((_, mut fade, row_children)) = rows.get_mut(row_child) else {
+                    continue;
+                };
+                if fade.base_alpha < 1.0 {
+                    fade.base_alpha = disabled_color.alpha();
+                    for grandchild in row_children.iter().copied() {
+                        if let Ok(mut color) = texts.get_mut(grandchild) {
+                            color.0 = disabled_color;
+                        }
+                    }
+                }
+            }
+        }
         if !active {
             continue;
         }
@@ -400,15 +453,28 @@ pub(crate) fn sync_menu_display_system(
         let count = state.items.len();
         let child_entities: Vec<Entity> = children.iter().copied().collect();
         for child in child_entities {
-            let Ok((index_marker, fade, row_children)) = rows.get(child) else {
+            let Ok((index_marker, mut fade, row_children)) = rows.get_mut(child) else {
                 continue;
             };
             let _ = index_marker;
             let opacity = menu_item_opacity(transition.raw, opening, fade.index, count);
+            // Disabled rows (base alpha below full opacity) re-solve
+            // their tint for the new scheme on the theme-change
+            // frame: store the fresh alpha so later fade frames keep
+            // it, and paint the fresh RGB through this frame's write.
+            let row_disabled = fade.base_alpha < 1.0;
+            if row_disabled && let Some(disabled_color) = disabled_row_color {
+                fade.base_alpha = disabled_color.alpha();
+            }
+            let base_alpha = fade.base_alpha;
             let row_children: Vec<Entity> = row_children.iter().copied().collect();
             for grandchild in row_children {
                 if let Ok(mut color) = texts.get_mut(grandchild) {
-                    color.0 = color.0.with_alpha(fade.base_alpha * opacity);
+                    color.0 = if row_disabled && let Some(disabled_color) = disabled_row_color {
+                        disabled_color.with_alpha(base_alpha * opacity)
+                    } else {
+                        color.0.with_alpha(base_alpha * opacity)
+                    };
                 }
             }
         }

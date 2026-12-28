@@ -8,8 +8,8 @@ use super::super::common::{CLOSE_GLYPH, SWITCH_CHECK_GLYPH, TOGGLE_REACTION_RADI
 use crate::core::assets::Md3IconId;
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
-use crate::foundations::state_layer::{StateLayerTokens, disabled_color, srgb_matched_alpha};
-use bevy::color::{Alpha, Color, Mix};
+use crate::foundations::state_layer::{StateLayerTokens, disabled_color, disabled_color_for};
+use bevy::color::{Color, Mix};
 use bevy::ui::{UiRect, Val};
 
 /// Returns the glyph and icon id of a switch thumb at `checked`.
@@ -38,12 +38,11 @@ pub(in crate::components::selection) fn switch_icon_color(
         if checked {
             disabled_color(scheme, StateLayerTokens::DISABLED_CONTENT)
         } else {
-            let fg = scheme.color(SemanticToken::SurfaceContainerHighest);
-            fg.with_alpha(srgb_matched_alpha(
-                fg,
-                scheme.surface,
+            disabled_color_for(
+                scheme,
+                scheme.color(SemanticToken::SurfaceContainerHighest),
                 StateLayerTokens::DISABLED_CONTENT,
-            ))
+            )
         }
     } else if checked {
         scheme.color(SemanticToken::OnPrimaryContainer)

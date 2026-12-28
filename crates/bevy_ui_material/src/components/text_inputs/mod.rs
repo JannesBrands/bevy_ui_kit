@@ -79,7 +79,7 @@ use crate::foundations::theme::sync_theme_colors_system;
 use self::a11y_text_actions::handle_md3_text_action_requests;
 use self::animation::{
     animate_search_anchor_system, animate_search_view_system, cleanup_search_view_barriers_system,
-    sync_search_view_system,
+    sync_search_bar_disabled_system, sync_search_view_system,
 };
 use self::caret_paint::{blink_text_field_caret_system, sync_headless_field_viewport_system};
 use self::decoration::sync_text_field_decoration_system;
@@ -314,6 +314,7 @@ impl Plugin for Md3TextInputsPlugin {
                     // The clear actions read the refreshed focus/value state.
                     sync_clear_actions_system,
                     sync_search_bar_width_constraints_system,
+                    sync_search_bar_disabled_system,
                     advance_text_field_long_press_system,
                     sync_search_view_system,
                     autocomplete::sync_autocomplete_system,

@@ -27,30 +27,24 @@
 //! tile without recomputing the entity tree.
 
 use crate::u32_to_f32;
-use bevy::color::{Alpha, Color, Mix};
+use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::observer::On;
-use bevy::ecs::query::{With, Without};
+use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Rot2;
 use bevy::prelude::EntityEvent;
-use bevy::text::TextColor;
-use bevy::time::Time;
-use bevy::ui::{
-    AlignItems, BackgroundColor, BorderColor, Display, FlexDirection, Node, UiRect, UiTransform,
-    Val,
-};
+use bevy::ui::{AlignItems, BackgroundColor, BorderColor, FlexDirection, Node, UiRect, Val};
 use bevy_ui_foundation::motion::ReducedMotionStyle;
-use bevy_ui_foundation::{EasingCurve, TickerGate, TimedCurve};
+use bevy_ui_foundation::{EasingCurve, TimedCurve};
 
 use super::expansion_slots::{expansion_slot_plan, reparent_expansion_slots};
 use super::expansion_spawn::{
-    expansion_border_radius, lerp_expansion_radii, rebuild_expansion_header,
-    resolve_expansion_shape_radii, shape_radii_uniform, spawn_expansion_body,
-    spawn_expansion_header, toggle_expansion_tile,
+    expansion_border_radius, resolve_expansion_shape_radii, shape_radii_uniform,
+    spawn_expansion_body, spawn_expansion_header, toggle_expansion_tile,
 };
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
@@ -60,7 +54,7 @@ use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes_more::Md3ExpansionTileThemeData;
 use crate::foundations::motion::{DurationToken, MotionTokens};
-use crate::foundations::state_layer::DISABLED_CONTENT_OPACITY;
+use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, disabled_color};
 use crate::foundations::theme::Md3Theme;
 use std::sync::Arc;
 
@@ -132,7 +126,10 @@ pub const EXPANSION_TILE_BORDER_THICKNESS_DP: f32 = 1.0;
 ///
 /// An expanded tile reports the "Expanded" hint and a collapsed tile reports the
 /// "Collapsed" hint.
-fn expansion_hint(locale: &bevy_ui_foundation::date::Locale, expanded: bool) -> &'static str {
+pub(super) fn expansion_hint(
+    locale: &bevy_ui_foundation::date::Locale,
+    expanded: bool,
+) -> &'static str {
     md3_builtin_label(
         locale,
         if expanded {
@@ -967,7 +964,7 @@ impl Md3ExpansionTile {
             theme_collapsed_shape,
         );
         let scheme = theme.color_scheme();
-        let disabled_ink = scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY);
+        let disabled_ink = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
         let mut state = Md3ExpansionTileState::with_duration(initially_expanded, duration_ms);
         state.expand_curve = expand_curve;
         state.collapse_curve = collapse_curve;
@@ -1238,235 +1235,6 @@ pub(super) fn on_md3_expansion_icon_activated(
     );
 }
 
-/// Advances every expansion tile and mirrors its state into the node tree.
-///
-/// The measured body height comes from the previous layout pass's
-/// `ComputedNode` (this system runs in `Update`, before layout), so a
-/// content resize is picked up one frame later — the same lag every
-/// `ComputedNode` reader in the crate has. Moving this step to a
-/// post-layout schedule is a core scheduling decision.
-///
-/// The body height follows the measured content height times the eased factor;
-/// once fully expanded the wrapper switches back to `Val::Auto` so late content
-/// changes stay visible. Under Reduced Motion the factor snaps in the first
-/// frame and the body collapses to `Display::None` immediately.
-///
-/// `TickerMode` gate (WP-27-3/C-L16, ANIM-15): tiles under a
-/// disabled gate accrue their factor without any node writes
-/// (including the maintain-state body discard) and jump to the
-/// wall-clock factor on re-enable.
-#[allow(
-    clippy::too_many_arguments,
-    clippy::too_many_lines,
-    reason = "frame system over the tile subtree plus maintain-state cleanup queries"
-)]
-pub fn step_md3_expansion_tiles_system(
-    time: Option<Res<Time>>,
-    theme: Option<Res<Md3Theme>>,
-    mut tiles: Query<(
-        Entity,
-        &mut Md3ExpansionTileState,
-        &Md3ExpansionTileParts,
-        &Md3ExpansionTileStyle,
-        &mut BackgroundColor,
-        &mut BorderColor,
-        &mut Node,
-        Option<&Md3Disabled>,
-        Option<&Md3ExpansionTileConfig>,
-    )>,
-    mut bodies: Query<&mut Node, (With<Md3ExpansionTileBody>, Without<Md3ExpansionTileParts>)>,
-    mut icons: Query<
-        (&mut UiTransform, &mut TextColor),
-        (With<Md3ExpansionTileIcon>, Without<Md3ExpansionTileText>),
-    >,
-    mut texts: Query<&mut TextColor, (With<Md3ExpansionTileText>, Without<Md3ExpansionTileIcon>)>,
-    mut a11y: Query<&mut Md3A11yMeta>,
-    computed: Query<&bevy::ui::ComputedNode>,
-    contents: Query<&Children>,
-    mut commands: Commands,
-    ticker_gate: TickerGate,
-) {
-    let dt = time.as_deref().map_or(0.0, Time::delta_secs);
-    let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
-    let scheme = theme.as_deref().map(Md3Theme::color_scheme);
-    let settle_epsilon = 1e-4;
-
-    for (entity, mut state, parts, style, mut background, mut border, mut node, disabled, config) in
-        &mut tiles
-    {
-        // `TickerMode` gate (WP-27-3/C-L16, ANIM-15): accrue the
-        // height factor's clock, but write nothing (body height,
-        // chevron, colours, maintain-state cleanup) until
-        // re-enabled — the resume frame paints the wall-clock
-        // factor in one step.
-        if !ticker_gate.allows(entity) {
-            state.advance_muted(dt, reduced_motion);
-            continue;
-        }
-        let _ = state.advance(dt, reduced_motion);
-        if let Ok(measured) = computed.get(parts.content) {
-            let height = measured.size().y * measured.inverse_scale_factor();
-            if height > 0.0 {
-                state.content_height_dp = height;
-            }
-        }
-
-        let factor = state.height_factor();
-        let expanded = state.expanded;
-
-        // WP-27-2/F27: lerp the root corner radii between the
-        // collapsed and expanded shapes on the same `easeOut` leg
-        // as the background/border tween
-        // (`expansion_tile.dart:703-717`); pure geometry, so it
-        // runs even disabled or without a theme resource.
-        if let Some(config) = config {
-            let eased_out = EasingCurve::EaseOut.ease(factor);
-            let next_radius = expansion_border_radius(lerp_expansion_radii(
-                config.collapsed_shape_radii,
-                config.shape_radii,
-                eased_out,
-            ));
-            if node.border_radius != next_radius {
-                node.border_radius = next_radius;
-            }
-        }
-
-        if let Ok(mut body) = bodies.get_mut(parts.body) {
-            if factor <= settle_epsilon && !expanded {
-                if body.display != Display::None {
-                    body.display = Display::None;
-                }
-                if body.height != Val::Px(0.0) {
-                    body.height = Val::Px(0.0);
-                }
-            } else {
-                if body.display != Display::Flex {
-                    body.display = Display::Flex;
-                }
-                let next = if factor >= 1.0 - settle_epsilon {
-                    Val::Auto
-                } else {
-                    Val::Px((state.content_height_dp * factor).max(0.0))
-                };
-                if body.height != next {
-                    body.height = next;
-                }
-            }
-        }
-
-        // F52/WP-21-4/E1: with `maintain_state: false`, the *entire* body
-        // subtree is discarded once the collapse settles — tile-owned
-        // rows, builder output, and host-attached children alike
-        // (`expansible.dart:500-517` removes the body when closed). The
-        // toggle observer rebuilds from the retained recipe on the
-        // next expansion; host-attached children without a recipe are
-        // not recreated.
-        if !expanded
-            && factor <= settle_epsilon
-            && config.is_some_and(|config| !config.maintain_state)
-            && let Ok(children) = contents.get(parts.content)
-        {
-            for child in children.iter().copied() {
-                commands.entity(child).despawn();
-            }
-        }
-
-        // A disabled tile keeps Flutter's dimmed `onSurface` 38 % content and
-        // never animates to the enabled roles.
-        if disabled.is_none()
-            && let Some(scheme) = scheme
-        {
-            if let Some(icon) = parts.icon
-                && let Ok((mut transform, mut color)) = icons.get_mut(icon)
-            {
-                // A host trailing glyph does not rotate like the chevron.
-                if !config.is_some_and(|config| config.custom_trailing) {
-                    let rotation = state.icon_rotation();
-                    if transform.rotation != rotation {
-                        transform.rotation = rotation;
-                    }
-                }
-                let expected = scheme
-                    .color(style.collapsed_icon_color)
-                    .mix(&scheme.color(style.icon_color), factor);
-                if color.0 != expected {
-                    color.0 = expected;
-                }
-            }
-
-            if let Some(entity) = parts.title_text {
-                let expected = scheme
-                    .color(style.collapsed_text_color)
-                    .mix(&scheme.color(style.text_color), factor);
-                if let Ok(mut color) = texts.get_mut(entity)
-                    && color.0 != expected
-                {
-                    color.0 = expected;
-                }
-            }
-            if let Some(entity) = parts.subtitle_text {
-                let expected = scheme.color(SemanticToken::OnSurfaceVariant);
-                if let Ok(mut color) = texts.get_mut(entity)
-                    && color.0 != expected
-                {
-                    color.0 = expected;
-                }
-            }
-
-            // Flutter tweens the background and the top/bottom border with
-            // `Curves.easeOut` (`expansion_tile.dart:696-717`).
-            let eased_out = EasingCurve::EaseOut.ease(factor);
-            let from = style
-                .collapsed_background
-                .map_or(Color::NONE, |token| scheme.color(token));
-            let to = style
-                .background
-                .map_or(Color::NONE, |token| scheme.color(token));
-            let next_background = from.mix(&to, eased_out);
-            if background.0 != next_background {
-                background.0 = next_background;
-            }
-            let next_border = Color::NONE.mix(&scheme.color(style.border_color), eased_out);
-            if border.top != next_border || border.bottom != next_border {
-                border.top = next_border;
-                border.bottom = next_border;
-                border.left = Color::NONE;
-                border.right = Color::NONE;
-            }
-        }
-
-        if let Ok(mut meta) = a11y.get_mut(parts.header)
-            && meta.expanded != Some(expanded)
-        {
-            meta.expanded = Some(expanded);
-            // F53: keep the localised semantics hint in step with the state.
-            if let Some(theme) = theme.as_deref() {
-                meta.description = Some(expansion_hint(&theme.locale, expanded).to_owned());
-                // WP-21-4/E2: a header builder re-runs on every
-                // expanded-state change (Flutter invokes
-                // `headerBuilder(context, isExpanded)` on each build,
-                // `expansion_panel.dart:395`). Keying on the semantics
-                // meta covers programmatic toggles (radio siblings,
-                // direct state mutation) that never pass the observers.
-                if let Some(builder) = config.and_then(|config| config.header_builder.as_ref()) {
-                    let old_children: Vec<Entity> = contents.get(parts.header_label).map_or_else(
-                        |_| Vec::new(),
-                        |children| children.iter().copied().collect(),
-                    );
-                    rebuild_expansion_header(
-                        &mut commands,
-                        parts.header_label,
-                        builder,
-                        expanded,
-                        theme,
-                        &old_children,
-                    );
-                }
-            }
-        }
-    }
-}
-
 /// Emits [`Md3ExpansionChanged`] for `entity` after a programmatic toggle.
 ///
 /// Observing the event is enough for hosts that update their own state: the
@@ -1493,6 +1261,10 @@ pub fn md_expansion_tile(
 pub const fn expansion_duration_seconds(reduced_motion: bool) -> f32 {
     MotionTokens::effective_secs(DurationToken::Short4, reduced_motion)
 }
+
+// The frame step lives in `expansion_step`; re-exported here so the
+// historical `expansion::*` path keeps working.
+pub use super::expansion_step::step_md3_expansion_tiles_system;
 
 // The panel list lives in `expansion_panel_list`; re-exported here so the
 // historical `expansion::*` paths for its public types keep working.

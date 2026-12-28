@@ -462,7 +462,6 @@ impl Md3Stepper {
             clip_behavior,
         } = self;
 
-        let scheme = theme.color_scheme();
         let step_count = steps.len();
         // `Md3Step::active(true)` takes precedence over the builder index, so a
         // step list can be described declaratively like Flutter's `Step.isActive`.
@@ -487,14 +486,12 @@ impl Md3Stepper {
         };
         let icon_width_dp = configuration.resolved_icon_width_dp();
         let icon_height_dp = configuration.resolved_icon_height_dp();
-        let active_connector = configuration.connector_token(true).map_or_else(
-            || scheme.color(SemanticToken::Primary),
-            |token| scheme.color(token),
-        );
-        let inactive_connector = configuration.connector_token(false).map_or_else(
-            || scheme.color(SemanticToken::OutlineVariant),
-            |token| scheme.color(token),
-        );
+        let active_connector = configuration
+            .connector_token(true)
+            .unwrap_or(SemanticToken::Primary);
+        let inactive_connector = configuration
+            .connector_token(false)
+            .unwrap_or(SemanticToken::OutlineVariant);
 
         let mut a11y = Md3A11yMeta::new(Md3A11yRole::Region);
         if let Some(label) = &label {
@@ -701,16 +698,11 @@ impl Md3Stepper {
                             // `StepStyle.connectorColor`/`connectorThickness`
                             // (horizontal-only) win over the global
                             // property for the segment after this step.
-                            let line_color = step.style.connector_color.map_or_else(
-                                || {
-                                    if is_active {
-                                        active_connector
-                                    } else {
-                                        inactive_connector
-                                    }
-                                },
-                                |token| scheme.color(token),
-                            );
+                            let line_token = step.style.connector_color.unwrap_or(if is_active {
+                                active_connector
+                            } else {
+                                inactive_connector
+                            });
                             let line_thickness = step
                                 .style
                                 .connector_thickness_dp
@@ -718,8 +710,9 @@ impl Md3Stepper {
                                 .unwrap_or(thickness);
                             spawn_horizontal_connector(
                                 row,
+                                theme,
                                 line_thickness,
-                                line_color,
+                                line_token,
                                 horizontal_connector_margin,
                             );
                         }
@@ -813,6 +806,7 @@ impl Md3Stepper {
                                 // on the marker) keeps every header at 72 dp.
                                 spawn_vertical_connector(
                                     markers,
+                                    theme,
                                     thickness,
                                     if previous_active {
                                         active_connector
@@ -833,6 +827,7 @@ impl Md3Stepper {
                                 );
                                 spawn_vertical_connector(
                                     markers,
+                                    theme,
                                     thickness,
                                     if is_active {
                                         active_connector

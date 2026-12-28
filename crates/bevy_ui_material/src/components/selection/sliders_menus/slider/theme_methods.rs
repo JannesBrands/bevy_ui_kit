@@ -5,7 +5,7 @@
 //! resolved as `widget > builder theme > Md3Theme.slider_theme > M3 defaults`
 //! at spawn and stored whole for the live repaint (WP-26-2/MAT-31).
 
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Commands;
@@ -25,6 +25,7 @@ use super::Md3Slider;
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::shape::ShapeSpec;
+use crate::foundations::state_layer::disabled_color_for;
 use crate::foundations::state_property::{
     Md3SliderThemeData, Md3StateProperty, resolve_state_property,
 };
@@ -805,9 +806,11 @@ pub(super) fn disabled_secondary_color(
     disabled_secondary_token(theme_data).map_or_else(
         || slider_secondary_track_color(scheme, generation, true),
         |token| {
-            scheme
-                .color(token)
-                .with_alpha(if generation.is_2024() { 0.38 } else { 0.12 })
+            disabled_color_for(
+                scheme,
+                scheme.color(token),
+                if generation.is_2024() { 0.38 } else { 0.12 },
+            )
         },
     )
 }

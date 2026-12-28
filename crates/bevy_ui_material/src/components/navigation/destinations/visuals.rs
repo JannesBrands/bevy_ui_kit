@@ -15,9 +15,12 @@ use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::{DismissReason, Md3Dismissed, Md3SelectionChanged};
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
-use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
+use crate::foundations::state_layer::{disabled_color, srgb_matched_alpha};
+use crate::foundations::theme::{
+    Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeIconColor, ThemeTextColor,
+};
 use bevy::color::{Alpha, Color};
-use bevy::ecs::change_detection::{DetectChangesMut, Mut};
+use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
@@ -315,6 +318,90 @@ impl NavigationVisuals<'_, '_> {
         theme_color.0 = token;
         if let Some(scheme) = scheme {
             color.0 = scheme.color(token);
+        }
+    }
+}
+
+/// Re-solves a disabled destination's concrete paints on a theme
+/// change: the label/icon `ThemeColorAlpha` bindings carry the
+/// solved 38 % alpha (scheme-dependent), and a selected disabled
+/// indicator paints the solved 12 % tint directly. Both are spawn
+/// snapshots the activation-time `sync_text` deliberately keeps.
+/// Gated on the theme change; writes land only on difference.
+pub(crate) fn sync_navigation_disabled_system(
+    theme: Option<Res<Md3Theme>>,
+    parents: Query<&ChildOf>,
+    disabled_items: Query<(), With<Md3Disabled>>,
+    mut texts: Query<
+        (
+            Entity,
+            &mut TextColor,
+            &mut ThemeColorAlpha,
+            Option<&ThemeTextColor>,
+            Option<&ThemeIconColor>,
+        ),
+        Or<(With<ThemeTextColor>, With<ThemeIconColor>)>,
+    >,
+    mut indicators: Query<
+        (
+            Entity,
+            &mut BackgroundColor,
+            Option<&Md3NavigationIndicator>,
+            Option<&Md3NavigationRailIndicator>,
+            Option<&ThemeBackgroundColor>,
+        ),
+        Or<(
+            With<Md3NavigationIndicator>,
+            With<Md3NavigationRailIndicator>,
+        )>,
+    >,
+) {
+    let Some(theme) = theme else {
+        return;
+    };
+    if !theme.is_changed() {
+        return;
+    }
+    let scheme = theme.color_scheme();
+    let under_disabled = |mut entity: Entity| {
+        for _ in 0..8 {
+            if disabled_items.contains(entity) {
+                return true;
+            }
+            let Ok(parent) = parents.get(entity) else {
+                return false;
+            };
+            entity = parent.parent();
+        }
+        false
+    };
+    for (entity, mut color, mut alpha, text_binding, icon_binding) in &mut texts {
+        // A zero alpha is a hidden (only-show-selected, unselected)
+        // label: fresh spawns keep it at zero in both schemes.
+        if alpha.0 == 0.0 || !under_disabled(entity) {
+            continue;
+        }
+        let token = match (text_binding, icon_binding) {
+            (Some(binding), _) => binding.0,
+            (None, Some(binding)) => binding.0,
+            (None, None) => continue,
+        };
+        let solved = srgb_matched_alpha(scheme.color(token), scheme.surface, 0.38);
+        if alpha.0.to_bits() != solved.to_bits() {
+            alpha.0 = solved;
+            color.0 = scheme.color(token).with_alpha(solved);
+        }
+    }
+    let disabled_container = disabled_color(&scheme, 0.12);
+    for (entity, mut background, indicator, rail_indicator, binding) in &mut indicators {
+        let selected = indicator.is_some_and(|marker| marker.selected)
+            || rail_indicator.is_some_and(|marker| marker.selected);
+        if selected
+            && binding.is_none()
+            && under_disabled(entity)
+            && background.0 != disabled_container
+        {
+            background.0 = disabled_container;
         }
     }
 }

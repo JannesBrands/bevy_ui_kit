@@ -9,10 +9,9 @@ use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::component_themes_more::Md3TimePickerThemeData;
 use crate::foundations::motion::sample_cubic;
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{StateLayerTokens, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeTextColor};
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
-use bevy::color::Alpha;
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -858,18 +857,16 @@ pub(super) fn spawn_picker_row(commands: &mut Commands, parent: Entity, gap_dp: 
         .id()
 }
 
-/// Returns the disabled content colour (`onSurface` at 38 %).
+/// Returns the disabled content colour (`onSurface` at 38 %, solved
+/// so Bevy's linear blend equals Flutter's sRGB blend).
 pub(super) fn picker_disabled_content(scheme: &Md3ColorScheme) -> Color {
-    scheme
-        .color(SemanticToken::OnSurface)
-        .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+    disabled_color(scheme, StateLayerTokens::DISABLED_CONTENT)
 }
 
-/// Returns the disabled container colour (`onSurface` at 12 %).
+/// Returns the disabled container colour (`onSurface` at 12 %, solved
+/// like [`picker_disabled_content`]).
 pub(super) fn picker_disabled_container(scheme: &Md3ColorScheme) -> Color {
-    scheme
-        .color(SemanticToken::OnSurface)
-        .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
+    disabled_color(scheme, StateLayerTokens::DISABLED_CONTAINER)
 }
 
 /// Resolves the `(fill, label)` roles of one day-period segment half
@@ -902,6 +899,11 @@ pub(super) fn period_segment_colors(
         )
     }
 }
+
+/// Marks a picker action label text (Cancel/OK), so the owning
+/// picker's sync can re-solve its disabled tint on a theme change.
+#[derive(bevy::ecs::component::Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Md3PickerActionLabel;
 
 /// Spawns one `Cancel` or `OK` text button.
 pub(super) fn spawn_picker_action(
@@ -969,6 +971,7 @@ pub(super) fn spawn_picker_action(
         },
         TypeScaleToken::LabelLarge,
     );
+    commands.entity(text).insert(Md3PickerActionLabel);
     if disabled {
         commands
             .entity(text)

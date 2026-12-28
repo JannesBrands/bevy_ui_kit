@@ -1,6 +1,6 @@
 //! Feedback surfaces: snackbars and tooltips.
 
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::observer::On;
@@ -36,7 +36,7 @@ use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes_more::Md3SnackBarThemeData;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::motion::sample_cubic;
-use crate::foundations::state_layer::DISABLED_CONTENT_OPACITY;
+use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, srgb_matched_color};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 
@@ -1135,9 +1135,14 @@ impl Md3Snackbar {
             if !action_enabled {
                 // Disabled action label: inverse-on-surface at 38 %
                 // (M3 disabled content), detached from the theme binding.
-                let disabled_color = scheme
-                    .color(SemanticToken::InverseOnSurface)
-                    .with_alpha(DISABLED_CONTENT_OPACITY);
+                // Re-solved over the snack-bar surface (`inverseSurface`
+                // by default): the nominal 38 % would overshoot in
+                // Bevy's linear blend of the light ink over the dark bar.
+                let disabled_color = srgb_matched_color(
+                    scheme.color(SemanticToken::InverseOnSurface),
+                    scheme.color(background_token),
+                    DISABLED_CONTENT_OPACITY,
+                );
                 commands
                     .entity(action_text)
                     .remove::<ThemeTextColor>()

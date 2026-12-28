@@ -16,10 +16,12 @@ use crate::core::states::Md3Disabled;
 use crate::effects::Md3RippleState;
 use crate::effects::state_layer::Md3StateLayerFade;
 use crate::foundations::color::SemanticToken;
-use crate::foundations::state_layer::DISABLED_CONTENT_OPACITY;
+use crate::foundations::state_layer::{
+    DISABLED_CONTENT_OPACITY, disabled_color, disabled_color_for,
+};
 use crate::foundations::theme::{Md3Theme, ThemeColorAlpha};
 use crate::foundations::typography::TypeScaleToken;
-use bevy::color::Alpha;
+use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -94,6 +96,45 @@ pub(super) fn spawn_step_header(
     header.id()
 }
 
+/// Repaint recipe of a step marker circle, stamped at spawn so the
+/// transition system can re-solve its concrete fill (and its dimmed
+/// ink) for a new scheme on a theme change.
+#[derive(Component, Debug, Clone, Copy)]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the module is private to the stepper module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
+)]
+pub(crate) struct Md3StepMarkerPaint {
+    /// Fill source: the solved disabled tint, or an opaque role.
+    pub(super) tint_background: bool,
+    /// Opaque fill role when `tint_background` is false.
+    pub(super) background_token: SemanticToken,
+    /// Marker ink role (the dimmed text solves against it).
+    pub(super) content_token: SemanticToken,
+    /// Whether the ink paints the solved disabled tint.
+    pub(super) dimmed_text: bool,
+}
+
+/// Marks a step label line painted with the solved disabled tint, so
+/// the transition system can re-solve it on a theme change.
+#[derive(Component, Debug, Clone, Copy)]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the module is private to the stepper module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
+)]
+pub(crate) struct Md3StepDimmedLabel;
+
+/// Connector line role, stamped at spawn for the same repaint.
+#[derive(Component, Debug, Clone, Copy)]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the module is private to the stepper module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
+)]
+pub(crate) struct Md3StepConnector {
+    /// Connector colour role for the current scheme.
+    pub(super) token: SemanticToken,
+}
+
 /// Spawns the error-step marker: Flutter draws a filled triangle
 /// (`_buildTriangle`, `stepper.dart:549-576, 592-596`) rather than a
 /// circle.
@@ -141,6 +182,21 @@ fn spawn_error_triangle_marker(
             Pickable::IGNORE,
         ));
     });
+}
+
+/// Fill source of a step marker: the solved disabled tint, or the
+/// opaque role the spawn paint resolved (explicit style colour,
+/// error role, or the active primary).
+const fn step_marker_background_kind(
+    step: &Md3Step,
+    active_enabled: bool,
+) -> (bool, SemanticToken) {
+    match (step.style.color, step.state.is_error(), active_enabled) {
+        (Some(token), _, _) => (false, token),
+        (None, true, _) => (false, SemanticToken::Error),
+        (None, false, true) => (false, SemanticToken::Primary),
+        (None, _, _) => (true, SemanticToken::OnSurface),
+    }
 }
 
 /// Spawns the marker for one step.
@@ -192,7 +248,7 @@ pub(super) fn spawn_step_marker(
                 )
             } else {
                 (
-                    scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY),
+                    disabled_color(&scheme, DISABLED_CONTENT_OPACITY),
                     SemanticToken::OnSurface,
                 )
             }
@@ -207,6 +263,8 @@ pub(super) fn spawn_step_marker(
         },
     );
     let content_token = step.style.index_color.unwrap_or(content_token);
+    let (tint_background, background_token) =
+        step_marker_background_kind(step, active && !disabled_step);
     let content_style = step.style.index_style.unwrap_or(TypeScaleToken::BodyMedium);
     let label = step
         .marker_text
@@ -226,6 +284,12 @@ pub(super) fn spawn_step_marker(
         .resolved_shape_radius_dp(icon_width_dp, icon_height_dp);
     let mut marker = parent.spawn((
         step.style,
+        Md3StepMarkerPaint {
+            tint_background,
+            background_token,
+            content_token,
+            dimmed_text: disabled_step,
+        },
         BackgroundColor(background),
         Node {
             width: Val::Px(icon_width_dp),
@@ -239,35 +303,67 @@ pub(super) fn spawn_step_marker(
         },
         Pickable::IGNORE,
     ));
-    let dimmed = disabled_step;
-    marker.with_children(|circle| {
-        let entity = if dimmed {
-            spawn_text_tinted(
-                circle,
-                theme,
-                label,
-                scheme
-                    .color(content_token)
-                    .with_alpha(DISABLED_CONTENT_OPACITY),
-                content_style,
-            )
+    // Route glyph states (edit/check) through the icon font; without
+    // the marker the glyph falls back to the text font and renders
+    // as a bar. A `marker_text` override stays ordinary text.
+    let glyph_icon = is_glyph.then(|| {
+        if step.state == Md3StepState::Editing {
+            Md3IconId::Edit
         } else {
-            spawn_text(circle, theme, label, content_token, content_style)
-        };
-        if is_glyph {
-            // Route the edit/check through the icon font; without the marker
-            // the glyph falls back to the text font and renders as a bar.
-            let icon = if step.state == Md3StepState::Editing {
-                Md3IconId::Edit
-            } else {
-                Md3IconId::Check
-            };
-            circle
-                .commands()
-                .entity(entity)
-                .insert(Md3ButtonIcon { icon });
+            Md3IconId::Check
         }
     });
+    marker.with_children(|circle| {
+        spawn_step_marker_text(
+            circle,
+            theme,
+            &scheme,
+            label,
+            content_token,
+            content_style,
+            disabled_step,
+            glyph_icon,
+        );
+    });
+}
+
+/// Spawns the marker circle's ink text, dimmed to the solved tint
+/// for disabled steps.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "spawn helper over the marker's own inputs"
+)]
+fn spawn_step_marker_text(
+    circle: &mut ChildSpawnerCommands<'_>,
+    theme: &Md3Theme,
+    scheme: &crate::foundations::color::Md3ColorScheme,
+    label: String,
+    content_token: SemanticToken,
+    content_style: TypeScaleToken,
+    dimmed: bool,
+    glyph_icon: Option<Md3IconId>,
+) {
+    let entity = if dimmed {
+        spawn_text_tinted(
+            circle,
+            theme,
+            label,
+            disabled_color_for(
+                scheme,
+                scheme.color(content_token),
+                DISABLED_CONTENT_OPACITY,
+            ),
+            content_style,
+        )
+    } else {
+        spawn_text(circle, theme, label, content_token, content_style)
+    };
+    if let Some(icon) = glyph_icon {
+        circle
+            .commands()
+            .entity(entity)
+            .insert(Md3ButtonIcon { icon });
+    }
 }
 
 /// Spawns the title/subtitle block of a vertical step header.
@@ -328,13 +424,15 @@ fn spawn_step_label_text(
 ) -> Entity {
     if dimmed {
         let scheme = theme.color_scheme();
-        spawn_text_tinted(
+        let entity = spawn_text_tinted(
             parent,
             theme,
             text,
-            scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY),
+            disabled_color(&scheme, DISABLED_CONTENT_OPACITY),
             type_token,
-        )
+        );
+        parent.commands().entity(entity).insert(Md3StepDimmedLabel);
+        entity
     } else {
         spawn_text(parent, theme, text, token, type_token)
     }
@@ -519,13 +617,15 @@ pub(super) fn spawn_step_body(
 /// (`stepper.dart:480-484, 771-778`).
 pub(super) fn spawn_vertical_connector(
     parent: &mut ChildSpawnerCommands<'_>,
+    theme: &Md3Theme,
     thickness_dp: f32,
-    color: bevy::color::Color,
+    token: SemanticToken,
     visible: bool,
 ) {
     let width = if visible { thickness_dp.max(0.0) } else { 0.0 };
     parent.spawn((
-        BackgroundColor(color),
+        Md3StepConnector { token },
+        BackgroundColor(theme.color_scheme().color(token)),
         Node {
             width: Val::Px(width),
             height: Val::Px(STEPPER_CONNECTOR_LENGTH_DP),
@@ -539,14 +639,16 @@ pub(super) fn spawn_vertical_connector(
 /// Spawns a horizontal connector segment between two horizontal headers.
 pub(super) fn spawn_horizontal_connector(
     parent: &mut ChildSpawnerCommands<'_>,
+    theme: &Md3Theme,
     thickness_dp: f32,
-    color: bevy::color::Color,
+    token: SemanticToken,
     margin: UiRect,
 ) {
     // Flutter expands the line between the two step rows and pads it by
     // `stepIconMargin` (default 8 dp horizontally, `stepper.dart:913-929`).
     parent.spawn((
-        BackgroundColor(color),
+        Md3StepConnector { token },
+        BackgroundColor(theme.color_scheme().color(token)),
         Node {
             height: Val::Px(thickness_dp.max(1.0)),
             flex_grow: 1.0,

@@ -19,6 +19,7 @@ use bevy_ui_material::components::containment::{
 
 use bevy_ui_material::core::layout::{Md3LayoutSpec, Md3Overflow, Md3SizeMode};
 
+use bevy_ui_material::foundations::state_layer::{disabled_color, srgb_matched_color};
 use bevy_ui_material::{
     ElevationLevel, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeBorderColor, ThemeContext,
     ThemeElevation, ThemeTextColor,
@@ -499,7 +500,8 @@ fn divider_explicit_color_wins_over_token_until_token_is_reselected() {
 }
 
 /// M3 disabled cards/list items use `onSurface` tints: container 12 %,
-/// content 38 %.
+/// content 38 %, both re-solved so Bevy's linear blend lands on
+/// Flutter's sRGB blend (card content over the card fill).
 ///
 /// Sources: m3.material.io/components/cards/specs › Disabled and
 /// m3.material.io/components/lists/specs › Disabled; Flutter's `ListTile`
@@ -532,7 +534,13 @@ fn disabled_card_and_list_item_use_m3_opacity_tokens() {
         .get::<BackgroundColor>(card)
         .expect("card background")
         .0;
-    assert!((card_background.alpha() - 0.12).abs() < 1e-3);
+    let expected_container = disabled_color(&scheme, 0.12);
+    assert!(
+        (card_background.alpha() - expected_container.alpha()).abs() < 1e-3,
+        "card container {} vs solved {}",
+        card_background.alpha(),
+        expected_container.alpha()
+    );
     assert_eq!(
         card_background.to_srgba().red,
         scheme.on_surface.to_srgba().red
@@ -553,12 +561,18 @@ fn disabled_card_and_list_item_use_m3_opacity_tokens() {
         .get::<BorderColor>(overlay)
         .expect("card border")
         .top;
-    assert!((card_border.alpha() - 0.12).abs() < 1e-3);
+    assert!((card_border.alpha() - expected_container.alpha()).abs() < 1e-3);
     assert!(app.world().get::<ThemeBorderColor>(overlay).is_none());
     assert!(app.world().get::<ThemeBorderColor>(card).is_none());
+    let expected_card_text = srgb_matched_color(scheme.on_surface, expected_container, 0.38);
     for (entity, text, _) in text_entries(&app, card) {
         let color = app.world().get::<TextColor>(entity).expect("card text").0;
-        assert!((color.alpha() - 0.38).abs() < 1e-3, "card text {text}");
+        assert!(
+            (color.alpha() - expected_card_text.alpha()).abs() < 1e-3,
+            "card text {text}: {} vs solved {}",
+            color.alpha(),
+            expected_card_text.alpha()
+        );
         assert!(app.world().get::<ThemeTextColor>(entity).is_none());
     }
 
@@ -571,8 +585,14 @@ fn disabled_card_and_list_item_use_m3_opacity_tokens() {
         .0;
     assert_eq!(item_background.alpha(), 0.0);
     assert!(app.world().get::<ThemeBackgroundColor>(item).is_none());
+    let expected_item_text = disabled_color(&scheme, 0.38);
     for (entity, text, _) in text_entries(&app, item) {
         let color = app.world().get::<TextColor>(entity).expect("item text").0;
-        assert!((color.alpha() - 0.38).abs() < 1e-3, "item text {text}");
+        assert!(
+            (color.alpha() - expected_item_text.alpha()).abs() < 1e-3,
+            "item text {text}: {} vs solved {}",
+            color.alpha(),
+            expected_item_text.alpha()
+        );
     }
 }
