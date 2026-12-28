@@ -333,7 +333,86 @@ final Map<String, Fault> faults = <String, Fault>{
     'progress_circular',
     (_) => const CircularProgressIndicator(value: 0.2),
   ),
+  // The painted fill ends 1 dp inside the chip edge on every side (the
+  // ring is surface again). The fill differs from the surface by only
+  // 27/255 per channel, so shape and hue stay blind and the tone mean
+  // (4.3-4.7) stays under the contrast-raised limit without the flat
+  // low-contrast tone term.
+  'chip_fill_inset_1dp': Fault(
+    'chip_filter_disabled',
+    (BuildContext context) => _insetChip(context),
+  ),
+  // A 1 dp line (18/255 below the white box) that the reference does not
+  // have: the comparison is symmetric, so a kit missing such a line (for
+  // example a divider) is the same case turned around.
+  'box_line_1dp': Fault('control_shadow', (_) => _linedBox()),
 };
+
+Widget _insetChip(BuildContext context) {
+  final Color surface = Theme.of(context).colorScheme.surface;
+  return Stack(
+    children: <Widget>[
+      const FilterChip(label: Text('Extras'), selected: true, onSelected: null),
+      Positioned.fill(child: CustomPaint(painter: _InsetFillPainter(surface))),
+    ],
+  );
+}
+
+/// Paints the surface colour over the 1 dp ring between the painted chip
+/// edge (corner radius 8) and the fill inset by 1 dp (radius 7), so the
+/// fill ends 1 dp inside the painted edge on every side.
+class _InsetFillPainter extends CustomPainter {
+  const _InsetFillPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The painted chip is 38 dp high, centred in the 48 dp tap target.
+    final double top = (size.height - 38) / 2;
+    final Path path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, top, size.width, 38),
+          const Radius.circular(8),
+        ),
+      )
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(1, top + 1, size.width - 2, 36),
+          const Radius.circular(7),
+        ),
+      )
+      ..fillType = PathFillType.evenOdd;
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_InsetFillPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+Widget _linedBox() => Container(
+  width: 80,
+  height: 40,
+  decoration: const BoxDecoration(
+    color: Color(0xFFFFFFFF),
+    boxShadow: <BoxShadow>[
+      BoxShadow(color: Color(0x33000000), offset: Offset(0, 4), blurRadius: 8),
+    ],
+  ),
+  child: const Stack(
+    children: <Widget>[
+      Positioned(
+        left: 0,
+        right: 0,
+        top: 20,
+        height: 1,
+        child: ColoredBox(color: Color(0xFFEDEDEE)),
+      ),
+    ],
+  ),
+);
 
 /// Shows a [SnackBar] without an action on the first frame, through
 /// the same `ScaffoldMessenger` route as the `snackbar_action` case.

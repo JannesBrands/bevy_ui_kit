@@ -15,20 +15,20 @@ reason = "The kit draws a focus ring, Flutter only a state layer."
 [[difference]]
 case = "card_elevation_12"
 shot = "rest"
-area = [38, 69, 54, 75]
+area = [31, 69, 60, 87]
 shape = 8
 tone = 8.1
-hue = 0.7
-reason = "Below the bottom corners at 12 dp the kit shadow is up to 8/255 too light: Bevy's separable rounded-box-shadow falloff (4-sample integration, corner radius only scaled by spread) loses coverage there, where Flutter's SDF blur grows the corner radius with the blur. Everywhere else at 12 dp matches within tolerance."
+hue = 1.0
+reason = "Below the bottom corners at 12 dp the kit shadow is up to 10/255 too light: Bevy's separable rounded-box-shadow falloff (4-sample integration, corner radius only scaled by spread) loses coverage there, where Flutter's SDF blur grows the corner radius with the blur. Everywhere else at 12 dp matches within tolerance."
 
 [[difference]]
 case = "card_elevation_12"
 shot = "rest"
-area = [82, 69, 98, 74]
+area = [76, 69, 105, 87]
 shape = 8
 tone = 8.1
-hue = 0.7
-reason = "Below the bottom corners at 12 dp the kit shadow is up to 8/255 too light: Bevy's separable rounded-box-shadow falloff (4-sample integration, corner radius only scaled by spread) loses coverage there, where Flutter's SDF blur grows the corner radius with the blur. Everywhere else at 12 dp matches within tolerance."
+hue = 1.0
+reason = "Below the bottom corners at 12 dp the kit shadow is up to 10/255 too light: Bevy's separable rounded-box-shadow falloff (4-sample integration, corner radius only scaled by spread) loses coverage there, where Flutter's SDF blur grows the corner radius with the blur. Everywhere else at 12 dp matches within tolerance."
 
 [[difference]]
 case = "tabs_primary"
@@ -60,7 +60,7 @@ reason = "Rasterization: the stem of the n covers full pixels in Flutter and two
 [[difference]]
 case = "tabs_primary"
 shot = "selected_three"
-area = [275, 42, 276, 52]
+area = [271, 42, 276, 52]
 shape = 0
 tone = 5.6
 hue = 12.7
@@ -465,92 +465,92 @@ reason = "Deselection animation phase at 30 ms: the kit drives checkmark scale/a
 [[difference]]
 case = "fab"
 shot = "hover"
-area = [34, 81, 40, 82]
+area = [26, 79, 44, 94]
 shape = 5
 tone = 7.5
-hue = 0.4
-reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+hue = 1.0
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light below the corners and up to 27/255 at the corner arc (at (35,79) dp kit (220,209,239) against Flutter (203,196,212)), Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
 
 [[difference]]
 case = "fab"
 shot = "hover"
-area = [64, 81, 70, 82]
+area = [60, 79, 78, 94]
 shape = 5
 tone = 7.5
-hue = 0.4
-reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+hue = 1.0
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light below the corners and up to 27/255 at the corner arc (at (68.5,79) dp kit (220,209,239) against Flutter (203,196,212)), Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
 
 [[difference]]
 case = "fab"
 shot = "press_100ms"
-area = [24, 24, 80, 80]
+area = [24, 24, 80, 88]
 shape = 19
 tone = 7.1
 hue = 11.8
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries)."
 
 [[difference]]
 case = "fab"
 shot = "released"
-area = [34, 81, 40, 82]
+area = [26, 79, 44, 94]
 shape = 5
 tone = 7.5
-hue = 0.4
-reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+hue = 1.0
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light below the corners and up to 27/255 at the corner arc (at (35,79) dp kit (220,209,239) against Flutter (203,196,212)), Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
 
 [[difference]]
 case = "fab"
 shot = "released"
-area = [64, 81, 70, 82]
+area = [60, 79, 78, 94]
 shape = 5
 tone = 7.5
-hue = 0.4
-reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+hue = 1.0
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light below the corners and up to 27/255 at the corner arc (at (68.5,79) dp kit (220,209,239) against Flutter (203,196,212)), Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
 
 [[difference]]
 case = "fab_small"
 shot = "press_100ms"
-area = [28, 28, 68, 70]
+area = [28, 28, 68, 79]
 shape = 16
 tone = 7.6
 hue = 9.3
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners). The CI software renderer places speckles 2 dp further down than the local one."
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries). The CI software renderer places speckles 2 dp further down than the local one."
 
 [[difference]]
 case = "fab_large"
 shot = "press_100ms"
-area = [24, 24, 120, 120]
+area = [24, 24, 120, 122]
 shape = 19
 tone = 8.9
 hue = 10.2
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries)."
 
 [[difference]]
 case = "fab_extended"
 shot = "hover"
-area = [34, 81, 40, 82]
+area = [29, 78, 43, 90]
 shape = 5
 tone = 7.4
-hue = 0.6
-reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+hue = 0.8
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light below the corners and up to 27/255 at the corner arc (at (35,79) dp kit (220,209,239) against Flutter (203,196,212)), Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
 
 [[difference]]
 case = "fab_extended"
 shot = "press_100ms"
-area = [24, 24, 137, 80]
+area = [24, 24, 139, 84]
 shape = 18
 tone = 10.4
 hue = 11.9
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries)."
 
 [[difference]]
 case = "fab_extended"
 shot = "released"
-area = [34, 81, 40, 82]
+area = [29, 78, 43, 90]
 shape = 5
 tone = 7.4
-hue = 0.6
-reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+hue = 0.8
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light below the corners and up to 27/255 at the corner arc (at (35,79) dp kit (220,209,239) against Flutter (203,196,212)), Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
 
 [[difference]]
 case = "segmented_button"
@@ -735,9 +735,9 @@ reason = "Group width now matches at 248 dp on both sides (the kit re-measures o
 [[difference]]
 case = "segmented_button"
 shot = "press_day_100ms"
-area = [50, 41, 86, 66]
-shape = 183
-tone = 112.3
+area = [44, 41, 85, 66]
+shape = 180
+tone = 111.9
 hue = 3.4
 reason = "Label position: x now matches within ~1 dp (Day ink x54.5..78.5 in the kit against x53.5..78 in Flutter at selected_week) and the ink colour matches (darkest (74,68,88) both sides); the difference is vertical — Flutter's contents sit ~4 dp lower (Day ink y46.5..60 against y43..55.5) because its 56 dp two-line child height is clamped to the harness's 48 dp height and painted top-aligned inside the 40 dp pill (segmented_button.dart:950-971,1061-1083), while the kit centres contents in the pill."
 
@@ -1311,7 +1311,7 @@ reason = "Only the check glyph and the disc tone inside the box differ (box geom
 [[difference]]
 case = "checkbox"
 shot = "press_selected_100ms"
-area = [44, 58, 51, 60]
+area = [43, 58, 53, 60]
 shape = 8
 tone = 7.1
 hue = 0.9
@@ -1347,7 +1347,7 @@ reason = "The centre dot differs at 100 ms: Flutter's dot centre measures (52,45
 [[difference]]
 case = "switch"
 shot = "press_100ms"
-area = [28, 35, 65, 61]
+area = [23, 35, 66, 61]
 shape = 141
 tone = 141.0
 hue = 1.2
@@ -1365,10 +1365,10 @@ reason = "At this instant the kit colours are already at the selected end (solid
 [[difference]]
 case = "switch"
 shot = "toggle_150ms"
-area = [28, 28, 83, 68]
-shape = 103
+area = [28, 27, 86, 69]
+shape = 100
 tone = 63.4
-hue = 41.4
+hue = 29.4
 reason = "At 150 ms the kit is already at the selected colours (solid primary track, lavender thumb) where Flutter is mid-lerp (grey-lavender track and thumb): kit colours follow its clamped easeOutBack progress (transition.rs switch colour channel), Flutter's follow the separate easeOut/easeIn colour animation (switch.dart _colorAnimation). Track fill, thumb inset and disc now match."
 
 [[difference]]
@@ -1401,88 +1401,43 @@ reason = "On the way back at 150 ms the kit still shows the selected colours (so
 [[difference]]
 case = "slider"
 shot = "hover"
-area = [96, 61, 116, 71]
+area = [90, 33, 124, 73]
 shape = 12
 tone = 11.1
-hue = 1.8
-reason = "Thumb-shadow far edge below the thumb (the hover disc and raised shadow now paint; position, size and colours of thumb and track are identical): the elevation-6 shadow falls off slightly differently at its far edge (at (106,64) dp kit (222,217,226) against Flutter (210,204,214), at (106,68) dp kit (234,228,238) against (224,218,229)) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation, same mechanism as the press_100ms entry below."
-
-[[difference]]
-case = "slider"
-shot = "hover"
-area = [118, 47, 122, 49]
-shape = 7
-tone = 6.9
-hue = 2.2
-reason = "Disc/shadow falloff right of the thumb at centre height: sampled (120,48) dp kit (211,205,215) against Flutter (216,209,222), at most 7/255; disc position and size (48 dp at the thumb centre), track spans and thumb geometry are identical. Same elevation-shadow falloff mechanism as the press_100ms entries."
-
-[[difference]]
-case = "slider"
-shot = "hover"
-area = [92, 39, 95, 44]
-shape = 6
-tone = 5.8
-hue = 2.1
-reason = "Disc tint at its left edge above the thumb: sampled (93,41) dp kit (235,230,239) against Flutter (240,233,245), at most 6/255; disc position and size (48 dp at the thumb centre) and all track/thumb geometry are identical. The halo is a plain alpha node blended in linear space where Flutter blends in sRGB (same mechanism as the press_100ms disc-tint entry)."
+hue = 3.0
+reason = "Thumb shadow, disc tint and disc edges around the thumb (merged findings): position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge below the thumb (at (106,64) dp kit (222,217,226) against Flutter (210,204,214)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow; the hover disc tint at its left edge differs by at most 6/255 (at (93,41) dp kit (235,230,239) against Flutter (240,233,245)) and at its right edge by at most 7/255 (at (120,48) dp kit (211,205,215) against Flutter (216,209,222)), and thumb-edge coverage at the top of the thumb differs by up to 37/255 (at (100,39.5) dp kit (191,183,203) against Flutter (158,146,184)). The halo is a plain alpha node blended in linear space where Flutter blends in sRGB."
 
 [[difference]]
 case = "slider"
 shot = "press_100ms"
-area = [85, 55, 127, 71]
+area = [83, 25, 129, 73]
 shape = 16
 tone = 14.7
-hue = 4.0
-reason = "Thumb-shadow far edge below the thumb: position, size and colours of thumb and track are identical (sampled (106,48) dp (101,85,143) both sides, disc tint at (106,30) dp within 5/255); the elevation-6 shadow falls off slightly differently at its far edge (at (106,64) dp kit (222,217,226) against Flutter (207,200,213), at (106,68) dp kit (234,228,238) against (222,214,227)) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation."
-
-[[difference]]
-case = "slider"
-shot = "press_100ms"
-area = [84, 25, 128, 45]
-shape = 5
-tone = 5.1
 hue = 4.3
-reason = "Disc tint above the thumb: sampled colours differ by at most 5/255 ((106,28) dp kit (241,235,245) against Flutter (238,230,244)); disc position and size (48 dp at the thumb centre) and all track/thumb geometry are identical."
+reason = "Thumb shadow and disc tint around the thumb: position, size and colours of thumb and track are identical (sampled (106,48) dp (101,85,143) both sides, disc tint at (106,30) dp within 5/255); the elevation-6 shadow falls off slightly differently at its far edge (at (106,64) dp kit (222,217,226) against Flutter (207,200,213), at (106,68) dp kit (234,228,238) against (222,214,227)) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation, and the disc tint above the thumb differs by at most 5/255 (at (106,28) dp kit (241,235,245) against Flutter (238,230,244))."
 
 [[difference]]
 case = "slider"
 shot = "drag_100ms"
-area = [143, 55, 185, 71]
+area = [141, 25, 187, 73]
 shape = 16
 tone = 14.7
-hue = 4.0
-reason = "Thumb-shadow far edge below the thumb: position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge (kit elevation-table shadow in foundations/elevation.rs against Flutter drawShadow rasterisation, sampled differences at most 17/255)."
-
-[[difference]]
-case = "slider"
-shot = "drag_100ms"
-area = [142, 25, 186, 45]
-shape = 5
-tone = 5.1
 hue = 4.3
-reason = "Disc tint above the thumb: sampled colours differ by at most 5/255; disc position and size (48 dp at the thumb centre) and all track/thumb geometry are identical."
+reason = "Thumb shadow and disc tint around the thumb: position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge (kit elevation-table shadow in foundations/elevation.rs against Flutter drawShadow rasterisation, sampled differences at most 17/255), and the disc tint above the thumb differs by at most 5/255; disc position and size (48 dp at the thumb centre) are identical."
 
 [[difference]]
 case = "slider"
 shot = "drag_200ms"
-area = [201, 55, 243, 71]
+area = [199, 25, 245, 73]
 shape = 16
 tone = 14.7
-hue = 4.0
-reason = "Thumb-shadow far edge below the thumb: position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge (kit elevation-table shadow in foundations/elevation.rs against Flutter drawShadow rasterisation, sampled differences at most 17/255)."
-
-[[difference]]
-case = "slider"
-shot = "drag_200ms"
-area = [200, 25, 244, 45]
-shape = 5
-tone = 5.1
 hue = 4.3
-reason = "Disc tint above the thumb: sampled colours differ by at most 5/255; disc position and size (48 dp at the thumb centre) and all track/thumb geometry are identical."
+reason = "Thumb shadow and disc tint around the thumb: position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge (kit elevation-table shadow in foundations/elevation.rs against Flutter drawShadow rasterisation, sampled differences at most 17/255), and the disc tint above the thumb differs by at most 5/255; disc position and size (48 dp at the thumb centre) are identical."
 
 [[difference]]
 case = "slider_disabled"
 shot = "rest"
-area = [49, 40, 279, 59]
+area = [49, 40, 281, 62]
 shape = 73
 tone = 73.0
 hue = 4.0
@@ -1491,7 +1446,7 @@ reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inact
 [[difference]]
 case = "slider_disabled"
 shot = "hover"
-area = [49, 40, 279, 59]
+area = [49, 40, 281, 62]
 shape = 73
 tone = 73.0
 hue = 4.0
@@ -1500,7 +1455,7 @@ reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inact
 [[difference]]
 case = "slider_disabled"
 shot = "press_100ms"
-area = [49, 40, 279, 59]
+area = [49, 40, 281, 62]
 shape = 73
 tone = 73.0
 hue = 4.0
@@ -1509,8 +1464,485 @@ reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inact
 [[difference]]
 case = "slider_disabled"
 shot = "released"
-area = [49, 40, 279, 59]
+area = [49, 40, 281, 62]
 shape = 73
 tone = 73.0
 hue = 4.0
 reason = "Only the disabled colours differ (track heights 6 dp active/4 dp inactive, thumb shadow, spans and thumb position all match): the kit disabled active track measures (194,190,196) against Flutter (168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults). Hovering, pressing and releasing change neither picture, as in Flutter (see the hover/press_100ms/released entries)."
+
+[[difference]]
+case = "card_elevation_6"
+shot = "rest"
+area = [94, 67, 105, 76]
+shape = 4
+tone = 6.4
+hue = 0.7
+reason = "Shadow falloff below the bottom corners at 6 dp elevation: the kit shadow is up to 9/255 too light there (at (37.5,68.5) dp kit (204,199,206) against Flutter (196,191,197)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "card_elevation_6"
+shot = "rest"
+area = [31, 67, 42, 76]
+shape = 4
+tone = 6.3
+hue = 0.7
+reason = "Shadow falloff below the bottom corners at 6 dp elevation: the kit shadow is up to 9/255 too light there (at (37.5,68.5) dp kit (204,199,206) against Flutter (196,191,197)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "button_filled_icon"
+shot = "press_100ms"
+area = [79, 32, 81, 34]
+shape = 23
+tone = 4.5
+hue = 3.2
+reason = "Label glyph edge under the press splash: sampled (79.5,33.5) dp kit (153,142,181) against Flutter (132,118,166), at most 24/255; button geometry, colours and splash coverage match elsewhere in this area, only this glyph edge row is covered differently by the two renderers."
+
+[[difference]]
+case = "chip_assist"
+shot = "press_100ms"
+area = [89, 41, 93, 44]
+shape = 7
+tone = 4.1
+hue = 0.3
+reason = "Press splash disc edge at the right of the chip: sampled (91.5,41) dp kit (216,213,217) against Flutter (223,221,224), at most 8/255; chip geometry and label are identical — the kit InkRipple disc edge lands differently from Flutter's highlight disc at the boundary."
+
+[[difference]]
+case = "chip_assist"
+shot = "press_100ms"
+area = [80, 54, 90, 58]
+shape = 4
+tone = 5.2
+hue = 0.1
+reason = "Press splash disc edge below the chip centre: sampled (89.5,56) dp kit (215,213,217) against Flutter (222,220,223), at most 7/255; chip geometry and label are identical — same disc-edge mechanism as the upper entry."
+
+[[difference]]
+case = "chip_input"
+shot = "press_100ms"
+area = [55, 38, 61, 44]
+shape = 6
+tone = 3.7
+hue = 0.7
+reason = "Label glyph edge under the press splash: at (58,42.5) dp the kit measures (182,180,184) against Flutter (73,69,78) — the label stem covers the pixel in Flutter and only partly in the kit; chip geometry and press disc match elsewhere in this area."
+
+[[difference]]
+case = "fab"
+shot = "rest"
+area = [63, 78, 75, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners at rest elevation: the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab"
+shot = "rest"
+area = [29, 79, 41, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners at rest elevation: the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab"
+shot = "left"
+area = [63, 78, 75, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners at rest elevation: the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab"
+shot = "left"
+area = [29, 79, 41, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners at rest elevation: the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_small"
+shot = "rest"
+area = [53, 67, 66, 78]
+shape = 4
+tone = 5.9
+hue = 0.7
+reason = "Shadow falloff below the bottom corners: the kit shadow is up to 8/255 too light there (at (40,69) dp kit (204,199,205) against Flutter (197,193,199)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_small"
+shot = "rest"
+area = [30, 67, 43, 78]
+shape = 4
+tone = 6.0
+hue = 0.7
+reason = "Shadow falloff below the bottom corners: the kit shadow is up to 8/255 too light there (at (40,69) dp kit (204,199,205) against Flutter (197,193,199)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_small"
+shot = "left"
+area = [53, 67, 66, 78]
+shape = 4
+tone = 5.9
+hue = 0.7
+reason = "Shadow falloff below the bottom corners: the kit shadow is up to 8/255 too light there (at (40,69) dp kit (204,199,205) against Flutter (197,193,199)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_small"
+shot = "left"
+area = [30, 67, 43, 78]
+shape = 4
+tone = 6.0
+hue = 0.7
+reason = "Shadow falloff below the bottom corners: the kit shadow is up to 8/255 too light there (at (40,69) dp kit (204,199,205) against Flutter (197,193,199)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_small"
+shot = "hover"
+area = [32, 68, 64, 81]
+shape = 5
+tone = 5.9
+hue = 0.9
+reason = "Shadow falloff below the bottom corners: the kit shadow is up to 8/255 too light there (at (40,69) dp kit (204,199,205) against Flutter (197,193,199)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_small"
+shot = "released"
+area = [32, 68, 64, 81]
+shape = 5
+tone = 5.9
+hue = 0.9
+reason = "Shadow falloff below the bottom corners: the kit shadow is up to 8/255 too light there (at (40,69) dp kit (204,199,205) against Flutter (197,193,199)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_large"
+shot = "hover"
+area = [34, 116, 50, 123]
+shape = 3
+tone = 5.0
+hue = 0.8
+reason = "Shadow falloff below the bottom-left corner: the kit shadow is up to 26/255 too light at the corner arc (at (39.5,117) dp kit (216,206,232) against Flutter (200,195,206); tone distance only 5.0): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_large"
+shot = "hover"
+area = [94, 116, 110, 123]
+shape = 3
+tone = 5.0
+hue = 0.7
+reason = "Shadow falloff below the bottom-right corner: the kit shadow is up to 26/255 too light at the corner arc (tone distance 5.0): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_large"
+shot = "released"
+area = [34, 116, 50, 123]
+shape = 3
+tone = 5.0
+hue = 0.8
+reason = "Shadow falloff below the bottom-left corner: the kit shadow is up to 26/255 too light at the corner arc (at (39.5,117) dp kit (216,206,232) against Flutter (200,195,206); tone distance only 5.0): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_large"
+shot = "released"
+area = [94, 116, 110, 123]
+shape = 3
+tone = 5.0
+hue = 0.7
+reason = "Shadow falloff below the bottom-right corner: the kit shadow is up to 26/255 too light at the corner arc (tone distance 5.0): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_extended"
+shot = "rest"
+area = [30, 79, 40, 83]
+shape = 3
+tone = 5.0
+hue = 0.6
+reason = "Shadow falloff below the bottom-left corner at rest elevation: the kit shadow is up to 32/255 too light at the corner arc (at (35,79) dp kit (227,215,245) against Flutter (205,198,213); tone distance only 5.0): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_extended"
+shot = "left"
+area = [30, 79, 40, 83]
+shape = 3
+tone = 5.0
+hue = 0.6
+reason = "Shadow falloff below the bottom-left corner at rest elevation: the kit shadow is up to 32/255 too light at the corner arc (at (35,79) dp kit (227,215,245) against Flutter (205,198,213); tone distance only 5.0): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_extended"
+shot = "hover"
+area = [118, 79, 131, 88]
+shape = 5
+tone = 6.9
+hue = 0.9
+reason = "Shadow falloff below the bottom-right corner: the kit shadow is up to 38/255 too light at the corner arc (at (126,79) dp kit (220,209,239) against Flutter (198,193,201)) and up to 8/255 below the corner (at (122.5,80) dp kit (199,194,201) against Flutter (192,187,193)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_extended"
+shot = "released"
+area = [118, 79, 131, 88]
+shape = 5
+tone = 6.9
+hue = 0.9
+reason = "Shadow falloff below the bottom-right corner: the kit shadow is up to 38/255 too light at the corner arc (at (126,79) dp kit (220,209,239) against Flutter (198,193,201)) and up to 8/255 below the corner (at (122.5,80) dp kit (199,194,201) against Flutter (192,187,193)): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_disabled"
+shot = "rest"
+area = [63, 78, 75, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners (disabled FAB, same shadow geometry as fab/rest): the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196), measured identical to fab/rest): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_disabled"
+shot = "rest"
+area = [29, 79, 41, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners (disabled FAB, same shadow geometry as fab/rest): the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196), measured identical to fab/rest): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_disabled"
+shot = "hover"
+area = [63, 78, 75, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners (disabled FAB, same shadow geometry as fab/rest): the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196), measured identical to fab/rest): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "fab_disabled"
+shot = "hover"
+area = [29, 79, 41, 84]
+shape = 3
+tone = 5.3
+hue = 0.6
+reason = "Shadow falloff below the bottom corners (disabled FAB, same shadow geometry as fab/rest): the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196), measured identical to fab/rest): Bevy's separable rounded-box-shadow falloff loses coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries)."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [182, 30, 183, 66]
+shape = 1
+tone = 3.9
+hue = 1.0
+reason = "Divider placement on hover over Week: Flutter centres its 1 dp divider stroke on the segment boundary (segmented_button.dart paint), so the boundary column at x=183.5 dp measures the blended (208,203,211) over the hover wash (235,230,238) and at x=184.5 dp (154,149,159), while the kit paints the divider as the right segment's 1 dp leading border column one device pixel further right (full outline (122,117,127) at x=184.5 dp). Only the covered columns differ; the hover wash elsewhere matches within 1/255."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [182, 30, 183, 66]
+shape = 1
+tone = 4.6
+hue = 2.0
+reason = "Divider placement in the pressed Week segment: Flutter centres its 1 dp divider stroke on the segment boundary (segmented_button.dart paint), so the boundary column at x=183.5 dp measures the blended (199,195,203) over the pressed wash (224,220,227) and at x=184.5 dp (154,149,159), while the kit paints the divider as the right segment's 1 dp leading border column one device pixel further right (full outline (122,117,127) at x=184.5 dp). Only the covered columns differ; the pressed wash elsewhere matches within 1/255."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [124, 57, 127, 61]
+shape = 17
+tone = 3.3
+hue = 1.3
+reason = "Press splash disc edge inside the Week segment: sampled (125.5,58.5) dp kit (226,222,227) against Flutter (209,204,212); segment geometry and divider columns are as in the press_week_100ms entries, only the fading splash disc boundary lands differently here (kit InkRipple disc against Flutter's InkSparkle)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [102, 30, 107, 66]
+shape = 0
+tone = 2.6
+hue = 0.0
+reason = "Disabled divider placement: Flutter centres its 1 dp divider stroke on the segment boundary at x~104 dp (measured blended columns (236,230,238), (226,220,228) and (243,237,245) at x=103.5..104.5 dp), while the kit paints the divider as the right segment's 1 dp leading border column at x=104.5..105.5 dp (full disabled outline (226,221,228) there). Colours match; only the covered columns differ (same mechanism as the segmented_button divider entries)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [102, 30, 107, 66]
+shape = 0
+tone = 2.6
+hue = 0.0
+reason = "Disabled divider placement: Flutter centres its 1 dp divider stroke on the segment boundary at x~104 dp (measured blended columns (236,230,238), (226,220,228) and (243,237,245) at x=103.5..104.5 dp), while the kit paints the divider as the right segment's 1 dp leading border column at x=104.5..105.5 dp (full disabled outline (226,221,228) there). Colours match; only the covered columns differ (same mechanism as the segmented_button divider entries)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [102, 30, 107, 66]
+shape = 0
+tone = 2.6
+hue = 0.0
+reason = "Disabled divider placement: Flutter centres its 1 dp divider stroke on the segment boundary at x~104 dp (measured blended columns (236,230,238), (226,220,228) and (243,237,245) at x=103.5..104.5 dp), while the kit paints the divider as the right segment's 1 dp leading border column at x=104.5..105.5 dp (full disabled outline (226,221,228) there). Colours match; only the covered columns differ (same mechanism as the segmented_button divider entries)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [102, 30, 107, 66]
+shape = 0
+tone = 2.6
+hue = 0.0
+reason = "Disabled divider placement: Flutter centres its 1 dp divider stroke on the segment boundary at x~104 dp (measured blended columns (236,230,238), (226,220,228) and (243,237,245) at x=103.5..104.5 dp), while the kit paints the divider as the right segment's 1 dp leading border column at x=104.5..105.5 dp (full disabled outline (226,221,228) there). Colours match; only the covered columns differ (same mechanism as the segmented_button divider entries)."
+
+[[difference]]
+case = "snackbar_action"
+shot = "entering_100ms"
+area = [8, 112, 352, 113]
+shape = 4
+tone = 4.4
+hue = 0.2
+reason = "Shadow above the bar while entering: the kit elevation-3 shadow (foundations/elevation.rs, snackbar.rs ThemeElevation) is still visible above the moving top edge (at (100,114) dp kit (245,239,247) against Flutter surface (253,247,255), fading to nothing by (100,108) dp) where Flutter is already at pure surface; the bar top edge itself is identical on both sides (y=115 dp, (50,47,53))."
+
+[[difference]]
+case = "snackbar_action"
+shot = "shown"
+area = [8, 94, 352, 95]
+shape = 4
+tone = 4.4
+hue = 0.1
+reason = "Shadow above the bar: the kit elevation-3 shadow (foundations/elevation.rs, snackbar.rs ThemeElevation) is still visible above the top edge (at (100,95) dp kit (246,240,248) against Flutter surface (253,247,255), fading to nothing by (100,90) dp) where Flutter is already at pure surface; the bar top edge itself is identical on both sides (y=96 dp, (50,47,53))."
+
+[[difference]]
+case = "snackbar_action"
+shot = "hover_action"
+area = [8, 94, 352, 95]
+shape = 4
+tone = 4.4
+hue = 0.1
+reason = "Shadow above the bar: the kit elevation-3 shadow (foundations/elevation.rs, snackbar.rs ThemeElevation) is still visible above the top edge (at (100,95) dp kit (246,240,248) against Flutter surface (253,247,255), fading to nothing by (100,90) dp) where Flutter is already at pure surface; the bar top edge itself is identical on both sides (y=96 dp, (50,47,53))."
+
+[[difference]]
+case = "snackbar_action"
+shot = "left"
+area = [8, 94, 352, 95]
+shape = 4
+tone = 4.4
+hue = 0.1
+reason = "Shadow above the bar: the kit elevation-3 shadow (foundations/elevation.rs, snackbar.rs ThemeElevation) is still visible above the top edge (at (100,95) dp kit (246,240,248) against Flutter surface (253,247,255), fading to nothing by (100,90) dp) where Flutter is already at pure surface; the bar top edge itself is identical on both sides (y=96 dp, (50,47,53))."
+
+[[difference]]
+case = "checkbox"
+shot = "press_selected_100ms"
+area = [43, 36, 53, 38]
+shape = 8
+tone = 6.1
+hue = 0.8
+reason = "Disc top-edge rasterisation above the box: sampled colours differ by up to 9/255 (at (49.5,37.5) dp kit (222,216,224) against Flutter (230,225,232)); box position, size and disc geometry are identical here (disc extent y=28..67.5 dp on both sides; same mechanism as the bottom-edge entry)."
+
+[[difference]]
+case = "radio"
+shot = "press_selected_100ms"
+area = [36, 36, 60, 60]
+shape = 8
+tone = 7.1
+hue = 1.0
+reason = "Press disc boundary ring: disc extent is identical on both sides (40 dp disc, measured spans x=28..67.5 dp and y=28..67.5 dp), but sampled colours at the disc extremes differ by up to 9/255 (at (37.5,49.5) dp kit (222,216,224) against Flutter (230,225,232), likewise at the top, bottom and right boundary rows) — the kit disc edge row covers about 9/255 more of the fading disc colour than Flutter's at the boundary."
+
+[[difference]]
+case = "switch"
+shot = "press_100ms"
+area = [50, 29, 55, 31]
+shape = 3
+tone = 3.5
+hue = 0.9
+reason = "Press disc edge above the thumb: sampled (54,30.5) dp kit (233,227,235) against Flutter (249,243,251), at most 16/255; thumb and track geometry as in the switch/press_100ms entry, only the disc boundary above the thumb differs (the kit disc edge row is stronger there)."
+
+[[difference]]
+case = "switch"
+shot = "press_100ms"
+area = [50, 65, 55, 67]
+shape = 3
+tone = 3.4
+hue = 0.8
+reason = "Press disc edge below the thumb: sampled (54,65) dp kit (233,227,235) against Flutter (251,245,253), at most 18/255; thumb and track geometry as in the switch/press_100ms entry, only the disc boundary below the thumb differs (the kit disc edge row is stronger there)."
+
+[[difference]]
+case = "switch"
+shot = "press_selected_100ms"
+area = [48, 27, 59, 32]
+shape = 15
+tone = 9.5
+hue = 4.8
+reason = "Press disc edge above the selected thumb: sampled (55.5,28.5) dp kit (239,232,245) against Flutter surface (253,247,255), at most 15/255; thumb and track geometry as in the switch/press_selected_100ms entry, only the fading disc boundary above the thumb differs."
+
+[[difference]]
+case = "slider"
+shot = "rest"
+area = [100, 60, 112, 62]
+shape = 4
+tone = 3.0
+hue = 0.3
+reason = "Thumb-shadow far edge below the thumb at rest: sampled (105,60) dp kit (232,226,234) against Flutter (246,240,248), at most 14/255; thumb and track geometry and colours are identical — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation (same mechanism as the hover entry)."
+
+[[difference]]
+case = "slider"
+shot = "rest"
+area = [116, 47, 119, 56]
+shape = 5
+tone = 6.7
+hue = 0.2
+reason = "Thumb-shadow right falloff at rest: sampled (116,50.5) dp kit (222,217,224) against Flutter (239,233,241), at most 17/255; thumb and track geometry are identical — same elevation-shadow mechanism as the hover entry (foundations/elevation.rs against Flutter drawShadow)."
+
+[[difference]]
+case = "slider"
+shot = "rest"
+area = [94, 48, 96, 56]
+shape = 3
+tone = 4.1
+hue = 1.8
+reason = "Thumb-shadow left falloff at rest: sampled (95.5,51) dp kit (224,219,226) against Flutter (240,234,242), at most 16/255; thumb and track geometry are identical — same elevation-shadow mechanism as the hover entry (foundations/elevation.rs against Flutter drawShadow)."
+
+[[difference]]
+case = "slider"
+shot = "dragged"
+area = [216, 60, 228, 62]
+shape = 4
+tone = 3.0
+hue = 0.3
+reason = "Thumb-shadow far edge below the thumb at rest: sampled (221,60) dp kit (232,226,234) against Flutter (246,240,248), at most 14/255; thumb and track geometry and colours are identical — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation (same mechanism as the hover entry)."
+
+[[difference]]
+case = "slider"
+shot = "dragged"
+area = [232, 47, 235, 56]
+shape = 5
+tone = 6.7
+hue = 0.2
+reason = "Thumb-shadow right falloff at rest: sampled (232,50.5) dp kit (222,217,224) against Flutter (239,233,241), at most 17/255; thumb and track geometry are identical — same elevation-shadow mechanism as the hover entry (foundations/elevation.rs against Flutter drawShadow)."
+
+[[difference]]
+case = "slider"
+shot = "dragged"
+area = [210, 48, 212, 56]
+shape = 3
+tone = 4.1
+hue = 1.8
+reason = "Thumb-shadow left falloff at rest: sampled (211.5,51) dp kit (224,219,226) against Flutter (240,234,242), at most 16/255; thumb and track geometry are identical — same elevation-shadow mechanism as the hover entry (foundations/elevation.rs against Flutter drawShadow)."
+
+[[difference]]
+case = "slider"
+shot = "left"
+area = [216, 60, 228, 62]
+shape = 4
+tone = 3.0
+hue = 0.3
+reason = "Thumb-shadow far edge below the thumb at rest: sampled (221,60) dp kit (232,226,234) against Flutter (246,240,248), at most 14/255; thumb and track geometry and colours are identical — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation (same mechanism as the hover entry)."
+
+[[difference]]
+case = "slider"
+shot = "left"
+area = [232, 47, 235, 56]
+shape = 5
+tone = 6.7
+hue = 0.2
+reason = "Thumb-shadow right falloff at rest: sampled (232,50.5) dp kit (222,217,224) against Flutter (239,233,241), at most 17/255; thumb and track geometry are identical — same elevation-shadow mechanism as the hover entry (foundations/elevation.rs against Flutter drawShadow)."
+
+[[difference]]
+case = "slider"
+shot = "left"
+area = [210, 48, 212, 56]
+shape = 3
+tone = 4.1
+hue = 1.8
+reason = "Thumb-shadow left falloff at rest: sampled (211.5,51) dp kit (224,219,226) against Flutter (240,234,242), at most 16/255; thumb and track geometry are identical — same elevation-shadow mechanism as the hover entry (foundations/elevation.rs against Flutter drawShadow)."

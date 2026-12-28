@@ -8,7 +8,12 @@
 //! - **Tone**: the mean colour around a pixel has to match. This finds weak
 //!   but large differences: a state layer, a shadow, opacity. Next to strong
 //!   contrast (text, edges) it allows more, because glyphs are rasterized
-//!   differently.
+//!   differently. On a flat surface with little contrast there is no glyph
+//!   to forgive: only the base limit applies there, and the mean is taken
+//!   at the pixel itself instead of the closest one within a pixel. A
+//!   1 px edge shift then still stays under the limit at that contrast
+//!   (its share of the window is at most 1/7 of it), while a 1 dp shift
+//!   (2 px) exceeds it.
 //! - **Hue**: like tone, but for the difference between the channels and with
 //!   a small radius. Another rasterization changes how strongly a thin line or
 //!   a glyph is painted, but not its hue, so this finds a wrong line colour.
@@ -24,6 +29,13 @@ const SHAPE_LIMIT: u8 = 60;
 const TONE_LIMIT: f32 = 4.0;
 /// Share of the local contrast that is added to [`TONE_LIMIT`].
 const TONE_CONTRAST_SHARE: f32 = 0.12;
+/// Below this local contrast the contrast share is not added and the
+/// mean is compared at the pixel itself: on a flat, low-contrast surface
+/// there is no glyph antialiasing to forgive, so the base limit alone
+/// decides. This finds a fill that is inset by 1 dp (2 px), whose ring
+/// pixels differ from the ground by only ~27/255: the closest-mean tone
+/// there is ~27/7 < 4, but the same-pixel mean is ~2·27/7 > 4.
+const FLAT_TONE_CONTRAST: f32 = 30.0;
 /// The mean colour covers this many pixels in each direction.
 const TONE_RADIUS: usize = 3;
 /// Largest distance of the hue on an even surface.
@@ -62,12 +74,32 @@ pub(super) fn compare(left: &Picture, right: &Picture) -> Result<Vec<Finding>, S
         ));
     }
     let shape = larger(shape_distances(left, right), &shape_distances(right, left));
-    let tone = mean_distances(left, right, TONE_RADIUS, rgb);
+    let tone_means = (
+        means(left, TONE_RADIUS, rgb),
+        means(right, TONE_RADIUS, rgb),
+    );
+    let tone = mean_distances(left, &tone_means.0, &tone_means.1);
+    let flat_tone: Vec<f32> = tone_means
+        .0
+        .iter()
+        .zip(&tone_means.1)
+        .map(|(left_mean, right_mean)| {
+            left_mean
+                .iter()
+                .zip(right_mean)
+                .map(|(left_value, right_value)| (left_value - right_value).abs())
+                .fold(0.0, f32::max)
+        })
+        .collect();
     let tone_contrast = larger(
         contrasts(left, TONE_RADIUS, rgb),
         &contrasts(right, TONE_RADIUS, rgb),
     );
-    let hue = mean_distances(left, right, HUE_RADIUS, hue_of);
+    let hue = mean_distances(
+        left,
+        &means(left, HUE_RADIUS, hue_of),
+        &means(right, HUE_RADIUS, hue_of),
+    );
     let hue_contrast = larger(
         contrasts(left, HUE_RADIUS, hue_of),
         &contrasts(right, HUE_RADIUS, hue_of),
@@ -76,6 +108,7 @@ pub(super) fn compare(left: &Picture, right: &Picture) -> Result<Vec<Finding>, S
         .map(|index| {
             shape[index] > SHAPE_LIMIT
                 || tone[index] > TONE_CONTRAST_SHARE.mul_add(tone_contrast[index], TONE_LIMIT)
+                || (tone_contrast[index] < FLAT_TONE_CONTRAST && flat_tone[index] > TONE_LIMIT)
                 || hue[index] > HUE_CONTRAST_SHARE.mul_add(hue_contrast[index], HUE_LIMIT)
         })
         .collect();
@@ -155,16 +188,13 @@ fn contrasts<const N: usize>(
 /// Distance between the mean values of both pictures around every pixel. The
 /// closest mean value within a pixel counts, in both directions.
 fn mean_distances<const N: usize>(
-    left: &Picture,
-    right: &Picture,
-    radius: usize,
-    value: fn([u8; 3]) -> [f32; N],
+    size: &Picture,
+    left_means: &[[f32; N]],
+    right_means: &[[f32; N]],
 ) -> Vec<f32> {
-    let left_means = means(left, radius, value);
-    let right_means = means(right, radius, value);
     larger(
-        closest_distances(left, &left_means, &right_means),
-        &closest_distances(left, &right_means, &left_means),
+        closest_distances(size, left_means, right_means),
+        &closest_distances(size, right_means, left_means),
     )
 }
 
