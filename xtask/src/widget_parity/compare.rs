@@ -24,7 +24,7 @@
 use super::picture::Picture;
 
 /// Largest colour distance (0-255) that still counts as the same shape.
-const SHAPE_LIMIT: u8 = 60;
+pub(super) const SHAPE_LIMIT: u8 = 60;
 /// Largest distance of the mean colour on an even surface.
 const TONE_LIMIT: f32 = 4.0;
 /// Share of the local contrast that is added to [`TONE_LIMIT`].
@@ -36,6 +36,11 @@ const TONE_CONTRAST_SHARE: f32 = 0.12;
 /// pixels differ from the ground by only ~27/255: the closest-mean tone
 /// there is ~27/7 < 4, but the same-pixel mean is ~2·27/7 > 4.
 const FLAT_TONE_CONTRAST: f32 = 30.0;
+/// The flat term is only clear above this. A finding with fewer than
+/// [`MIN_PIXELS`] clear pixels is marginal: one colour step of rounding on
+/// another machine decides whether it exists, so it is no new difference, and
+/// a listed one that weak may stay away.
+pub(super) const FLAT_TONE_CLEAR: f32 = 4.5;
 /// The mean colour covers this many pixels in each direction.
 const TONE_RADIUS: usize = 3;
 /// Largest distance of the hue on an even surface.
@@ -63,6 +68,8 @@ pub(super) struct Finding {
     pub(super) tone: f32,
     /// Largest hue distance.
     pub(super) hue: f32,
+    /// It only exists thanks to flat pixels below [`FLAT_TONE_CLEAR`].
+    pub(super) marginal: bool,
 }
 
 /// Lists every visible difference, largest first.
@@ -104,15 +111,19 @@ pub(super) fn compare(left: &Picture, right: &Picture) -> Result<Vec<Finding>, S
         contrasts(left, HUE_RADIUS, hue_of),
         &contrasts(right, HUE_RADIUS, hue_of),
     );
-    let differs: Vec<bool> = (0..left.pixels.len())
-        .map(|index| {
-            shape[index] > SHAPE_LIMIT
-                || tone[index] > TONE_CONTRAST_SHARE.mul_add(tone_contrast[index], TONE_LIMIT)
-                || (tone_contrast[index] < FLAT_TONE_CONTRAST && flat_tone[index] > TONE_LIMIT)
-                || hue[index] > HUE_CONTRAST_SHARE.mul_add(hue_contrast[index], HUE_LIMIT)
-        })
-        .collect();
-    Ok(group(left, &differs, &shape, &tone, &hue))
+    let differs_above = |flat_limit: f32| -> Vec<bool> {
+        (0..left.pixels.len())
+            .map(|index| {
+                shape[index] > SHAPE_LIMIT
+                    || tone[index] > TONE_CONTRAST_SHARE.mul_add(tone_contrast[index], TONE_LIMIT)
+                    || (tone_contrast[index] < FLAT_TONE_CONTRAST && flat_tone[index] > flat_limit)
+                    || hue[index] > HUE_CONTRAST_SHARE.mul_add(hue_contrast[index], HUE_LIMIT)
+            })
+            .collect()
+    };
+    let differs = differs_above(TONE_LIMIT);
+    let clear = differs_above(FLAT_TONE_CLEAR);
+    Ok(group(left, &differs, &clear, &shape, &tone, &hue))
 }
 
 /// Keeps the larger value of each pair.
@@ -245,6 +256,7 @@ fn closest_distances<const N: usize>(
 fn group(
     size: &Picture,
     differs: &[bool],
+    clear: &[bool],
     shape: &[u8],
     tone: &[f32],
     hue: &[f32],
@@ -261,13 +273,16 @@ fn group(
             shape: 0,
             tone: 0.0,
             hue: 0.0,
+            marginal: false,
         };
+        let mut clear_pixels = 0;
         let mut queue = vec![start];
         while let Some(index) = queue.pop() {
             let (x, y) = (index % size.width, index / size.width);
             let [left, top, right, bottom] = finding.area;
             finding.area = [left.min(x), top.min(y), right.max(x + 1), bottom.max(y + 1)];
             finding.pixels += 1;
+            clear_pixels += usize::from(clear[index]);
             finding.shape = finding.shape.max(shape[index]);
             finding.tone = finding.tone.max(tone[index]);
             finding.hue = finding.hue.max(hue[index]);
@@ -277,6 +292,7 @@ fn group(
                 }
             });
         }
+        finding.marginal = clear_pixels < MIN_PIXELS;
         if finding.pixels >= MIN_PIXELS {
             findings.push(finding);
         }
