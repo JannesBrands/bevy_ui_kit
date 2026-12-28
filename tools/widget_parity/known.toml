@@ -2165,42 +2165,6 @@ hue = 32.0
 reason = "Border and disc differ on the way back: Flutter's box is solid primary with no visible border at 100 ms (its side lerps from inactive to active over the first half of the run, checkbox.dart) where the kit box still shows the dark inactive border, and the kit press disc (48 dp tap-box ripple) is still fading against Flutter's 40 dp reaction disc. Both runs are nominally 200 ms; the timing offset cause is not known."
 
 [[difference]]
-case = "checkbox_disabled"
-shot = "rest"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 28.4
-hue = 0.1
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
-
-[[difference]]
-case = "checkbox_disabled"
-shot = "hover"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 28.4
-hue = 0.1
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
-
-[[difference]]
-case = "checkbox_disabled"
-shot = "press_100ms"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 28.4
-hue = 0.1
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
-
-[[difference]]
-case = "checkbox_disabled"
-shot = "released"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 28.4
-hue = 0.1
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
-
-[[difference]]
 case = "radio"
 shot = "press_100ms"
 area = [22, 22, 74, 74]
@@ -2244,42 +2208,6 @@ shape = 18
 tone = 16.9
 hue = 9.0
 reason = "The press reaction disc differs: the kit paints it over the whole 48 dp tap box (splash radii tap/2 by default in radio/theme_methods.rs themed_spawn) in a paler grey, Flutter's radial reaction has radius 20 dp (radio.dart splashRadius falls back to kRadialReactionRadius) and is darker here. Flutter's pressed-on-selected disc is a darker grey (onSurface reaction) where the kit disc is paler."
-
-[[difference]]
-case = "radio_disabled"
-shot = "rest"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 24.3
-hue = 0.3
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
-
-[[difference]]
-case = "radio_disabled"
-shot = "hover"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 24.3
-hue = 0.3
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
-
-[[difference]]
-case = "radio_disabled"
-shot = "press_100ms"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 24.3
-hue = 0.3
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
-
-[[difference]]
-case = "radio_disabled"
-shot = "released"
-area = [39, 39, 57, 57]
-shape = 37
-tone = 24.3
-hue = 0.3
-reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
 
 [[difference]]
 case = "switch"
