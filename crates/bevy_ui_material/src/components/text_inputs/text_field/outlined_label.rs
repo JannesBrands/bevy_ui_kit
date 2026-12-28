@@ -350,6 +350,9 @@ fn spawn_label(
     let label_entity = child
         .spawn((
             Md3TextFieldLabelText,
+            // Decorative floating label: never take the hit from the
+            // field shell (same pattern as `spawn_text` labels).
+            Pickable::IGNORE,
             Text::new(spawn.label.to_owned()),
             TextFont {
                 font_size: FontSize::Px(spawn.label_font_size),

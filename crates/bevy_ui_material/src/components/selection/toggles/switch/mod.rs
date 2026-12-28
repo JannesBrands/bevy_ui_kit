@@ -26,7 +26,7 @@ use crate::core::interaction::{
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::effects::Md3RippleState;
-use crate::effects::ripple::Md3RipplePaintTarget;
+use crate::effects::ripple::{Md3RippleBackdropRect, Md3RipplePaintTarget};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable};
 use crate::foundations::state_layer::StateLayerTokens;
@@ -637,6 +637,15 @@ impl Md3Switch {
             0,
         );
         commands.entity(entity).insert(Md3RipplePaintTarget(disc));
+        // The disc floats over the track (below) and the surface
+        // (around it): naming the track as its backdrop rect makes
+        // the ripple shader blend its ink over the track colour
+        // inside the track and over the surface outside it, instead
+        // of assuming the surface everywhere (which tinted the
+        // selected primary track a visible off-colour circle).
+        commands
+            .entity(disc)
+            .insert(Md3RippleBackdropRect { source: track });
 
         if let Some(label) = &label {
             spawn_selection_label(commands, row_parent, theme, label, state.disabled);

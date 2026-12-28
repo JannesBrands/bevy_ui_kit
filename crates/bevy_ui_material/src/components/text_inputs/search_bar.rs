@@ -4,6 +4,7 @@ use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::text::{
     FontSize, LetterSpacing, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode,
@@ -684,6 +685,9 @@ impl Md3Search {
                 let mut placeholder_commands = bar_child.commands();
                 let mut placeholder_entity = placeholder_commands.spawn((
                     Md3SearchPlaceholderText,
+                    // Decorative hint text: never take the hit from the
+                    // search field (same pattern as text-field hints).
+                    Pickable::IGNORE,
                     ChildOf(scroll_view),
                     Text::new(placeholder_text),
                     TextFont {

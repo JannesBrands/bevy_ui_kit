@@ -6,24 +6,22 @@
 )]
 
 use super::attach::{
-    backdrop_of, border_side_uniforms, sanitized_sparkle_seed, sanitized_splash_alpha,
+    backdrop_of, border_side_uniforms, resolve_backdrop_rect, sanitized_sparkle_seed,
+    sanitized_splash_alpha,
 };
 use super::elevation::{HOVER_ELEVATION_TRANSITION_SECS, Md3ElevationTransition};
 use super::idle::{RippleIdleFingerprint, RippleUpdateLocals, material_bits, ripple_idle_settled};
 use super::material::Md3RippleMaterial;
 use super::state::{
-    DRAGGED_STATE_ALPHA, FOCUS_STATE_ALPHA, HOVER_STATE_ALPHA, Md3RipplePaintTarget,
-    Md3RipplePhase, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory,
+    DRAGGED_STATE_ALPHA, Md3RippleBackdropRect, Md3RipplePaintTarget, Md3RipplePhase,
+    Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory,
     PRESSED_STATE_ALPHA, SPARKLE_CONSTANT_SEED, physical_corner_radii, ripple_scale_factor,
-    sparkle_seed_for,
 };
 use crate::components::actions::buttons::Md3ActionPaintedSurface;
 use crate::core::a11y::Md3TouchThresholds;
 use crate::core::interaction::{Md3InteractionState, Md3LongPress, Md3TouchGestureState};
 use crate::core::states::Md3Disabled;
-use crate::effects::highlights::{
-    Md3MaxSplashes, Md3SplashChild, Md3StackedHighlights, splash_child_state,
-};
+use crate::effects::highlights::Md3StackedHighlights;
 use crate::effects::state_layer::{
     Md3ActionPaletteTransition, Md3BaseElevation, Md3ResolvedStateTint, Md3StateLayerFade,
     PRESSED_STATE_FADE_SECS,
@@ -34,26 +32,18 @@ use crate::foundations::motion::reduced_secs;
 use crate::foundations::scheme_cache::{SchemeMemo, ThemeFingerprint};
 use crate::foundations::state_layer::{StateLayerAlphas, StateLayerTokens};
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, ThemeContext, nearest_theme_context};
-use crate::foundations::theme_scope::{
-    ScopedThemeQueries, ThemeScope, effective_theme_for_entity_opt,
-};
-use crate::foundations::theme_transition::Md3TransitionalTheme;
+use crate::foundations::theme_scope::ScopedThemeQueries;
 use bevy::asset::Assets;
+use bevy::color::LinearRgba;
 use bevy::color::{Alpha as _, Color};
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::{ChildOf, Children};
-use bevy::ecs::lifecycle::{Add, Remove};
-use bevy::ecs::observer::On;
-use bevy::ecs::query::{Has, Without};
+use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::query::Has;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
-use bevy::math::Vec2;
-use bevy::picking::Pickable;
+use bevy::math::{Vec2, Vec4};
 use bevy::text::TextColor;
 use bevy::time::Time;
-use bevy::ui::{
-    BackgroundColor, BorderColor, BoxShadow, ComputedNode, Node, PositionType, Pressed,
-    UiGlobalTransform, Val,
-};
+use bevy::ui::{BackgroundColor, BorderColor, BoxShadow, ComputedNode, Pressed, UiGlobalTransform};
 use bevy::ui_render::prelude::MaterialNode;
 use bevy_ui_foundation::display::{UiOpacity, effective_opacity_of};
 
@@ -69,7 +59,7 @@ use bevy_ui_foundation::display::{UiOpacity, effective_opacity_of};
 /// `0.08`/`0.10` for M3 button/FAB state layers, `0.04`/`0.12` for plain
 /// `InkWell` surfaces (Flutter's `ThemeData.hoverColor`/`focusColor`
 /// fallbacks).
-const fn resting_alpha(
+pub(super) const fn resting_alpha(
     interaction: Option<&Md3InteractionState>,
     hover_alpha: f32,
     focus_alpha: f32,
@@ -154,234 +144,6 @@ pub(crate) fn advance_md3_touch_long_press(
         gesture.reset();
     }
     false
-}
-
-/// Observer: adding [`Pressed`] starts a ripple and raises the state layer.
-///
-/// Disabled widgets are ignored through either [`Md3Disabled`] or
-/// [`Md3InteractionState::disabled`]. When the entity owns an
-/// [`Md3StateLayerFade`], the observer records the visual start opacity and the
-/// per-frame system fades the state layer in over `200 ms`
-/// (`ink_well.dart` › `getFadeDurationForType`). `state_alpha` is still set to
-/// the target immediately so direct `Pressed` insertions keep their historical
-/// observable value until the next frame runs the fade.
-///
-/// This is also the press edge that snapshots the splash strength: the
-/// resolved pressed alpha (the fade's `pressed_alpha`, or the `0.10`
-/// token without one — Flutter fades the resolved overlay colour itself)
-/// is stored in [`Md3RippleSplashAlpha`] and a deterministic per-press
-/// seed in [`Md3RippleSparkleSeed`], so neither follows the fade-out
-/// target after release.
-///
-/// Overlapping presses (Flutter's `_splashes` set, `ink_well.dart:847`) on a
-/// surface carrying [`Md3MaxSplashes`](crate::effects::Md3MaxSplashes) spawn
-/// a splash-only child entity per extra press instead of restarting the
-/// surface splash; stacked plain surfaces snapshot the splash strength
-/// from `ThemeData.splashColor` instead of the pressed overlay alpha.
-pub fn on_md3_ripple_pressed(
-    pressed: On<Add<Pressed>>,
-    theme: Option<Res<Md3Theme>>,
-    transitional: Option<Res<Md3TransitionalTheme>>,
-    scopes: Query<&ThemeScope>,
-    parents: Query<&ChildOf>,
-    mut commands: Commands,
-    mut press_counter: Local<u32>,
-    children_of: Query<&Children>,
-    splash_children: Query<&Md3SplashChild>,
-    mut ripples: Query<
-        (
-            &mut Md3RippleState,
-            Option<&Md3InteractionState>,
-            Has<Md3Disabled>,
-            Option<&mut Md3StateLayerFade>,
-            Option<&Md3MaxSplashes>,
-            Option<&Md3StackedHighlights>,
-            Option<&Md3SplashFactory>,
-        ),
-        Without<Md3SplashChild>,
-    >,
-) {
-    let Ok((mut state, interaction, disabled, fade, max_splashes, stacked, factory)) =
-        ripples.get_mut(pressed.entity)
-    else {
-        return;
-    };
-    if disabled || interaction.is_some_and(|interaction| interaction.disabled) {
-        return;
-    }
-    // WP-26-11/MAT-02+MAT-03: the press snapshots the *effective*
-    // theme (nearest scope, then the transitional blend, then the
-    // global resource), so a press landing mid-`AnimatedTheme`
-    // captures the blended ink strength instead of snapping to the
-    // target theme.
-    let effective_theme = effective_theme_for_entity_opt(
-        pressed.entity,
-        &scopes,
-        &parents,
-        transitional.as_deref(),
-        theme.as_deref(),
-    );
-    let origin = state.ripple_origin;
-    let current = fade.as_ref().map_or(state.state_alpha, |fade| fade.alpha());
-    // Splash strength snapshot: stacked plain surfaces read Flutter's
-    // ThemeData.splashColor grey (theme_data.dart:502, ink_well.dart:1095);
-    // every other surface keeps the resolved pressed overlay alpha.
-    let pressed_target = Md3RippleSplashAlpha::new(match (stacked, effective_theme.as_ref()) {
-        (Some(stacked), Some(theme)) if stacked.plain_ink_well => {
-            theme.ink_colors().splash.to_srgba().alpha
-        }
-        _ => fade
-            .as_ref()
-            .map_or(PRESSED_STATE_ALPHA, |fade| fade.pressed_alpha),
-    })
-    .0;
-    let fade_duration = if effective_theme
-        .as_ref()
-        .is_some_and(|theme| theme.reduced_motion)
-    {
-        reduced_secs(PRESSED_STATE_FADE_SECS)
-    } else {
-        PRESSED_STATE_FADE_SECS
-    };
-
-    // Overlapping press (Flutter's `_splashes` set, ink_well.dart:847):
-    // while an earlier splash is still on screen, spawn a splash-only
-    // child entity for this press instead of restarting the surface
-    // splash, capped by Md3MaxSplashes. The surface's own splash keeps
-    // its timeline; the child confirms together with it on release.
-    let main_active = state.phase != Md3RipplePhase::Idle;
-    let existing_children = children_of.get(pressed.entity).map_or(0, |children| {
-        u32::try_from(
-            children
-                .iter()
-                .filter(|child| splash_children.get(**child).is_ok())
-                .count(),
-        )
-        .unwrap_or(u32::MAX)
-    });
-    if let Some(cap) = max_splashes
-        && cap.cap() > 0
-        && (main_active || existing_children > 0)
-        && existing_children + u32::from(main_active) < cap.cap()
-    {
-        let counter = *press_counter;
-        *press_counter = press_counter.wrapping_add(1);
-        let child_state = splash_child_state(&state, origin);
-        let seed = sparkle_seed_for(pressed.entity, counter);
-        let factory = factory.copied().or_else(|| {
-            effective_theme
-                .as_ref()
-                .and_then(|theme| theme.splash_factory)
-        });
-        commands.entity(pressed.entity).with_children(|parent| {
-            let mut child = parent.spawn((
-                Md3SplashChild,
-                Node {
-                    position_type: PositionType::Absolute,
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
-                    ..Node::default()
-                },
-                Pickable::IGNORE,
-                child_state,
-                Md3RippleSplashAlpha(pressed_target),
-                Md3RippleSparkleSeed(seed),
-            ));
-            if let Some(factory) = factory {
-                child.insert(factory);
-            }
-        });
-        // The pressed highlight still fades through the single-layer fade
-        // (stacked channels are driven per frame); only the splash moves
-        // to the child.
-        if let Some(mut fade) = fade {
-            fade.retarget(current, pressed_target, true, fade_duration);
-            state.state_alpha = pressed_target;
-        }
-        return;
-    }
-
-    state.press(origin);
-    let counter = *press_counter;
-    *press_counter = press_counter.wrapping_add(1);
-    commands.entity(pressed.entity).insert((
-        Md3RippleSplashAlpha(pressed_target),
-        Md3RippleSparkleSeed(sparkle_seed_for(pressed.entity, counter)),
-    ));
-    if let Some(mut fade) = fade {
-        fade.retarget(current, pressed_target, true, fade_duration);
-        state.state_alpha = pressed_target;
-    }
-}
-
-/// Observer: removing [`Pressed`] settles the state layer to hover, focus, or none.
-///
-/// With an [`Md3StateLayerFade`] the pressed highlight fades out over `200 ms`
-/// (the fade duration of the *deactivating* pressed highlight in Flutter), so
-/// releasing onto a hover or focus layer blends instead of jumping.
-pub fn on_md3_ripple_released(
-    released: On<Remove<Pressed>>,
-    theme: Option<Res<Md3Theme>>,
-    transitional: Option<Res<Md3TransitionalTheme>>,
-    scopes: Query<&ThemeScope>,
-    parents: Query<&ChildOf>,
-    children_of: Query<&Children>,
-    mut splash_children: Query<(&Md3SplashChild, &mut Md3RippleState)>,
-    mut ripples: Query<
-        (
-            &mut Md3RippleState,
-            Option<&Md3InteractionState>,
-            Option<&mut Md3StateLayerFade>,
-        ),
-        Without<Md3SplashChild>,
-    >,
-) {
-    // Overlapping splash children confirm together with the surface
-    // splash (Flutter confirms every feature in `_splashes` on release).
-    if let Ok(children) = children_of.get(released.entity) {
-        for child in children {
-            if let Ok((_, mut child_state)) = splash_children.get_mut(*child) {
-                child_state.release();
-            }
-        }
-    }
-    let Ok((mut state, interaction, fade)) = ripples.get_mut(released.entity) else {
-        return;
-    };
-    // WP-26-11/MAT-02+MAT-03: resting targets resolve against the
-    // effective theme (scope > transitional > global), like the
-    // founding syncs.
-    let effective_theme = effective_theme_for_entity_opt(
-        released.entity,
-        &scopes,
-        &parents,
-        transitional.as_deref(),
-        theme.as_deref(),
-    );
-    // Plain InkWell surfaces resolve their resting targets from the
-    // theme's hover/focus ink colours; M3 surfaces keep their tokens
-    // (see `Md3StateLayerFade::effective_hover_focus_alphas`).
-    let (hover_alpha, focus_alpha) = fade
-        .as_deref()
-        .map_or((HOVER_STATE_ALPHA, FOCUS_STATE_ALPHA), |fade| {
-            fade.effective_hover_focus_alphas(effective_theme.as_ref())
-        });
-    let alpha = resting_alpha(interaction, hover_alpha, focus_alpha);
-    let current = fade.as_ref().map_or(state.state_alpha, |fade| fade.alpha());
-    state.release();
-    state.state_alpha = alpha;
-    if let Some(mut fade) = fade {
-        let reduced_motion = effective_theme
-            .as_ref()
-            .is_some_and(|theme| theme.reduced_motion);
-        let duration = if reduced_motion {
-            reduced_secs(PRESSED_STATE_FADE_SECS)
-        } else {
-            PRESSED_STATE_FADE_SECS
-        };
-        fade.retarget(current, alpha, false, duration);
-        state.state_alpha = alpha;
-    }
 }
 
 /// Advances every ripple and pushes the state to its material.
@@ -479,9 +241,13 @@ pub fn update_md3_ripple_materials_system(
     computed_nodes: Query<&ComputedNode>,
     // Separate query (the main ripple query tuple is at Bevy's item
     // limit, and the system itself at its parameter limit): the
-    // press-edge splash snapshot and sparkle seed are read by entity
-    // when feeding the material.
-    splash_parts: Query<(Option<&Md3RippleSplashAlpha>, Option<&Md3RippleSparkleSeed>)>,
+    // press-edge splash snapshot, sparkle seed, and backdrop-rect
+    // sibling marker are read by entity when feeding the material.
+    splash_parts: Query<(
+        Option<&Md3RippleSplashAlpha>,
+        Option<&Md3RippleSparkleSeed>,
+        Option<&Md3RippleBackdropRect>,
+    )>,
 ) {
     let delta = time.map_or(0.0, |time| time.delta_secs());
     let long_press_secs = thresholds
@@ -658,8 +424,8 @@ pub fn update_md3_ripple_materials_system(
             transition.as_deref(),
             palette.is_some(),
         ) {
-            let (splash_alpha_part, sparkle_seed_part) =
-                splash_parts.get(entity).unwrap_or((None, None));
+            let (splash_alpha_part, sparkle_seed_part, _) =
+                splash_parts.get(entity).unwrap_or((None, None, None));
             let opacity_factor =
                 effective_opacity_of(paint_entity, &scoped_theme.parents, &opacities);
             let mut backdrop = None;
@@ -681,6 +447,21 @@ pub fn update_md3_ripple_materials_system(
                     .and_then(|assets| assets.get(node_id))
                     .map(material_bits)
             });
+            let backdrop_rect_sample = resolve_backdrop_rect(
+                splash_parts
+                    .get(paint_entity)
+                    .ok()
+                    .and_then(|parts| parts.2.copied()),
+                paint_entity,
+                &rects,
+                |source| {
+                    palette_paints
+                        .get(source)
+                        .ok()
+                        .and_then(|(background, ..)| background.map(|background| background.0))
+                },
+            )
+            .map(|(source, color, uniforms)| (source, color, uniforms.rect, uniforms.radii));
             Some(RippleIdleFingerprint {
                 ripple: *ripple,
                 interaction: interaction.copied(),
@@ -719,6 +500,7 @@ pub fn update_md3_ripple_materials_system(
                     .to_bits(),
                 material_node,
                 material_bits,
+                backdrop_rect: backdrop_rect_sample,
             })
         } else {
             None
@@ -1178,6 +960,25 @@ pub fn update_md3_ripple_materials_system(
             },
             context.resolve(scheme, SemanticToken::Surface),
         );
+        let (backdrop_rect_uniform, backdrop_rect_radii, backdrop_rect_color) =
+            resolve_backdrop_rect(
+                splash_parts
+                    .get(paint_entity)
+                    .ok()
+                    .and_then(|parts| parts.2.copied()),
+                paint_entity,
+                &rects,
+                |source| {
+                    palette_paints
+                        .get(source)
+                        .ok()
+                        .and_then(|(background, ..)| background.map(|background| background.0))
+                },
+            )
+            .map_or(
+                (Vec4::ZERO, Vec4::ZERO, LinearRgba::NONE),
+                |(_, _, uniforms)| (uniforms.rect, uniforms.radii, uniforms.color),
+            );
         let paint_border = palette_paints
             .get(paint_entity)
             .ok()
@@ -1211,8 +1012,8 @@ pub fn update_md3_ripple_materials_system(
         // the live state alpha: it must survive the whole fade-out at
         // the pressed value the press resolved to (Flutter fades the
         // resolved overlay colour itself).
-        let (splash_alpha_part, sparkle_seed_part) =
-            splash_parts.get(entity).unwrap_or((None, None));
+        let (splash_alpha_part, sparkle_seed_part, _) =
+            splash_parts.get(entity).unwrap_or((None, None, None));
         let splash_alpha = splash_alpha_part
             .map_or(PRESSED_STATE_ALPHA, |alpha| sanitized_splash_alpha(alpha.0))
             * opacity_factor;
@@ -1252,6 +1053,9 @@ pub fn update_md3_ripple_materials_system(
             && existing.border_color_right == border_right
             && existing.border_color_bottom == border_bottom
             && existing.splash_color == splash_color
+            && existing.backdrop_rect == backdrop_rect_uniform
+            && existing.backdrop_rect_radii == backdrop_rect_radii
+            && existing.backdrop_rect_color == backdrop_rect_color
         {
             if let Some(fingerprint) = &idle_fingerprint {
                 ripple_locals
@@ -1288,6 +1092,9 @@ pub fn update_md3_ripple_materials_system(
         material.border_color_right = border_right;
         material.border_color_bottom = border_bottom;
         material.splash_color = splash_color;
+        material.backdrop_rect = backdrop_rect_uniform;
+        material.backdrop_rect_radii = backdrop_rect_radii;
+        material.backdrop_rect_color = backdrop_rect_color;
         drop(material);
 
         // Record the just-written uniforms so the next idle frame

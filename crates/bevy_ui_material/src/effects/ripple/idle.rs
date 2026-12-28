@@ -28,6 +28,9 @@
 //! * ancestors: the nearest [`ThemeContext`], the ancestor opacity
 //!   factor, and the backdrop winner (first opaque background at or
 //!   above the paint entity) — reparenting changes all three;
+//! * backdrop rect: a named coloured sibling behind the paint
+//!   entity (source, its background colour, sampled rect/radii) —
+//!   a repainted or moving source changes the sample;
 //! * paint entity: its `BorderColor` (the shader blends ring pixels
 //!   over it), its `ComputedNode` inverse scale factor, the
 //!   material node handle, and the bits of the material asset as
@@ -95,14 +98,14 @@ pub(crate) fn ripple_idle_settled(
         && !palette_present
 }
 
-/// Bit-exact encoding of a ripple material's uniforms (46 `f32`s).
+/// Bit-exact encoding of a ripple material's uniforms (58 `f32`s).
 /// The fingerprint stores these so an asset edited outside the
 /// update system is detected on the next frame.
 ///
 /// Keep in lock-step with [`Md3RippleMaterial`]'s fields; the
 /// trailing assertion in the tests covers the field count.
-pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 46] {
-    let mut bits = [0u32; 46];
+pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 58] {
+    let mut bits = [0u32; 58];
     let mut index = 0usize;
     macro_rules! push {
         ($value:expr) => {{
@@ -140,7 +143,16 @@ pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 46] {
     push_linear!(material.border_color_right);
     push_linear!(material.border_color_bottom);
     push_linear!(material.splash_color);
-    debug_assert_eq!(index, 46, "material_bits must encode every uniform");
+    push!(material.backdrop_rect.x);
+    push!(material.backdrop_rect.y);
+    push!(material.backdrop_rect.z);
+    push!(material.backdrop_rect.w);
+    push!(material.backdrop_rect_radii.x);
+    push!(material.backdrop_rect_radii.y);
+    push!(material.backdrop_rect_radii.z);
+    push!(material.backdrop_rect_radii.w);
+    push_linear!(material.backdrop_rect_color);
+    debug_assert_eq!(index, 58, "material_bits must encode every uniform");
     bits
 }
 
@@ -215,13 +227,19 @@ pub(crate) struct RippleIdleFingerprint {
     pub material_node: Option<AssetId<Md3RippleMaterial>>,
     /// Uniform bits of the material asset as last written (or as
     /// found when no write was needed).
-    pub material_bits: Option<[u32; 46]>,
+    pub material_bits: Option<[u32; 58]>,
+    /// Backdrop-rect sibling behind the paint entity, when named:
+    /// source entity, its current background colour, and the rect /
+    /// radii uniforms sampled from the current layout. A repainted
+    /// or moving source (switch track mid-toggle) changes this
+    /// sample and takes the full paint path.
+    pub backdrop_rect: Option<(Entity, Color, bevy::math::Vec4, bevy::math::Vec4)>,
 }
 
 /// UTF-8-free sanity anchor: the uniform encoding covers the whole
 /// [`Md3RippleMaterial`] (see [`material_bits`]).
 #[cfg(test)]
-const MATERIAL_UNIFORM_FLOATS: usize = 46;
+const MATERIAL_UNIFORM_FLOATS: usize = 58;
 
 #[cfg(test)]
 mod tests {
@@ -853,5 +871,118 @@ mod tests {
             .entity_mut(entity)
             .insert(ThemeScope::new(explicit));
         assert_ne!(sample(&mut app), before);
+    }
+
+    /// A named backdrop-rect sibling (the switch track behind its
+    /// reaction disc) feeds its rect, radii, and current background
+    /// colour to the ripple material, and a repaint or move of the
+    /// source invalidates the idle skip so the uniforms follow.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn backdrop_rect_uniforms_follow_the_source() {
+        use crate::effects::ripple::Md3RippleBackdropRect;
+        use bevy::math::{Vec2, Vec4};
+        use bevy::ui::{ComputedNode, ResolvedBorderRadius, UiGlobalTransform};
+
+        let mut app = idle_app(Md3Theme::default());
+        let track_color = Color::srgb(0.40, 0.33, 0.56);
+        let source = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                BackgroundColor(track_color),
+                ComputedNode {
+                    size: Vec2::new(52.0, 32.0),
+                    inverse_scale_factor: 1.0,
+                    border_radius: ResolvedBorderRadius {
+                        top_left: Vec2::splat(16.0),
+                        top_right: Vec2::splat(16.0),
+                        bottom_right: Vec2::splat(16.0),
+                        bottom_left: Vec2::splat(16.0),
+                    },
+                    ..ComputedNode::default()
+                },
+                UiGlobalTransform::from_translation(Vec2::new(100.0, 100.0)),
+            ))
+            .id();
+        let paint = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::Surface),
+                Md3RippleBackdropRect { source },
+                ComputedNode {
+                    size: Vec2::new(40.0, 40.0),
+                    inverse_scale_factor: 1.0,
+                    ..ComputedNode::default()
+                },
+                UiGlobalTransform::from_translation(Vec2::new(90.0, 100.0)),
+            ))
+            .id();
+        // A paint entity without the marker keeps the disabled
+        // zero rect.
+        let plain = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::Surface),
+                ComputedNode {
+                    size: Vec2::new(40.0, 40.0),
+                    inverse_scale_factor: 1.0,
+                    ..ComputedNode::default()
+                },
+                UiGlobalTransform::from_translation(Vec2::new(90.0, 100.0)),
+            ))
+            .id();
+        app.update();
+        app.update();
+
+        // Paint top-left is (70, 80); the 52x32 source centred at
+        // (100, 100) starts at (74, 84): rect (4, 4, 56, 36).
+        let fed = material(&app, paint);
+        assert_eq!(
+            fed.backdrop_rect,
+            Vec4::new(4.0, 4.0, 56.0, 36.0),
+            "source rect in paint-node physical pixels"
+        );
+        assert_eq!(fed.backdrop_rect_radii, Vec4::splat(16.0));
+        assert_eq!(fed.backdrop_rect_color, track_color.to_linear());
+        assert_eq!(
+            material(&app, plain).backdrop_rect,
+            Vec4::ZERO,
+            "no marker keeps the rect disabled"
+        );
+
+        // Source repaint invalidates the idle skip.
+        prime_until_idle(&mut app);
+        let repainted = Color::srgb(0.10, 0.50, 0.20);
+        app.world_mut()
+            .get_mut::<BackgroundColor>(source)
+            .expect("source background")
+            .0 = repainted;
+        app.update();
+        app.update();
+        assert_eq!(
+            material(&app, paint).backdrop_rect_color,
+            repainted.to_linear(),
+            "source repaint must reach backdrop_rect_color"
+        );
+
+        // Source move (the disc follows the thumb, the track does
+        // not) shifts the rect the other way.
+        prime_until_idle(&mut app);
+        app.world_mut()
+            .entity_mut(source)
+            .insert(UiGlobalTransform::from_translation(Vec2::new(110.0, 100.0)));
+        app.update();
+        app.update();
+        assert_eq!(
+            material(&app, paint).backdrop_rect,
+            Vec4::new(14.0, 4.0, 66.0, 36.0),
+            "source move must shift backdrop_rect"
+        );
     }
 }

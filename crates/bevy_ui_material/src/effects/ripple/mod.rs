@@ -31,6 +31,7 @@ mod attach;
 mod elevation;
 mod idle;
 mod material;
+mod observers;
 mod state;
 mod systems;
 
@@ -42,22 +43,22 @@ pub use idle::RippleUpdateLocals;
 pub use material::{
     MD3_RIPPLE_WGSL, Md3RippleMaterial, Md3RippleShaderHandle, register_md3_ripple_shader,
 };
+pub use observers::{on_md3_ripple_pressed, on_md3_ripple_released};
 pub use state::{
     DEFAULT_CORNER_RADIUS_PX, DRAGGED_STATE_ALPHA, FOCUS_STATE_ALPHA, HOVER_STATE_ALPHA,
-    Md3RipplePaintTarget, Md3RipplePhase, Md3RippleSparkleSeed, Md3RippleSplashAlpha,
-    Md3RippleState, Md3SplashFactory, PRESSED_STATE_ALPHA, RIPPLE_EASE_CURVE, RIPPLE_FADE_IN_SECS,
-    RIPPLE_FADE_OUT_CANCEL_SECS, RIPPLE_FADE_OUT_CONFIRM_SECS, RIPPLE_FADE_OUT_INTERVAL_START,
-    RIPPLE_FINAL_RADIUS_OVERSHOOT_PX, RIPPLE_HELD_PROGRESS, RIPPLE_INITIAL_RADIUS_FRACTION,
-    RIPPLE_RADIUS_SECS, RIPPLE_UNCONFIRMED_RADIUS_SECS, SPARKLE_ALPHA_FADE_IN_END,
-    SPARKLE_ALPHA_FADE_OUT_START, SPARKLE_ANIMATION_SECS, SPARKLE_CONSTANT_SEED,
-    SPARKLE_FAST_OUT_SLOW_IN, SPARKLE_NOISE_ALPHA_FADE_IN_END, SPARKLE_NOISE_ALPHA_FADE_OUT_START,
-    SPARKLE_RADIUS_RAMP_FRACTION, SPARKLE_TARGET_RADIUS_MULTIPLIER, physical_corner_radii,
-    physical_final_radius_overshoot_px, ripple_scale_factor,
+    Md3RippleBackdropRect, Md3RipplePaintTarget, Md3RipplePhase, Md3RippleSparkleSeed,
+    Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory, PRESSED_STATE_ALPHA, RIPPLE_EASE_CURVE,
+    RIPPLE_FADE_IN_SECS, RIPPLE_FADE_OUT_CANCEL_SECS, RIPPLE_FADE_OUT_CONFIRM_SECS,
+    RIPPLE_FADE_OUT_INTERVAL_START, RIPPLE_FINAL_RADIUS_OVERSHOOT_PX, RIPPLE_HELD_PROGRESS,
+    RIPPLE_INITIAL_RADIUS_FRACTION, RIPPLE_RADIUS_SECS, RIPPLE_UNCONFIRMED_RADIUS_SECS,
+    SPARKLE_ALPHA_FADE_IN_END, SPARKLE_ALPHA_FADE_OUT_START, SPARKLE_ANIMATION_SECS,
+    SPARKLE_CONSTANT_SEED, SPARKLE_FAST_OUT_SLOW_IN, SPARKLE_NOISE_ALPHA_FADE_IN_END,
+    SPARKLE_NOISE_ALPHA_FADE_OUT_START, SPARKLE_RADIUS_RAMP_FRACTION,
+    SPARKLE_TARGET_RADIUS_MULTIPLIER, physical_corner_radii, physical_final_radius_overshoot_px,
+    ripple_scale_factor,
 };
 pub(crate) use systems::advance_md3_touch_long_press;
-pub use systems::{
-    on_md3_ripple_pressed, on_md3_ripple_released, update_md3_ripple_materials_system,
-};
+pub use systems::update_md3_ripple_materials_system;
 
 #[cfg(test)]
 mod tests {

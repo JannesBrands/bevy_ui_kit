@@ -549,6 +549,9 @@ pub(super) fn clear_button_icon(size: f32, color: Color) -> impl Bundle {
         LineHeight::Px(size),
         TextColor(color),
         ThemeColorAlpha::new(1.0),
+        // Pure decoration inside the clear button: the glyph must not
+        // take the hit from the button root (hover mirror).
+        Pickable::IGNORE,
     )
 }
 
@@ -842,6 +845,9 @@ pub(super) fn spawn_text_field_placeholder(
     // after any prefix slot (which sits before the viewport).
     let mut placeholder = commands.spawn((
         Md3TextFieldPlaceholderText,
+        // Decorative hint text: never take the hit from the field
+        // (same pattern as `spawn_text` labels).
+        Pickable::IGNORE,
         ChildOf(parent),
         Text::new(text),
         TextFont {

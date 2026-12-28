@@ -269,6 +269,44 @@ fn checkbox_disabled_filled_box_takes_no_border_width() {
     );
 }
 
+/// The switch disc floats over the track and the surface around
+/// it, so it names the track as its ripple backdrop rect: the
+/// shader then blends the hover ink over the track colour inside
+/// the track rect instead of assuming the surface everywhere
+/// (which tinted the selected primary track with a visible
+/// off-colour circle). Checkbox/radio discs sit behind their
+/// indicators over the plain surface and need no rect.
+#[test]
+fn switch_disc_names_track_as_ripple_backdrop_rect() {
+    use bevy_ui_material::effects::ripple::{Md3RippleBackdropRect, Md3RipplePaintTarget};
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let switch = {
+        let mut commands = app.world_mut().commands();
+        Md3Switch::new(true).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let track = children_of(&app, switch)[0];
+    let disc = app
+        .world()
+        .entity(switch)
+        .get::<Md3RipplePaintTarget>()
+        .expect("switch paint target")
+        .0;
+    let backdrop = app
+        .world()
+        .entity(disc)
+        .get::<Md3RippleBackdropRect>()
+        .expect("disc backdrop rect");
+    assert_eq!(
+        backdrop.source, track,
+        "the disc backdrop source is the switch track"
+    );
+}
+
 /// All three toggles paint their hover/press reaction as Flutter's
 /// Ø40 dp radial disc (`paintRadialReaction` at splash radius 20,
 /// `toggleable.dart`): the root ripple carries 20 dp corner radii and

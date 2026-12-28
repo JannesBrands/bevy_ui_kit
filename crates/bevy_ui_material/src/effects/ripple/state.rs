@@ -457,6 +457,28 @@ pub struct Md3RippleState {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3RipplePaintTarget(pub Entity);
 
+/// Names a coloured sibling surface painted behind this paint target.
+///
+/// The ripple shader blends its ink in sRGB and converts the result
+/// against an assumed destination colour (`backdrop_color`). That
+/// assumption is exact when the paint target's own background (filled
+/// buttons, segmented surfaces, chips) is the surface the ink lands
+/// on, but a translucent paint target floating over a coloured
+/// sibling — the switch's Ø40 dp reaction disc between the track and
+/// the thumb — blends over two destinations at once: the sibling's
+/// rect and the surface behind the widget. Naming the sibling here
+/// feeds its laid-out rect (with corner radii) and current
+/// background colour to the shader, which assumes that destination
+/// inside the rect and the plain backdrop outside it. The rect and
+/// colour are re-sampled every frame, so a repainted or moving
+/// source (the switch track mid-toggle) stays correct.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Md3RippleBackdropRect {
+    /// Entity whose background paints behind the paint target inside
+    /// its laid-out rect.
+    pub source: Entity,
+}
+
 /// Splash opacity snapshot taken at the press edge, fed to the shader's
 /// `splash_alpha` uniform.
 ///
