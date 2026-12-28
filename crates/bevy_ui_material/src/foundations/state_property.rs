@@ -440,8 +440,7 @@ pub struct Md3RadioThemeData {
     /// Hover/press overlay tint role (`RadioThemeData.overlayColor`).
     pub overlay_color: Option<Md3StateProperty<SemanticToken>>,
     /// Splash disc radius in dp (`RadioThemeData.splashRadius`;
-    /// Flutter default `kRadialReactionRadius` = 18 dp follows the
-    /// tap-target box when unset).
+    /// Flutter default `kRadialReactionRadius` = 20 dp when unset).
     pub splash_radius_dp: Option<f32>,
     /// Theme tap-target override (`RadioThemeData.materialTapTargetSize`).
     pub material_tap_target_size:

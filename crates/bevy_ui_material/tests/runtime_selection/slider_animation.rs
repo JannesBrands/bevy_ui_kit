@@ -148,11 +148,11 @@ fn range_slider_upper_thumb_drags_and_clamps_against_the_lower_value() {
         .find(|handle| {
             app.world()
                 .get::<Node>(**handle)
-                .is_some_and(|node| node.left == Val::Percent(60.0))
+                .is_some_and(|node| node.left == Val::Percent(57.5))
         })
         .expect("upper handle");
 
-    // 24 px of the 192 dp default track (T28) equals 0.125 of the span.
+    // 24 px of the 144 dp inset track (192 - 2*24) equals 0.1667 of the span.
     app.world_mut().trigger(PointerDrag {
         entity: upper,
         pointer: pointer(),
@@ -164,7 +164,7 @@ fn range_slider_upper_thumb_drags_and_clamps_against_the_lower_value() {
 
     let state = slider_state(&app, slider);
     assert!(
-        (state.range_end - 0.725).abs() < 0.001,
+        (state.range_end - 0.7667).abs() < 0.001,
         "the upper thumb follows the pointer, got {}",
         state.range_end
     );
@@ -177,7 +177,7 @@ fn range_slider_upper_thumb_drags_and_clamps_against_the_lower_value() {
             .get::<Node>(upper)
             .expect("upper handle node")
             .left,
-        Val::Percent(72.5)
+        Val::Percent(70.0)
     );
 
     // Dragging the upper thumb below the lower value clamps to the lower one.
@@ -190,9 +190,9 @@ fn range_slider_upper_thumb_drags_and_clamps_against_the_lower_value() {
     });
     app.update();
     let state = slider_state(&app, slider);
-    // Clamps at the 8 dp minimum separation (8/192 of the 0..1 span
-    // over the default-length track, T28), not on the lower value.
-    assert!((state.range_end - state.value - 8.0 / 192.0).abs() < 0.001);
+    // Clamps at the 8 dp minimum separation (8/144 of the 0..1 span
+    // over the inset track), not on the lower value.
+    assert!((state.range_end - state.value - 8.0 / 144.0).abs() < 0.001);
 }
 
 /// Regression (parity `range_slider_press_and_move`): pressing the end
@@ -226,10 +226,11 @@ fn range_slider_upper_thumb_drag_never_moves_the_lower_value() {
         .find(|child| {
             app.world()
                 .get::<Node>(*child)
-                .is_some_and(|node| node.width == Val::Px(20.0) && node.left == Val::Percent(80.0))
+                .is_some_and(|node| node.width == Val::Px(20.0) && node.left == Val::Percent(72.5))
         })
         .expect("upper handle");
 
+    // (painted at the inset-mapped 72.5 % of the nominal 192 dp track)
     // Press on the upper thumb: this must claim the interaction before any
     // native payload for the same gesture is applied.
     app.world_mut().trigger(PointerPress {
@@ -255,7 +256,7 @@ fn range_slider_upper_thumb_drag_never_moves_the_lower_value() {
         app.update();
         app.world_mut().trigger(ValueChange::<f32> {
             source: slider,
-            value: 80.0 + distance * 100.0 / 220.0,
+            value: 80.0 + distance * 100.0 / 192.0,
             is_final: false,
         });
         app.update();
@@ -268,12 +269,10 @@ fn range_slider_upper_thumb_drag_never_moves_the_lower_value() {
 
     let state = slider_state(&app, slider);
     assert_eq!(state.value, 20.0);
-    // The upper thumb follows the pointer delta over the 192 dp default
-    // track the crate paints (Flutter's absolute inset-track mapping
-    // lands on 91.8182 for its own paint model; the start-thumb
-    // isolation above is the parity-critical half).
+    // The upper thumb follows the pointer delta over the 144 dp inset
+    // track (192 - 2*24).
     assert!(
-        (state.range_end - (80.0 + 20.0 * 100.0 / 192.0)).abs() < 0.001,
+        (state.range_end - (80.0 + 20.0 * 100.0 / 144.0)).abs() < 0.001,
         "the upper thumb follows the drag, got {}",
         state.range_end
     );
@@ -418,8 +417,8 @@ fn slider_discrete_tap_animates_the_painted_thumb_position() {
             .spawn(&mut commands, parent, &theme)
     };
     app.update();
-    // A standard slider's handle is the 20 dp-wide child (no native
-    // `SliderThumb` marker on standard sliders; see `slider.rs` spawn).
+    // A standard slider's handle is the 20 dp-wide child (the native
+    // `SliderThumb` marker rides the invisible measure node).
     let thumb = children_of(&app, slider)
         .into_iter()
         .find(|child| {
@@ -444,22 +443,25 @@ fn slider_discrete_tap_animates_the_painted_thumb_position() {
     });
     app.update();
     assert_eq!(slider_state(&app, slider).value, 80.0);
+    // Painted percents map through the track inset at the nominal
+    // 192 dp length: logical 0 paints at 24/192 = 12.5 %, logical 80 %
+    // at 12.5 + 0.8 * 75 = 72.5 %.
     assert_percent(
         app.world().get::<Node>(thumb).expect("thumb node").left,
-        0.0,
+        12.5,
     );
 
     tick(&mut app, Duration::from_millis(47));
     let mid = thumb_left(&app);
     assert!(
-        (mid - 40.0).abs() < 3.0,
-        "easeInOut midpoint puts the thumb near 40 %, got {mid} %"
+        (mid - 42.5).abs() < 3.0,
+        "easeInOut midpoint puts the thumb near the mapped 42.5 %, got {mid} %"
     );
 
     tick(&mut app, Duration::from_millis(47));
     assert_percent(
         app.world().get::<Node>(thumb).expect("thumb node").left,
-        80.0,
+        72.5,
     );
 }
 
@@ -638,8 +640,9 @@ fn slider_pointer_press_at_computed_position_with_real_layout() {
     let left = centre.x - size.x / 2.0;
     assert!(size.x > 100.0, "real laid-out width, got {size:?}");
 
-    // A standard slider's handle is the 20 dp-wide child (no native
-    // `SliderThumb` marker on standard sliders; see `slider.rs` spawn).
+    // A standard slider's handle is the 20 dp-wide child (the native
+    // `SliderThumb` marker rides the invisible measure node; see the
+    // slider spawn).
     let _thumb = children_of(&app, slider)
         .into_iter()
         .find(|entity| {
@@ -649,13 +652,13 @@ fn slider_pointer_press_at_computed_position_with_real_layout() {
         })
         .expect("slider thumb");
 
-    // Flutter maps a standard-slider press onto the full track width
-    // (`slider.dart` `_getValueFromGlobalPosition` with the gallery's
-    // `padding: EdgeInsets.zero`: track rect = whole box, so a press at
-    // 75% of the box is value 0.75). The native widget measures the same
-    // full width because a standard slider presents no `SliderThumb`.
+    // Flutter maps a standard-slider press through the track rect
+    // inset by the overlay radius at both ends (`getPreferredRect`):
+    // a press at 75% of the 480 dp box lands at
+    // `(360 - 24) / (480 - 48) = 0.7778`. The native widget measures
+    // the same inset track via the measure thumb (`Md3SliderMeasureThumb`).
     let target = Vec2::new(left + size.x * 0.75, centre.y);
-    let expected = 0.75;
+    let expected = (size.x * 0.75 - 24.0) / (size.x - 48.0);
     app.world_mut().trigger(PointerPress {
         entity: slider,
         pointer: super::common::pointer_at(target),
@@ -675,13 +678,14 @@ fn slider_pointer_press_at_computed_position_with_real_layout() {
 
 /// Flutter parity (`slider_press_and_move`): a continuous slider starting
 /// at 40, pressed at the track centre, then dragged 40 dp right over a
-/// 240 dp track, lands on 66.6667 — Flutter adds `primaryDelta /
+/// 240 dp box, lands on 70.8333 — Flutter adds `primaryDelta /
 /// trackRect.width` to the press value 50 (`slider.dart`
-/// `_handleDragUpdate`, track rect = full box with the gallery's
-/// `padding: EdgeInsets.zero`). The native widget used to divide by
-/// `width - thumb` (220), landing on 68.1818.
+/// `_handleDragUpdate`), and the track rect is the box inset by the
+/// 24 dp overlay radius at both ends (192 dp wide,
+/// `BaseSliderTrackShape.getPreferredRect`). The native widget used to
+/// divide by the full width (240), landing on 66.6667.
 #[test]
-fn slider_drag_matches_flutter_full_track_mapping() {
+fn slider_drag_matches_flutter_inset_track_mapping() {
     use bevy::picking::hover::PointerCaptureMap;
     use bevy::ui::{ComputedNode, UiGlobalTransform};
 
@@ -742,7 +746,7 @@ fn slider_drag_matches_flutter_full_track_mapping() {
         slider_state(&app, slider).value
     );
 
-    // Drag 40 dp right: Flutter `50 + 40/240 * 100 = 66.6667`.
+    // Drag 40 dp right: Flutter `50 + 40/192 * 100 = 70.8333`.
     app.world_mut().trigger(PointerDragStart {
         entity: slider,
         pointer: super::common::pointer_at(centre),
@@ -761,8 +765,8 @@ fn slider_drag_matches_flutter_full_track_mapping() {
 
     let value = slider_state(&app, slider).value;
     assert!(
-        (value - 66.6667).abs() < 0.01,
-        "40 dp drag from the centre press lands on Flutter's 66.6667, got {value}"
+        (value - 70.8333).abs() < 0.01,
+        "40 dp drag from the centre press lands on Flutter's 70.8333, got {value}"
     );
 }
 
@@ -800,17 +804,21 @@ fn range_drag_enforces_eight_dp_separation_on_a_narrow_track() {
         })
         .collect();
     assert_eq!(handles.len(), 2, "a range slider has two handles");
+    // At the nominal 192 dp length the upper handle (logical 0.6)
+    // paints inset-mapped at 12.5 + 0.6 * 75 = 57.5 %.
     let upper = *handles
         .iter()
         .find(|handle| {
             app.world()
                 .get::<Node>(**handle)
-                .is_some_and(|node| node.left == Val::Percent(60.0))
+                .is_some_and(|node| node.left == Val::Percent(57.5))
         })
         .expect("upper handle");
 
     // Drag the upper thumb far past the lower one; assert on the state
     // the drag observer wrote (before any frame sync could repair it).
+    // Separation reads against the track rect: the 80 dp root insets to
+    // a 32 dp track, so 8 dp of separation is 0.25 of the span.
     app.world_mut().trigger(PointerDrag {
         entity: upper,
         pointer: pointer(),
@@ -819,16 +827,16 @@ fn range_drag_enforces_eight_dp_separation_on_a_narrow_track() {
         delta: Vec2::new(-1000.0, 0.0),
     });
     let state = slider_state(&app, slider);
-    let separation_dp = (state.range_end - state.value) * 80.0;
+    let separation_dp = (state.range_end - state.value) * 32.0;
     assert!(
         separation_dp >= 8.0 - 0.001,
-        "the drag keeps at least 8 dp of separation on an 80 dp track, got {separation_dp} dp"
+        "the drag keeps at least 8 dp of separation on a 32 dp track, got {separation_dp} dp"
     );
 
     // The frame sync re-asserts the same rule after the drag settles.
     app.update();
     let state = slider_state(&app, slider);
-    let separation_dp = (state.range_end - state.value) * 80.0;
+    let separation_dp = (state.range_end - state.value) * 32.0;
     assert!(
         separation_dp >= 8.0 - 0.001,
         "the sync keeps at least 8 dp of separation, got {separation_dp} dp"
@@ -890,18 +898,22 @@ fn range_upper_thumb_drag_uses_rendered_track_length_for_percent_root() {
         (rendered - 480.0).abs() < 0.01,
         "the percent root renders at the parent width, got {rendered}"
     );
+    // One more frame so the geometry sync repaints at the rendered
+    // length (the first frame may still read the nominal fallback).
+    app.update();
 
     let upper = children_of(&app, slider)
         .into_iter()
         .find(|child| {
-            app.world()
-                .get::<Node>(*child)
-                .is_some_and(|node| node.width == Val::Px(20.0) && node.left == Val::Percent(80.0))
+            app.world().get::<Node>(*child).is_some_and(|node| {
+                node.width == Val::Px(20.0)
+                    && matches!(node.left, Val::Percent(p) if (p - 77.0).abs() < 0.01)
+            })
         })
         .expect("upper handle");
 
     // Press claims the upper thumb, then drag 48 dp right:
-    // 48 / 480 rendered = 10 % of the 0..100 span.
+    // 48 / 432 inset track = 11.111 % of the 0..100 span.
     app.world_mut().trigger(PointerPress {
         entity: upper,
         pointer: pointer(),
@@ -921,8 +933,8 @@ fn range_upper_thumb_drag_uses_rendered_track_length_for_percent_root() {
 
     let state = slider_state(&app, slider);
     assert!(
-        (state.range_end - 90.0).abs() < 0.001,
-        "48 dp over the rendered 480 dp track moves the upper thumb by 10, got {}",
+        (state.range_end - 91.1111).abs() < 0.001,
+        "48 dp over the rendered 432 dp inset track moves the upper thumb by 11.111, got {}",
         state.range_end
     );
     assert_eq!(state.value, 20.0, "the lower handle stays put");
@@ -944,9 +956,8 @@ fn range_upper_thumb_drag_uses_rendered_track_length_for_percent_root() {
     );
 
     // Dragging far back left clamps at the lower handle plus the
-    // 8 dp minimum separation measured against the rendered track
-    // (`range_slider.dart:1424`): 20 + 100 * 8/480 = 21.6667 (the
-    // nominal 192 dp fallback would have read 24.1667).
+    // 8 dp minimum separation measured against the rendered inset
+    // track (`range_slider.dart:1424`): 20 + 100 * 8/432 = 21.8519.
     app.world_mut().trigger(PointerDrag {
         entity: upper,
         pointer: pointer(),
@@ -957,8 +968,8 @@ fn range_upper_thumb_drag_uses_rendered_track_length_for_percent_root() {
     app.update();
     let state = slider_state(&app, slider);
     assert!(
-        (state.range_end - (20.0 + 800.0 / 480.0)).abs() < 0.001,
-        "the separation clamp uses the rendered track length, got {}",
+        (state.range_end - (20.0 + 800.0 / 432.0)).abs() < 0.001,
+        "the separation clamp uses the rendered inset track length, got {}",
         state.range_end
     );
     assert_eq!(state.value, 20.0, "the lower handle stays put");
@@ -999,14 +1010,14 @@ fn range_upper_thumb_drag_mirrors_delta_under_rtl() {
         .into_iter()
         .find(|child| {
             let node = app.world().get::<Node>(*child).expect("handle node");
-            node.width == Val::Px(20.0) && node.left == Val::Percent(80.0)
+            node.width == Val::Px(20.0) && node.left == Val::Percent(72.5)
         })
         .expect("horizontal upper handle");
     let vertical_upper = children_of(&app, vertical)
         .into_iter()
         .find(|child| {
             let node = app.world().get::<Node>(*child).expect("handle node");
-            node.height == Val::Px(20.0) && node.bottom == Val::Percent(80.0)
+            node.height == Val::Px(20.0) && node.bottom == Val::Percent(72.5)
         })
         .expect("vertical upper handle");
     let drag = |app: &mut App, entity: Entity, delta: Vec2| {
@@ -1020,23 +1031,23 @@ fn range_upper_thumb_drag_mirrors_delta_under_rtl() {
         app.update();
     };
 
-    // RTL: 24 dp physical right over the 192 dp fallback track (T28)
-    // is a logical -12.5 on the 0..100 span.
+    // RTL: 24 dp physical right over the 144 dp inset track
+    // (192 - 2*24) is a logical -16.667 on the 0..100 span.
     app.world_mut().resource_mut::<Md3Theme>().direction = LayoutDirection::Rtl;
     drag(&mut app, upper, Vec2::new(24.0, 0.0));
     let state = slider_state(&app, slider);
     assert!(
-        (state.range_end - 67.5).abs() < 0.001,
+        (state.range_end - 63.3333).abs() < 0.001,
         "RTL rightward drag decreases range_end, got {}",
         state.range_end
     );
     assert_eq!(state.value, 20.0, "lower handle unchanged");
 
-    // RTL: 12 dp physical left is a logical +6.25.
+    // RTL: 12 dp physical left is a logical +8.333.
     drag(&mut app, upper, Vec2::new(-12.0, 0.0));
     let state = slider_state(&app, slider);
     assert!(
-        (state.range_end - 73.75).abs() < 0.001,
+        (state.range_end - 71.6667).abs() < 0.001,
         "RTL leftward drag increases range_end, got {}",
         state.range_end
     );
@@ -1045,7 +1056,7 @@ fn range_upper_thumb_drag_mirrors_delta_under_rtl() {
     drag(&mut app, vertical_upper, Vec2::new(0.0, -24.0));
     let state = slider_state(&app, vertical);
     assert!(
-        (state.range_end - 92.5).abs() < 0.001,
+        (state.range_end - 96.6667).abs() < 0.001,
         "vertical drag ignores RTL, got {}",
         state.range_end
     );
@@ -1055,7 +1066,7 @@ fn range_upper_thumb_drag_mirrors_delta_under_rtl() {
     drag(&mut app, upper, Vec2::new(24.0, 0.0));
     let state = slider_state(&app, slider);
     assert!(
-        (state.range_end - 86.25).abs() < 0.001,
+        (state.range_end - 88.3333).abs() < 0.001,
         "LTR rightward drag increases range_end, got {}",
         state.range_end
     );
@@ -1091,12 +1102,12 @@ fn slider_drag_with_ui_scale() {
         .find(|handle| {
             app.world()
                 .get::<Node>(**handle)
-                .is_some_and(|node| node.left == Val::Percent(60.0))
+                .is_some_and(|node| node.left == Val::Percent(57.5))
         })
         .expect("upper handle");
 
-    // 48 window px is 24 dp of the 192 dp default track (0.125 of the
-    // 0..1 span), taking the upper thumb from 0.6 to 0.725.
+    // 48 window px is 24 dp of the 144 dp inset track (0.1667 of the
+    // 0..1 span), taking the upper thumb from 0.6 to 0.7667.
     app.world_mut().trigger(PointerDrag {
         entity: upper,
         pointer: pointer(),
@@ -1108,7 +1119,7 @@ fn slider_drag_with_ui_scale() {
 
     let state = slider_state(&app, slider);
     assert!(
-        (state.range_end - 0.725).abs() < 0.001,
+        (state.range_end - 0.7667).abs() < 0.001,
         "the upper thumb follows the dp drag, got {}",
         state.range_end
     );

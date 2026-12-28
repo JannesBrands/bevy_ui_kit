@@ -12,7 +12,7 @@ use bevy::ui::{
 
 use super::super::common::{
     Md3TapTargetSize, RADIO_BORDER_DP, RADIO_DOT_DP, RADIO_INNER_DP, RADIO_OUTER_DP,
-    disabled_content_color, selected_overlay_token, tap_target_dp,
+    TOGGLE_REACTION_RADIUS_DP, disabled_content_color, selected_overlay_token, tap_target_dp,
 };
 use super::{Md3RadioButton, Md3RadioDot, Md3RadioRing, Md3RadioStyleProperties};
 use crate::core::interaction::Md3InteractionState;
@@ -20,6 +20,7 @@ use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_property::{Md3RadioThemeData, Md3StateProperty};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
 use crate::foundations::visual_density::Md3MaterialTapTargetSize;
+use bevy::picking::Pickable;
 
 impl Md3RadioButton {
     /// Sets the ring/dot fill colour per interaction state (WP-2).
@@ -133,10 +134,12 @@ pub(super) fn themed_spawn(
     ThemedRadioSpawn {
         tap_dp,
         dot_diameter,
+        // Flutter's default is `kRadialReactionRadius` (20 dp,
+        // `radio.dart` splashRadius fallback), not the tap-target box.
         splash_radii: theme_data
             .splash_radius_dp
             .filter(|radius| radius.is_finite() && *radius >= 0.0)
-            .map_or([tap_dp / 2.0; 4], |radius| [radius; 4]),
+            .map_or([TOGGLE_REACTION_RADIUS_DP; 4], |radius| [radius; 4]),
         overlay_token: resolve(&theme_data.overlay_color)
             .unwrap_or_else(|| selected_overlay_token(selected)),
         background_token: resolve(&theme_data.background_color),
@@ -247,6 +250,10 @@ pub(super) fn spawn_radio_indicator(
             },
             BackgroundColor(Color::NONE),
             BorderColor::all(border_color),
+            // Ring and dot never take the hit: picking lands on the root
+            // so its `PickingInteraction` hover mirror follows the pointer
+            // over the ring centre (checkbox indicator, same pattern).
+            Pickable::IGNORE,
             ChildOf(entity),
         ))
         .id();
@@ -285,6 +292,7 @@ pub(super) fn spawn_radio_indicator(
                 ..Node::default()
             },
             BackgroundColor(dot_color),
+            Pickable::IGNORE,
             ChildOf(ring),
         ))
         .id();

@@ -23,7 +23,10 @@ use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont};
-use bevy::ui::{AlignItems, FlexDirection, InlineDirection, Node, Val};
+use bevy::ui::{
+    AlignItems, BackgroundColor, FlexDirection, InlineDirection, Node, PositionType, UiRect, Val,
+    ZIndex,
+};
 use bevy_ui_foundation::numeric::fraction_or;
 
 /// Interactive target size of a checkbox, radio button, or switch in logical
@@ -61,6 +64,69 @@ pub const RADIO_DOT_DP: f32 = 9.0;
 ///
 /// `(14 inner - 9 dot) / 2 = 2.5 dp`.
 pub const RADIO_DOT_GAP_DP: f32 = (RADIO_INNER_DP - RADIO_DOT_DP) / 2.0;
+
+/// Radius of a toggle's radial hover/press reaction disc in logical pixels.
+///
+/// Flutter's `ToggleableStateMixin.paintRadialReaction` draws a filled
+/// circle of `splashRadius` centred on the control (`toggleable.dart`);
+/// the M3 defaults resolve it to 20 dp for the checkbox and switch
+/// (`40.0 / 2` in `checkbox_defaults_m3.g.dart` /
+/// `switch_defaults_m3.g.dart`) and the radio falls back to
+/// `kRadialReactionRadius = 20` (`constants.dart:42`).
+pub(super) const TOGGLE_REACTION_RADIUS_DP: f32 = 20.0;
+
+/// Marker for a toggle's radial reaction disc node.
+///
+/// The disc is the paint target of the root's [`Md3RippleState`]: the
+/// ripple material (state layer plus splash) masks to the disc node's
+/// rounded box, so a Ø40 dp node with 20 dp corner radii paints exactly
+/// Flutter's radial reaction circle instead of washing the whole tap
+/// target. The node is `Pickable::IGNORE` and sits behind the indicator
+/// (checkbox/radio) or between track and thumb (switch, which moves it
+/// with the thumb centre).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::components::selection) struct Md3ToggleReactionDisc;
+
+/// Spawns the radial reaction disc of a toggle under `root` and returns it.
+///
+/// `radius_dp` is the disc radius (the themed splash radius for radios,
+/// [`TOGGLE_REACTION_RADIUS_DP`] otherwise); `left`/`top`/`margin` place
+/// it (centred on the root for checkbox/radio, re-anchored at the thumb
+/// centre for the switch); `z_index` orders it among the root's children
+/// (`-1` behind the indicator for checkbox/radio, `0` between track and
+/// thumb for the switch). The caller routes the root's ripple paint with
+/// `Md3RipplePaintTarget(disc)` so the state layer and splash mask to
+/// the disc instead of the root box.
+pub(super) fn spawn_toggle_reaction_disc(
+    commands: &mut Commands,
+    root: Entity,
+    radius_dp: f32,
+    left: Val,
+    top: Val,
+    margin: UiRect,
+    z_index: i32,
+) -> Entity {
+    let edge = (radius_dp * 2.0).max(0.0);
+    commands
+        .spawn((
+            Md3ToggleReactionDisc,
+            ZIndex(z_index),
+            Node {
+                position_type: PositionType::Absolute,
+                left,
+                top,
+                width: Val::Px(edge),
+                height: Val::Px(edge),
+                margin,
+                border_radius: bevy::ui::BorderRadius::all(Val::Px(radius_dp.max(0.0))),
+                ..Node::default()
+            },
+            BackgroundColor(Color::NONE),
+            Pickable::IGNORE,
+            ChildOf(root),
+        ))
+        .id()
+}
 
 /// Tap-target size of a selection toggle (WP-3/X2).
 ///

@@ -64,16 +64,23 @@ fn range_slider_renders_two_handles() {
 
     // Flutter: inactive track + active track + lower handle + upper handle.
     // The Rust slider additionally spawns an overlay halo paint node under
-    // the primary thumb (Flutter paints the overlay inside the thumb), so
-    // it is excluded from the structural count.
+    // the primary thumb (Flutter paints the overlay inside the thumb) and
+    // an invisible 48 dp measure thumb for the native inset mapping, so
+    // both are excluded from the structural count.
     let structural = children_of(&app, entity)
         .into_iter()
         .filter(|child| {
-            app.world()
+            let world = app.world();
+            let is_overlay = world
                 .get::<bevy_ui_material::components::selection::sliders_menus::Md3SliderOverlay>(
                     *child,
                 )
-                .is_none()
+                .is_some();
+            let is_measure = world.get::<bevy::ui_widgets::SliderThumb>(*child).is_some()
+                && world
+                    .get::<bevy::prelude::Node>(*child)
+                    .is_some_and(|node| node.width == bevy::prelude::Val::Px(48.0));
+            !is_overlay && !is_measure
         })
         .count();
     assert_eq!(structural, 4);

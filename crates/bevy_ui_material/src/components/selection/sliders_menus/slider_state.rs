@@ -124,6 +124,32 @@ pub(super) const SLIDER_TAP_BASE_SECS: f32 = 0.075;
 /// (`slider_parts.dart` overlay preferred size).
 pub(super) const SLIDER_OVERLAY_DP: f32 = 48.0;
 
+/// Track inset at both ends of a slider without explicit padding, in
+/// logical pixels: half the overlay diameter.
+///
+/// `BaseSliderTrackShape.getPreferredRect` (`slider_parts.dart:222-259`)
+/// insets the track rect by `max(overlayWidth, thumbWidth) / 2` on each
+/// side when the theme padding is unset; with the default 48 dp overlay
+/// and a Ø20 dp thumb that is 24 dp. An explicit builder/theme padding
+/// replaces the inset (Flutter then spans the padded inner box).
+pub(super) const SLIDER_TRACK_INSET_DP: f32 = SLIDER_OVERLAY_DP / 2.0;
+
+/// Extra height of the active track segment over the inactive track in
+/// the 2023 generation (`additionalActiveTrackHeight = 2`,
+/// `slider_parts.dart:443`, `range_slider_parts.dart:615`): the active
+/// segment paints 2 dp taller (1 dp each side) at the same centre. The
+/// 2024 gapped track paints both segments at the track height.
+pub(super) const SLIDER_ADDITIONAL_ACTIVE_TRACK_HEIGHT_DP: f32 = 2.0;
+
+/// Resting thumb-shadow elevation of the 2023 round thumb
+/// (`RoundSliderThumbShape(elevation: 1.0)`, `slider_parts.dart:693`).
+pub(super) const SLIDER_THUMB_ELEVATION_DP: f32 = 1.0;
+
+/// Pressed thumb-shadow elevation of the 2023 round thumb
+/// (`RoundSliderThumbShape(pressedElevation: 6.0)`, evaluated by the
+/// overlay/activation animation, which hover and press both drive).
+pub(super) const SLIDER_THUMB_PRESSED_ELEVATION_DP: f32 = 6.0;
+
 /// Layout family of a Material Design 3 slider.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -782,6 +808,39 @@ impl Md3SliderState {
         }
     }
 
+    /// Returns the active track segment thickness: the track thickness
+    /// plus `SLIDER_ADDITIONAL_ACTIVE_TRACK_HEIGHT_DP` in the 2023
+    /// generation, plain track thickness in 2024 (see the constant).
+    #[must_use]
+    pub const fn active_track_thickness_dp(&self) -> f32 {
+        let base = self.track_thickness_dp();
+        match self.generation {
+            Md3SliderGeneration::M2023 => base + SLIDER_ADDITIONAL_ACTIVE_TRACK_HEIGHT_DP,
+            Md3SliderGeneration::M2024 => base,
+        }
+    }
+
+    /// Returns the thumb-shadow elevation at overlay/activation
+    /// `progress` (`0.0..=1.0`): the 2023 round thumb tweens
+    /// `SLIDER_THUMB_ELEVATION_DP → SLIDER_THUMB_PRESSED_ELEVATION_DP`
+    /// (`RoundSliderThumbShape`, `slider_parts.dart:760-762`); the 2024
+    /// handle casts no shadow.
+    #[must_use]
+    pub const fn thumb_elevation_dp(&self, progress: f32) -> f32 {
+        match self.generation {
+            Md3SliderGeneration::M2023 => {
+                let t = if progress.is_finite() {
+                    progress.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (SLIDER_THUMB_PRESSED_ELEVATION_DP - SLIDER_THUMB_ELEVATION_DP)
+                    .mul_add(t, SLIDER_THUMB_ELEVATION_DP)
+            }
+            Md3SliderGeneration::M2024 => 0.0,
+        }
+    }
+
     /// Returns the themed thumb-size override when both axes are
     /// valid, else `fallback` (WP-27-1 `thumbSize`).
     const fn thumb_size_or(&self, fallback: (f32, f32)) -> (f32, f32) {
@@ -1223,6 +1282,19 @@ pub struct Md3SliderOverlay {
     pub slider: Entity,
 }
 
+/// Invisible native-mapping measure for a slider's track inset.
+///
+/// `bevy_ui_widgets` derives its tap/drag track size from the first
+/// [`SliderThumb`](bevy::ui_widgets::SliderThumb) descendant's measured
+/// size (track = root size − thumb size, press adjusted by half the
+/// thumb). Flutter maps both against the track rect inset by the
+/// overlay radius at each end (`slider_parts.dart` `getPreferredRect`),
+/// which is exactly the mapping a thumb-sized measure of
+/// `2 * inset` produces; the visual handle stays its own size. The node
+/// is `Pickable::IGNORE` and paints nothing.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub(crate) struct Md3SliderMeasureThumb;
+
 /// Discrete tap-to-position animation of an MD3 slider.
 ///
 /// Flutter animates the discrete position controller towards a tapped value
@@ -1269,6 +1341,10 @@ pub(crate) struct Md3SliderEnableTransition {
 
 /// Reaction state of the slider overlay halo, kept on the slider root.
 #[derive(Component, Debug, Clone, Copy)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "reaction progress flags mirror independent Flutter overlay-controller states"
+)]
 pub(crate) struct Md3SliderOverlayState {
     /// Eased reaction progress in `0.0..=1.0`.
     pub(super) progress: f32,
@@ -1280,6 +1356,20 @@ pub(crate) struct Md3SliderOverlayState {
     pub(super) elapsed: f32,
     /// Whether the reaction is still in flight.
     pub(super) active: bool,
+    /// Post-release latch mirroring Flutter's `_endInteraction` +
+    /// `_updateForHover`/`_updateForFocus` (`slider.dart:1521-1533,1696-1710`):
+    /// ending an interaction (or losing focus) reverses the overlay
+    /// even if the slider stays hovered or focused, and only a fresh
+    /// hover entry, focus gain, or new press forwards it again.
+    /// `true` while that suppression holds.
+    pub(super) overlay_suppressed: bool,
+    /// Whether the previous frame was pressed/dragged, for the
+    /// release-edge detection above.
+    pub(super) was_engaged: bool,
+    /// Whether the previous frame was focused, for the focus edges.
+    pub(super) was_focused: bool,
+    /// Whether the previous frame was hovered, for the hover-entry edge.
+    pub(super) was_hovered: bool,
 }
 
 /// Set while a pointer drag (not a plain tap) owns the slider.

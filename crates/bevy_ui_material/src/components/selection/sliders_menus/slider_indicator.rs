@@ -4,9 +4,9 @@
 //! bubble width estimation, screen-edge clamping of the bubble
 //! centre, and the 500 ms release hold (`slider.dart:1057-1065,1457`).
 
-use super::slider_state::Md3SliderGeneration;
+use super::slider_state::{Md3SliderGeneration, SLIDER_TRACK_INSET_DP};
 use crate::usize_to_f32;
-use bevy::ui::{ComputedNode, Val};
+use bevy::ui::{ComputedNode, Node, UiRect, Val};
 
 /// Post-release hold before the bubble hides, in seconds
 /// (`slider.dart` indicator hold, 500 ms).
@@ -98,6 +98,148 @@ pub(super) fn measured_track_length_dp(
         }
     }
     root_width_dp(requested, fallback_dp)
+}
+
+/// Raw along-axis padding pair `(start, end)` in dp from a padding rect:
+/// `(left, right)` horizontally, `(bottom, top)` vertically (values grow
+/// upward from the bottom on the vertical axis). Non-pixel values read
+/// as zero.
+#[must_use]
+pub(super) fn axis_padding_dp(padding: UiRect, vertical: bool) -> (f32, f32) {
+    let px = |value: Val| match value {
+        Val::Px(px) if px > 0.0 && px.is_finite() => px,
+        _ => 0.0,
+    };
+    if vertical {
+        (px(padding.bottom), px(padding.top))
+    } else {
+        (px(padding.left), px(padding.right))
+    }
+}
+
+/// Effective along-axis insets in dp: the explicit padding pair, or the
+/// default overlay-radius inset (`SLIDER_TRACK_INSET_DP`) at both ends
+/// when the padding along the axis is zero (unset — an explicit zero
+/// padding is indistinguishable from unset on the root node and resolves
+/// the same way).
+#[must_use]
+pub(super) fn track_axis_insets(padding: UiRect, vertical: bool) -> (f32, f32) {
+    let (start, end) = axis_padding_dp(padding, vertical);
+    if start <= 0.0 && end <= 0.0 {
+        (SLIDER_TRACK_INSET_DP, SLIDER_TRACK_INSET_DP)
+    } else {
+        (start, end)
+    }
+}
+
+/// The track rect's placement inside the slider root, as fractions of
+/// the root's along-axis length (the padding-box base absolutely
+/// positioned slider parts resolve percentages against).
+///
+/// A logical fraction `f` along the track paints at
+/// `start_frac + f * span_frac`; the content (track) length is
+/// `span_frac` of the root length.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct SliderTrackInset {
+    /// Inset at the start edge (left, or bottom when vertical) as a
+    /// fraction of the root length.
+    pub(super) start_frac: f32,
+    /// Track span as a fraction of the root length.
+    pub(super) span_frac: f32,
+    /// Inset at the start edge in dp.
+    pub(super) start_dp: f32,
+    /// Inset at the end edge in dp.
+    pub(super) end_dp: f32,
+}
+
+impl SliderTrackInset {
+    /// Maps a logical track fraction to its painted root fraction.
+    #[must_use]
+    pub(super) const fn position(self, fraction: f32) -> f32 {
+        fraction.mul_add(self.span_frac, self.start_frac)
+    }
+
+    /// Maps a logical track span to its painted root span.
+    #[must_use]
+    pub(super) fn span(self, span: f32) -> f32 {
+        span * self.span_frac
+    }
+
+    /// Content (track) length in dp for a root length in dp.
+    #[must_use]
+    pub(super) fn content_length(self, root_length_dp: f32) -> f32 {
+        (root_length_dp * self.span_frac).max(0.0)
+    }
+}
+
+/// Resolves the track inset for a root whose along-axis length measures
+/// `length_dp`, from its padding rect (see [`track_axis_insets`]).
+/// Degenerate lengths fall back to the full-width track.
+#[must_use]
+pub(super) fn track_inset(padding: UiRect, vertical: bool, length_dp: f32) -> SliderTrackInset {
+    let (start_dp, end_dp) = track_axis_insets(padding, vertical);
+    if length_dp.is_finite() && length_dp > 0.0 && start_dp + end_dp < length_dp {
+        SliderTrackInset {
+            start_frac: start_dp / length_dp,
+            span_frac: (length_dp - start_dp - end_dp) / length_dp,
+            start_dp,
+            end_dp,
+        }
+    } else {
+        SliderTrackInset {
+            start_frac: 0.0,
+            span_frac: 1.0,
+            start_dp,
+            end_dp,
+        }
+    }
+}
+
+/// Resolves the track inset from the root node's padding and the
+/// rendered root length (see [`track_inset`]).
+#[must_use]
+pub(super) fn track_inset_for_node(
+    node: &Node,
+    vertical: bool,
+    length_dp: f32,
+) -> SliderTrackInset {
+    track_inset(node.padding, vertical, length_dp)
+}
+
+/// Resolves the content (track rect) length in dp: the rendered root
+/// length minus the along-axis insets, with the same fallbacks as
+/// [`measured_track_length_dp`] (the fallback length is a root length,
+/// so the insets come off it too).
+///
+/// Pointer-delta conversions and the range separation divide by the
+/// track rect width (Flutter `_trackRect`, `slider.dart` drag updates,
+/// `range_slider.dart:1007-1008`), not the root length.
+#[must_use]
+pub(super) fn track_content_length_dp(
+    node: &Node,
+    computed: Option<&ComputedNode>,
+    vertical: bool,
+    fallback_dp: f32,
+) -> f32 {
+    let requested = if vertical { node.height } else { node.width };
+    let full = measured_track_length_dp(computed, requested, vertical, fallback_dp);
+    let inset = track_inset_for_node(node, vertical, full);
+    inset.content_length(full)
+}
+
+/// Measures the root length and resolves its track inset in one pass
+/// (the shape every paint site needs). Pair the returned inset with
+/// [`SliderTrackInset::content_length`] for track-rect lengths.
+#[must_use]
+pub(super) fn measured_track_inset(
+    node: &Node,
+    computed: Option<&ComputedNode>,
+    vertical: bool,
+    fallback_dp: f32,
+) -> (f32, SliderTrackInset) {
+    let requested = if vertical { node.height } else { node.width };
+    let full = measured_track_length_dp(computed, requested, vertical, fallback_dp);
+    (full, track_inset_for_node(node, vertical, full))
 }
 
 #[cfg(test)]

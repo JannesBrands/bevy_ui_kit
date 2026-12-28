@@ -32,14 +32,17 @@ fn rtl_theme(app: &mut App) -> Md3Theme {
     theme
 }
 
-/// Finds an Md handle by its painted percent anchor (the 20 dp 2023
+/// Finds an Md handle by its logical percent anchor (the 20 dp 2023
 /// thumb node — the active track shares anchors but is percent-wide).
+/// The painted anchor maps through the track inset at the nominal
+/// 192 dp length: `12.5 + percent * 0.75`.
 fn handle_at(app: &App, slider: Entity, percent: f32) -> Entity {
+    let painted = 12.5 + percent * 0.75;
     children_of(app, slider)
         .into_iter()
         .find(|child| {
             app.world().get::<Node>(*child).is_some_and(|node| {
-                node.left == Val::Percent(percent) && node.width == Val::Px(20.0)
+                node.left == Val::Percent(painted) && node.width == Val::Px(20.0)
             })
         })
         .expect("handle at percent")
@@ -74,9 +77,10 @@ fn rtl_track_tap_mirrors_native_snapshot() {
         "RTL tap at visual 10 % lands on logical 90"
     );
     let thumb = handle_at(&app, slider, 10.0);
+    // Logical display 10 % paints inset-mapped at 12.5 + 0.1 * 75 = 20 %.
     assert_eq!(
         app.world().get::<Node>(thumb).expect("thumb node").left,
-        Val::Percent(10.0),
+        Val::Percent(20.0),
         "the painted thumb stays under the tap"
     );
     assert_eq!(
@@ -397,8 +401,10 @@ fn frame_sync_enforces_symmetric_separation() {
         .value = 28.0;
     app.update();
     let state = slider_state(&app, slider);
+    // Separation reads against the 144 dp inset track (192 - 2 * 24):
+    // 8 dp is 100 * 8/144 of the span.
     assert!(
-        (state.value - (30.0 - 100.0 * 8.0 / 192.0)).abs() < 1e-3,
+        (state.value - (30.0 - 100.0 * 8.0 / 144.0)).abs() < 1e-3,
         "frame sync yields the lower handle to end - separation, got {}",
         state.value
     );

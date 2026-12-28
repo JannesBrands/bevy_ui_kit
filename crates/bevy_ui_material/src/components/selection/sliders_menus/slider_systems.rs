@@ -6,6 +6,7 @@
 )]
 
 use super::slider_bubbles::refresh_slider_value_bubble;
+use super::slider_indicator::{measured_track_inset, track_inset};
 use super::slider_paint::{paint_slider_secondary_track, paint_slider_span, paint_slider_thumb};
 use super::slider_state::{
     Md3RangeThumb, Md3ShowValueIndicator, Md3SliderActiveTrack, Md3SliderAllowedInteraction,
@@ -27,7 +28,7 @@ use bevy::ecs::query::{Changed, Has, With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::picking::events::PointerDragStart;
 use bevy::prelude::Text;
-use bevy::ui::{BackgroundColor, ComputedNode, InteractionDisabled, Node};
+use bevy::ui::{BackgroundColor, ComputedNode, InteractionDisabled, Node, UiRect};
 use bevy::ui_widgets::{SliderValue, ValueChange};
 use bevy_ui_foundation::{ControlledOutcome, ControlledSync, PointerSpace, reconcile};
 
@@ -235,17 +236,20 @@ pub(super) fn on_md3_slider_value_changed(
     );
     // Measured axis length for the thumb selector and the routed
     // upper-handle separation (the frame sync re-asserts both against
-    // the same measurement).
-    let axis_width = root_nodes
-        .get(entity)
-        .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
-            super::slider_indicator::measured_track_length_dp(
-                computed,
-                if vertical { node.height } else { node.width },
-                vertical,
+    // the same measurement). Both read the track rect
+    // (`range_slider.dart:1007-1008,1310-1314`), so the width is the
+    // inset content length; the inset itself maps every painted
+    // fraction below (`getPreferredRect`, `slider_parts.dart`).
+    let (axis_full, inset) = root_nodes.get(entity).map_or_else(
+        |_| {
+            (
                 SLIDER_DEFAULT_LENGTH_DP,
+                track_inset(UiRect::ZERO, vertical, SLIDER_DEFAULT_LENGTH_DP),
             )
-        });
+        },
+        |(node, computed)| measured_track_inset(node, computed, vertical, SLIDER_DEFAULT_LENGTH_DP),
+    );
+    let axis_width = inset.content_length(axis_full);
 
     // MAT-02 (range thumb selector): a pointer-gesture payload on a
     // range slider moves the thumb `_defaultRangeThumbSelector`
@@ -413,6 +417,7 @@ pub(super) fn on_md3_slider_value_changed(
         active_span,
         state.normalized_value(),
         rtl,
+        inset,
         state.disabled,
         state.generation,
         scheme.as_ref(),
@@ -426,7 +431,7 @@ pub(super) fn on_md3_slider_value_changed(
                 paint_slider_thumb(
                     &mut node,
                     vertical,
-                    slider_percent(display_fraction(upper_fraction, rtl)),
+                    slider_percent(inset.position(display_fraction(upper_fraction, rtl))),
                     handle_size,
                     thumb_shape,
                 );
@@ -439,6 +444,7 @@ pub(super) fn on_md3_slider_value_changed(
         &state,
         state.normalized_value(),
         rtl,
+        inset,
         scheme.as_ref(),
         &mut secondary_tracks,
     );
@@ -490,6 +496,7 @@ pub(super) fn on_md3_slider_value_changed(
             .shows(state.steps.is_some(), !change.is_final),
         bubble_label,
         root_width,
+        inset,
         &mut bubbles,
         &mut bubble_texts,
     );
@@ -662,16 +669,15 @@ pub(super) fn on_md3_slider_pointer_release(
             | Md3ShowValueIndicator::OnlyForContinuous
             | Md3ShowValueIndicator::OnDrag
     );
-    let root_width = root_nodes
-        .get(entity)
-        .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
-            super::slider_indicator::measured_track_length_dp(
-                computed,
-                node.width,
-                false,
+    let (root_width, inset) = root_nodes.get(entity).map_or_else(
+        |_| {
+            (
                 SLIDER_DEFAULT_LENGTH_DP,
+                track_inset(UiRect::ZERO, false, SLIDER_DEFAULT_LENGTH_DP),
             )
-        });
+        },
+        |(node, computed)| measured_track_inset(node, computed, false, SLIDER_DEFAULT_LENGTH_DP),
+    );
     let rtl = theme
         .as_deref()
         .is_some_and(|theme| theme.direction.is_rtl())
@@ -693,6 +699,7 @@ pub(super) fn on_md3_slider_pointer_release(
             None
         },
         root_width,
+        inset,
         &mut bubbles,
         &mut bubble_texts,
     );
@@ -1128,21 +1135,20 @@ pub(super) fn on_md3_slider_upper_drag(
     // nominal default length regardless of the painted width. The explicit
     // pixel length and finally the default-length constant remain the
     // fallbacks for unmeasured (headless / pre-layout) roots.
-    let track_length_dp =
-        root_nodes
-            .get(slider)
-            .map_or(SLIDER_DEFAULT_LENGTH_DP, |(root_node, computed)| {
-                super::slider_indicator::measured_track_length_dp(
-                    computed,
-                    if vertical {
-                        root_node.height
-                    } else {
-                        root_node.width
-                    },
-                    vertical,
-                    SLIDER_DEFAULT_LENGTH_DP,
-                )
-            });
+    let (root_length_dp, inset) = root_nodes.get(slider).map_or_else(
+        |_| {
+            (
+                SLIDER_DEFAULT_LENGTH_DP,
+                track_inset(UiRect::ZERO, vertical, SLIDER_DEFAULT_LENGTH_DP),
+            )
+        },
+        |(root_node, computed)| {
+            measured_track_inset(root_node, computed, vertical, SLIDER_DEFAULT_LENGTH_DP)
+        },
+    );
+    // Flutter drags against the laid-out track rect (`_trackRect`),
+    // which excludes the end insets (`range_slider.dart:1310-1314`).
+    let track_length_dp = inset.content_length(root_length_dp);
     let next = (delta_dp / track_length_dp).mul_add(span, state.range_end);
     let _ = state.set_range_end_with_track_width(next, track_length_dp);
     // Re-assert ownership: suppresses any native lower-handle payload the
@@ -1171,6 +1177,7 @@ pub(super) fn on_md3_slider_upper_drag(
         active_span,
         range_end,
         rtl,
+        inset,
         state.disabled,
         state.generation,
         scheme.as_ref(),
@@ -1201,7 +1208,8 @@ pub(super) fn on_md3_slider_upper_drag(
             .show_value_indicator
             .shows(state.steps.is_some(), true),
         state.label_end.as_deref(),
-        track_length_dp,
+        root_length_dp,
+        inset,
         &mut bubbles,
         &mut bubble_texts,
     );
@@ -1249,17 +1257,20 @@ pub(crate) fn sync_slider_native_value_system(
         // a `Percent(100)` root has no pixel length in its `Node`.
         if state.kind.is_range() {
             let vertical = matches!(state.orientation, Md3SliderOrientation::Vertical);
-            let width =
-                root_nodes
-                    .get(entity)
-                    .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
-                        super::slider_indicator::measured_track_length_dp(
-                            computed,
-                            if vertical { node.height } else { node.width },
-                            vertical,
-                            SLIDER_DEFAULT_LENGTH_DP,
-                        )
-                    });
+            let width = root_nodes.get(entity).map_or_else(
+                |_| {
+                    track_inset(UiRect::ZERO, vertical, SLIDER_DEFAULT_LENGTH_DP)
+                        .content_length(SLIDER_DEFAULT_LENGTH_DP)
+                },
+                |(node, computed)| {
+                    super::slider_indicator::track_content_length_dp(
+                        node,
+                        computed,
+                        vertical,
+                        SLIDER_DEFAULT_LENGTH_DP,
+                    )
+                },
+            );
             // MAT-03: the same symmetric, generation/discrete-aware
             // separation the setters clamp with, re-asserted here
             // against the measured width (both handles may yield).

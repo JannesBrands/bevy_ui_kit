@@ -3,15 +3,15 @@
 use super::checkbox::{Md3CheckboxState, Md3CheckboxStyleProperties};
 use super::chip::{CHIP_AVATAR_DP, ChipLeading, Md3ChipAvatar, Md3ChipCheckmark, Md3ChipState};
 use super::common::{
-    CHECKBOX_GLYPH_DP, Md3CheckboxGlyph, Md3CheckboxIndicator, RADIO_DOT_DP,
+    CHECKBOX_GLYPH_DP, Md3CheckboxGlyph, Md3CheckboxIndicator, Md3ToggleReactionDisc, RADIO_DOT_DP,
     checkbox_border_token_for_state, checkbox_fill_token, checkbox_glyph_scale,
     checkbox_morph_extent_dp,
 };
 use super::radio::{Md3RadioButtonState, Md3RadioDot, Md3RadioRing, Md3RadioStyleProperties};
 use super::switch::{
     Md3SwitchState, Md3SwitchStyleProperties, Md3SwitchThumb, Md3SwitchThumbIcon, Md3SwitchTrack,
-    switch_default_thumb_token, switch_icon_color_at_progress, switch_pressed_size,
-    switch_thumb_icon_for_progress, switch_thumb_margin_for,
+    switch_default_thumb_token, switch_disc_left, switch_icon_color_at_progress,
+    switch_pressed_size, switch_thumb_icon_for_progress, switch_thumb_margin_for,
 };
 use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::Md3CheckboxValue;
@@ -400,6 +400,34 @@ pub(in crate::components::selection) struct SelectionTransitionQueries<'w, 's> {
             Without<Md3ChipCheckmark>,
         ),
     >,
+    track_nodes: Query<
+        'w,
+        's,
+        &'static mut Node,
+        (
+            With<Md3SwitchTrack>,
+            Without<Md3SwitchThumb>,
+            Without<Md3RadioDot>,
+            Without<Md3ChipCheckmark>,
+            Without<Md3ChipAvatar>,
+            Without<Md3CheckboxIndicator>,
+            Without<Md3ToggleReactionDisc>,
+        ),
+    >,
+    reaction_discs: Query<
+        'w,
+        's,
+        &'static mut Node,
+        (
+            With<Md3ToggleReactionDisc>,
+            Without<Md3SwitchThumb>,
+            Without<Md3SwitchTrack>,
+            Without<Md3RadioDot>,
+            Without<Md3ChipCheckmark>,
+            Without<Md3ChipAvatar>,
+            Without<Md3CheckboxIndicator>,
+        ),
+    >,
     thumb_backgrounds: Query<
         'w,
         's,
@@ -511,6 +539,8 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
         dot_backgrounds,
         switch_styles,
         track_colors,
+        track_nodes,
+        reaction_discs,
         thumb_backgrounds,
         switch_thumb_icons,
         fonts,
@@ -573,12 +603,25 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                         .is_ok_and(|state| !state.disabled && !state.error);
                 let scheme = theme.as_deref().map(Md3Theme::color_scheme);
                 let clamped = progress.clamp(0.0, 1.0);
+                // The resolved outline width rides the style properties
+                // (switch/mod.rs): a fully transparent outline takes zero
+                // border width so the fill spans the whole track.
+                let outline_width = switch_styles.get(entity).map_or(2.0, |style| {
+                    if style.outline_width_dp > 0.0 && style.outline_width_dp.is_finite() {
+                        style.outline_width_dp
+                    } else {
+                        2.0
+                    }
+                });
                 for child in root_children.iter().copied() {
                     if let Ok(mut node) = thumb_nodes.get_mut(child) {
                         node.width = Val::Px(thumb_w);
                         node.height = Val::Px(thumb_h);
                         node.border_radius = BorderRadius::all(Val::Px(thumb_w.min(thumb_h) / 2.0));
                         node.margin = margin;
+                    }
+                    if let Ok(mut node) = reaction_discs.get_mut(child) {
+                        node.left = Val::Px(switch_disc_left(margin, thumb_w));
                     }
                     if lerp_colors && let Some(scheme) = scheme.as_ref() {
                         if let Ok((mut background, mut border)) = track_colors.get_mut(child) {
@@ -590,6 +633,13 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                                     .color(SemanticToken::Outline)
                                     .mix(&Color::NONE, clamped),
                             );
+                        }
+                        if let Ok(mut track_node) = track_nodes.get_mut(child) {
+                            track_node.border = UiRect::all(Val::Px(if clamped >= 1.0 {
+                                0.0
+                            } else {
+                                outline_width
+                            }));
                         }
                         if let Ok(mut background) = thumb_backgrounds.get_mut(child) {
                             // WP-26-2: Flutter lerps the inactive/active

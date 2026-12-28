@@ -2,7 +2,7 @@
 
 mod theme_methods;
 
-use super::slider_indicator::{bubble_width, clamped_bubble_center_fraction};
+use super::slider_indicator::{bubble_width, clamped_bubble_center_fraction, track_inset};
 use super::slider_keyboard::{on_md3_slider_focused_key, on_md3_slider_upper_focused_key};
 use super::slider_semantics::{
     on_md3_slider_semantics_decrement, on_md3_slider_semantics_increment,
@@ -30,6 +30,7 @@ use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
+use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable};
 use crate::foundations::state_layer::StateLayerTokens;
 use crate::foundations::state_property::{Md3SliderThemeData, Md3StateProperty};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
@@ -304,6 +305,17 @@ impl Md3Slider {
         // parent's full cross-track length (Percent 100) with the
         // 192 dp default as its minimum fallback.
         let nominal_length = self.length_dp.unwrap_or(SLIDER_DEFAULT_LENGTH_DP);
+        // Flutter insets the track rect by the overlay radius at both
+        // ends unless an explicit padding replaces it
+        // (`BaseSliderTrackShape.getPreferredRect`, `slider_parts.dart`).
+        // The spawn paints at the nominal length; the per-frame sync
+        // repaints at the measured length.
+        let resolved_padding = self.padding.or(theme_data.padding);
+        let inset = track_inset(
+            resolved_padding.unwrap_or(UiRect::ZERO),
+            vertical,
+            nominal_length,
+        );
         let (width, height, direction, min_width, min_height) = if vertical {
             (
                 Val::Px(SLIDER_TOUCH_TARGET_DP),
@@ -367,6 +379,10 @@ impl Md3Slider {
                     target: 0.0,
                     elapsed: 0.0,
                     active: false,
+                    overlay_suppressed: false,
+                    was_engaged: false,
+                    was_focused: false,
+                    was_hovered: false,
                 },
                 slider: UiSlider {
                     orientation: slider_orientation,
@@ -395,7 +411,7 @@ impl Md3Slider {
                     height,
                     min_width,
                     min_height,
-                    padding: self.padding.or(theme_data.padding).unwrap_or(UiRect::ZERO),
+                    padding: resolved_padding.unwrap_or(UiRect::ZERO),
                     position_type: PositionType::Relative,
                     flex_direction: direction,
                     justify_content: JustifyContent::Center,
@@ -512,15 +528,43 @@ impl Md3Slider {
                 ..UiRect::ZERO
             }
         };
+        // 2023: the active segment paints `additionalActiveTrackHeight`
+        // (2 dp) taller than the inactive rail, centred on the track
+        // (`slider_parts.dart:478,516-518`); 2024 paints both segments
+        // at the track height. A themed track shape keeps the themed
+        // radius for both segments.
+        let active_thickness = state.active_track_thickness_dp();
+        let active_cross_offset = Val::Px(-active_thickness / 2.0);
+        let active_margin = if vertical {
+            UiRect {
+                left: active_cross_offset,
+                ..UiRect::ZERO
+            }
+        } else {
+            UiRect {
+                top: active_cross_offset,
+                ..UiRect::ZERO
+            }
+        };
+        let active_radius = if state.track_shape.is_none() {
+            BorderRadius::all(Val::Px(active_thickness / 2.0))
+        } else {
+            track_radius
+        };
         // MAT-01: the 2024 gapped track splits the active/inactive spans
         // around each handle (and the pressed-state gap reduction); 2023
         // keeps the full inactive rail behind the active segment.
-        let segments = slider_track_segments(&state, false, fraction, nominal_length);
+        let segments = slider_track_segments(
+            &state,
+            false,
+            fraction,
+            inset.content_length(nominal_length),
+        );
         let segment_node =
             |vertical: bool, segment: Option<(f32, f32)>, thickness: f32, margin: UiRect| {
                 let (start, span, visible) =
                     segment.map_or((0.0, 0.0, false), |(start, span)| (start, span, true));
-                let position = slider_percent(display_span_start(start, span, rtl));
+                let position = slider_percent(inset.position(display_span_start(start, span, rtl)));
                 let mut node = Node {
                     position_type: PositionType::Absolute,
                     margin,
@@ -533,11 +577,11 @@ impl Md3Slider {
                 };
                 if vertical {
                     node.width = Val::Px(thickness);
-                    node.height = slider_percent(span);
+                    node.height = slider_percent(inset.span(span));
                     node.left = Val::Percent(50.0);
                     node.bottom = position;
                 } else {
-                    node.width = slider_percent(span);
+                    node.width = slider_percent(inset.span(span));
                     node.height = Val::Px(thickness);
                     node.top = Val::Percent(50.0);
                     node.left = position;
@@ -556,6 +600,10 @@ impl Md3Slider {
                 Md3SliderInactiveTrack,
                 inactive_node,
                 BackgroundColor(inactive_track_color),
+                // Pure decoration: the hit lands on the root so its
+                // hover mirror follows the pointer over the track
+                // (the handles stay pickable for their press observers).
+                Pickable::IGNORE,
                 ChildOf(entity),
             ))
             .id();
@@ -570,13 +618,14 @@ impl Md3Slider {
         // track origin to the handle.
         let (active_start, active_span) = slider_active_span(&state);
         let mut active_node =
-            segment_node(vertical, segments.active, track_thickness, track_margin);
-        active_node.border_radius = track_radius;
+            segment_node(vertical, segments.active, active_thickness, active_margin);
+        active_node.border_radius = active_radius;
         let active_track = commands
             .spawn((
                 active_node,
                 BackgroundColor(active_track_color),
                 Md3SliderActiveTrack,
+                Pickable::IGNORE,
                 ChildOf(entity),
             ))
             .id();
@@ -598,6 +647,7 @@ impl Md3Slider {
                     Md3SliderTrailingTrack,
                     trailing_node,
                     BackgroundColor(inactive_track_color),
+                    Pickable::IGNORE,
                     ChildOf(entity),
                 ))
                 .id();
@@ -632,6 +682,7 @@ impl Md3Slider {
                         tick_dot,
                         vertical,
                         rtl,
+                        inset,
                     );
                 }
             }
@@ -654,16 +705,16 @@ impl Md3Slider {
             let (sec_width, sec_height, sec_left, sec_top, sec_bottom) = if vertical {
                 (
                     Val::Px(track_thickness),
-                    slider_percent(sec_span),
+                    slider_percent(inset.span(sec_span)),
                     track_left,
                     Val::Auto,
-                    slider_percent(sec_start),
+                    slider_percent(inset.position(sec_start)),
                 )
             } else {
                 (
-                    slider_percent(sec_span),
+                    slider_percent(inset.span(sec_span)),
                     Val::Px(track_thickness),
-                    slider_percent(display_span_start(sec_start, sec_span, rtl)),
+                    slider_percent(inset.position(display_span_start(sec_start, sec_span, rtl))),
                     track_top,
                     Val::Auto,
                 )
@@ -701,6 +752,7 @@ impl Md3Slider {
                     } else {
                         scheme.color(sec_token).with_alpha(SLIDER_SECONDARY_ALPHA)
                     }),
+                    Pickable::IGNORE,
                     ChildOf(entity),
                 ))
                 .id();
@@ -727,7 +779,7 @@ impl Md3Slider {
                 rtl,
                 false,
                 radius,
-                offset,
+                offset + inset.end_dp,
                 segments.end_stop_visible,
                 active_track_color,
                 active_track_token,
@@ -740,7 +792,7 @@ impl Md3Slider {
                     rtl,
                     true,
                     radius,
-                    offset,
+                    offset + inset.start_dp,
                     segments.start_stop_visible,
                     active_track_color,
                     active_track_token,
@@ -759,7 +811,7 @@ impl Md3Slider {
                     Val::ZERO,
                     UiRect {
                         left: half,
-                        bottom: half,
+                        bottom: Val::Px(inset.start_dp - dot / 2.0),
                         ..UiRect::ZERO
                     },
                 )
@@ -769,7 +821,7 @@ impl Md3Slider {
                     Val::Percent(50.0),
                     Val::Auto,
                     UiRect {
-                        left: Val::Px(4.0),
+                        left: Val::Px(inset.start_dp + 4.0),
                         top: half,
                         ..UiRect::ZERO
                     },
@@ -789,6 +841,7 @@ impl Md3Slider {
                     ..Node::default()
                 },
                 BackgroundColor(scheme.color(SemanticToken::OnSurfaceVariant)),
+                Pickable::IGNORE,
                 ChildOf(entity),
             ));
         }
@@ -803,7 +856,7 @@ impl Md3Slider {
                 (
                     Val::Percent(50.0),
                     Val::Auto,
-                    slider_percent(fraction),
+                    slider_percent(inset.position(fraction)),
                     UiRect {
                         left: Val::Px(-overlay_half),
                         bottom: Val::Px(-overlay_half),
@@ -812,7 +865,7 @@ impl Md3Slider {
                 )
             } else {
                 (
-                    slider_percent(fraction),
+                    slider_percent(inset.position(fraction)),
                     Val::Percent(50.0),
                     Val::Auto,
                     UiRect {
@@ -841,6 +894,8 @@ impl Md3Slider {
             ));
         }
 
+        theme_methods::spawn_measure_thumb(commands, entity, vertical, fraction, inset);
+
         let (handle_along, handle_cross) = state.handle_size_dp();
         let thumb_radius =
             theme_methods::themed_thumb_radius(thumb_shape, handle_along, handle_cross);
@@ -860,7 +915,7 @@ impl Md3Slider {
                 (
                     Val::Percent(50.0),
                     Val::Auto,
-                    slider_percent(position),
+                    slider_percent(inset.position(position)),
                     UiRect {
                         left: handle_offset_cross,
                         bottom: handle_offset_along,
@@ -869,7 +924,7 @@ impl Md3Slider {
                 )
             } else {
                 (
-                    slider_percent(display_fraction(position, rtl)),
+                    slider_percent(inset.position(display_fraction(position, rtl))),
                     Val::Percent(50.0),
                     Val::Auto,
                     UiRect {
@@ -901,23 +956,31 @@ impl Md3Slider {
                     thumb_token_opt.unwrap_or(SemanticToken::Primary),
                 ));
             }
+            // 2023 round thumb shadow (`RoundSliderThumbShape`
+            // elevation 1, pressed 6, `slider_parts.dart:693-694`):
+            // the resting elevation binds here; the advance loop
+            // tweens it with the overlay reaction. 2024 casts none.
+            let thumb_elevation_dp = state.thumb_elevation_dp(0.0);
+            if thumb_elevation_dp > 0.0 {
+                commands.entity(handle).insert((
+                    ThemeElevation::at_dp(thumb_elevation_dp),
+                    ThemeElevationBoxShadowTable,
+                    ElevationLevel::box_shadow_table_at_dp(
+                        thumb_elevation_dp,
+                        scheme.color(SemanticToken::Shadow),
+                    ),
+                ));
+            }
             if index == 0 {
                 // Only a range slider presents its primary handle as the
-                // native `SliderThumb`. The native widget measures that
-                // entity to inset press/drag mapping by the thumb size
-                // (`bevy_ui_widgets` slider: track size = node size - thumb
-                // size), which matches Flutter's `RangeSlider`, whose track
-                // rect is inset by a thumb radius on each side
-                // (`range_slider_parts.dart` `BaseRangeSliderTrackShape`).
-                // A standard slider paints its thumb over the full node
-                // width (Flutter gallery `Slider.padding: EdgeInsets.zero`
-                // makes the track rect span the whole box,
-                // `slider_parts.dart` `BaseSliderTrackShape`), so presenting
-                // a thumb would shrink the effective track to
-                // `width - thumb` and skew every drag (a 40 dp drag on a
-                // 240 dp track reads 68.18 instead of Flutter's 66.67). With
-                // no `SliderThumb` descendant the native mapping uses the
-                // full width, matching both the painted travel and Flutter.
+                // native `SliderThumb` (its press stops the native track
+                // click). The native press/drag *mapping* measures the
+                // first `SliderThumb` descendant — the invisible
+                // `Md3SliderMeasureThumb` spawned above — whose
+                // `2 * inset` size makes the mapping inset by the overlay
+                // radius at both ends (`getPreferredRect`,
+                // `slider_parts.dart` / `range_slider_parts.dart`), for
+                // standard and range sliders alike.
                 if state.kind.is_range() {
                     commands
                         .entity(handle)
@@ -987,9 +1050,18 @@ impl Md3Slider {
             let bubble_token = value_indicator_token_opt.unwrap_or(bubble_token);
             let clamped_fraction = clamped_bubble_center_fraction(
                 display_fraction(fraction, rtl),
-                nominal_length,
+                inset.content_length(nominal_length),
                 width,
             );
+            let bubble_bottom_dp = SLIDER_VALUE_BUBBLE_BOTTOM_DP
+                + if vertical {
+                    inset.start_dp
+                } else {
+                    match resolved_padding.unwrap_or(UiRect::ZERO).bottom {
+                        Val::Px(px) if px > 0.0 && px.is_finite() => px,
+                        _ => 0.0,
+                    }
+                };
             // `AlwaysVisible` seeds the indicator at its settled state; every
             // other policy starts hidden and is revealed by a drag.
             let initial_visible = state
@@ -1019,8 +1091,8 @@ impl Md3Slider {
                     },
                     Node {
                         position_type: PositionType::Absolute,
-                        left: slider_percent(clamped_fraction),
-                        bottom: Val::Px(SLIDER_VALUE_BUBBLE_BOTTOM_DP),
+                        left: slider_percent(inset.position(clamped_fraction)),
+                        bottom: Val::Px(bubble_bottom_dp),
                         width: Val::Px(width),
                         height: Val::Px(SLIDER_VALUE_BUBBLE_HEIGHT_DP),
                         margin: UiRect {

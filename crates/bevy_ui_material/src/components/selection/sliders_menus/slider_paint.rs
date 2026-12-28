@@ -7,6 +7,7 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
+use super::slider_indicator::SliderTrackInset;
 use super::slider_state::{
     Md3SliderActiveTrack, Md3SliderGeneration, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack,
     Md3SliderState, Md3SliderTick, Md3SliderUpperThumb, Md3SliderValueBubble, slider_percent,
@@ -36,6 +37,7 @@ pub(super) fn paint_slider_span(
     active_span: f32,
     thumb_fraction: f32,
     rtl: bool,
+    inset: SliderTrackInset,
     disabled: bool,
     generation: Md3SliderGeneration,
     scheme: Option<&Md3ColorScheme>,
@@ -53,14 +55,16 @@ pub(super) fn paint_slider_span(
     mut paint_thumb: impl FnMut(Entity, Val),
 ) {
     // WP-13/X3: under RTL the painted anchor/fraction mirror; tick
-    // colours stay in logical space below.
-    let start_percent = slider_percent(super::slider_state::display_span_start(
+    // colours stay in logical space below. Logical fractions then map
+    // through the track inset (`getPreferredRect`, `slider_parts.dart`).
+    let start_percent = slider_percent(inset.position(super::slider_state::display_span_start(
         active_start,
         active_span,
         rtl,
-    ));
-    let span_percent = slider_percent(active_span);
-    let thumb_percent = slider_percent(super::slider_state::display_fraction(thumb_fraction, rtl));
+    )));
+    let span_percent = slider_percent(inset.span(active_span));
+    let thumb_percent =
+        slider_percent(inset.position(super::slider_state::display_fraction(thumb_fraction, rtl)));
     for child in children.iter().copied() {
         if let Ok(mut node) = active_tracks.get_mut(child) {
             // Guard every store: a mutable dereference flags the node
@@ -194,6 +198,7 @@ pub(super) fn paint_slider_secondary_track(
     state: &Md3SliderState,
     fraction: f32,
     rtl: bool,
+    inset: SliderTrackInset,
     scheme: Option<&Md3ColorScheme>,
     secondary_tracks: &mut Query<
         (
@@ -214,8 +219,9 @@ pub(super) fn paint_slider_secondary_track(
 ) {
     let span = slider_secondary_span(state, fraction);
     let (start, size) = span.unwrap_or((fraction, 0.0));
-    let start_percent = slider_percent(super::slider_state::display_span_start(start, size, rtl));
-    let size_percent = slider_percent(size);
+    let start_percent =
+        slider_percent(inset.position(super::slider_state::display_span_start(start, size, rtl)));
+    let size_percent = slider_percent(inset.span(size));
     for child in children.iter().copied() {
         let Ok((mut node, mut background, binding)) = secondary_tracks.get_mut(child) else {
             continue;

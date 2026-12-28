@@ -31,6 +31,7 @@
 //! range upper thumb.
 
 use super::slider_bubbles::refresh_slider_value_bubble;
+use super::slider_indicator::{measured_track_inset, track_inset};
 use super::slider_paint::{paint_slider_secondary_track, paint_slider_span};
 use super::slider_state::{
     Md3SliderActiveTrack, Md3SliderChangeEnd, Md3SliderChangeStart, Md3SliderInactiveTrack,
@@ -46,7 +47,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::prelude::Text;
-use bevy::ui::{BackgroundColor, ComputedNode, Node};
+use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect};
 use bevy::ui_widgets::SliderValue;
 use bevy_ui_foundation::{SemanticsDecrement, SemanticsIncrement, SemanticsSetValue};
 
@@ -558,6 +559,17 @@ fn apply_semantics_adjustment(
             }
         }
         let vertical = matches!(state.orientation, Md3SliderOrientation::Vertical);
+        let (root_width, inset) = root_nodes.get(slider).map_or_else(
+            |_| {
+                (
+                    SLIDER_DEFAULT_LENGTH_DP,
+                    track_inset(UiRect::ZERO, vertical, SLIDER_DEFAULT_LENGTH_DP),
+                )
+            },
+            |(node, computed)| {
+                measured_track_inset(node, computed, vertical, SLIDER_DEFAULT_LENGTH_DP)
+            },
+        );
         let (active_start, active_span) = slider_active_span(&state);
         let scheme = theme.map(Md3Theme::color_scheme);
         let thumb_fraction = if upper {
@@ -573,6 +585,7 @@ fn apply_semantics_adjustment(
                 active_span,
                 thumb_fraction,
                 rtl && !vertical,
+                inset,
                 state.disabled,
                 state.generation,
                 scheme.as_ref(),
@@ -598,6 +611,7 @@ fn apply_semantics_adjustment(
                 active_span,
                 thumb_fraction,
                 rtl && !vertical,
+                inset,
                 state.disabled,
                 state.generation,
                 scheme.as_ref(),
@@ -621,21 +635,11 @@ fn apply_semantics_adjustment(
                 &state,
                 thumb_fraction,
                 rtl && !vertical,
+                inset,
                 scheme.as_ref(),
                 &mut secondary_tracks,
             );
         }
-        let root_width =
-            root_nodes
-                .get(slider)
-                .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
-                    super::slider_indicator::measured_track_length_dp(
-                        computed,
-                        if vertical { node.height } else { node.width },
-                        vertical,
-                        SLIDER_DEFAULT_LENGTH_DP,
-                    )
-                });
         refresh_slider_value_bubble(
             slider,
             children,
@@ -654,6 +658,7 @@ fn apply_semantics_adjustment(
                 None
             },
             root_width,
+            inset,
             &mut bubbles,
             &mut bubble_texts,
         );
