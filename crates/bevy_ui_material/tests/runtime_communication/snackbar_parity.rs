@@ -84,16 +84,34 @@ fn snackbar_width_only_applies_when_floating_and_zeroes_margin() {
             .with_width(320.0)
             .spawn(commands, parent, theme)
     });
-    let node = app.world().get::<Node>(floating).expect("node");
+    // The clip wrapper around the surface carries the width/margin.
+    let wrapper_of = |app: &App, surface: Entity| {
+        app.world()
+            .get::<bevy::ecs::hierarchy::ChildOf>(surface)
+            .expect("surface parent")
+            .parent()
+    };
+    let node = app
+        .world()
+        .get::<Node>(wrapper_of(&app, floating))
+        .expect("node");
     assert_eq!(node.width, Val::Px(320.0));
     assert_eq!(node.margin, UiRect::all(Val::Px(0.0)));
+    assert_eq!(
+        node.padding,
+        UiRect::all(Val::Px(0.0)),
+        "a set width also zeroes the wrapper inset padding"
+    );
 
     let fixed = spawn_widget(&mut app, |commands, parent, theme| {
         Md3Snackbar::new("Wide")
             .with_width(320.0)
             .spawn(commands, parent, theme)
     });
-    let node = app.world().get::<Node>(fixed).expect("node");
+    let node = app
+        .world()
+        .get::<Node>(wrapper_of(&app, fixed))
+        .expect("node");
     assert_eq!(node.width, Val::Auto, "width is ignored for fixed bars");
 }
 
@@ -762,8 +780,20 @@ fn snackbar_overrides_and_disabled_action_apply() {
         app.world().get::<ThemeElevation>(snackbar),
         Some(&ThemeElevation::new(ElevationLevel::Level5))
     );
-    // Floating bottom margin 10 + standalone bottom inset 6.
-    assert_eq!(node.margin.bottom, Val::Px(16.0));
+    // Floating bottom inset 10 + standalone bottom inset 6, carried as the
+    // clip wrapper's padding (Flutter's `Padding(padding: margin, …)` inside
+    // the `ClipRect`): Bevy's overflow clip ends at the padding box, so as a
+    // margin the inset would sit outside the clip rect and the floating
+    // bar's shadow would be clipped off entirely. This assertion fails on
+    // the margin placement.
+    let wrapper = app
+        .world()
+        .get::<bevy::ecs::hierarchy::ChildOf>(snackbar)
+        .expect("surface parent")
+        .parent();
+    let wrapper_node = app.world().get::<Node>(wrapper).expect("wrapper node");
+    assert_eq!(wrapper_node.padding.bottom, Val::Px(16.0));
+    assert_eq!(wrapper_node.margin.bottom, Val::Px(0.0));
 
     let content = app.world().get::<Children>(snackbar).expect("children")[0];
     let content_node = app.world().get::<Node>(content).expect("content");

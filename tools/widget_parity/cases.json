@@ -331,6 +331,13 @@
       {"move": [106, 48]}, {"wait": 500}, {"shot": "hover"},
       {"down": [106, 48]}, {"wait": 100}, {"shot": "press_100ms"},
       {"up": [106, 48]}, {"wait": 500}, {"shot": "released"}
+    ]},
+    {"id": "snackbar_floating", "size": [360, 144], "steps": [
+      {"shot": "rest"},
+      {"touch_down": [88, 44]}, {"touch_up": [88, 44]},
+      {"wait": 1000}, {"shot": "shown"},
+      {"move": [300, 110]}, {"wait": 500}, {"shot": "hover_action"},
+      {"move": [30, 30]}, {"wait": 500}, {"shot": "left"}
     ]}
   ]
 }

@@ -94,9 +94,15 @@ fn messenger_delivers_fifo_and_expires_the_visible_entry() {
     pump(&mut app, 0.0);
     let first_surface = messenger_of(&app).active_surface().expect("hosted surface");
     assert_eq!(messenger_of(&app).active_id(), Some(first_id));
+    // The surface sits in its clip wrapper, which the host slot owns.
+    let clip_wrapper = app
+        .world()
+        .get::<ChildOf>(first_surface)
+        .expect("surface parent")
+        .parent();
     assert_eq!(
         app.world()
-            .get::<ChildOf>(first_surface)
+            .get::<ChildOf>(clip_wrapper)
             .map(ChildOf::parent),
         Some(state.snackbar_host_entity),
         "the surface is hosted by the scaffold snackbar slot"
@@ -271,8 +277,15 @@ fn messenger_delivers_legacy_queue_entries_to_the_host() {
     pump(&mut app, 0.0);
     let surface = messenger_of(&app).active_surface().expect("hosted surface");
     assert_eq!(messenger_of(&app).active_id(), Some(id));
+    let clip_wrapper = app
+        .world()
+        .get::<ChildOf>(surface)
+        .expect("surface parent")
+        .parent();
     assert_eq!(
-        app.world().get::<ChildOf>(surface).map(ChildOf::parent),
+        app.world()
+            .get::<ChildOf>(clip_wrapper)
+            .map(ChildOf::parent),
         Some(state.snackbar_host_entity)
     );
 

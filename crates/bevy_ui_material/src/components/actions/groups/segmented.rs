@@ -306,6 +306,40 @@ pub(super) const fn segmented_content_padding_dp(slot_shown: bool, scale: f32) -
     }
 }
 
+/// Returns the padding adjustment `[left, right, top, bottom]` (dp) that
+/// keeps a segment's content box where the old full-width leading divider
+/// put it.
+///
+/// Flutter centres the 1 dp divider stroke on the boundary
+/// (`strokeAlign: 0.0`), so each segment paints a 0.5 dp border half per
+/// boundary side instead of the kit's earlier 1 dp leading border. Bevy
+/// borders eat into the padding box, so without compensation the content
+/// would shift by a quarter dp per boundary. Adding 0.5 dp to the padding
+/// on a side whose border shrank from 1 dp to 0.5 dp, and removing 0.5 dp
+/// on a side that gained a trailing 0.5 dp border, leaves
+/// border + padding — and therefore the content box — unchanged. Sides
+/// are clamped at zero by the caller.
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "vertical/rtl orientation and first/last position are independent inputs to the adjustment"
+)]
+pub(super) const fn divider_padding_adjustment(
+    vertical: bool,
+    rtl: bool,
+    first: bool,
+    last: bool,
+) -> [f32; 4] {
+    let leading = if first { 0.0 } else { 0.5 };
+    let trailing = if last { 0.0 } else { -0.5 };
+    if vertical {
+        [0.0, 0.0, leading, trailing]
+    } else if rtl {
+        [trailing, leading, 0.0, 0.0]
+    } else {
+        [leading, trailing, 0.0, 0.0]
+    }
+}
+
 /// Returns the equal interior width every segment of a horizontal group
 /// receives, in dp.
 ///
@@ -421,6 +455,9 @@ pub(super) struct SegmentLayout {
     /// Whether this segment's leading divider is enabled (either neighbour
     /// enabled keeps it painted in the enabled outline role).
     pub divider_enabled: bool,
+    /// Whether this segment's trailing divider (the boundary with the
+    /// next segment) is enabled, in the same either-neighbour sense.
+    pub trailing_divider_enabled: bool,
     /// Whether the group shrink-wraps its tap target (no 48 dp padding).
     pub shrink_wrap: bool,
     /// Painted bar height (40 dp standard, 32 dp compact).

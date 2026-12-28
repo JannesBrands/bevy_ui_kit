@@ -296,6 +296,18 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
     );
   },
   'slider_disabled': (_) => const Slider(value: 0.25, onChanged: null),
+  'snackbar_floating': (_) => Builder(
+    builder: (BuildContext context) => FilledButton(
+      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('File deleted'),
+          action: SnackBarAction(label: 'Undo', onPressed: () {}),
+          behavior: SnackBarBehavior.floating,
+        ),
+      ),
+      child: const Text('Show snackbar'),
+    ),
+  ),
 };
 
 /// A [NavigationBar] whose selection follows the taps, like an app would

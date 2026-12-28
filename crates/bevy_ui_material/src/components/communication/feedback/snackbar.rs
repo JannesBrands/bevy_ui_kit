@@ -44,8 +44,8 @@ use crate::core::events::{Activate, DismissReason, Md3Dismissed};
 
 use super::snackbar_queue::{
     Md3SnackbarActionButton, Md3SnackbarBehaviorTag, Md3SnackbarClipContent,
-    Md3SnackbarCloseButton, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarTrailingRow,
-    Md3SnackbarTransition, Md3StandaloneDismissed, Md3StandaloneSnackbar,
+    Md3SnackbarClipWrapper, Md3SnackbarCloseButton, Md3SnackbarEntry, Md3SnackbarQueue,
+    Md3SnackbarTrailingRow, Md3SnackbarTransition, Md3StandaloneDismissed, Md3StandaloneSnackbar,
 };
 use super::tooltip::sanitize_duration;
 
@@ -724,14 +724,19 @@ impl Md3Snackbar {
         };
         let (inset_left, inset_right, inset_top, inset_bottom) = SNACKBAR_FLOATING_INSET_DP;
         // F27: width applies only when floating, and a set width zeroes the
-        // margin (Flutter asserts width/margin exclusivity). F26 (standalone
-        // half): an explicit bottom inset adds to the floating bottom margin.
+        // inset (Flutter asserts width/margin exclusivity). F26 (standalone
+        // half): an explicit bottom inset adds to the floating bottom inset.
+        // The inset rides as the clip wrapper's padding, mirroring Flutter's
+        // `Padding(padding: margin, …)` inside its `ClipRect`
+        // (`snack_bar.dart:818-823,880`): Bevy's overflow clip ends at the
+        // padding box, so a margin would clip the floating bar's shadow off
+        // entirely while padding keeps the inset area shadow-visible.
         let effective_width_dp = if behavior.is_floating() {
             width_dp
         } else {
             None
         };
-        let margin = if behavior.is_floating() && effective_width_dp.is_none() {
+        let clip_padding = if behavior.is_floating() && effective_width_dp.is_none() {
             UiRect::new(
                 Val::Px(inset_left),
                 Val::Px(inset_right),
@@ -773,6 +778,34 @@ impl Md3Snackbar {
         let padding_override = entry.padding_override;
         // The entry component is inserted at the end of the spawn (below),
         // once the optional action button entity is known.
+        // Flutter wraps the bar in a `ClipRect` sized to the bar plus its
+        // floating inset padding: the elevation shadow is clipped to that
+        // rect, so a fixed bar shows no shadow above its top edge and a
+        // floating bar's shadow stays visible inside the inset. The wrapper
+        // carries the inset as padding plus the surface's width/placement
+        // and clips the surface's shadow to the same rect (see
+        // `Md3SnackbarClipWrapper`).
+        let clip_wrapper = commands
+            .spawn((
+                Md3SnackbarClipWrapper,
+                ChildOf(parent),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Stretch,
+                    overflow: Overflow::clip(),
+                    padding: clip_padding,
+                    width: effective_width_dp.map_or(Val::Auto, Val::Px),
+                    align_self: if effective_width_dp.is_some() {
+                        bevy::ui::AlignSelf::Center
+                    } else {
+                        bevy::ui::AlignSelf::Auto
+                    },
+                    ..Node::default()
+                },
+                BackgroundColor(Color::NONE),
+                Pickable::IGNORE,
+            ))
+            .id();
         let entity = commands
             .spawn((
                 Md3SnackbarTransition::default(),
@@ -780,7 +813,7 @@ impl Md3Snackbar {
                 Md3A11yMeta::new(Md3A11yRole::Status)
                     .with_label(message.clone())
                     .with_live(Md3LiveRegion::Polite),
-                ChildOf(parent),
+                ChildOf(clip_wrapper),
                 Node {
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Stretch,
@@ -789,13 +822,6 @@ impl Md3Snackbar {
                     // full-height content wrapper below is clipped
                     // (Flutter `Align(heightFactor:)`).
                     overflow: Overflow::clip(),
-                    margin,
-                    width: effective_width_dp.map_or(Val::Auto, Val::Px),
-                    align_self: if effective_width_dp.is_some() {
-                        bevy::ui::AlignSelf::Center
-                    } else {
-                        bevy::ui::AlignSelf::Auto
-                    },
                     border_radius: BorderRadius::all(Val::Px(corner_radius_dp)),
                     ..Node::default()
                 },

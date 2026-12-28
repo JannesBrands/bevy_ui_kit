@@ -57,8 +57,8 @@ use crate::components::actions::buttons::{
 
 use super::segmented::{
     Md3Segment, Md3SegmentItem, Md3SegmentedButton, Md3SegmentedButtonState,
-    SEGMENTED_BUTTON_TOUCH_TARGET_DP, SegmentLayout, SegmentedButton, resolved_segment_value,
-    segment_slot_shown, segmented_content_padding_dp,
+    SEGMENTED_BUTTON_TOUCH_TARGET_DP, SegmentLayout, SegmentedButton, divider_padding_adjustment,
+    resolved_segment_value, segment_slot_shown, segmented_content_padding_dp,
 };
 use super::segmented_group_spawn::Md3SegmentedGroupSnapshot;
 use super::segmented_style::Md3SegmentedStyle;
@@ -397,6 +397,33 @@ pub(super) fn spawn_segment(
         },
     );
 
+    // Keep the content box where the old full-width leading divider put
+    // it: the centred 0.5 dp divider halves eat into the padding box, so
+    // the padding side compensates per boundary (see
+    // `divider_padding_adjustment`).
+    let padding_adjustments = divider_padding_adjustment(layout.vertical, layout.rtl, first, last);
+    let adjust_padding = |value: Val, by: f32| match value {
+        Val::Px(px) => Val::Px((px + by).max(0.0)),
+        other => other,
+    };
+    let segment_padding = UiRect::new(
+        adjust_padding(segment_padding.left, padding_adjustments[0]),
+        adjust_padding(segment_padding.right, padding_adjustments[1]),
+        adjust_padding(segment_padding.top, padding_adjustments[2]),
+        adjust_padding(segment_padding.bottom, padding_adjustments[3]),
+    );
+
+    let leading_divider_color = if layout.divider_enabled && !group_disabled {
+        style.enabled_border(&scheme)
+    } else {
+        disabled_container
+    };
+    let trailing_divider_color = if layout.trailing_divider_enabled && !group_disabled {
+        style.enabled_border(&scheme)
+    } else {
+        disabled_container
+    };
+
     let surface = commands
         .spawn((
             Node {
@@ -411,32 +438,66 @@ pub(super) fn spawn_segment(
                 column_gap: Val::Px(crate::components::actions::buttons::scaled_icon_gap_dp(
                     theme.effective_text_scale(),
                 )),
-                // The group owns the outer outline; a segment only paints the
-                // 1 dp divider on its leading edge (from the second segment
-                // on), exactly like Flutter's `_SegmentedButtonRenderWidget`
-                // divider lines. `radii` are the inner (19 dp) outer radii,
-                // concentric with the group's 20 dp outline.
-                border: if first {
-                    UiRect::ZERO
-                } else if layout.vertical {
-                    UiRect::top(Val::Px(1.0))
-                } else if layout.rtl {
-                    UiRect::right(Val::Px(1.0))
-                } else {
-                    UiRect::left(Val::Px(1.0))
+                // The group owns the outer outline; a segment only paints
+                // its half of each 1 dp divider. Flutter centres the divider
+                // stroke on the segment boundary (`strokeAlign: 0.0`,
+                // `segmented_button.dart:1119-1125`), so each neighbour
+                // carries the 0.5 dp half on its boundary side and the two
+                // halves together cover the boundary exactly. `radii` are
+                // the inner (19 dp) outer radii, concentric with the
+                // group's 20 dp outline.
+                border: {
+                    let half = Val::Px(0.5);
+                    let zero = Val::Px(0.0);
+                    if layout.vertical {
+                        UiRect::new(
+                            zero,
+                            zero,
+                            if first { zero } else { half },
+                            if last { zero } else { half },
+                        )
+                    } else if layout.rtl {
+                        UiRect::new(
+                            if last { zero } else { half },
+                            if first { zero } else { half },
+                            zero,
+                            zero,
+                        )
+                    } else {
+                        UiRect::new(
+                            if first { zero } else { half },
+                            if last { zero } else { half },
+                            zero,
+                            zero,
+                        )
+                    }
                 },
                 border_radius: BorderRadius::px(radii[0], radii[1], radii[2], radii[3]),
                 ..Node::default()
             },
             BackgroundColor(Color::NONE),
-            // The divider takes the enabled outline while either neighbour is
-            // enabled and the 12 % disabled tint only when both sides are
-            // disabled (`segmented_button.dart:1119-1121`).
-            BorderColor::all(if layout.divider_enabled && !group_disabled {
-                style.enabled_border(&scheme)
-            } else {
-                disabled_container
-            }),
+            // Each divider half takes the enabled outline while either
+            // neighbour of its boundary is enabled and the 12 % disabled
+            // tint only when both sides are disabled
+            // (`segmented_button.dart:1119-1121`); the leading and trailing
+            // boundaries of a middle segment can differ, so the colours
+            // are per-side.
+            BorderColor {
+                top: leading_divider_color,
+                right: if layout.vertical || !layout.rtl {
+                    trailing_divider_color
+                } else {
+                    leading_divider_color
+                },
+                bottom: trailing_divider_color,
+                left: if layout.vertical {
+                    leading_divider_color
+                } else if layout.rtl {
+                    trailing_divider_color
+                } else {
+                    leading_divider_color
+                },
+            },
             TextColor(if disabled {
                 disabled_content
             } else {
@@ -446,7 +507,14 @@ pub(super) fn spawn_segment(
             ChildOf(root),
         ))
         .id();
-    if !group_disabled && layout.divider_enabled && !style.has_explicit_border() {
+    // The theme mirror paints every side with the outline role, so it may
+    // only ride on a surface whose painted divider halves all take the
+    // enabled role; a mixed leading/trailing boundary keeps its explicit
+    // per-side colours above.
+    let all_painted_dividers_enabled = !group_disabled
+        && (first || layout.divider_enabled)
+        && (last || layout.trailing_divider_enabled);
+    if all_painted_dividers_enabled && !(first && last) && !style.has_explicit_border() {
         commands
             .entity(surface)
             .insert(ThemeBorderColor::new(SemanticToken::Outline));
@@ -732,8 +800,16 @@ pub(super) fn apply_segmented_selection(
             } else {
                 (start, end)
             };
-            node.padding.left = Val::Px(left);
-            node.padding.right = Val::Px(right);
+            // Same divider-half compensation as at spawn, so the repaint
+            // keeps the content box in place.
+            let adjustments = divider_padding_adjustment(
+                layout.vertical,
+                layout.rtl,
+                entry_index == 0,
+                entry_index + 1 == group_items.len(),
+            );
+            node.padding.left = Val::Px((left + adjustments[0]).max(0.0));
+            node.padding.right = Val::Px((right + adjustments[1]).max(0.0));
         }
 
         if let Ok(mut entry) = visuals.items.get_mut(*child) {

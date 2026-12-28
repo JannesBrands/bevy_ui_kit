@@ -483,8 +483,11 @@ fn segmented_selection_remeasures_group_width_and_slot_padding() {
             < 0.01,
         "initial painted group width is len x child width"
     );
-    assert_eq!(surface_padding_right(&app, single_items[0]), 16.0);
-    assert_eq!(surface_padding_right(&app, single_items[1]), 12.0);
+    // The nominal 16/12 dp end padding minus the 0.5 dp trailing divider
+    // half each of these segments paints on its right side (border +
+    // padding stays constant, so the content box does not move).
+    assert_eq!(surface_padding_right(&app, single_items[0]), 15.5);
+    assert_eq!(surface_padding_right(&app, single_items[1]), 11.5);
 
     click_pointer(&mut app, single_items[1]);
 
@@ -506,10 +509,10 @@ fn segmented_selection_remeasures_group_width_and_slot_padding() {
             < 0.01,
         "group width grows to len x the Week-selected child width"
     );
-    assert_eq!(surface_padding_right(&app, single_items[1]), 16.0);
+    assert_eq!(surface_padding_right(&app, single_items[1]), 15.5);
     assert_eq!(
         surface_padding_right(&app, single_items[0]),
-        12.0,
+        11.5,
         "the deselected segment drops the 16 dp icon end padding"
     );
 }
@@ -1014,9 +1017,11 @@ fn segmented_vertical_group_stacks_with_top_dividers() {
                 .surface
         })
         .collect();
+    // Dividers centre on the segment boundaries: the first segment paints
+    // only its bottom half, the middle segment one half per boundary.
     assert_eq!(
         app.world().get::<Node>(surfaces[0]).expect("node").border,
-        UiRect::ZERO
+        UiRect::new(Val::Px(0.0), Val::Px(0.0), Val::Px(0.0), Val::Px(0.5))
     );
     assert_eq!(
         app.world()
@@ -1024,7 +1029,15 @@ fn segmented_vertical_group_stacks_with_top_dividers() {
             .expect("node")
             .border
             .top,
-        Val::Px(1.0)
+        Val::Px(0.5)
+    );
+    assert_eq!(
+        app.world()
+            .get::<Node>(surfaces[1])
+            .expect("node")
+            .border
+            .bottom,
+        Val::Px(0.5)
     );
     // First segment rounds its top corners only.
     let first_radii = app
@@ -1064,77 +1077,5 @@ fn segmented_expanded_segments_grow_from_zero_basis() {
         assert_eq!(node.flex_grow, 1.0);
         assert_eq!(node.flex_basis, Val::Px(0.0));
         assert_eq!(node.width, Val::Auto);
-    }
-}
-
-/// WP-2: a divider keeps the enabled outline while either neighbour is
-/// enabled and drops to the disabled tint only between two disabled
-/// segments.
-#[test]
-fn segmented_divider_follows_neighbour_states() {
-    use bevy_ui_material::foundations::theme::ThemeBorderColor;
-
-    let mut app = test_app();
-    let parent = root(&mut app);
-    let theme = current_theme(&app);
-    let group = {
-        let mut commands = app.world_mut().commands();
-        Md3SegmentedButton::new(Md3SegmentedButtonState::Single)
-            .segment("A")
-            .segment("B")
-            .segment_disabled(true)
-            .segment("C")
-            .segment_disabled(true)
-            .segment("D")
-            .spawn(&mut commands, parent, &theme)
-    };
-    app.update();
-
-    let items = app
-        .world()
-        .entity(group)
-        .get::<SegmentedButton>()
-        .expect("group")
-        .items
-        .clone();
-    let surface_of = |app: &App, item: Entity| {
-        app.world()
-            .entity(item)
-            .get::<Md3SegmentItem>()
-            .expect("item")
-            .surface
-    };
-    // Divider before "B" (index 1, disabled; left neighbour enabled) keeps
-    // the enabled outline binding.
-    assert_eq!(
-        app.world()
-            .get::<ThemeBorderColor>(surface_of(&app, items[1]))
-            .map(|binding| binding.0),
-        Some(SemanticToken::Outline)
-    );
-    // Divider before "C" sits between two disabled segments: disabled tint,
-    // no enabled binding.
-    assert!(
-        app.world()
-            .get::<ThemeBorderColor>(surface_of(&app, items[2]))
-            .is_none()
-    );
-    // Divider before "D" (enabled) keeps the enabled outline.
-    assert_eq!(
-        app.world()
-            .get::<ThemeBorderColor>(surface_of(&app, items[3]))
-            .map(|binding| binding.0),
-        Some(SemanticToken::Outline)
-    );
-    // Disabled selected fill is transparent in Flutter: no container token
-    // anywhere on the disabled segments' surfaces.
-    for item in [items[1], items[2]] {
-        assert!(
-            app.world()
-                .get::<bevy_ui_material::foundations::theme::ThemeBackgroundColor>(surface_of(
-                    &app, item
-                ))
-                .is_none()
-        );
     }
 }

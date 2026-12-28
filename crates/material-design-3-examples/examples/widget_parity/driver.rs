@@ -25,7 +25,7 @@ use bevy::text::Font;
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::{CursorLeft, CursorMoved, PrimaryWindow, Window, WindowEvent};
 
-use bevy_ui_material::Md3Theme;
+use bevy_ui_material::{Md3ScaffoldMessenger, Md3SnackbarQueue, Md3Theme};
 
 use crate::FontHandles;
 use crate::capture::{ShotOutcome, new_outcome, poll_outcome, request_cropped_screenshot};
@@ -245,6 +245,8 @@ pub(crate) fn drive(
     fonts: Res<'_, FontHandles>,
     asset_server: Res<'_, AssetServer>,
     mut focus: Option<ResMut<'_, InputFocus>>,
+    mut messenger: Option<ResMut<'_, Md3ScaffoldMessenger>>,
+    mut snackbar_queue: Option<ResMut<'_, Md3SnackbarQueue>>,
     mut commands: Commands<'_, '_>,
     mut world: DriverWorld<'_, '_>,
 ) {
@@ -280,7 +282,14 @@ pub(crate) fn drive(
         match ctx.state.stage {
             Stage::Done => return,
             Stage::BeginCase => {
-                if begin_case(&mut ctx, &mut world, &mut commands, &mut focus) {
+                if begin_case(
+                    &mut ctx,
+                    &mut world,
+                    &mut commands,
+                    &mut focus,
+                    &mut messenger,
+                    &mut snackbar_queue,
+                ) {
                     return;
                 }
             }
@@ -355,6 +364,8 @@ fn begin_case(
     world: &mut DriverWorld<'_, '_>,
     commands: &mut Commands<'_, '_>,
     focus: &mut Option<ResMut<'_, InputFocus>>,
+    messenger: &mut Option<ResMut<'_, Md3ScaffoldMessenger>>,
+    snackbar_queue: &mut Option<ResMut<'_, Md3SnackbarQueue>>,
 ) -> bool {
     let Some(case) = ctx.state.case().cloned() else {
         ctx.state.stage = Stage::Done;
@@ -372,6 +383,17 @@ fn begin_case(
     }
     if let Some(focus) = focus.as_deref_mut() {
         focus.clear();
+    }
+    // Each Flutter case runs as a fresh app (`testWidgets` per case), but
+    // resources outlive the despawned case root: a snackbar shown by the
+    // previous case would otherwise be re-delivered into this case's
+    // scaffold at its first frame. Reset both snackbar resources so every
+    // case starts with an empty messenger queue.
+    if let Some(messenger) = messenger.as_deref_mut() {
+        *messenger = Md3ScaffoldMessenger::default();
+    }
+    if let Some(queue) = snackbar_queue.as_deref_mut() {
+        *queue = Md3SnackbarQueue::default();
     }
     ctx.state.last_root_size = None;
     ctx.state.stable_frames = 0;
