@@ -3,9 +3,9 @@
 //! Split out of `switch.rs` for the 1000-line limit: the drag session
 //! component, the pure progress mapping, and the two observers.
 
-use super::common::finish_toggle_activation;
+use super::common::{Md3ToggleReactionDisc, finish_toggle_activation};
 use super::switch::{
-    Md3SwitchState, Md3SwitchThumb, Md3SwitchThumbIcon, SwitchVisuals,
+    Md3SwitchState, Md3SwitchThumb, Md3SwitchThumbIcon, SwitchVisuals, switch_disc_left,
     switch_icon_color_at_progress, switch_thumb_diameter, switch_thumb_icon_for_progress,
     switch_thumb_margin,
 };
@@ -81,6 +81,13 @@ pub(super) fn on_switch_pointer_drag(
     mut transitions: Query<&mut Md3SelectionTransition>,
     children: Query<&Children>,
     mut thumbs: Query<&mut Node, With<Md3SwitchThumb>>,
+    mut reaction_discs: Query<
+        &mut Node,
+        (
+            With<Md3ToggleReactionDisc>,
+            bevy::ecs::query::Without<Md3SwitchThumb>,
+        ),
+    >,
     mut thumb_icons: Query<
         (&mut Text, &mut Md3ButtonIcon, &mut TextColor),
         With<Md3SwitchThumbIcon>,
@@ -126,6 +133,9 @@ pub(super) fn on_switch_pointer_drag(
                 node.height = Val::Px(diameter);
                 node.border_radius = BorderRadius::all(Val::Px(diameter / 2.0));
                 node.margin = margin;
+            }
+            if let Ok(mut node) = reaction_discs.get_mut(child) {
+                node.left = Val::Px(switch_disc_left(margin, diameter));
             }
         }
     }

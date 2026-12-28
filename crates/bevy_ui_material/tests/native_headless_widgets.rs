@@ -105,10 +105,10 @@ fn slider_native_value_change_updates_state_a11y_and_visuals() {
     // handler cannot fight the Md3 `FocusedInput` observer (the Md3
     // reconciler snaps drag payloads instead).
     assert_eq!(entity.get::<SliderStep>().expect("slider step").0, 0.0);
-    // A standard slider's handle is the 20 dp-wide child; it deliberately
-    // carries no native `SliderThumb` marker (see `slider.rs` spawn: the
-    // native widget would inset its press/drag mapping by the thumb size,
-    // but a standard slider's travel spans the full node width).
+    // A standard slider's handle is the 20 dp-wide child; the native
+    // `SliderThumb` marker rides the invisible measure node (see the
+    // slider spawn). At the nominal 192 dp length the value-20 thumb
+    // (logical 0.2) paints at the inset-mapped 12.5 + 0.2 * 75 = 27.5 %.
     let thumb = children_of(&app, slider)
         .into_iter()
         .find(|child| {
@@ -121,7 +121,7 @@ fn slider_native_value_change_updates_state_a11y_and_visuals() {
     let Val::Percent(initial_left) = thumb_left else {
         panic!("the thumb is positioned with a percentage offset");
     };
-    assert!((initial_left - 20.0).abs() < 0.01);
+    assert!((initial_left - 27.5).abs() < 0.01);
 
     app.world_mut().trigger(ValueChange::<f32> {
         source: slider,
@@ -156,8 +156,9 @@ fn slider_native_value_change_updates_state_a11y_and_visuals() {
     let Val::Percent(updated_left) = thumb_left else {
         panic!("the thumb is positioned with a percentage offset");
     };
+    // Logical 0.7 paints inset-mapped at 12.5 + 0.7 * 75 = 65 %.
     assert!(
-        (updated_left - 70.0).abs() < 0.01,
+        (updated_left - 65.0).abs() < 0.01,
         "the primary thumb tracks the new value"
     );
 }

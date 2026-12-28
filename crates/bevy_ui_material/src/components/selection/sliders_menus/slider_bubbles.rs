@@ -1,6 +1,7 @@
 //! Slider value-indicator bubble advance loop, split from
 //! `slider_systems` for the file-size limit.
 
+use super::slider_indicator::SliderTrackInset;
 use super::slider_state::{
     Md3SliderEnableTransition, Md3SliderOverlayState, Md3SliderState, Md3SliderStyleProperties,
     Md3SliderTapAnimation, Md3SliderValueBubble, Md3SliderValueBubbleText,
@@ -137,6 +138,7 @@ pub(super) fn refresh_slider_value_bubble(
     visible: bool,
     label_override: Option<&str>,
     root_width_dp: f32,
+    inset: SliderTrackInset,
     bubbles: &mut Query<
         (&mut Md3SliderValueBubble, &mut Node, &Children),
         With<Md3SliderValueBubble>,
@@ -172,13 +174,14 @@ pub(super) fn refresh_slider_value_bubble(
             bubble.hold_remaining = None;
         }
         // WP-6/SL4: keep the bubble on screen (8 dp edge inset);
-        // WP-13/X3: under RTL the centre mirrors first.
+        // WP-13/X3: under RTL the centre mirrors first. The clamp runs
+        // in track-content coordinates, then maps through the inset.
         let clamped = super::slider_indicator::clamped_bubble_center_fraction(
             display_fraction(position, rtl),
-            root_width_dp,
+            inset.content_length(root_width_dp),
             width,
         );
-        let left = slider_percent(clamped);
+        let left = slider_percent(inset.position(clamped));
         if node.left != left {
             node.left = left;
         }

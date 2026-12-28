@@ -2,10 +2,11 @@
 
 use super::common::{
     CHECKBOX_GLYPH_DP, Md3CheckboxGlyph, Md3CheckboxIndicator, Md3ListTileControlRow,
-    SELECTION_INDICATOR_DP, ToggleRootSpec, checkbox_border_token, checkbox_fill_token,
-    checkbox_glyph, checkbox_glyph_icon, checkbox_glyph_token, checkbox_overlay_token,
-    checkbox_overlay_token_for_state, checkbox_toggled, disabled_content_color,
-    finish_toggle_activation, spawn_labelled_toggle_row, spawn_selection_label, spawn_toggle_root,
+    SELECTION_INDICATOR_DP, TOGGLE_REACTION_RADIUS_DP, ToggleRootSpec, checkbox_border_token,
+    checkbox_fill_token, checkbox_glyph, checkbox_glyph_icon, checkbox_glyph_token,
+    checkbox_overlay_token, checkbox_overlay_token_for_state, checkbox_toggled,
+    disabled_content_color, finish_toggle_activation, spawn_labelled_toggle_row,
+    spawn_selection_label, spawn_toggle_reaction_disc, spawn_toggle_root,
     sync_toggle_disabled_marker,
 };
 use super::transition::{CHECKBOX_TOGGLE_SECS, Md3SelectionTransition, Md3SelectionTransitionKind};
@@ -17,6 +18,7 @@ use crate::core::interaction::{
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::effects::Md3RippleState;
+use crate::effects::ripple::Md3RipplePaintTarget;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_property::{
     Md3CheckboxThemeData, Md3StateProperty, resolve_state_property,
@@ -498,7 +500,7 @@ impl Md3Checkbox {
                     state_layer_token: overlay_token,
                     ..Md3RippleState::new(fill_token.unwrap_or(SemanticToken::Surface))
                 }
-                .with_corner_radii_array([tap_dp / 2.0; 4]),
+                .with_corner_radii_array([TOGGLE_REACTION_RADIUS_DP; 4]),
                 a11y,
                 tabbable: !state.disabled,
             },
@@ -536,7 +538,15 @@ impl Md3Checkbox {
                 Node {
                     width: Val::Px(SELECTION_INDICATOR_DP),
                     height: Val::Px(SELECTION_INDICATOR_DP),
-                    border: UiRect::all(Val::Px(2.0)),
+                    // A transparent outline (the filled disabled box) takes
+                    // no border width: Bevy fills the background only inside
+                    // the border box, so a 2 dp transparent ring would clip
+                    // the fill to 14 dp (`switch/mod.rs` track, same pattern).
+                    border: UiRect::all(Val::Px(if border_color == Color::NONE {
+                        0.0
+                    } else {
+                        2.0
+                    })),
                     border_radius: BorderRadius::all(Val::Px(indicator_radius_dp)),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
@@ -544,6 +554,11 @@ impl Md3Checkbox {
                 },
                 BackgroundColor(fill),
                 BorderColor::all(border_color),
+                // The indicator never takes the hit: picking must land on
+                // the root so its `PickingInteraction` (the hover/press
+                // mirror) follows the pointer over the box centre instead
+                // of stopping at this child.
+                Pickable::IGNORE,
                 ChildOf(entity),
             ))
             .id();
@@ -579,6 +594,21 @@ impl Md3Checkbox {
         if let Some(token) = theme_glyph_token {
             commands.entity(glyph).insert(ThemeTextColor::new(token));
         }
+
+        // Flutter's radial reaction is a Ø40 dp disc centred on the box
+        // (`paintRadialReaction` at the M3 splash radius 20,
+        // `toggleable.dart`), painted behind the indicator. The disc node
+        // carries the root's ripple material (see `Md3ToggleReactionDisc`).
+        let disc = spawn_toggle_reaction_disc(
+            commands,
+            entity,
+            TOGGLE_REACTION_RADIUS_DP,
+            Val::Percent(50.0),
+            Val::Percent(50.0),
+            UiRect::all(Val::Px(-TOGGLE_REACTION_RADIUS_DP)),
+            -1,
+        );
+        commands.entity(entity).insert(Md3RipplePaintTarget(disc));
 
         if let Some(label) = &label {
             spawn_selection_label(commands, row_parent, theme, label, state.disabled);
@@ -797,6 +827,11 @@ impl CheckboxVisuals<'_, '_> {
                         *border = BorderColor::all(color);
                     }
                 }
+                // A transparent outline (filled disabled box) takes no
+                // border width, or Bevy clips the fill inside the ring
+                // (see the spawn path).
+                indicator_node.border =
+                    UiRect::all(Val::Px(if border.left == Color::NONE { 0.0 } else { 2.0 }));
             }
 
             let glyph = self.children.get(indicator).ok().and_then(|children| {

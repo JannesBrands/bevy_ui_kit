@@ -9,14 +9,17 @@ use bevy::color::{Alpha, Color};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Commands;
+use bevy::picking::Pickable;
 use bevy::ui::{BackgroundColor, BorderColor, BorderRadius, Node, PositionType, UiRect, Val};
 
+use super::super::slider_indicator::SliderTrackInset;
 use super::super::slider_paint::shape_border_radius;
 use super::super::slider_state::{
     Md3ShowValueIndicator, Md3SliderAllowedInteraction, Md3SliderGeneration, Md3SliderKind,
-    Md3SliderOrientation, Md3SliderSize, Md3SliderState, Md3SliderStyleProperties, Md3SliderTick,
-    SLIDER_OVERLAY_DP, SLIDER_VALUE_BUBBLE_HEIGHT_DP, display_fraction, slider_percent,
-    slider_secondary_track_color, slider_tick_color, slider_tick_is_active,
+    Md3SliderMeasureThumb, Md3SliderOrientation, Md3SliderSize, Md3SliderState,
+    Md3SliderStyleProperties, Md3SliderTick, SLIDER_OVERLAY_DP, SLIDER_VALUE_BUBBLE_HEIGHT_DP,
+    display_fraction, slider_percent, slider_secondary_track_color, slider_tick_color,
+    slider_tick_is_active,
 };
 use super::Md3Slider;
 use crate::core::interaction::Md3InteractionState;
@@ -26,6 +29,7 @@ use crate::foundations::state_property::{
     Md3SliderThemeData, Md3StateProperty, resolve_state_property,
 };
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
+use bevy::ui_widgets::SliderThumb;
 
 impl Md3Slider {
     /// Sets the component-theme overrides (`SliderThemeData`).
@@ -907,6 +911,7 @@ pub(super) fn spawn_themed_tick(
     dot_size: f32,
     vertical: bool,
     rtl: bool,
+    inset: SliderTrackInset,
 ) {
     let dot_offset = Val::Px(-dot_size / 2.0);
     let tick_is_active = slider_tick_is_active(position, start, span);
@@ -924,7 +929,7 @@ pub(super) fn spawn_themed_tick(
         (
             Val::Percent(50.0),
             Val::Auto,
-            slider_percent(position),
+            slider_percent(inset.position(position)),
             UiRect {
                 left: dot_offset,
                 bottom: dot_offset,
@@ -933,7 +938,7 @@ pub(super) fn spawn_themed_tick(
         )
     } else {
         (
-            slider_percent(display_fraction(position, rtl)),
+            slider_percent(inset.position(display_fraction(position, rtl))),
             Val::Percent(50.0),
             Val::Auto,
             UiRect {
@@ -958,6 +963,7 @@ pub(super) fn spawn_themed_tick(
                 ..Node::default()
             },
             BackgroundColor(tick_color),
+            Pickable::IGNORE,
             ChildOf(slider),
         ))
         .id();
@@ -982,4 +988,66 @@ pub(super) fn themed_bubble(
         SLIDER_VALUE_BUBBLE_HEIGHT_DP / 2.0,
     );
     (stroke, radius)
+}
+
+/// Spawns the invisible native-mapping measure thumb at the thumb
+/// position (see `Md3SliderMeasureThumb`): a `2 * inset`-sized
+/// `SliderThumb` descendant makes `bevy_ui_widgets` tap/drag mapping
+/// inset by the overlay radius at both ends, exactly Flutter's
+/// track-rect mapping. Spawned before the handles so the descendant
+/// search finds it first; asymmetric explicit padding cannot be
+/// expressed this way and measures zero (the old full-root mapping).
+pub(super) fn spawn_measure_thumb(
+    commands: &mut Commands,
+    slider: Entity,
+    vertical: bool,
+    fraction: f32,
+    inset: SliderTrackInset,
+) {
+    let measure_edge = if (inset.start_dp - inset.end_dp).abs() <= f32::EPSILON {
+        inset.start_dp * 2.0
+    } else {
+        0.0
+    };
+    let measure_half = Val::Px(-measure_edge / 2.0);
+    let (measure_left, measure_top, measure_bottom, measure_margin) = if vertical {
+        (
+            Val::Percent(50.0),
+            Val::Auto,
+            slider_percent(inset.position(fraction)),
+            UiRect {
+                left: measure_half,
+                bottom: measure_half,
+                ..UiRect::ZERO
+            },
+        )
+    } else {
+        (
+            slider_percent(inset.position(fraction)),
+            Val::Percent(50.0),
+            Val::Auto,
+            UiRect {
+                left: measure_half,
+                top: measure_half,
+                ..UiRect::ZERO
+            },
+        )
+    };
+    commands.spawn((
+        Md3SliderMeasureThumb,
+        SliderThumb,
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Px(measure_edge),
+            height: Val::Px(measure_edge),
+            left: measure_left,
+            top: measure_top,
+            bottom: measure_bottom,
+            margin: measure_margin,
+            ..Node::default()
+        },
+        BackgroundColor(Color::NONE),
+        Pickable::IGNORE,
+        ChildOf(slider),
+    ));
 }

@@ -170,6 +170,8 @@ mod selection_transitions;
 mod slider_animation;
 #[path = "runtime_selection/slider_idle_writes.rs"]
 mod slider_idle_writes;
+#[path = "runtime_selection/slider_parity.rs"]
+mod slider_parity;
 #[path = "runtime_selection/slider_wp10.rs"]
 mod slider_wp10;
 #[path = "runtime_selection/sliders.rs"]
@@ -180,6 +182,8 @@ mod time_picker_day_period;
 mod time_picker_ui_scale;
 #[path = "runtime_selection/time_pickers.rs"]
 mod time_pickers;
+#[path = "runtime_selection/toggle_parity.rs"]
+mod toggle_parity;
 #[path = "runtime_selection/wp28_1_directional.rs"]
 mod wp28_1_directional;
 #[path = "runtime_selection/wp28_1_submenu_portal.rs"]

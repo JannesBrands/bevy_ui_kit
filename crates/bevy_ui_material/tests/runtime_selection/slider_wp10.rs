@@ -663,8 +663,9 @@ fn secondary_track_repaints_with_value() {
     // Continuous spawn order: [inactive, active, secondary, overlay, thumb].
     let secondary = children_of(&app, slider)[2];
     let spawn_node = app.world().get::<Node>(secondary).expect("secondary node");
-    assert_percent(spawn_node.left, 20.0);
-    assert_percent(spawn_node.width, 60.0);
+    // Logical 20..80 paints inset-mapped (12.5 % start, 75 % scale).
+    assert_percent(spawn_node.left, 27.5);
+    assert_percent(spawn_node.width, 45.0);
     let expected_color = current_theme(&app)
         .color_scheme()
         .color(SemanticToken::Primary)
@@ -685,7 +686,7 @@ fn secondary_track_repaints_with_value() {
     };
 
     value_change(&mut app, slider, 50.0, false);
-    assert_span(&app, 50.0, 30.0);
+    assert_span(&app, 50.0, 22.5);
 
     app.world_mut().trigger(SemanticsIncrement {
         entity: slider,
@@ -693,7 +694,7 @@ fn secondary_track_repaints_with_value() {
     });
     app.update();
     assert_eq!(slider_state(&app, slider).value, 55.0);
-    assert_span(&app, 55.0, 25.0);
+    assert_span(&app, 53.75, 18.75);
 
     app.world_mut().trigger(FocusedInput::new(
         slider,
@@ -702,5 +703,5 @@ fn secondary_track_repaints_with_value() {
     ));
     app.update();
     assert_eq!(slider_state(&app, slider).value, 60.0);
-    assert_span(&app, 60.0, 20.0);
+    assert_span(&app, 57.5, 15.0);
 }

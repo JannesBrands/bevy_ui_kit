@@ -114,9 +114,10 @@ fn slider_native_value_change_snaps_clamps_and_updates_visuals() {
         .expect("primary thumb");
     // WP-6/SL5: the initial paint discretizes (10 is halfway between
     // stops 0 and 20, rounds to 20) while the stored value stays 10.
+    // Logical 20 % paints inset-mapped at 12.5 + 0.2 * 75 = 27.5 %.
     assert_percent(
         app.world().get::<Node>(thumb).expect("thumb node").left,
-        20.0,
+        27.5,
     );
     let events = observe_slider(&mut app, slider);
 
@@ -151,7 +152,7 @@ fn slider_native_value_change_snaps_clamps_and_updates_visuals() {
     // jump takes 375 ms and passes through ~25 % at 125 ms.
     assert_percent(
         app.world().get::<Node>(thumb).expect("thumb node").left,
-        20.0,
+        27.5,
     );
     tick(&mut app, Duration::from_millis(125));
     let mid = match app.world().get::<Node>(thumb).expect("thumb node").left {
@@ -159,13 +160,13 @@ fn slider_native_value_change_snaps_clamps_and_updates_visuals() {
         other => panic!("expected percent left, got {other:?}"),
     };
     assert!(
-        mid > 20.0 && mid < 40.0,
+        mid > 27.5 && mid < 42.5,
         "thumb is mid-tap-animation, got {mid} %"
     );
     tick(&mut app, Duration::from_millis(250));
     assert_percent(
         app.world().get::<Node>(thumb).expect("thumb node").left,
-        40.0,
+        42.5,
     );
     assert!(
         interaction(&app, slider).dragged,
@@ -192,7 +193,7 @@ fn slider_native_value_change_snaps_clamps_and_updates_visuals() {
     assert_eq!(a11y_meta(&app, slider).numeric_value, Some(100.0));
     assert_percent(
         app.world().get::<Node>(thumb).expect("thumb node").left,
-        100.0,
+        87.5,
     );
     assert!(
         !interaction(&app, slider).dragged,
@@ -301,18 +302,19 @@ fn slider_range_and_vertical_variants() {
     });
     app.update();
     // MAT-03: the separation clamps symmetrically — the lower handle
-    // stops at `end - separation` (8 - 10 * 8/192 = 7.5833...), not
-    // at the upper handle itself.
+    // stops at `end - separation` (8 - 10 * 8/144 = 7.4444..., the
+    // separation reads against the 144 dp inset track), not at the
+    // upper handle itself.
     let clamped = slider_state(&app, range_slider).value;
     assert!(
-        (clamped - (8.0 - 10.0 * 8.0 / 192.0)).abs() < 1e-3,
+        (clamped - (8.0 - 10.0 * 8.0 / 144.0)).abs() < 1e-3,
         "the lower handle clamps at end - separation, got {clamped}"
     );
 
     let mut state = slider_state(&app, range_slider);
-    // The upper clamp is the mirror image: value + separation
-    // (7.5833 + 10 * 8/192 = 8).
-    assert!((state.set_range_end(0.5) - 8.0).abs() < 1e-3);
+    // The upper clamp is the mirror image: value + separation against
+    // the state setter's nominal 192 dp (7.4444 + 10 * 8/192 = 7.8611).
+    assert!((state.set_range_end(0.5) - (7.4444 + 10.0 * 8.0 / 192.0)).abs() < 1e-3);
     assert_eq!(
         state.set_range_end(9.0),
         9.0,
@@ -328,14 +330,14 @@ fn slider_range_and_vertical_variants() {
     let children = children_of(&app, vertical);
     assert_eq!(
         children.len(),
-        4,
-        "a continuous vertical slider spawns inactive track, active track, overlay halo, thumb"
+        5,
+        "a continuous vertical slider spawns inactive track, active track, overlay halo, measure thumb, thumb"
     );
     let active_track = app.world().get::<Node>(children[1]).expect("active track");
-    assert_percent(active_track.height, 40.0);
-    assert_percent(active_track.bottom, 0.0);
-    let thumb = app.world().get::<Node>(children[3]).expect("thumb");
-    assert_percent(thumb.bottom, 40.0);
+    assert_percent(active_track.height, 30.0);
+    assert_percent(active_track.bottom, 12.5);
+    let thumb = app.world().get::<Node>(children[4]).expect("thumb");
+    assert_percent(thumb.bottom, 42.5);
     let node = app.world().get::<Node>(vertical).expect("slider node");
     assert_eq!(node.flex_direction, bevy::ui::FlexDirection::Column);
 
@@ -345,10 +347,10 @@ fn slider_range_and_vertical_variants() {
         is_final: true,
     });
     app.update();
-    let thumb = app.world().get::<Node>(children[3]).expect("thumb");
-    assert_percent(thumb.bottom, 25.0);
+    let thumb = app.world().get::<Node>(children[4]).expect("thumb");
+    assert_percent(thumb.bottom, 31.25);
     let active_track = app.world().get::<Node>(children[1]).expect("active track");
-    assert_percent(active_track.height, 25.0);
+    assert_percent(active_track.height, 18.75);
 }
 
 #[test]
@@ -461,7 +463,7 @@ fn slider_centered_track_fills_from_the_zero_point() {
     {
         let node = app.world().get::<Node>(active_track).expect("track node");
         assert_percent(node.left, 50.0);
-        assert_percent(node.width, 17.5);
+        assert_percent(node.width, 13.125);
     }
     app.world_mut().trigger(ValueChange::<f32> {
         source: centered,
@@ -471,8 +473,8 @@ fn slider_centered_track_fills_from_the_zero_point() {
     app.update();
     {
         let node = app.world().get::<Node>(active_track).expect("track node");
-        assert_percent(node.left, 32.5);
-        assert_percent(node.width, 17.5);
+        assert_percent(node.left, 36.875);
+        assert_percent(node.width, 13.125);
         assert!(
             node.left != Val::Percent(0.0),
             "centered sliders never grow from the left edge"

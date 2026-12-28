@@ -191,9 +191,10 @@ fn slider_value_and_direction_changes_still_repaint_the_same_frame() {
     let inactive = children[0];
     let active = children[1];
     let node = |app: &App, entity: Entity| app.world().get::<Node>(entity).expect("node").clone();
-    // 2024 gap over the 192 dp fallback length: 6/192 = 3.125 %.
-    assert_percent(node(&app, active).width, 21.875);
-    assert_percent(node(&app, inactive).left, 28.125);
+    // 2024 gap over the 144 dp inset track (192 - 2*24): 6/144 logical;
+    // painted through the inset (12.5 % start, 75 % scale).
+    assert_percent(node(&app, active).width, 15.625);
+    assert_percent(node(&app, inactive).left, 34.375);
 
     // A committed value change repaints both segments after one frame.
     app.world_mut().trigger(ValueChange::<f32> {
@@ -203,17 +204,17 @@ fn slider_value_and_direction_changes_still_repaint_the_same_frame() {
     });
     app.update();
     assert_eq!(slider_state(&app, slider).value, 0.75);
-    assert_percent(node(&app, active).width, 71.875);
-    assert_percent(node(&app, inactive).left, 78.125);
+    assert_percent(node(&app, active).width, 53.125);
+    assert_percent(node(&app, inactive).left, 71.875);
 
     // Flipping the theme direction mirrors the segments the same frame.
     app.world_mut()
         .resource_mut::<Md3Theme>()
         .set_direction(LayoutDirection::Rtl);
     app.update();
-    assert_percent(node(&app, active).left, 28.125);
-    assert_percent(node(&app, active).width, 71.875);
-    assert_percent(node(&app, inactive).left, 0.0);
+    assert_percent(node(&app, active).left, 34.375);
+    assert_percent(node(&app, active).width, 53.125);
+    assert_percent(node(&app, inactive).left, 12.5);
 }
 
 #[test]
@@ -242,18 +243,20 @@ fn slider_size_change_still_repaints_track_segments() {
     let children = children_of(&app, slider);
     let active = children[1];
     let node = |app: &App| app.world().get::<Node>(active).expect("node").clone();
-    // Gap 6 dp over the laid-out 240 dp track: 2.5 %.
-    assert_percent(node(&app).width, 47.5);
+    // Gap 6 dp over the 192 dp inset track (240 - 2*24): logical
+    // active width 0.46875 painted at 192/240 scale = 37.5 %.
+    assert_percent(node(&app).width, 37.5);
 
     // Doubling the laid-out length halves the gap fraction; the
     // repaint follows within the layout frame plus the next sync.
+    // Inset track 432 dp: logical 0.486111 at 432/480 scale = 43.75 %.
     app.world_mut()
         .get_mut::<Node>(slider)
         .expect("slider root node")
         .width = Val::Px(480.0);
     app.update();
     app.update();
-    assert_percent(node(&app).width, 48.75);
+    assert_percent(node(&app).width, 43.75);
 
     watch(&mut app, &[slider]);
     tick_n(&mut app, Duration::from_millis(16), 20);
@@ -297,7 +300,7 @@ fn slider_discrete_tap_animation_progress_still_paints() {
         })
         .expect("primary thumb");
     let thumb_left = |app: &App| app.world().get::<Node>(thumb).expect("thumb node").left;
-    assert_percent(thumb_left(&app), 0.0);
+    assert_percent(thumb_left(&app), 12.5);
 
     // A non-final tap payload starts the 75 ms / distance run; the
     // painted thumb departs from the old stop on the following ticks
@@ -318,7 +321,7 @@ fn slider_discrete_tap_animation_progress_still_paints() {
         "thumb is mid tap animation, got {mid_pct} %"
     );
     tick_n(&mut app, Duration::from_millis(16), 30);
-    assert_percent(thumb_left(&app), 100.0);
+    assert_percent(thumb_left(&app), 87.5);
 
     app.update();
     let changed = changed_on_last_frame(&app);

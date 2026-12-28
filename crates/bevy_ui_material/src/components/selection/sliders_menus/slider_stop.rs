@@ -6,11 +6,16 @@
     reason = "the selection runtime registers these private-module systems through a parent re-export"
 )]
 
+use super::slider_indicator::{
+    SliderTrackInset, clamped_bubble_center_fraction, track_inset_for_node,
+};
+use super::slider_paint::paint_slider_thumb;
 use super::slider_state::{
     Md3SliderActiveTrack, Md3SliderInactiveTrack, Md3SliderKind, Md3SliderLeadingStopDot,
-    Md3SliderOrientation, Md3SliderState, Md3SliderStopDot, Md3SliderTapAnimation,
-    Md3SliderTrailingTrack, SLIDER_DEFAULT_LENGTH_DP, display_span_start, normalize,
-    slider_percent,
+    Md3SliderOrientation, Md3SliderOverlay, Md3SliderPrimaryThumb, Md3SliderState,
+    Md3SliderStopDot, Md3SliderTapAnimation, Md3SliderTick, Md3SliderTrailingTrack,
+    Md3SliderUpperThumb, Md3SliderValueBubble, SLIDER_DEFAULT_LENGTH_DP, display_fraction,
+    display_span_start, normalize, slider_percent,
 };
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::SemanticToken;
@@ -202,6 +207,7 @@ pub(super) fn spawn_stop_dot(
             Md3SliderStopDot,
             node,
             BackgroundColor(color),
+            bevy::picking::Pickable::IGNORE,
             ChildOf(parent),
         ))
         .id();
@@ -233,7 +239,11 @@ pub(crate) fn sync_slider_track_geometry_system(
         &Children,
         Option<&Md3SliderTapAnimation>,
     )>,
-    root_nodes: Query<&ComputedNode, With<Md3SliderState>>,
+    root_nodes: Query<(&Node, &ComputedNode), With<Md3SliderState>>,
+    mut ticks: Query<
+        (&Md3SliderTick, &mut Node),
+        (Without<Md3SliderState>, Without<Md3SliderValueBubble>),
+    >,
     mut parts: Query<
         (
             &mut Node,
@@ -242,25 +252,35 @@ pub(crate) fn sync_slider_track_geometry_system(
             Has<Md3SliderTrailingTrack>,
             Has<Md3SliderStopDot>,
             Has<Md3SliderLeadingStopDot>,
+            Has<Md3SliderPrimaryThumb>,
+            Has<Md3SliderUpperThumb>,
+            Has<Md3SliderOverlay>,
+            Has<Md3SliderValueBubble>,
         ),
-        (
-            Without<Md3SliderState>,
-            Without<super::slider_state::Md3SliderValueBubble>,
-        ),
+        (Without<Md3SliderState>, Without<Md3SliderTick>),
     >,
 ) {
     for (entity, state, interaction, children, animation) in &sliders {
         let vertical = matches!(state.orientation, Md3SliderOrientation::Vertical);
-        let root_length = root_nodes
-            .get(entity)
-            .map_or(SLIDER_DEFAULT_LENGTH_DP, |computed| {
-                let extent = if vertical {
-                    computed.size().y
-                } else {
-                    computed.size().x
-                } * computed.inverse_scale_factor();
-                positive_or(extent, SLIDER_DEFAULT_LENGTH_DP)
-            });
+        let root_length =
+            root_nodes
+                .get(entity)
+                .map_or(SLIDER_DEFAULT_LENGTH_DP, |(_node, computed)| {
+                    let extent = if vertical {
+                        computed.size().y
+                    } else {
+                        computed.size().x
+                    } * computed.inverse_scale_factor();
+                    positive_or(extent, SLIDER_DEFAULT_LENGTH_DP)
+                });
+        // Track-rect geometry (`getPreferredRect`): logical fractions
+        // map through the end insets, and the segment/gap math reads
+        // the content length.
+        let inset = root_nodes.get(entity).map_or_else(
+            |_| super::slider_indicator::track_inset(UiRect::ZERO, vertical, root_length),
+            |(node, _computed)| track_inset_for_node(node, vertical, root_length),
+        );
+        let content_length = inset.content_length(root_length);
         // Only an in-flight discrete tap animation may lag the logical
         // value; inactive animations can hold a stale displayed fraction
         // after a programmatic state write, so paint from the snapped state.
@@ -269,23 +289,54 @@ pub(crate) fn sync_slider_track_geometry_system(
             _ => normalize(state.snapped_value(), state.min, state.max),
         };
         let interaction_active = interaction.pressed || interaction.focused || interaction.dragged;
-        let segments = slider_track_segments(state, interaction_active, fraction, root_length);
+        let segments = slider_track_segments(state, interaction_active, fraction, content_length);
         let rtl = theme
             .as_deref()
             .is_some_and(|theme| theme.direction.is_rtl())
             && !vertical;
+        let thumb_percent = slider_percent(inset.position(display_fraction(fraction, rtl)));
+        let upper_percent =
+            slider_percent(inset.position(display_fraction(state.normalized_range_end(), rtl)));
         for child in children.iter().copied() {
-            let Ok((mut node, active, inactive, trailing, stop_dot, leading_stop)) =
-                parts.get_mut(child)
+            if let Ok((tick, mut tick_node)) = ticks.get_mut(child) {
+                position_tick_node(&mut tick_node, vertical, rtl, inset, tick.position);
+                continue;
+            }
+            let Ok((
+                mut node,
+                active,
+                inactive,
+                trailing,
+                stop_dot,
+                leading_stop,
+                primary_thumb,
+                upper_thumb,
+                overlay,
+                bubble,
+            )) = parts.get_mut(child)
             else {
                 continue;
             };
-            if active {
-                paint_segment(&mut node, vertical, rtl, segments.active);
+            if primary_thumb {
+                paint_slider_thumb(&mut node, vertical, thumb_percent, None, None);
+            } else if upper_thumb {
+                paint_slider_thumb(&mut node, vertical, upper_percent, None, None);
+            } else if overlay {
+                if vertical {
+                    if node.bottom != thumb_percent {
+                        node.bottom = thumb_percent;
+                    }
+                } else if node.left != thumb_percent {
+                    node.left = thumb_percent;
+                }
+            } else if bubble {
+                position_bubble_node(&mut node, rtl, inset, fraction, content_length);
+            } else if active {
+                paint_segment(&mut node, vertical, rtl, inset, segments.active);
             } else if trailing {
-                paint_segment(&mut node, vertical, rtl, segments.inactive_second);
+                paint_segment(&mut node, vertical, rtl, inset, segments.inactive_second);
             } else if inactive {
-                paint_segment(&mut node, vertical, rtl, segments.inactive_first);
+                paint_segment(&mut node, vertical, rtl, inset, segments.inactive_first);
             } else if stop_dot {
                 let visible = if leading_stop {
                     segments.start_stop_visible
@@ -305,6 +356,46 @@ pub(crate) fn sync_slider_track_geometry_system(
     }
 }
 
+/// Positions one tick-mark node at its logical fraction through the
+/// track inset (written only on change, so idle frames stay clean).
+fn position_tick_node(
+    node: &mut Mut<'_, Node>,
+    vertical: bool,
+    rtl: bool,
+    inset: SliderTrackInset,
+    position: f32,
+) {
+    let tick_percent = slider_percent(inset.position(display_fraction(position, rtl)));
+    if vertical {
+        if node.bottom != tick_percent {
+            node.bottom = tick_percent;
+        }
+    } else if node.left != tick_percent {
+        node.left = tick_percent;
+    }
+}
+
+/// Positions the value-indicator bubble at the clamped thumb centre
+/// through the track inset (written only on change).
+fn position_bubble_node(
+    node: &mut Mut<'_, Node>,
+    rtl: bool,
+    inset: SliderTrackInset,
+    fraction: f32,
+    content_length: f32,
+) {
+    let bubble_w = match node.width {
+        Val::Px(w) => w,
+        _ => 36.0,
+    };
+    let clamped =
+        clamped_bubble_center_fraction(display_fraction(fraction, rtl), content_length, bubble_w);
+    let left = slider_percent(inset.position(clamped));
+    if node.left != left {
+        node.left = left;
+    }
+}
+
 /// Positions one track segment node from its normalised `(start, span)`, or
 /// hides the node when the segment does not paint.
 ///
@@ -312,7 +403,13 @@ pub(crate) fn sync_slider_track_geometry_system(
 /// `left`/`width`; `rtl` mirrors the start through `display_span_start`.
 /// Values are only written when they change, so an idle frame does not
 /// re-dirty layout.
-fn paint_segment(node: &mut Mut<'_, Node>, vertical: bool, rtl: bool, segment: Option<(f32, f32)>) {
+fn paint_segment(
+    node: &mut Mut<'_, Node>,
+    vertical: bool,
+    rtl: bool,
+    inset: SliderTrackInset,
+    segment: Option<(f32, f32)>,
+) {
     // Compare through the shared dereference first: a mutable
     // dereference marks `Node` changed even for a same-value store,
     // which would re-dirty layout on every idle frame.
@@ -325,8 +422,8 @@ fn paint_segment(node: &mut Mut<'_, Node>, vertical: bool, rtl: bool, segment: O
     if node.display != Display::Flex {
         node.display = Display::Flex;
     }
-    let start_pos = slider_percent(display_span_start(start, span, rtl));
-    let span_pct = slider_percent(span);
+    let start_pos = slider_percent(inset.position(display_span_start(start, span, rtl)));
+    let span_pct = slider_percent(inset.span(span));
     if vertical {
         if node.height != span_pct {
             node.height = span_pct;

@@ -68,7 +68,8 @@ fn slider_thumb_mirrors_under_rtl() {
         .world()
         .get::<Node>(*kids.last().expect("thumb child"))
         .expect("thumb node");
-    assert_eq!(thumb.left, Val::Percent(75.0), "RTL thumb at mirrored 75%");
+    // Logical 75 % paints inset-mapped: 12.5 + 0.75 * 75 = 68.75 %.
+    assert_eq!(thumb.left, Val::Percent(68.75), "RTL thumb at mirrored 75%");
 
     // LTR control: same value paints at 25%.
     let mut app = test_app();
@@ -87,11 +88,11 @@ fn slider_thumb_mirrors_under_rtl() {
         .world()
         .get::<Node>(*kids.last().expect("thumb child"))
         .expect("thumb node");
-    assert_eq!(thumb.left, Val::Percent(25.0), "LTR thumb at 25%");
+    assert_eq!(thumb.left, Val::Percent(31.25), "LTR thumb at 25%");
 }
 
 /// WP-13/X3 switch: checked travel mirrors under RTL (margin.left
-/// 10 dp instead of 26 dp for the 24 dp thumb).
+/// 8 dp instead of 28 dp for the 24 dp thumb).
 #[test]
 fn switch_thumb_travel_mirrors_under_rtl() {
     let thumb_margin_left = |app: &App, switch: Entity| -> f32 {
@@ -118,7 +119,7 @@ fn switch_thumb_travel_mirrors_under_rtl() {
         Md3Switch::new(true).spawn(&mut commands, parent, &theme)
     };
     app.update();
-    assert_eq!(thumb_margin_left(&app, ltr), 26.0, "LTR checked margin");
+    assert_eq!(thumb_margin_left(&app, ltr), 28.0, "LTR checked margin");
 
     let mut app = test_app();
     let parent = root(&mut app);
@@ -130,7 +131,7 @@ fn switch_thumb_travel_mirrors_under_rtl() {
     app.update();
     assert_eq!(
         thumb_margin_left(&app, rtl),
-        10.0,
+        8.0,
         "RTL checked margin mirrors"
     );
 }

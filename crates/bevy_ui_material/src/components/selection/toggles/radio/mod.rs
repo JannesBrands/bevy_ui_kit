@@ -5,7 +5,8 @@ mod theme_methods;
 use super::common::{
     Md3ListTileControlRow, RADIO_DOT_DP, ToggleRootSpec, bool_toggled, disabled_content_color,
     radio_fill_token_for_state, radio_overlay_token_for_state, spawn_labelled_toggle_row,
-    spawn_selection_label, spawn_toggle_root, sync_toggle_disabled_marker,
+    spawn_selection_label, spawn_toggle_reaction_disc, spawn_toggle_root,
+    sync_toggle_disabled_marker,
 };
 use super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind, RADIO_TOGGLE_SECS};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
@@ -15,6 +16,7 @@ use crate::core::interaction::{
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::effects::Md3RippleState;
+use crate::effects::ripple::Md3RipplePaintTarget;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_property::Md3RadioThemeData;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
@@ -34,7 +36,7 @@ use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
 use bevy::prelude::EntityEvent;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, Checked, InteractionDisabled,
-    JustifyContent, Node, Val,
+    JustifyContent, Node, UiRect, Val,
 };
 use bevy::ui_widgets::RadioButton as UiRadioButton;
 use bevy::ui_widgets::RadioGroup as UiRadioGroup;
@@ -504,6 +506,20 @@ impl Md3RadioButton {
             self.disabled,
             self.selected,
         );
+
+        // Flutter's radial reaction disc (radius = the resolved splash
+        // radius, 20 dp by default) centred on the ring, behind it; the
+        // disc node carries the root's ripple material.
+        let disc = spawn_toggle_reaction_disc(
+            commands,
+            entity,
+            splash_radii[0],
+            Val::Percent(50.0),
+            Val::Percent(50.0),
+            UiRect::all(Val::Px(-splash_radii[0])),
+            -1,
+        );
+        commands.entity(entity).insert(Md3RipplePaintTarget(disc));
 
         if let Some(label) = &self.label {
             spawn_selection_label(commands, row_parent, theme, label, self.disabled);

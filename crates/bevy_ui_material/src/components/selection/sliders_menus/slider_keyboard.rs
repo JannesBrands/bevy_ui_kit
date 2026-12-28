@@ -2,6 +2,7 @@
 //! `slider_systems.rs` for the line limit.
 
 use super::slider_bubbles::refresh_slider_value_bubble;
+use super::slider_indicator::{measured_track_inset, track_inset};
 use super::slider_paint::{paint_slider_secondary_track, paint_slider_span, paint_slider_thumb};
 use super::slider_state::{
     Md3SliderActiveTrack, Md3SliderChangeEnd, Md3SliderChangeStart, Md3SliderInactiveTrack,
@@ -16,7 +17,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::prelude::Text;
-use bevy::ui::{BackgroundColor, ComputedNode, Node};
+use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect};
 use bevy::ui_widgets::SliderValue;
 
 /// Applies an arrow-key adjustment to the primary handle (WP-7/SL3).
@@ -134,6 +135,17 @@ pub(super) fn on_md3_slider_focused_key(
             animation.active = false;
         }
         let vertical = matches!(state.orientation, Md3SliderOrientation::Vertical);
+        let (root_width, inset) = root_nodes.get(entity).map_or_else(
+            |_| {
+                (
+                    SLIDER_DEFAULT_LENGTH_DP,
+                    track_inset(UiRect::ZERO, vertical, SLIDER_DEFAULT_LENGTH_DP),
+                )
+            },
+            |(node, computed)| {
+                measured_track_inset(node, computed, vertical, SLIDER_DEFAULT_LENGTH_DP)
+            },
+        );
         let (active_start, active_span) = slider_active_span(&state);
         let scheme = theme.as_deref().map(Md3Theme::color_scheme);
         // T15: keyboard adjustments only arrive while focused, and
@@ -147,6 +159,7 @@ pub(super) fn on_md3_slider_focused_key(
             active_span,
             fraction,
             rtl && !vertical,
+            inset,
             state.disabled,
             state.generation,
             scheme.as_ref(),
@@ -170,20 +183,10 @@ pub(super) fn on_md3_slider_focused_key(
             &state,
             fraction,
             rtl && !vertical,
+            inset,
             scheme.as_ref(),
             &mut secondary_tracks,
         );
-        let root_width =
-            root_nodes
-                .get(entity)
-                .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
-                    super::slider_indicator::measured_track_length_dp(
-                        computed,
-                        if vertical { node.height } else { node.width },
-                        vertical,
-                        SLIDER_DEFAULT_LENGTH_DP,
-                    )
-                });
         refresh_slider_value_bubble(
             entity,
             children,
@@ -200,6 +203,7 @@ pub(super) fn on_md3_slider_focused_key(
                 None
             },
             root_width,
+            inset,
             &mut bubbles,
             &mut bubble_texts,
         );
@@ -308,6 +312,17 @@ pub(super) fn on_md3_slider_upper_focused_key(
         }
         let range_end_fraction = state.normalized_range_end();
         let vertical = matches!(state.orientation, Md3SliderOrientation::Vertical);
+        let (root_width, inset) = root_nodes.get(slider).map_or_else(
+            |_| {
+                (
+                    SLIDER_DEFAULT_LENGTH_DP,
+                    track_inset(UiRect::ZERO, vertical, SLIDER_DEFAULT_LENGTH_DP),
+                )
+            },
+            |(node, computed)| {
+                measured_track_inset(node, computed, vertical, SLIDER_DEFAULT_LENGTH_DP)
+            },
+        );
         let (active_start, active_span) = slider_active_span(&state);
         let scheme = theme.as_deref().map(Md3Theme::color_scheme);
         // T15: the focused upper thumb narrows like the primary one.
@@ -320,6 +335,7 @@ pub(super) fn on_md3_slider_upper_focused_key(
             active_span,
             range_end_fraction,
             rtl && !vertical,
+            inset,
             state.disabled,
             state.generation,
             scheme.as_ref(),
@@ -337,17 +353,6 @@ pub(super) fn on_md3_slider_upper_focused_key(
                 }
             },
         );
-        let root_width =
-            root_nodes
-                .get(slider)
-                .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
-                    super::slider_indicator::measured_track_length_dp(
-                        computed,
-                        if vertical { node.height } else { node.width },
-                        vertical,
-                        SLIDER_DEFAULT_LENGTH_DP,
-                    )
-                });
         refresh_slider_value_bubble(
             slider,
             children,
@@ -360,6 +365,7 @@ pub(super) fn on_md3_slider_upper_focused_key(
                 .shows(state.steps.is_some(), true),
             state.label_end.as_deref(),
             root_width,
+            inset,
             &mut bubbles,
             &mut bubble_texts,
         );

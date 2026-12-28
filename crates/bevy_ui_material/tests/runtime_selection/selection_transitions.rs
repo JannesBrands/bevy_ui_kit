@@ -52,11 +52,11 @@ fn selection_transitions_animate_and_settle() {
         Val::Px(px) => px,
         other => panic!("expected px, got {other:?}"),
     };
-    // Off thumb: 16 dp with a 10 dp left inset from the wrapper edge
-    // (4 dp track offset inside the 60 dp root + 6 dp track inset,
-    // WP-3/S1; `switch_defaults_m3.g.dart`).
+    // Off thumb: 16 dp with a 12 dp left inset from the wrapper edge
+    // (4 dp track offset inside the 60 dp root + 8 dp track inset:
+    // track radius minus thumb radius, `switch.dart`).
     assert!((px(thumb_node(&app).0) - 16.0).abs() < f32::EPSILON);
-    assert!((px(thumb_node(&app).1) - 10.0).abs() < f32::EPSILON);
+    assert!((px(thumb_node(&app).1) - 12.0).abs() < f32::EPSILON);
 
     let toggles = observe_toggled(&mut app, switch);
     activate(&mut app, switch);
@@ -74,7 +74,7 @@ fn selection_transitions_animate_and_settle() {
         "the thumb is mid-transition, got {width} dp"
     );
     assert!(
-        left > 10.0 && left < 26.0,
+        left > 12.0 && left < 28.0,
         "the thumb travels along the track, got {left} dp"
     );
 
@@ -90,16 +90,18 @@ fn selection_transitions_animate_and_settle() {
         width > 24.0 && (width - 24.54).abs() < 0.15,
         "easeOutBack overshoots the 24 dp thumb at t=0.5, got {width} dp"
     );
+    // The pressed-thumb clamp (inside the 48 dp content box) caps the
+    // overshoot travel at 4 + (48 - 24.54) = 27.46 dp here.
     assert!(
-        left > 26.0 && (left - 27.08).abs() < 0.15,
-        "easeOutBack overshoots the 26 dp inset at t=0.5, got {left} dp"
+        left > 26.0 && (left - 27.46).abs() < 0.15,
+        "easeOutBack overshoots toward the 28 dp inset at t=0.5, got {left} dp"
     );
 
     for _ in 0..20 {
         tick(&mut app, Duration::from_millis(16));
     }
     assert!((px(thumb_node(&app).0) - 24.0).abs() < f32::EPSILON);
-    assert!((px(thumb_node(&app).1) - 26.0).abs() < f32::EPSILON);
+    assert!((px(thumb_node(&app).1) - 28.0).abs() < f32::EPSILON);
 
     // Checkbox: the glyph text flips immediately, the check mark grows over
     // the 200 ms `_kToggleDuration` (`toggleable.dart:22`).
@@ -279,7 +281,7 @@ fn reduced_motion_selection_snaps_to_the_instant_end_state() {
     );
     assert_matches!(
         app.world().get::<Node>(thumb).expect("thumb").margin.left,
-        Val::Px(left) if (left - 10.0).abs() < f32::EPSILON
+        Val::Px(left) if (left - 12.0).abs() < f32::EPSILON
     );
 
     activate(&mut app, chip);

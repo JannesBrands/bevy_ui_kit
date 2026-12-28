@@ -21,6 +21,7 @@ use super::slider_state::{
 };
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
+use crate::foundations::elevation::ThemeElevation;
 use crate::foundations::state_layer::StateLayerTokens;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 use bevy::color::{Alpha, Color, Mix};
@@ -29,7 +30,7 @@ use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Has, With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, ComputedNode, Display, Node, UiTransform, Val};
+use bevy::ui::{BackgroundColor, ComputedNode, Display, Node, UiRect, UiTransform, Val};
 
 /// Painted role of one slider child for the live/fade repaint paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +165,7 @@ pub(crate) fn advance_slider_value_indicators_system(
             Option<&mut BackgroundColor>,
             Option<&ThemeBackgroundColor>,
             Option<&ThemeColorAlpha>,
+            Option<&mut ThemeElevation>,
             Has<Md3SliderPrimaryThumb>,
             Has<Md3SliderUpperThumb>,
             Has<Md3SliderActiveTrack>,
@@ -264,12 +266,34 @@ pub(crate) fn advance_slider_value_indicators_system(
         // --- Overlay halo reaction ---------------------------------------
         let mut overlay_progress = 0.0_f32;
         let overlay_dirty = if let Some(mut reaction) = overlay_state {
+            // Flutter forwards the overlay on press/drag start, focus
+            // gain, and hover entry over the thumb, but
+            // `_endInteraction` and focus loss reverse it
+            // unconditionally — a pointer still resting on the slider
+            // (or retained focus) after release does not re-forward it
+            // (`slider.dart` `_updateForHover`/`_updateForFocus`/
+            // `_endInteraction`). The latch mirrors those events:
+            // release/focus-loss edges set it, hover-entry/focus-gain/
+            // press edges clear it.
+            let engaged = interaction.pressed || interaction.dragged;
+            let hover_enter = interaction.hovered && !reaction.was_hovered;
+            let focus_gain = interaction.focused && !reaction.was_focused;
+            let focus_loss = !interaction.focused && reaction.was_focused;
+            let release_edge = reaction.was_engaged && !engaged;
+            if release_edge || focus_loss {
+                reaction.overlay_suppressed = true;
+            }
+            if hover_enter || focus_gain || (engaged && !reaction.was_engaged) {
+                reaction.overlay_suppressed = false;
+            }
+            reaction.was_engaged = engaged;
+            reaction.was_focused = interaction.focused;
+            reaction.was_hovered = interaction.hovered;
             let desired = f32::from(u8::from(
                 !state.disabled
-                    && (interaction.pressed
-                        || interaction.dragged
-                        || interaction.hovered
-                        || interaction.focused),
+                    && (engaged
+                        || ((interaction.hovered || interaction.focused)
+                            && !reaction.overlay_suppressed)),
             ));
             if (reaction.target - desired).abs() > f32::EPSILON {
                 reaction.from = reaction.progress;
@@ -343,26 +367,42 @@ pub(crate) fn advance_slider_value_indicators_system(
             .as_deref()
             .is_some_and(|theme| theme.direction.is_rtl())
             && !vertical;
-        let thumb_percent = slider_percent(super::slider_state::display_fraction(
+        // Logical fractions map through the track inset
+        // (`getPreferredRect`, `slider_parts.dart`).
+        let inset = root_nodes.get(entity).map_or_else(
+            |_| {
+                super::slider_indicator::track_inset(
+                    UiRect::ZERO,
+                    vertical,
+                    SLIDER_DEFAULT_LENGTH_DP,
+                )
+            },
+            |(node, computed)| {
+                super::slider_indicator::measured_track_inset(
+                    node,
+                    computed,
+                    vertical,
+                    SLIDER_DEFAULT_LENGTH_DP,
+                )
+                .1
+            },
+        );
+        let thumb_percent = slider_percent(inset.position(super::slider_state::display_fraction(
             displayed_fraction,
             rtl,
+        )));
+        let start_percent = slider_percent(inset.position(
+            super::slider_state::display_span_start(active_start, active_span, rtl),
         ));
-        let start_percent = slider_percent(super::slider_state::display_span_start(
-            active_start,
-            active_span,
-            rtl,
-        ));
-        let span_percent = slider_percent(active_span);
+        let span_percent = slider_percent(inset.span(active_span));
         // T14: the secondary segment follows the displayed (animating)
         // thumb position, mirroring the active track above.
         let secondary_span = slider_secondary_span(state, displayed_fraction);
         let (secondary_start, secondary_size) = secondary_span.unwrap_or((displayed_fraction, 0.0));
-        let secondary_start_percent = slider_percent(super::slider_state::display_span_start(
-            secondary_start,
-            secondary_size,
-            rtl,
+        let secondary_start_percent = slider_percent(inset.position(
+            super::slider_state::display_span_start(secondary_start, secondary_size, rtl),
         ));
-        let secondary_size_percent = slider_percent(secondary_size);
+        let secondary_size_percent = slider_percent(inset.span(secondary_size));
         // T15: pressed/focused/dragged narrows the 2024 handle; the
         // overlay reaction repaint path carries the resize.
         let handle_size = state.handle_size_dp_for_interaction(
@@ -390,10 +430,10 @@ pub(crate) fn advance_slider_value_indicators_system(
                         });
                 let clamped = super::slider_indicator::clamped_bubble_center_fraction(
                     super::slider_state::display_fraction(displayed_fraction, rtl),
-                    root_w,
+                    inset.content_length(root_w),
                     bubble_w,
                 );
-                let clamped_percent = slider_percent(clamped);
+                let clamped_percent = slider_percent(inset.position(clamped));
                 if bubble_node.left != clamped_percent {
                     bubble_node.left = clamped_percent;
                 }
@@ -404,6 +444,7 @@ pub(crate) fn advance_slider_value_indicators_system(
                 background,
                 binding,
                 binding_alpha,
+                theme_elevation,
                 primary,
                 upper,
                 active_track,
@@ -441,6 +482,18 @@ pub(crate) fn advance_slider_value_indicators_system(
                 resize_slider_thumb(&mut node, vertical, handle_size, state.thumb_shape);
             } else if overlay_follow && upper {
                 resize_slider_thumb(&mut node, vertical, handle_size, state.thumb_shape);
+            }
+            // 2023 round-thumb shadow: elevation tweens 1 -> 6 with the
+            // overlay/activation reaction (`RoundSliderThumbShape`,
+            // `slider_parts.dart:760-782`); the elevation sync system
+            // repaints the table shadow from the binding.
+            if (primary || upper)
+                && let Some(mut elevation) = theme_elevation
+            {
+                let target_dp = state.thumb_elevation_dp(overlay_progress);
+                if (elevation.dp() - target_dp).abs() > f32::EPSILON {
+                    *elevation = ThemeElevation::at_dp(target_dp);
+                }
             }
             if tap_dirty && secondary {
                 let display = if secondary_span.is_some() {
@@ -500,8 +553,9 @@ pub(crate) fn advance_slider_value_indicators_system(
                         )
                     },
                 );
-                let trailing_fraction =
-                    1.0 - (state.track_thickness_dp() / 2.0) / root_length.max(1.0);
+                let trailing_fraction = 1.0
+                    - (state.track_thickness_dp() / 2.0)
+                        / inset.content_length(root_length).max(1.0);
                 let visible = state.generation.is_2024()
                     && state.steps.is_none()
                     && displayed_fraction < trailing_fraction - 1.0e-4;

@@ -83,8 +83,17 @@ fn generation_geometry_and_percent_root() {
         .expect("active track");
     assert_eq!(
         px(&app, classic, classic_active.height),
+        6.0,
+        "2023 active track is trackHeight + additionalActiveTrackHeight (4 + 2) dp"
+    );
+    let classic_inactive = app
+        .world()
+        .get::<Node>(classic_kids[0])
+        .expect("inactive track");
+    assert_eq!(
+        px(&app, classic, classic_inactive.height),
         4.0,
-        "2023 Md track is 4 dp"
+        "2023 inactive track is the 4 dp trackHeight"
     );
     let modern_active = app
         .world()
@@ -131,9 +140,10 @@ fn degenerate_range_disabled_and_snapped_paint() {
         .world()
         .get::<Node>(*kids.last().expect("handle"))
         .expect("handle");
+    // Logical 25 % paints inset-mapped at 12.5 + 0.25 * 75 = 31.25 %.
     assert_eq!(
         handle.left,
-        Val::Percent(25.0),
+        Val::Percent(31.25),
         "paint snaps 30 to the nearest stop (25%)"
     );
 }
@@ -157,8 +167,9 @@ fn secondary_track_segment_spans_value_to_secondary() {
         .iter()
         .map(|child| app.world().get::<Node>(*child).expect("node").width)
         .collect();
+    // Logical span 30 % paints at 30 * 0.75 = 22.5 % through the inset.
     assert!(
-        widths.contains(&Val::Percent(30.0)),
+        widths.contains(&Val::Percent(22.5)),
         "secondary segment spans 20%..50% (30%), widths: {widths:?}"
     );
     // T14: the segment paints `primary` at 54 %
@@ -171,7 +182,7 @@ fn secondary_track_segment_spans_value_to_secondary() {
         .find(|child| {
             app.world()
                 .get::<Node>(*child)
-                .is_some_and(|node| node.width == Val::Percent(30.0))
+                .is_some_and(|node| node.width == Val::Percent(22.5))
         })
         .expect("secondary segment");
     assert_eq!(
@@ -240,7 +251,7 @@ fn secondary_hidden_past_value_and_disabled_color_per_generation() {
         "no secondary segment paints while value > secondary"
     );
     for (slider, alpha) in [(disabled_2023, 0.12_f32), (disabled_2024, 0.38_f32)] {
-        let secondary = secondary_of(slider, Val::Percent(30.0));
+        let secondary = secondary_of(slider, Val::Percent(22.5));
         assert_eq!(
             app.world()
                 .get::<BackgroundColor>(secondary)

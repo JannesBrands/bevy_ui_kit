@@ -94,9 +94,13 @@ fn slider_state_properties_paint_live_interaction() {
     app.update();
     app.update();
     let children = children_of(&app, slider);
-    assert_eq!(children.len(), 4, "inactive, active, overlay, thumb");
-    let (active_track, thumb) = (children[1], children[3]);
-    let themed_thumb = children_of(&app, themed_slider)[3];
+    assert_eq!(
+        children.len(),
+        5,
+        "inactive, active, overlay, measure thumb, thumb"
+    );
+    let (active_track, thumb) = (children[1], children[4]);
+    let themed_thumb = children_of(&app, themed_slider)[4];
     assert_eq!(
         binding_token(&app, active_track),
         Some(SemanticToken::Primary)

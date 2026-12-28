@@ -41,7 +41,7 @@ fn secondary_track_repaints_across_the_value() {
         .find(|child| {
             app.world()
                 .get::<Node>(*child)
-                .is_some_and(|node| node.width == Val::Percent(30.0))
+                .is_some_and(|node| node.width == Val::Percent(22.5))
         })
         .expect("secondary segment at spawn");
     let node_of = |app: &App| {
@@ -71,8 +71,8 @@ fn secondary_track_repaints_across_the_value() {
     app.update();
     let node = node_of(&app);
     assert_eq!(node.display, Display::Flex);
-    assert_eq!(node.width, Val::Percent(20.0), "respanned 30%..50%");
-    assert_eq!(node.left, Val::Percent(30.0));
+    assert_eq!(node.width, Val::Percent(15.0), "respanned 30%..50%");
+    assert_eq!(node.left, Val::Percent(35.0));
     assert_eq!(
         app.world()
             .get::<BackgroundColor>(secondary)
@@ -184,9 +184,11 @@ fn ticks_2024_paint_at_full_opacity() {
             })
             .expect("tick dot")
     };
+    // Logical tick fractions 0.25 / 1.0 paint inset-mapped at
+    // 31.25 % / 87.5 % of the nominal 192 dp box.
     assert_eq!(
         app.world()
-            .get::<BackgroundColor>(tick_at(Val::Percent(25.0)))
+            .get::<BackgroundColor>(tick_at(Val::Percent(31.25)))
             .expect("active tick background")
             .0,
         scheme.on_primary,
@@ -194,7 +196,7 @@ fn ticks_2024_paint_at_full_opacity() {
     );
     assert_eq!(
         app.world()
-            .get::<BackgroundColor>(tick_at(Val::Percent(100.0)))
+            .get::<BackgroundColor>(tick_at(Val::Percent(87.5)))
             .expect("inactive tick background")
             .0,
         scheme.on_secondary_container,
@@ -237,10 +239,12 @@ fn wp30_2024_ticks_and_trailing_stop_indicator() {
                 .is_some_and(|node| node.width == Val::Px(4.0) && node.height == Val::Px(4.0))
         })
         .expect("continuous 2024 trailing stop indicator");
+    // 16 dp track: right offset = trackHeight/2 - radius (6 dp) past
+    // the 24 dp track inset from the box edge.
     assert_eq!(
         app.world().get::<Node>(stop).expect("stop node").right,
-        Val::Px(6.0),
-        "16 dp track: right offset = trackHeight/2 - radius"
+        Val::Px(30.0),
+        "16 dp track: right offset = inset + trackHeight/2 - radius"
     );
     assert_eq!(
         app.world()
@@ -373,14 +377,17 @@ fn wp31_2024_track_gap_paints_and_shrinks_when_pressed() {
 
     let active_node = app.world().get::<Node>(active).expect("active node");
     let rough = |value: f32, expected: f32| (value - expected).abs() < 0.01;
-    // gap 6 dp / 192 dp = 0.03125 => active 0..0.46875, inactive 0.53125..1.
-    assert!(rough(percent_of(active_node.left), 0.0));
-    assert!(rough(percent_of(active_node.width), 46.875));
+    // Gap 6 dp over the 144 dp inset track (192 - 2*24) = 0.041667
+    // logical: active 0..0.45833, inactive 0.54167..1. Painted through
+    // the inset (start 12.5 %, scale 75 % at the nominal 192 dp).
+    assert!(rough(percent_of(active_node.left), 12.5));
+    assert!(rough(percent_of(active_node.width), 34.375));
     let inactive_node = app.world().get::<Node>(inactive).expect("inactive node");
     assert!(rough(percent_of(inactive_node.left), 53.125));
-    assert!(rough(percent_of(inactive_node.width), 46.875));
+    assert!(rough(percent_of(inactive_node.width), 34.375));
 
-    // Pressed handle width 4 dp -> 2 dp: gap 6 - (4 - 2)/2 = 5 dp.
+    // Pressed handle width 4 dp -> 2 dp: gap 6 - (4 - 2)/2 = 5 dp
+    // (5/144 logical), painted likewise.
     app.world_mut()
         .get_mut::<Md3InteractionState>(slider)
         .expect("interaction")
@@ -388,9 +395,9 @@ fn wp31_2024_track_gap_paints_and_shrinks_when_pressed() {
     app.update();
     let active_node = app.world().get::<Node>(active).expect("active node");
     let inactive_node = app.world().get::<Node>(inactive).expect("inactive node");
-    assert!(rough(percent_of(active_node.width), 47.3958));
+    assert!(rough(percent_of(active_node.width), 34.8958));
     assert!(rough(percent_of(inactive_node.left), 52.6042));
-    assert!(rough(percent_of(inactive_node.width), 47.3958));
+    assert!(rough(percent_of(inactive_node.width), 34.8958));
 }
 
 /// MAT-01/MAT-02: a 2024 range slider paints the gap around both thumbs and
@@ -434,19 +441,20 @@ fn wp31_2024_range_gaps_and_two_stop_indicators() {
         .expect("active track");
     let active_node = app.world().get::<Node>(active).expect("active node");
     let rough = |value: f32, expected: f32| (value - expected).abs() < 0.01;
-    // gap 6/192 = .03125: leading 0..0.21875, active 0.28125..0.71875,
-    // trailing 0.78125..1.
-    assert!(rough(percent_of(active_node.left), 28.125));
-    assert!(rough(percent_of(active_node.width), 43.75));
+    // Gap 6/144 (inset track) = .041667 logical: leading 0..0.20833,
+    // active 0.29167..0.70833, trailing 0.79167..1; painted through the
+    // inset (start 12.5 %, scale 75 %).
+    assert!(rough(percent_of(active_node.left), 34.375));
+    assert!(rough(percent_of(active_node.width), 31.25));
     assert!(
         inactive_nodes.iter().any(|node| {
-            rough(percent_of(node.left), 0.0) && rough(percent_of(node.width), 21.875)
+            rough(percent_of(node.left), 12.5) && rough(percent_of(node.width), 15.625)
         }),
         "leading inactive before the lower thumb: {inactive_nodes:?}"
     );
     assert!(
         inactive_nodes.iter().any(|node| {
-            rough(percent_of(node.left), 78.125) && rough(percent_of(node.width), 21.875)
+            rough(percent_of(node.left), 71.875) && rough(percent_of(node.width), 15.625)
         }),
         "trailing inactive past the upper thumb: {inactive_nodes:?}"
     );
@@ -468,12 +476,12 @@ fn wp31_2024_range_gaps_and_two_stop_indicators() {
     let leading = stop_dots
         .iter()
         .copied()
-        .find(|child| app.world().get::<Node>(*child).expect("dot").left == Val::Px(6.0))
+        .find(|child| app.world().get::<Node>(*child).expect("dot").left == Val::Px(30.0))
         .expect("leading stop dot");
     let trailing = stop_dots
         .iter()
         .copied()
-        .find(|child| app.world().get::<Node>(*child).expect("dot").right == Val::Px(6.0))
+        .find(|child| app.world().get::<Node>(*child).expect("dot").right == Val::Px(30.0))
         .expect("trailing stop dot");
     assert_eq!(
         app.world().get::<Node>(leading).expect("dot").display,

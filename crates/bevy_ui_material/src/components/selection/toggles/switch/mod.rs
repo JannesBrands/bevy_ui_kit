@@ -4,14 +4,17 @@ mod theme_methods;
 mod thumb_paint;
 
 pub(super) use thumb_paint::{
-    switch_default_thumb_token, switch_icon_color, switch_icon_color_at_progress,
-    switch_thumb_icon, switch_thumb_icon_for_progress,
+    SWITCH_ROOT_WIDTH_DP, SWITCH_TRACK_HEIGHT_DP, SWITCH_TRACK_LEFT_DP, SWITCH_TRACK_WIDTH_DP,
+    switch_default_thumb_token, switch_disc_left, switch_icon_color, switch_icon_color_at_progress,
+    switch_pressed_size, switch_thumb_diameter, switch_thumb_icon, switch_thumb_icon_for_progress,
+    switch_thumb_margin, switch_thumb_margin_for,
 };
 
 use super::common::{
-    ToggleRootSpec, bool_toggled, disabled_container_color, disabled_content_color,
-    finish_toggle_activation, selected_overlay_token, spawn_labelled_toggle_row,
-    spawn_selection_label, spawn_toggle_root, switch_overlay_token_for_state,
+    Md3ToggleReactionDisc, TOGGLE_REACTION_RADIUS_DP, ToggleRootSpec, bool_toggled,
+    disabled_container_color, disabled_content_color, finish_toggle_activation,
+    selected_overlay_token, spawn_labelled_toggle_row, spawn_selection_label,
+    spawn_toggle_reaction_disc, spawn_toggle_root, switch_overlay_token_for_state,
     sync_toggle_disabled_marker,
 };
 use super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind, SWITCH_TOGGLE_SECS};
@@ -23,6 +26,7 @@ use crate::core::interaction::{
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::effects::Md3RippleState;
+use crate::effects::ripple::Md3RipplePaintTarget;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable};
 use crate::foundations::state_layer::StateLayerTokens;
@@ -43,7 +47,7 @@ use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, Checked, InteractionDisabled,
-    JustifyContent, Node, PositionType, UiRect, Val,
+    JustifyContent, Node, PositionType, UiRect, Val, ZIndex,
 };
 use bevy::ui_widgets::Checkbox as UiCheckbox;
 use bevy::ui_widgets::ValueChange;
@@ -120,64 +124,11 @@ impl Md3SwitchState {
     }
 }
 
-/// Off-state thumb diameter in logical pixels.
-///
-/// The track is 32 dp tall with a 2 dp outline on each side, leaving a 28 dp
-/// content box. Flutter renders a 24 dp thumb when the switch is on and a
-/// 16 dp thumb when it is off (`switch_defaults_m3.g.dart:203-215`).
-pub(super) const SWITCH_THUMB_OFF_DP: f32 = 16.0;
-
-/// On-state thumb diameter in logical pixels.
-pub(super) const SWITCH_THUMB_ON_DP: f32 = 24.0;
-
-/// Left margin of an off-state thumb inside the 28 dp content box.
-pub(super) const SWITCH_THUMB_OFF_INSET_DP: f32 = (28.0 - SWITCH_THUMB_OFF_DP) / 2.0;
-
-/// Left margin of an on-state thumb inside the 28 dp content box.
-///
-/// The content box is 28 dp wide and ends 2 dp before the outer edge, so a
-/// 24 dp thumb sits at `28 - 24 - 2 = 2` from the content edge; measured from
-/// the track border the travel is `6 .. 22` dp (`switch.dart:931`, 300 ms).
-pub(super) const SWITCH_THUMB_ON_INSET_DP: f32 = 22.0;
-
-/// Left margin of an off-state thumb that carries a state icon.
-///
-/// With `thumbIcon`, Flutter resolves `thumbRadiusWithIcon` (12 dp) for both
-/// states (`switch_defaults_m3.g.dart:143-220`), so the 24 dp thumb sits at
-/// `(28 - 24) / 2 = 2` dp inside the content box.
-pub(super) const SWITCH_THUMB_ICON_INSET_DP: f32 = (28.0 - SWITCH_THUMB_ON_DP) / 2.0;
-
 /// Diameter of the icon drawn inside a switch thumb.
 ///
 /// `_SwitchConfigM3.iconSize = 16.0`
 /// (`switch_defaults_m3.g.dart:152`).
 pub(super) const SWITCH_THUMB_ICON_DP: f32 = 16.0;
-
-/// Width of the switch content box that precedes the 2 dp borders.
-pub(super) const SWITCH_THUMB_TRACK_CONTENT_DP: f32 = 48.0;
-
-/// Width of the switch track in logical pixels (`trackWidth = 52.0`,
-/// `switch_defaults_m3.g.dart:215`).
-pub(super) const SWITCH_TRACK_WIDTH_DP: f32 = 52.0;
-
-/// Width of the padded tap-target wrapper in logical pixels (WP-3/S1).
-///
-/// Flutter's padded switch box is 60 dp wide (`switch.dart:602-614`:
-/// track 52 + 4 dp horizontal padding each side); shrink-wrap keeps
-/// the width and only collapses the height to 40 dp.
-pub(super) const SWITCH_ROOT_WIDTH_DP: f32 = 60.0;
-
-/// Left offset of the painted track inside the 60 dp wrapper.
-pub(super) const SWITCH_TRACK_LEFT_DP: f32 = (SWITCH_ROOT_WIDTH_DP - SWITCH_TRACK_WIDTH_DP) / 2.0;
-
-/// Pressed thumb size of the transitional rectangle (WP-3/S3,
-/// simplified from Flutter's 34×22 `TweenSequence`, `switch.dart:1570`).
-pub(super) const SWITCH_THUMB_PRESSED_WIDTH_DP: f32 = 34.0;
-pub(super) const SWITCH_THUMB_PRESSED_HEIGHT_DP: f32 = 22.0;
-
-/// Height of the switch track in logical pixels (`trackHeight = 32.0`,
-/// `switch_defaults_m3.g.dart:213`).
-pub(super) const SWITCH_TRACK_HEIGHT_DP: f32 = 32.0;
 
 /// Default thumb-shadow elevation in dp (WP-27-1/MAT-16): M3
 /// default elevation 0 (`_SwitchConfigM3.thumbShadow =
@@ -187,106 +138,6 @@ pub(super) const SWITCH_TRACK_HEIGHT_DP: f32 = 32.0;
 /// `kElevationToShadow` layers (the thumb shadow is a real
 /// `BoxShadow` list in Flutter, not a `drawShadow` elevation).
 pub(super) const SWITCH_THUMB_SHADOW_DEFAULT_DP: f32 = 0.0;
-
-/// Returns the thumb diameter at eased transition `progress` in `0.0..=1.0`.
-///
-/// A thumb that carries a state icon keeps the 24 dp icon size in both
-/// positions (`thumbRadiusWithIcon`, `switch_defaults_m3.g.dart:143-220`);
-/// without icons it grows from 16 dp to 24 dp as Flutter does
-/// (`switch_defaults_m3.g.dart:203-215`).
-pub(super) fn switch_thumb_diameter(progress: f32, show_icons: bool) -> f32 {
-    if show_icons {
-        return SWITCH_THUMB_ON_DP;
-    }
-    // The progress is deliberately not clamped: the M3 position curve is
-    // `Curves.easeOutBack` (`switch.dart:800`), which overshoots past `1.0`
-    // (to about `1.09`), and Flutter paints that overshoot directly.
-    (SWITCH_THUMB_ON_DP - SWITCH_THUMB_OFF_DP).mul_add(progress, SWITCH_THUMB_OFF_DP)
-}
-
-/// Returns the `(width, height)` of the transitional thumb rectangle
-/// at eased `progress`/`press` (WP-3/S3 simplified): resting thumbs
-/// are square, pressed thumbs interpolate toward 34×22.
-pub(super) fn switch_pressed_size(progress: f32, show_icons: bool, press: f32) -> (f32, f32) {
-    let resting = switch_thumb_diameter(progress, show_icons);
-    if show_icons {
-        return (resting, resting);
-    }
-    let press = press.clamp(0.0, 1.0);
-    (
-        (SWITCH_THUMB_PRESSED_WIDTH_DP - resting).mul_add(press, resting),
-        (SWITCH_THUMB_PRESSED_HEIGHT_DP - resting).mul_add(press, resting),
-    )
-}
-
-/// Returns the thumb margins at eased transition `progress` in `0.0..=1.0`.
-///
-/// The horizontal travel lives in `margin.left` while the track keeps
-/// `justify_content: FlexStart`; that lets the transition system animate both
-/// the thumb size and its position along the track instead of snapping to the
-/// end alignment on the first frame.
-pub(super) fn switch_thumb_margin(progress: f32, show_icons: bool, rtl: bool) -> UiRect {
-    // Unclamped on purpose: the `easeOutBack` overshoot carries the thumb
-    // past its resting inset before settling (`switch.dart:800`).
-    let diameter = switch_thumb_diameter(progress, show_icons);
-    let vertical = (28.0 - diameter) / 2.0;
-    let off_inset = if show_icons {
-        SWITCH_THUMB_ICON_INSET_DP
-    } else {
-        SWITCH_THUMB_OFF_INSET_DP
-    };
-    // WP-3/S1: insets are measured from the track's left border, which
-    // sits `SWITCH_TRACK_LEFT_DP` inside the 60 dp wrapper root.
-    let inset = (SWITCH_THUMB_ON_INSET_DP - off_inset).mul_add(progress, off_inset);
-    // WP-13/X3: under RTL the travel mirrors — the inset is measured
-    // from the track's right border instead, so checked sits at the
-    // leading (right) edge. The root stays physical; only the margin
-    // flips sides.
-    let left = if rtl {
-        SWITCH_TRACK_LEFT_DP + SWITCH_TRACK_WIDTH_DP - inset - diameter
-    } else {
-        SWITCH_TRACK_LEFT_DP + inset
-    };
-    UiRect {
-        left: Val::Px(left),
-        top: Val::Px(vertical),
-        bottom: Val::Px(vertical),
-        right: Val::Px(vertical),
-    }
-}
-
-/// Returns the thumb margins for the current press reaction.
-///
-/// Flutter keeps the thumb centre fixed and grows it to 28 dp while pressed, so
-/// the pressed margin is derived from the resting centre instead of snapping to
-/// the track edge. `press` is the eased 100 ms reaction progress, so at
-/// `press == 0.0` this returns exactly the resting margin.
-pub(super) fn switch_thumb_margin_for(
-    progress: f32,
-    show_icons: bool,
-    press: f32,
-    rtl: bool,
-) -> UiRect {
-    let resting = switch_thumb_margin(progress, show_icons, rtl);
-    let resting_diameter = switch_thumb_diameter(progress, show_icons);
-    let (pressed_width, pressed_height) = switch_pressed_size(progress, show_icons, press);
-    let left = match resting.left {
-        Val::Px(left) => left,
-        _ => 0.0,
-    };
-    let center = left + resting_diameter / 2.0;
-    let pressed_left = (center - pressed_width / 2.0).clamp(
-        SWITCH_TRACK_LEFT_DP,
-        SWITCH_TRACK_LEFT_DP + (SWITCH_THUMB_TRACK_CONTENT_DP - pressed_width).max(0.0),
-    );
-    let vertical = (28.0 - pressed_height) / 2.0;
-    UiRect {
-        left: Val::Px(pressed_left),
-        top: Val::Px(vertical),
-        bottom: Val::Px(vertical),
-        right: Val::Px(vertical),
-    }
-}
 
 /// Marker for the icon inside a switch thumb.
 #[derive(Component)]
@@ -311,6 +162,10 @@ pub(super) struct Md3SwitchStyleProperties {
     pub(super) theme_outline: Option<Md3StateProperty<SemanticToken>>,
     /// Effective theme overlay colour (WP-24-5).
     pub(super) theme_overlay: Option<Md3StateProperty<SemanticToken>>,
+    /// Resolved track outline width in dp (the spawn-time builder/theme
+    /// resolution), carried so repaints can restore the border width
+    /// after a transparent-outline state zeroed it (see the track spawn).
+    pub(super) outline_width_dp: f32,
 }
 
 /// Marker for the thumb of a rendered switch.
@@ -623,7 +478,7 @@ impl Md3Switch {
                     state_layer_token: overlay_token,
                     ..Md3RippleState::new(track_token)
                 }
-                .with_corner_radii_array([16.0; 4]),
+                .with_corner_radii_array([TOGGLE_REACTION_RADIUS_DP; 4]),
                 a11y,
                 tabbable: !state.disabled,
             },
@@ -637,6 +492,7 @@ impl Md3Switch {
                     theme_thumb: theme_data.thumb_color,
                     theme_outline: theme_data.track_outline_color,
                     theme_overlay: theme_data.overlay_color,
+                    outline_width_dp: outline_width,
                 },
                 UiCheckbox,
                 Md3TouchGestureState::default(),
@@ -657,7 +513,16 @@ impl Md3Switch {
                     top: Val::Px((tap_dp - SWITCH_TRACK_HEIGHT_DP) / 2.0),
                     width: Val::Px(SWITCH_TRACK_WIDTH_DP),
                     height: Val::Px(SWITCH_TRACK_HEIGHT_DP),
-                    border: UiRect::all(Val::Px(outline_width)),
+                    // Flutter fills the whole track RRect and strokes the
+                    // outline inset over it (`_paintTrackWith`); Bevy fills
+                    // the background only inside the border box, so a
+                    // transparent outline (the selected state) must take
+                    // zero border width or the fill shrinks to 48x28 dp.
+                    border: UiRect::all(Val::Px(if outline_color == Color::NONE {
+                        0.0
+                    } else {
+                        outline_width
+                    })),
                     border_radius: BorderRadius::all(Val::Px(SWITCH_TRACK_HEIGHT_DP / 2.0)),
                     justify_content: JustifyContent::FlexStart,
                     align_items: AlignItems::Center,
@@ -665,6 +530,10 @@ impl Md3Switch {
                 },
                 BackgroundColor(track_color),
                 BorderColor::all(outline_color),
+                // Track and thumb never take the hit: picking lands on the
+                // root so the hover mirror follows the pointer over the
+                // thumb/track instead of stopping at these children.
+                Pickable::IGNORE,
                 ChildOf(entity),
             ))
             .id();
@@ -704,6 +573,11 @@ impl Md3Switch {
         let thumb = commands
             .spawn((
                 Md3SwitchThumb,
+                // The reaction disc spawns after the thumb; this local
+                // order keeps it between track and thumb in paint order
+                // (Flutter: track, radial reaction, thumb).
+                ZIndex(1),
+                Pickable::IGNORE,
                 ThemeElevation::at_dp(thumb_shadow_dp),
                 ThemeElevationBoxShadowTable,
                 ElevationLevel::box_shadow_table_at_dp(
@@ -746,6 +620,24 @@ impl Md3Switch {
             ));
         }
 
+        // Flutter centres the radial reaction on the thumb
+        // (`radialReactionOrigin` at the M3 splash radius 20); the disc
+        // node carries the root's ripple material and follows the thumb
+        // centre through the transition/drag repaints.
+        let disc = spawn_toggle_reaction_disc(
+            commands,
+            entity,
+            TOGGLE_REACTION_RADIUS_DP,
+            Val::Px(switch_disc_left(thumb_margin, thumb_width)),
+            Val::Percent(50.0),
+            UiRect {
+                top: Val::Px(-TOGGLE_REACTION_RADIUS_DP),
+                ..UiRect::ZERO
+            },
+            0,
+        );
+        commands.entity(entity).insert(Md3RipplePaintTarget(disc));
+
         if let Some(label) = &label {
             spawn_selection_label(commands, row_parent, theme, label, state.disabled);
         }
@@ -776,7 +668,7 @@ pub(in crate::components::selection) struct SwitchVisuals<'w, 's> {
             &'static mut BackgroundColor,
             &'static mut BorderColor,
         ),
-        Without<Md3SwitchThumb>,
+        (Without<Md3SwitchThumb>, Without<Md3ToggleReactionDisc>),
     >,
     pub(super) thumbs: Query<
         'w,
@@ -803,6 +695,8 @@ pub(in crate::components::selection) struct SwitchVisuals<'w, 's> {
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
     pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) track_markers: Query<'w, 's, (), With<Md3SwitchTrack>>,
+    pub(super) reaction_discs:
+        Query<'w, 's, &'static mut Node, (With<Md3ToggleReactionDisc>, Without<Md3SwitchThumb>)>,
     pub(super) tabs: Query<'w, 's, (), With<bevy::input_focus::tab_navigation::TabIndex>>,
     pub(super) styles: Query<'w, 's, &'static Md3SwitchStyleProperties>,
     pub(super) list_tile_rows: Query<'w, 's, &'static super::common::Md3ListTileControlRow>,
@@ -959,6 +853,16 @@ impl SwitchVisuals<'_, '_> {
             && let Ok((mut node, mut background, mut border)) = self.tracks.get_mut(track)
         {
             node.justify_content = JustifyContent::FlexStart;
+            // The resolved outline width rides the style properties so a
+            // transparent outline can zero the border width (full-bleed
+            // fill, see the spawn) and a later opaque outline restore it.
+            let outline_width = self.styles.get(entity).map_or(2.0, |style| {
+                if style.outline_width_dp > 0.0 && style.outline_width_dp.is_finite() {
+                    style.outline_width_dp
+                } else {
+                    2.0
+                }
+            });
             if disabled {
                 // Disabled defaults (see the spawn path): the direct colours
                 // carry the 12 %/38 % alphas the theme tokens cannot express.
@@ -976,6 +880,7 @@ impl SwitchVisuals<'_, '_> {
                     } else {
                         disabled_container_color(scheme)
                     });
+                    node.border = UiRect::all(Val::Px(if checked { 0.0 } else { outline_width }));
                 }
                 commands
                     .entity(track)
@@ -985,6 +890,11 @@ impl SwitchVisuals<'_, '_> {
                     background.0 = scheme.color(track_token);
                 }
                 *border = BorderColor::all(outline_color);
+                node.border = UiRect::all(Val::Px(if outline_color == Color::NONE {
+                    0.0
+                } else {
+                    outline_width
+                }));
                 commands
                     .entity(track)
                     .insert(ThemeBackgroundColor::new(track_token));
@@ -999,6 +909,12 @@ impl SwitchVisuals<'_, '_> {
         }
 
         for child in children.iter().copied() {
+            // The reaction disc follows the thumb centre (see the spawn);
+            // while a transition is in flight the transition system owns
+            // both margins, exactly like the thumb branch below.
+            if !animated && let Ok(mut disc_node) = self.reaction_discs.get_mut(child) {
+                disc_node.left = Val::Px(switch_disc_left(thumb_margin, thumb_width));
+            }
             if let Ok((mut node, mut background, thumb_children)) = self.thumbs.get_mut(child) {
                 if !animated {
                     node.width = Val::Px(thumb_width);
