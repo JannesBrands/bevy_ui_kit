@@ -256,7 +256,7 @@ impl Breakpoint {
 }
 
 /// Live breakpoint state of the preview frame.
-#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GalleryLayout {
     /// Currently selected viewport preset.
     breakpoint: Breakpoint,
@@ -264,7 +264,7 @@ pub struct GalleryLayout {
 
 impl GalleryLayout {
     /// Preview width currently in effect (the breakpoint preset).
-    fn preview_width_px(&self) -> f32 {
+    const fn preview_width_px(&self) -> f32 {
         self.breakpoint.width_px()
     }
 }
