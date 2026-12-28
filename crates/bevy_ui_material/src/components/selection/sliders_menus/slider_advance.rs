@@ -29,6 +29,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Has, With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
+use bevy::picking::hover::{HoverMap, PickingInteraction};
 use bevy::time::Time;
 use bevy::ui::{BackgroundColor, ComputedNode, Display, Node, UiRect, UiTransform, Val};
 
@@ -140,12 +141,13 @@ pub(crate) fn advance_slider_value_indicators_system(
     mut sliders: Query<(
         Entity,
         &Md3SliderState,
-        &Md3InteractionState,
+        &mut Md3InteractionState,
         &Children,
         Option<&mut Md3SliderTapAnimation>,
         Option<&mut Md3SliderEnableTransition>,
         Option<&mut Md3SliderOverlayState>,
         Option<&Md3SliderStyleProperties>,
+        Option<&PickingInteraction>,
     )>,
     root_nodes: Query<
         (&Node, Option<&ComputedNode>),
@@ -178,6 +180,7 @@ pub(crate) fn advance_slider_value_indicators_system(
         (Without<Md3SliderValueBubble>, Without<Md3SliderState>),
     >,
     mut commands: Commands,
+    hover_map: Option<Res<HoverMap>>,
 ) {
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
@@ -185,10 +188,60 @@ pub(crate) fn advance_slider_value_indicators_system(
 
     advance_slider_bubbles(&mut bubbles, &sliders, dt_secs, reduced_motion);
 
-    for (entity, state, interaction, children, tap_animation, enable, overlay_state, style) in
-        &mut sliders
+    for (
+        entity,
+        state,
+        mut interaction,
+        children,
+        tap_animation,
+        enable,
+        mut overlay_state,
+        style,
+        root_picking,
+    ) in &mut sliders
     {
-        let _ = entity;
+        // --- Thumb-hover mirror -------------------------------------
+        // The handles stay blocking-pickable (their press/drag
+        // observers and the native slider's thumb branch rely on
+        // the pointer hitting the handle first), so while the
+        // pointer rests on a thumb the root's own
+        // `PickingInteraction` reads `None` and the generic
+        // interaction sync never marks the root hovered — Flutter
+        // shows the hover overlay and raised shadow there. Mirror
+        // the thumb's entry in the picking `HoverMap` onto the
+        // root flag (and hand back to the root's own picking state
+        // when the thumb loses the pointer, latched so scripted
+        // host flags in picking-less apps are left alone).
+        let over_thumb = hover_map.as_deref().is_some_and(|map| {
+            children.iter().any(|child| {
+                parts
+                    .get(*child)
+                    .is_ok_and(|(_, _, _, _, _, primary, upper, ..)| {
+                        (primary || upper) && map.values().any(|hits| hits.contains_key(child))
+                    })
+            })
+        });
+        let own_over = !state.disabled
+            && root_picking.is_some_and(|picking| {
+                matches!(
+                    picking,
+                    PickingInteraction::Hovered | PickingInteraction::Pressed
+                )
+            });
+        match overlay_state.as_deref_mut() {
+            Some(reaction) => {
+                if over_thumb && !state.disabled {
+                    interaction.hovered = true;
+                } else if reaction.thumb_hovered {
+                    interaction.hovered = own_over;
+                }
+                reaction.thumb_hovered = over_thumb;
+            }
+            None if over_thumb && !state.disabled => {
+                interaction.hovered = true;
+            }
+            None => {}
+        }
         // --- Discrete tap-to-position -----------------------------------
         let mut displayed_fraction = state.normalized_value();
         let tap_dirty = if let Some(mut animation) = tap_animation {
