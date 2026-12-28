@@ -84,6 +84,11 @@ the kit where possible; otherwise add the entry and write down what differs
 and why. `control_*` cases draw plain shapes and must not have entries: a
 difference there means that the comparison or the renderer changed.
 
+On flat surfaces the `tone` limit is so low that one colour step of rounding on
+another machine can decide whether a weak finding exists. A finding with fewer
+than 8 pixels above a tone of 4.5 is therefore not reported as new, and a
+listed one with a tone up to 4.5 may stay away.
+
 ## Limits
 
 - Without any setting, Flutter uses fixed baseline colours (primary `#6750A4`),

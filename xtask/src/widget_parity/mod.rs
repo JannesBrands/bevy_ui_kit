@@ -146,13 +146,14 @@ fn shot_names(path: &Path) -> Result<Vec<(String, String)>, String> {
 fn judge(case: String, name: String, findings: Vec<Finding>, known: &KnownDifferences) -> Shot {
     let findings = findings
         .into_iter()
-        .map(|finding| {
+        .filter_map(|finding| {
             let outcome = known
                 .difference
                 .iter()
                 .find(|entry| entry.covers(&case, &name, &finding))
-                .map_or(Outcome::New, |entry| Outcome::Known(entry.reason.clone()));
-            (finding, outcome)
+                .map(|entry| Outcome::Known(entry.reason.clone()))
+                .or_else(|| (!finding.marginal).then_some(Outcome::New))?;
+            Some((finding, outcome))
         })
         .collect();
     Shot {
@@ -189,7 +190,7 @@ fn problems(shots: &[Shot], known: &KnownDifferences) -> Vec<String> {
                 .iter()
                 .any(|(finding, _)| entry.covers(&shot.case, &shot.name, finding))
         });
-        if !found {
+        if !found && !entry.may_stay_away() {
             problems.push(format!(
                 "{title}: this difference is gone, remove it from known.toml"
             ));
@@ -235,7 +236,11 @@ mod tests {
                 let reference = Picture::load(&reference).unwrap();
                 for fault in children(&shot) {
                     let findings = compare(&reference, &Picture::load(&fault).unwrap()).unwrap();
-                    assert!(!findings.is_empty(), "missed {}", fault.display());
+                    assert!(
+                        findings.iter().any(|finding| !finding.marginal),
+                        "missed {}",
+                        fault.display()
+                    );
                     count += 1;
                 }
             }
@@ -274,6 +279,7 @@ mod tests {
             shape,
             tone: 10.0,
             hue: 0.0,
+            marginal: false,
         }
     }
 
@@ -306,6 +312,30 @@ mod tests {
         // Another place.
         let elsewhere = list("button", [0, 0, 10, 10]);
         assert_eq!(check(&elsewhere, vec![finding(70)]), 2);
+    }
+
+    #[test]
+    fn a_marginal_finding_neither_fails_nor_has_to_appear() {
+        let marginal = Finding {
+            shape: 4,
+            tone: 4.2,
+            marginal: true,
+            ..finding(0)
+        };
+        let elsewhere = list("button", [0, 0, 10, 10]);
+        // Not listed: no new difference, only the unrelated entry is stale.
+        assert_eq!(check(&elsewhere, vec![marginal]), 1);
+        let mut known = list("button", [20, 20, 40, 30]);
+        known.difference[0].shape = 4;
+        known.difference[0].tone = 4.2;
+        assert_eq!(check(&known, vec![marginal]), 0);
+        assert_eq!(check(&known, vec![]), 0);
+        // A clear one still has to be listed.
+        let clear = Finding {
+            marginal: false,
+            ..marginal
+        };
+        assert_eq!(check(&elsewhere, vec![clear]), 2);
     }
 
     #[test]

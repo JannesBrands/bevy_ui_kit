@@ -1,6 +1,6 @@
 //! The list of accepted differences, `tools/widget_parity/known.toml`.
 
-use super::compare::Finding;
+use super::compare::{FLAT_TONE_CLEAR, Finding, SHAPE_LIMIT};
 use serde::Deserialize;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -61,6 +61,12 @@ impl KnownDifferences {
 }
 
 impl KnownDifference {
+    /// Whether another machine may not find the difference at all: it is
+    /// weak enough that rounding decides (see [`FLAT_TONE_CLEAR`]).
+    pub(super) fn may_stay_away(&self) -> bool {
+        self.shape <= SHAPE_LIMIT && self.tone <= FLAT_TONE_CLEAR
+    }
+
     /// Whether the entry describes `finding`: inside the same area and not
     /// stronger than before.
     pub(super) fn covers(&self, case: &str, shot: &str, finding: &Finding) -> bool {
