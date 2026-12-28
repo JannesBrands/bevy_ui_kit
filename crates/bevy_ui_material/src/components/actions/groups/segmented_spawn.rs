@@ -7,9 +7,8 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
-use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::{ChildOf, Children};
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -49,21 +48,21 @@ use crate::foundations::state_layer::{
 use crate::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeIconColor, ThemeTextColor,
 };
-use crate::foundations::theme_scope::ScopedThemeQueries;
 use crate::foundations::typography::ThemeTypography;
 
 use crate::components::actions::buttons::{
     ActionColors, Md3EnableFeedback, md3_icon_glyph, on_action_keyboard_activated,
-    on_action_long_press_feedback_requested, resolve_tap_target_size, sync_disabled_markers,
+    on_action_long_press_feedback_requested, sync_disabled_markers,
 };
 
 use super::segmented::{
     Md3Segment, Md3SegmentItem, Md3SegmentedButton, Md3SegmentedButtonState,
-    SEGMENTED_BUTTON_TOUCH_TARGET_DP, SegmentLayout, SegmentedButton, clamp_segment_selection,
-    debug_assert_unique_segment_values, resolved_segment_value, segment_slot_shown,
+    SEGMENTED_BUTTON_TOUCH_TARGET_DP, SegmentLayout, SegmentedButton, resolved_segment_value,
+    segment_slot_shown, segmented_content_padding_dp,
 };
-use super::segmented_group_spawn::{Md3SegmentedGroupSnapshot, rebuild_segmented_group};
+use super::segmented_group_spawn::Md3SegmentedGroupSnapshot;
 use super::segmented_style::Md3SegmentedStyle;
+use super::segmented_sync::SegmentedRepaintLayout;
 use super::segmented_visuals::{paint_disabled_segment, restyle_segment_surface};
 
 /// Returns the glyph the single leading slot shows for a selection state:
@@ -221,7 +220,14 @@ pub(super) fn spawn_segment(
             Val::Px(segment_box_dp),
             0.0,
             Val::Auto,
-            0.0,
+            // Horizontal segments may shrink below the measured basis when
+            // the parent caps the group width: Flutter clamps the uniform
+            // child width to `constraints.maxWidth / childCount`
+            // (`segmented_button.dart:962`) and the label wraps inside the
+            // narrower segment instead of overflowing the group. Vertical
+            // groups keep their fixed segment height (the width basis alone
+            // already fits the cross axis the same way).
+            if layout.vertical { 0.0 } else { 1.0 },
             AlignSelf::Auto,
             tap_min_dp,
             Val::Auto,
@@ -359,18 +365,21 @@ pub(super) fn spawn_segment(
     let content_override = style.content_override(selected);
     let container_override = style.container_override(selected);
     // Style padding (WP-24-6): logical start/end mirror in RTL like
-    // the common-button padding; hostile sides clamp at zero.
+    // the common-button padding; hostile sides clamp at zero. The default
+    // padding depends on the slot state at spawn (12/16 dp with the slot
+    // shown, 12/12 dp without; `segmented_content_padding_dp`) and the
+    // selection repaint re-applies it when the slot appears or vanishes.
+    let slot_shown = segment_slot_shown(segment.icon.is_some(), show_checkmark, selected);
     let segment_padding = style.padding_dp.map_or_else(
         || {
-            UiRect::axes(
-                Val::Px(crate::components::actions::buttons::scaled_stage_dp(
-                    12.0,
-                    8.0,
-                    4.0,
-                    theme.effective_text_scale(),
-                )),
-                Val::Px(4.0),
-            )
+            let (start, end) =
+                segmented_content_padding_dp(slot_shown, theme.effective_text_scale());
+            let (left, right) = if layout.rtl {
+                (end, start)
+            } else {
+                (start, end)
+            };
+            UiRect::new(Val::Px(left), Val::Px(right), Val::Px(4.0), Val::Px(4.0))
         },
         |padding| {
             let sanitised = padding.map(|side| non_negative_or(side, 8.0));
@@ -546,7 +555,6 @@ pub(super) fn spawn_segment(
     // selection change can reveal it; `Display::None` keeps an empty slot
     // out of the layout (no reserved width for label-only segments).
     let slot_possible = segment.icon.is_some() || show_checkmark;
-    let slot_shown = segment_slot_shown(segment.icon.is_some(), show_checkmark, selected);
     let resting_icon =
         leading_icon.unwrap_or_else(|| selected_icon.cloned().unwrap_or(Md3IconId::Check));
     let segment_icon_dp = style.icon_size();
@@ -599,7 +607,12 @@ pub(super) fn spawn_segment(
                 TextColor(content_color),
                 ThemeTypography::new(label_token),
                 // Shrinkable label: long labels clip to the segment width
-                // instead of overflowing the group.
+                // instead of overflowing the group. Flutter's `Text`
+                // soft-wraps here (`segmented_button.dart:601-607`), but
+                // Bevy's character-breaking `LineBreak::WordOrCharacter`
+                // collapses flex text measurement to its min-content
+                // width (every label breaks per glyph in the parity
+                // render), so the word-boundary default stays.
                 Node {
                     flex_shrink: 1.0,
                     min_width: Val::Px(0.0),
@@ -647,7 +660,6 @@ pub(crate) struct SegmentedVisuals<'w, 's> {
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) nodes: Query<'w, 's, &'static mut Node>,
-    pub(super) backgrounds: Query<'w, 's, &'static BackgroundColor>,
     pub(super) texts: Query<'w, 's, &'static TextColor>,
     pub(super) glyph_texts: Query<'w, 's, &'static mut Text>,
     pub(super) button_icons: Query<'w, 's, &'static mut crate::core::assets::Md3ButtonIcon>,
@@ -673,8 +685,23 @@ pub(super) fn apply_segmented_selection(
     style: Md3SegmentedStyle,
     scheme: &crate::foundations::color::Md3ColorScheme,
     reduced_motion: bool,
+    layout: &SegmentedRepaintLayout,
     commands: &mut Commands,
 ) {
+    // Flutter re-lays-out on every selection change (the segment gaining
+    // the checkmark grows its intrinsic width): resize the group root and
+    // every segment node in place, keeping every item entity stable. The
+    // parent-width clamp (`maxWidth / childCount`) is left to layout.
+    if let Some((root_entity, segment_width_dp, group_width_dp)) = layout.resize {
+        if let Ok(mut node) = visuals.nodes.get_mut(root_entity) {
+            node.width = Val::Px(group_width_dp);
+        }
+        for child in group_items {
+            if let Ok(mut node) = visuals.nodes.get_mut(*child) {
+                node.width = Val::Px(segment_width_dp);
+            }
+        }
+    }
     for child in group_items {
         let Ok(entry) = visuals.items.get(*child) else {
             continue;
@@ -689,6 +716,25 @@ pub(super) fn apply_segmented_selection(
         let seg_show_checkmark = entry.show_checkmark;
         let entry_disabled = group_disabled || entry.disabled;
         let selected_now = selected.contains(&entry_index);
+
+        // The segment padding follows its slot state: a segment gaining
+        // (or losing) the checkmark switches between the 12/16 dp icon
+        // padding and the 12/12 dp label padding (a style-pinned padding
+        // already matches in both states and stays untouched).
+        let slot_shown_now =
+            segment_slot_shown(seg_icon.is_some(), seg_show_checkmark, selected_now);
+        if style.padding_dp.is_none()
+            && let Ok(mut node) = visuals.nodes.get_mut(surface)
+        {
+            let (start, end) = segmented_content_padding_dp(slot_shown_now, layout.text_scale);
+            let (left, right) = if layout.rtl {
+                (end, start)
+            } else {
+                (start, end)
+            };
+            node.padding.left = Val::Px(left);
+            node.padding.right = Val::Px(right);
+        }
 
         if let Ok(mut entry) = visuals.items.get_mut(*child) {
             entry.selected = selected_now;
@@ -741,16 +787,18 @@ pub(super) fn apply_segmented_selection(
             let content_override = style.content_override(selected_now);
             let container_override = style.container_override(selected_now);
             let content_color = style.content_color(scheme, selected_now);
-            // Selection palette tweens over 200 ms (Flutter `Material`
-            // rebuilds): capture the surface's current fill/content as the
-            // blend start and let the effects runtime paint the lerp onto the
-            // surface child and its text/icon/checkmark children. Theme token
-            // mirrors move to the target immediately.
-            let from_container = visuals
-                .backgrounds
-                .get(surface)
-                .ok()
-                .map_or(Color::NONE, |background| background.0);
+            // Flutter switches the segment background instantly —
+            // "Material implicitly animates its elevation but not its
+            // color" (`button_style_button.dart:507-510`) — while the
+            // foreground (label/icon colour) lerps linearly over the
+            // 200 ms `kThemeChangeDuration` through `AnimatedTheme`
+            // (measured on the parity references: at 30 ms the deselected
+            // segment already paints the surface colour and its label
+            // sits 15 % of the way to the unselected role; at 100 ms
+            // exactly halfway). The paint below therefore snaps the
+            // container to its target and lets only the content lerp,
+            // linearly, onto the surface's text/icon/checkmark children.
+            // Theme token mirrors move to the target immediately.
             let from_content = visuals
                 .texts
                 .get(surface)
@@ -762,7 +810,7 @@ pub(super) fn apply_segmented_selection(
                 style.unselected_container_color.unwrap_or(Color::NONE)
             };
             let mut palette_transition = Md3ActionPaletteTransition::new(
-                from_container,
+                to_container,
                 to_container,
                 from_content,
                 content_color,
@@ -773,7 +821,8 @@ pub(super) fn apply_segmented_selection(
                 0.0
             } else {
                 ACTION_PALETTE_TRANSITION_SECS
-            });
+            })
+            .with_linear_progress(true);
             palette_transition.container_entities = vec![surface];
             let mut content_entities = vec![surface];
             // `icon_entity` and `checkmark` are the same leading-slot entity.
@@ -790,16 +839,14 @@ pub(super) fn apply_segmented_selection(
                     .entity(*child)
                     .remove::<Md3ActionPaletteTransition>();
             }
-            // With an explicit override there is no theme mirror to snap to
-            // the target, so an inactive transition (reduced motion, or the
-            // colours already match) paints the target colour directly;
-            // an active one starts from the blended-from colour and the
-            // effects runtime paints the lerp.
-            let start_container = if container_override.is_some() && !transition_active {
-                to_container
-            } else {
-                from_container
-            };
+            // The container never lerps (see above): paint the target
+            // directly. With an explicit content override there is no
+            // theme mirror to snap to the target either, so an inactive
+            // transition (reduced motion, or the colours already match)
+            // paints the target content colour directly; an active one
+            // starts from the blended-from colour and the effects runtime
+            // paints the lerp.
+            let start_container = to_container;
             let start_content = if content_override.is_some() && !transition_active {
                 content_color
             } else {
@@ -904,6 +951,7 @@ pub(super) fn on_segmented_button_activate(
     mut visuals: SegmentedVisuals,
     parents: Query<&ChildOf>,
     mut roots: Query<&mut SegmentedButton>,
+    snapshots: Query<&Md3SegmentedGroupSnapshot>,
     mut commands: Commands,
 ) {
     let item_entity = activate.entity;
@@ -962,6 +1010,12 @@ pub(super) fn on_segmented_button_activate(
     }
 
     let scheme = theme.color_scheme();
+    let repaint_layout = SegmentedRepaintLayout::for_spec(
+        &theme,
+        &root,
+        root_entity,
+        snapshots.get(root_entity).ok(),
+    );
     apply_segmented_selection(
         &mut visuals,
         &group_items,
@@ -970,6 +1024,7 @@ pub(super) fn on_segmented_button_activate(
         style,
         &scheme,
         theme.reduced_motion,
+        &repaint_layout,
         &mut commands,
     );
 
@@ -1011,185 +1066,6 @@ pub(super) fn on_segmented_button_activate(
         indices,
         values,
     });
-}
-
-/// A `Changed<SegmentedButton>` root captured before any rebuild writes
-/// despawn the previous subtree (commands apply later, so the snapshots
-/// stay readable for the whole pass).
-struct SegmentedSyncPending {
-    root_entity: Entity,
-    spec: SegmentedButton,
-    snapshot: Option<Md3SegmentedGroupSnapshot>,
-    children: Vec<Entity>,
-    theme: Md3Theme,
-}
-
-/// Returns `true` when the spawned items no longer match the segment
-/// seeds stored on the component — the dynamic-set case (segment added,
-/// removed, or label/icon/tooltip/value/disabled-seed changed, or the
-/// checkmark/selected-icon configuration changed).
-///
-/// The seeds' `selected` flags are spawn-time only and deliberately not
-/// compared: the live selection lives in [`SegmentedButton::selected`],
-/// and an activation rewrites it without touching the seeds. The
-/// group-disabled flag masks per-seed disabled at spawn (every item is
-/// effectively disabled), so a seed mismatch only proves divergence
-/// while the group itself is enabled; enabling a spawn-disabled group
-/// surfaces the mismatch and rebuilds.
-fn segment_set_diverges(visuals: &SegmentedVisuals, spec: &SegmentedButton) -> bool {
-    if spec.segments.len() != spec.items.len() {
-        return true;
-    }
-    for (index, (segment, item_entity)) in spec.segments.iter().zip(&spec.items).enumerate() {
-        let Ok(item) = visuals.items.get(*item_entity) else {
-            return true;
-        };
-        let seed_diverges = !spec.disabled && item.disabled != segment.disabled;
-        if item.index != index
-            || item.label != segment.label
-            || item.icon != segment.icon
-            || item.tooltip != segment.tooltip
-            || item.value != resolved_segment_value(segment, index)
-            || seed_diverges
-            || item.show_checkmark != spec.show_checkmark
-            || item.selected_icon != spec.selected_icon
-        {
-            return true;
-        }
-    }
-    false
-}
-
-/// Repaints segmented buttons whose [`SegmentedButton`] root was mutated
-/// directly, and rebuilds the group in place when the mutation is
-/// structural.
-///
-/// Selection-only (and disabled-only) mutations take the fast path: an
-/// event-free [`apply_segmented_selection`] repaint over the existing
-/// items, keeping every item entity stable. Mutating the segment list
-/// (`segments`), the checkmark configuration, or any layout field
-/// (`expanded`, `expanded_insets`, `direction`, `tap_target_size`,
-/// `style`, `mode`) diverges from the spawned items / layout snapshot
-/// and respawns the segment subtree under the same root with the
-/// selection clamped to the new segment count.
-///
-/// Registered lazily by `ensure_action_sync_runtime`; observer writes land
-/// here too, so the repaint stays idempotent and event-free (the activation
-/// observer owns the selection events).
-pub(crate) fn sync_segmented_button_system(
-    mut visuals: SegmentedVisuals,
-    mut roots: Query<(
-        Entity,
-        Ref<SegmentedButton>,
-        Option<&mut Md3SegmentedGroupSnapshot>,
-        Option<&Children>,
-    )>,
-    scoped_theme: ScopedThemeQueries<'_, '_>,
-    theme: Option<Res<Md3Theme>>,
-    mut commands: Commands,
-) {
-    let mut pending: Vec<SegmentedSyncPending> = Vec::new();
-    let theme_changed = theme.as_ref().is_some_and(DetectChanges::is_changed);
-    for (root_entity, spec, mut snapshot, children) in &mut roots {
-        let Some(effective) = scoped_theme.effective_cow(root_entity, theme.as_deref()) else {
-            continue;
-        };
-        let spec_changed = spec.is_changed();
-        let layout_diverges = snapshot
-            .as_deref()
-            .is_some_and(|snapshot| !snapshot.matches_spec(&spec));
-        let theme_diverges = snapshot
-            .as_deref()
-            .is_some_and(|snapshot| !snapshot.matches_theme(&spec, &effective));
-        let segment_diverges = segment_set_diverges(&visuals, &spec);
-        if !layout_diverges && !theme_diverges && !segment_diverges {
-            if let Some(snapshot) = snapshot.as_deref_mut()
-                && !snapshot.baseline_synced
-            {
-                snapshot.baseline_synced = true;
-            }
-            if !spec_changed && !theme_changed {
-                continue;
-            }
-        }
-        // Builder-theme spawn contract: adopt the effective theme as the
-        // geometry baseline on the first sync without rebuilding, exactly
-        // like `Md3ThemeGeometryBinding::adopting_baseline_on_first_sync`.
-        if theme_diverges
-            && !layout_diverges
-            && !segment_diverges
-            && snapshot
-                .as_deref()
-                .is_some_and(|snapshot| !snapshot.baseline_synced)
-        {
-            if let Some(snapshot) = snapshot.as_deref_mut() {
-                snapshot.visual_density = effective.visual_density.sanitised();
-                snapshot.resolved_tap_target =
-                    resolve_tap_target_size(&effective, spec.tap_target_size);
-                snapshot.theme_direction = effective.direction;
-                snapshot.text_scale = effective.effective_text_scale();
-                snapshot.baseline_synced = true;
-            }
-            if !spec_changed {
-                continue;
-            }
-        }
-        pending.push(SegmentedSyncPending {
-            root_entity,
-            spec: (*spec).clone(),
-            snapshot: snapshot.as_deref().cloned(),
-            children: children.map_or_else(Vec::new, |children| children.iter().copied().collect()),
-            theme: effective.into_owned(),
-        });
-    }
-    for pending in pending {
-        let spec = &pending.spec;
-        let theme = &pending.theme;
-        let scheme = theme.color_scheme();
-        let reduced_motion = theme.reduced_motion;
-        let layout_diverges = pending
-            .snapshot
-            .as_ref()
-            .is_some_and(|snapshot| !snapshot.matches(spec, theme));
-        if layout_diverges || segment_set_diverges(&visuals, spec) {
-            let mut draft = pending.spec.clone();
-            draft.selected = clamp_segment_selection(
-                &draft.selected,
-                draft.segments.len(),
-                draft.mode.is_multi(),
-            );
-            draft.items = Vec::new();
-            debug_assert_unique_segment_values(&draft.segments);
-            let old_items = pending.spec.items.clone();
-            rebuild_segmented_group(
-                &mut commands,
-                pending.root_entity,
-                theme,
-                draft,
-                &pending.children,
-                &old_items,
-            );
-            continue;
-        }
-        if pending.snapshot.is_none() {
-            // A host-inserted component whose items already match its
-            // seeds (or a pre-snapshot spawn): adopt the current layout
-            // snapshot instead of rebuilding a matching group.
-            commands
-                .entity(pending.root_entity)
-                .insert(Md3SegmentedGroupSnapshot::from_spec(spec, theme));
-        }
-        apply_segmented_selection(
-            &mut visuals,
-            &spec.items,
-            &spec.selected,
-            spec.disabled,
-            spec.style,
-            &scheme,
-            reduced_motion,
-            &mut commands,
-        );
-    }
 }
 
 /// Spawns a single-select segmented button from text labels.

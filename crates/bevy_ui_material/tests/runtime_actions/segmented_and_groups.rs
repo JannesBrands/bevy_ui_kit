@@ -14,7 +14,7 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use std::time::Duration;
 
 use bevy::picking::hover::PickingInteraction;
-use bevy::prelude::{Node, Val};
+use bevy::prelude::{BackgroundColor, Node, Val};
 
 use bevy::text::TextColor;
 
@@ -29,7 +29,7 @@ use bevy_ui_material::components::actions::{
 use bevy_ui_material::core::a11y::Md3FocusRing;
 
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
-use bevy_ui_material::effects::HOVER_STATE_ALPHA;
+use bevy_ui_material::effects::{HOVER_STATE_ALPHA, Md3ActionPaletteTransition};
 
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 
@@ -257,7 +257,7 @@ fn segmented_single_group_geometry_is_a_40dp_pill_with_48dp_touch_targets() {
 }
 
 #[test]
-fn segmented_single_selection_tweens_palette_and_mirrors_checkmark() {
+fn segmented_selection_snaps_container_and_lerps_content_linearly() {
     let mut rig = SegmentedRig::spawn();
     let (single, single_items) = rig.spawn_single();
     let SegmentedRig { mut app, .. } = rig;
@@ -285,11 +285,57 @@ fn segmented_single_selection_tweens_palette_and_mirrors_checkmark() {
             .is_none()
     );
 
-    // R1: label/icon roles follow the new selection through the 200 ms
-    // `Material` palette tween: mid-flight the label colour is strictly
-    // between the unselected and selected roles, and it lands on the target
-    // role once the tween settles.
+    // Flutter switches the segment background instantly ("Material
+    // implicitly animates its elevation but not its color",
+    // `button_style_button.dart:507-510`): right after the click (no time
+    // has passed) the newly selected surface already paints the selected
+    // container and the deselected one is already transparent, and the
+    // running palette transition carries no container lerp at all. Only
+    // the content rolls through the 200 ms `kThemeChangeDuration`:
+    // mid-flight the label colour is strictly between the unselected and
+    // selected roles, exactly halfway at 100 ms (the `AnimatedTheme` lerp
+    // is linear), and it lands on the target role once settled.
     let scheme = current_theme(&app).color_scheme();
+    let surface_of = |app: &App, item: Entity| {
+        app.world()
+            .entity(item)
+            .get::<Md3SegmentItem>()
+            .expect("segment item")
+            .surface
+    };
+    let selected_surface = surface_of(&app, single_items[2]);
+    assert_eq!(
+        app.world()
+            .entity(selected_surface)
+            .get::<BackgroundColor>()
+            .expect("selected surface fill")
+            .0,
+        scheme.color(SemanticToken::SecondaryContainer),
+        "selected container snaps on at the click"
+    );
+    let deselected_surface = surface_of(&app, single_items[0]);
+    assert_eq!(
+        app.world()
+            .entity(deselected_surface)
+            .get::<BackgroundColor>()
+            .expect("deselected surface fill")
+            .0,
+        bevy::color::Color::NONE,
+        "deselected container snaps off at the click"
+    );
+    let transition = app
+        .world()
+        .entity(single_items[2])
+        .get::<Md3ActionPaletteTransition>()
+        .expect("selection palette transition");
+    assert!(
+        transition.linear_progress,
+        "segmented content lerp runs linearly"
+    );
+    assert_eq!(
+        transition.from_container, transition.to_container,
+        "no container lerp runs for a segmented selection change"
+    );
     let mid_label_entity = app
         .world()
         .entity(single_items[2])
@@ -311,18 +357,22 @@ fn segmented_single_selection_tweens_palette_and_mirrors_checkmark() {
         mid_color != from_role && mid_color != to_role,
         "segment palette is mid-lerp at 100 ms: {mid_color:?}"
     );
+    // The lerp is linear: at half the 200 ms duration every channel sits
+    // at the endpoints' midpoint (the fastOutSlowIn palette easing used
+    // elsewhere would already be ~77 % of the way there).
     let channels = [
         (mid_color.red, from_role.red, to_role.red),
         (mid_color.green, from_role.green, to_role.green),
         (mid_color.blue, from_role.blue, to_role.blue),
     ];
-    assert!(
-        channels
-            .iter()
-            .any(|(mid, from, to)| (mid - from).abs() > 1.0e-4
-                && (mid - from).abs() < (to - from).abs()),
-        "segment label is part-way to the selected role: {mid_color:?}"
-    );
+    for (mid, from, to) in channels {
+        let midpoint = f32::midpoint(from, to);
+        assert!(
+            (mid - midpoint).abs() < 0.01,
+            "segment label channel {mid} is at the linear midpoint {midpoint} \
+             between {from} and {to}: {mid_color:?}"
+        );
+    }
     tick(&mut app, Duration::from_millis(100));
     let selected_label = app
         .world()
@@ -376,6 +426,92 @@ fn segmented_single_selection_tweens_palette_and_mirrors_checkmark() {
     // (`root.selected == [index]` and `empty_selection_allowed == false`).
     click_pointer(&mut app, single_items[2]);
     assert_eq!(selections.lock().expect("selection log").len(), 1);
+}
+
+/// Flutter re-measures on every selection change: the segment gaining the
+/// checkmark switches to the 12/16 dp icon-segment padding and grows its
+/// intrinsic width, so the uniform segment width (and with it the group)
+/// follows (`segmented_button.dart:559-607,950-971`). The painted group
+/// width is `len × childWidth`: the kit's interior segment width is the
+/// Flutter child width minus its 2/len share of the outside outline.
+#[test]
+fn segmented_selection_remeasures_group_width_and_slot_padding() {
+    let mut rig = SegmentedRig::spawn();
+    let (single, single_items) = rig.spawn_single();
+    let SegmentedRig { mut app, .. } = rig;
+
+    let node_width =
+        |app: &App, entity: Entity| match app.world().get::<Node>(entity).expect("node").width {
+            Val::Px(width) => width,
+            other => panic!("expected an explicit px width, got {other:?}"),
+        };
+    let surface_padding_right = |app: &App, item: Entity| {
+        let surface = app
+            .world()
+            .entity(item)
+            .get::<Md3SegmentItem>()
+            .expect("segment item")
+            .surface;
+        match app
+            .world()
+            .get::<Node>(surface)
+            .expect("surface node")
+            .padding
+            .right
+        {
+            Val::Px(padding) => padding,
+            other => panic!("expected px padding, got {other:?}"),
+        }
+    };
+    // Inter `labelLarge` advances plus 0.1 dp tracking per glyph:
+    // "Day" = 10.10 + 7.86 + 7.87 + 0.3, "Week" = 13.79 + 8.16 + 8.16 + 7.68 + 0.4.
+    let day_label = 26.13;
+    let week_label = 38.19;
+    // Selected segment: 12 + 16 padding + 18 icon + 8 gap + label.
+    let day_selected_child = 28.0 + 26.0 + day_label;
+    let week_selected_child = 28.0 + 26.0 + week_label;
+
+    let initial_width = node_width(&app, single_items[0]);
+    assert!(
+        (initial_width - (day_selected_child - 2.0 / 3.0)).abs() < 0.01,
+        "initial interior segment width {initial_width} from the Day-selected intrinsic"
+    );
+    assert!(
+        day_selected_child
+            .mul_add(-3.0, node_width(&app, single))
+            .abs()
+            < 0.01,
+        "initial painted group width is len x child width"
+    );
+    assert_eq!(surface_padding_right(&app, single_items[0]), 16.0);
+    assert_eq!(surface_padding_right(&app, single_items[1]), 12.0);
+
+    click_pointer(&mut app, single_items[1]);
+
+    let reselected_width = node_width(&app, single_items[1]);
+    assert!(
+        (reselected_width - (week_selected_child - 2.0 / 3.0)).abs() < 0.01,
+        "segment width re-measures to the Week-selected intrinsic: {reselected_width}"
+    );
+    assert!(
+        single_items
+            .iter()
+            .all(|item| (node_width(&app, *item) - reselected_width).abs() < 0.01),
+        "every segment keeps the one uniform width after the switch"
+    );
+    assert!(
+        week_selected_child
+            .mul_add(-3.0, node_width(&app, single))
+            .abs()
+            < 0.01,
+        "group width grows to len x the Week-selected child width"
+    );
+    assert_eq!(surface_padding_right(&app, single_items[1]), 16.0);
+    assert_eq!(
+        surface_padding_right(&app, single_items[0]),
+        12.0,
+        "the deselected segment drops the 16 dp icon end padding"
+    );
 }
 
 #[test]
@@ -801,7 +937,10 @@ fn segmented_icon_segment_shows_only_checkmark_when_selected() {
 }
 
 /// WP-2: a label-only group floors each segment at the 64 dp `TextButton`
-/// minimum, with no reserved slot width while unselected.
+/// minimum, with no reserved slot width while unselected. The interior
+/// segment width is 64 dp minus the segment's 2/len share of the outside
+/// group outline (Flutter paints the outline over the child boxes), so
+/// the painted group still measures len × 64 dp.
 #[test]
 fn segmented_short_labels_floor_at_64dp() {
     let mut app = test_app();
@@ -826,7 +965,7 @@ fn segmented_short_labels_floor_at_64dp() {
     for item in items {
         assert_eq!(
             app.world().get::<Node>(item).expect("node").width,
-            Val::Px(64.0)
+            Val::Px(63.0)
         );
     }
 }

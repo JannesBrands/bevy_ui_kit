@@ -10,6 +10,7 @@ mod segmented;
 mod segmented_group_spawn;
 mod segmented_spawn;
 mod segmented_style;
+mod segmented_sync;
 mod segmented_visuals;
 mod split_button;
 mod toggle_buttons;
@@ -25,8 +26,8 @@ pub use segmented::{
     SegmentedButton,
 };
 pub use segmented_spawn::md_segmented_button;
-pub(crate) use segmented_spawn::sync_segmented_button_system;
 pub use segmented_style::{Md3ExpandedInsets, Md3SegmentedStyle};
+pub(crate) use segmented_sync::sync_segmented_button_system;
 pub(crate) use split_button::sync_split_button_system;
 pub use split_button::{Md3SplitButton, Md3SplitButtonState, SplitButton};
 pub use toggle_buttons::{

@@ -75,9 +75,11 @@ fn segmented_compact_density_lowers_bar_and_floor() {
         .items
         .clone();
     for item in items {
+        // 56 dp compact floor (`childWidth`) minus the 2/2 dp outline
+        // share: the painted group measures 2 × 56 dp.
         assert_eq!(
             app.world().get::<Node>(item).expect("node").width,
-            Val::Px(56.0)
+            Val::Px(55.0)
         );
     }
 }
