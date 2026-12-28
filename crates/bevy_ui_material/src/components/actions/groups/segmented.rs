@@ -283,58 +283,128 @@ pub(super) const fn segment_slot_shown(
     }
 }
 
-/// Returns the equal width every segment of a horizontal group receives.
+/// Returns the default horizontal content padding `(start, end)` of one
+/// segment at text `scale` (dp), before the RTL mirror.
+///
+/// A segment whose leading slot is shown ([`segment_slot_shown`]) follows the
+/// icon-segment padding Flutter substitutes for its segments
+/// (`segmented_button.dart:584-594`: `scaledPadding(EdgeInsetsDirectional
+///.fromSTEB(12, 8, 16, 8), symmetric(horizontal: 4), …)`), so at scale 1 the
+/// end padding is 16 dp, not 12 dp; both sides lerp to 4 dp by scale 2.
+/// A label-only segment keeps the plain `TextButton` padding, symmetric
+/// 12 → 8 → 4 (`text_button.dart` › `_scaledPadding`).
+pub(super) const fn segmented_content_padding_dp(slot_shown: bool, scale: f32) -> (f32, f32) {
+    use crate::components::actions::buttons::scaled_stage_dp;
+    if slot_shown {
+        (
+            scaled_stage_dp(12.0, 4.0, 4.0, scale),
+            scaled_stage_dp(16.0, 4.0, 4.0, scale),
+        )
+    } else {
+        let side = scaled_stage_dp(12.0, 8.0, 4.0, scale);
+        (side, side)
+    }
+}
+
+/// Returns the equal interior width every segment of a horizontal group
+/// receives, in dp.
 ///
 /// Flutter measures the maximum intrinsic width over all children with
 /// `child.getMaxIntrinsicWidth(double.infinity)` and then lays every child out
 /// with that same tight width (`segmented_button.dart` ›
-/// `_calculateHorizontalChildSize`, `performLayout`).
+/// `_calculateHorizontalChildSize`, `performLayout`), clamped to
+/// `constraints.maxWidth / childCount` when the parent is narrower. The clamp
+/// is layout's job in the kit (the group root's `max_width` plus shrinking
+/// segments, see `segmented_group_spawn.rs`); this measurement returns the
+/// unclamped intrinsic child width.
 ///
-/// The components are the 12 dp inner padding on both sides, the 14 sp label,
-/// and — only in states where the leading slot is occupied — the 18 dp glyph
-/// plus 8 dp gap ([`segment_slot_shown`]); a label-only unselected segment
-/// reserves no slot. The floor is the 64 dp `TextButton` minimum
+/// The components are the per-state inner padding
+/// ([`segmented_content_padding_dp`]: 12/16 dp with the leading slot shown,
+/// 12/12 dp for a label-only segment), the 14 sp label, and — only in states
+/// where the leading slot is occupied — the 18 dp glyph plus 8 dp gap
+/// ([`segment_slot_shown`]); a label-only unselected segment reserves no
+/// slot. The floor is the 64 dp `TextButton` minimum
 /// ([`SEGMENTED_MIN_WIDTH_DP`]).
 ///
-/// Widths are measured at spawn (the crate's theme-snapshot semantics): a later
-/// selection change swaps the slot glyph but does not re-measure the group.
+/// Flutter paints the 1 dp group outline and the dividers *over* the child
+/// boxes (`_RenderSegmentedButton.paint`), so its painted group width is
+/// `len × childWidth`. The kit paints the outline outside the segment boxes
+/// (the pill plus root padding add exactly 2 dp), so the returned interior
+/// width is `childWidth − 2/len` and the painted totals match.
+///
+/// Widths are measured at spawn and re-measured on every selection change:
+/// Flutter rebuilds its segments on a selection change, the segment gaining
+/// the checkmark grows its intrinsic width, and the whole group re-lays out
+/// (`segmented_button.dart:559-607,950-971`). The kit's in-place repaint
+/// resizes the segment and group nodes to the same value
+/// (`apply_segmented_selection`).
 pub(super) fn segmented_segment_width(
     theme: &Md3Theme,
     segments: &[Md3Segment],
     show_checkmark: bool,
     style: Md3SegmentedStyle,
 ) -> f32 {
-    let label_size = theme.scaled_sp(style.label_token().style().size_sp);
-    let scale = theme.effective_text_scale();
+    segmented_segment_width_at(
+        segments,
+        show_checkmark,
+        style,
+        theme.scaled_sp(style.label_token().style().size_sp),
+        theme.effective_text_scale(),
+        theme.visual_density.min_size_delta_x_dp(),
+    )
+}
+
+/// [`segmented_segment_width`] over primitive metrics instead of a theme.
+///
+/// The selection repaint re-measures with the metrics the group was
+/// spawned under (the layout snapshot's text scale and density) until the
+/// runtime theme baseline is adopted, mirroring the spawn-time snapshot
+/// semantics of every other measured size in the group.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the measurement inputs are the independent theme-snapshot metrics"
+)]
+pub(super) fn segmented_segment_width_at(
+    segments: &[Md3Segment],
+    show_checkmark: bool,
+    style: Md3SegmentedStyle,
+    label_size_dp: f32,
+    scale: f32,
+    density_delta_x_dp: f32,
+) -> f32 {
+    let label_size = label_size_dp;
     // Segment padding follows the scaled `TextButton` stages (12 → 8 → 4,
     // `text_button.dart:441-448`) unless the style pins its own
     // padding (WP-24-6), and the icon gap lerps 8 → 4
     // (`segmented_button.dart:584-607`); compact density lowers the floor.
-    let horizontal_padding_dp = style.padding_dp.map_or_else(
-        || {
-            crate::components::actions::buttons::scaled_stage_dp(12.0, 8.0, 4.0, scale)
-                .mul_add(2.0, 0.0)
-        },
-        |padding| {
-            let sanitised = |side: f32| non_negative_or(side, 0.0);
-            sanitised(padding[0]) + sanitised(padding[2])
-        },
-    );
     let gap_dp = crate::components::actions::buttons::scaled_icon_gap_dp(scale);
-    let floor = (SEGMENTED_MIN_WIDTH_DP + theme.visual_density.min_size_delta_x_dp()).max(0.0);
+    let floor = (SEGMENTED_MIN_WIDTH_DP + density_delta_x_dp).max(0.0);
     let mut width = floor;
     for segment in segments {
         let label_width = segment
             .label
             .as_ref()
             .map_or(0.0, |label| segmented_label_width(label, label_size));
+        let slot_shown =
+            segment_slot_shown(segment.icon.is_some(), show_checkmark, segment.selected);
+        let horizontal_padding_dp = style.padding_dp.map_or_else(
+            || {
+                let (start, end) = segmented_content_padding_dp(slot_shown, scale);
+                start + end
+            },
+            |padding| {
+                let sanitised = |side: f32| non_negative_or(side, 0.0);
+                sanitised(padding[0]) + sanitised(padding[2])
+            },
+        );
         let mut intrinsic = horizontal_padding_dp + label_width;
-        if segment_slot_shown(segment.icon.is_some(), show_checkmark, segment.selected) {
+        if slot_shown {
             intrinsic += style.icon_size() + gap_dp;
         }
         width = width.max(intrinsic);
     }
-    width
+    let len = crate::usize_to_f32(segments.len().max(1));
+    width - 2.0 / len
 }
 
 /// Per-segment layout inputs shared by the group spawn.

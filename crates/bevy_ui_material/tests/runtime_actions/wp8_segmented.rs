@@ -695,9 +695,10 @@ fn expanded_insets_mutation_respawns_with_new_padding() {
             .spawn(&mut commands, parent, &theme)
     };
     app.update();
-    // Intrinsic width (64 dp floor x 2 + 2 dp outline), not Percent(100),
-    // before the mutation.
-    assert_eq!(node_of(&app, group).width, Val::Px(130.0));
+    // Intrinsic painted width (64 dp floor x 2 segments; the interior
+    // segment width carries the outline share), not Percent(100), before
+    // the mutation.
+    assert_eq!(node_of(&app, group).width, Val::Px(128.0));
 
     app.world_mut()
         .entity_mut(group)

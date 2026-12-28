@@ -573,47 +573,11 @@ reason = "Shadow falloff below the bottom corners at hover elevation: the kit sh
 [[difference]]
 case = "segmented_button"
 shot = "rest"
-area = [240, 27, 266, 69]
-shape = 131
-tone = 50.2
-hue = 1.7
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "rest"
-area = [194, 41, 247, 54]
-shape = 224
-tone = 164.2
-hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
-
-[[difference]]
-case = "segmented_button"
-shot = "rest"
-area = [176, 29, 186, 67]
-shape = 131
-tone = 37.4
-hue = 1.7
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "rest"
-area = [120, 42, 163, 54]
-shape = 224
-tone = 173.3
-hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
-
-[[difference]]
-case = "segmented_button"
-shot = "rest"
 area = [100, 29, 106, 67]
 shape = 131
 tone = 45.6
 hue = 17.3
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+reason = "Divider placement: the group width now matches (240.5 dp kit against 241 dp Flutter; segment geometry segmented.rs `segmented_segment_width`, parent-width clamp in segmented_group_spawn.rs), but Flutter centres its 1 dp divider stroke on the segment boundary (x=104.3, `segmented_button.dart` paint with strokeAlign 0.0) while the kit paints the divider as the right segment's 1 dp leading border column (x=105). The outline colour matches (122,117,127 on both sides); only the covered column differs."
 
 [[difference]]
 case = "segmented_button"
@@ -622,7 +586,7 @@ area = [62, 42, 89, 56]
 shape = 135
 tone = 24.6
 hue = 2.7
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button"
@@ -631,43 +595,7 @@ area = [38, 47, 43, 53]
 shape = 160
 tone = 32.0
 hue = 4.3
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
-
-[[difference]]
-case = "segmented_button"
-shot = "hover_week"
-area = [240, 27, 266, 69]
-shape = 131
-tone = 50.2
-hue = 1.7
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "hover_week"
-area = [176, 28, 186, 68]
-shape = 131
-tone = 49.6
-hue = 1.3
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "hover_week"
-area = [194, 41, 247, 54]
-shape = 224
-tone = 164.2
-hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
-
-[[difference]]
-case = "segmented_button"
-shot = "hover_week"
-area = [120, 42, 163, 54]
-shape = 206
-tone = 159.3
-hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button"
@@ -676,7 +604,7 @@ area = [100, 29, 106, 67]
 shape = 121
 tone = 37.3
 hue = 17.3
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+reason = "Divider placement: the group width now matches (240.5 dp kit against 241 dp Flutter; segment geometry segmented.rs `segmented_segment_width`, parent-width clamp in segmented_group_spawn.rs), but Flutter centres its 1 dp divider stroke on the segment boundary (x=104.3, `segmented_button.dart` paint with strokeAlign 0.0) while the kit paints the divider as the right segment's 1 dp leading border column (x=105). The outline colour matches (122,117,127 on both sides); only the covered column differs."
 
 [[difference]]
 case = "segmented_button"
@@ -685,7 +613,7 @@ area = [62, 42, 89, 56]
 shape = 135
 tone = 24.6
 hue = 2.7
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button"
@@ -694,34 +622,7 @@ area = [38, 47, 43, 53]
 shape = 160
 tone = 32.0
 hue = 4.3
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
-
-[[difference]]
-case = "segmented_button"
-shot = "press_week_100ms"
-area = [240, 27, 266, 69]
-shape = 131
-tone = 50.2
-hue = 1.7
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "press_week_100ms"
-area = [176, 28, 186, 68]
-shape = 131
-tone = 57.1
-hue = 2.3
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "press_week_100ms"
-area = [194, 41, 247, 54]
-shape = 224
-tone = 164.2
-hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button"
@@ -730,16 +631,7 @@ area = [100, 29, 106, 67]
 shape = 121
 tone = 39.9
 hue = 17.3
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "press_week_100ms"
-area = [120, 42, 163, 54]
-shape = 196
-tone = 152.0
-hue = 3.9
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+reason = "Divider placement: the group width now matches (240.5 dp kit against 241 dp Flutter; segment geometry segmented.rs `segmented_segment_width`, parent-width clamp in segmented_group_spawn.rs), but Flutter centres its 1 dp divider stroke on the segment boundary (x=104.3, `segmented_button.dart` paint with strokeAlign 0.0) while the kit paints the divider as the right segment's 1 dp leading border column (x=105). The outline colour matches (122,117,127 on both sides); only the covered column differs."
 
 [[difference]]
 case = "segmented_button"
@@ -748,7 +640,7 @@ area = [62, 42, 89, 56]
 shape = 135
 tone = 24.6
 hue = 2.7
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button"
@@ -757,7 +649,7 @@ area = [38, 47, 43, 53]
 shape = 160
 tone = 32.0
 hue = 4.3
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button"
@@ -766,7 +658,7 @@ area = [25, 27, 273, 69]
 shape = 224
 tone = 164.2
 hue = 17.9
-reason = "Selection switch animation: the kit cross-fades segment colours (Md3ActionPaletteTransition, segmented_spawn.rs:763-785) — at 30 ms the Day segment still measures ~(217,208,231) where Flutter has already switched it to the unselected surface ~(249,243,251), and Flutter's Week segment already shows its wrapped label (segmented_button.dart:592-605) while the kit keeps one line."
+reason = "Selection switch colours now match: the container snaps (Day interior measures the surface colour (253,247,255) on both sides already at 30 ms) and the content lerps linearly (darkest Day label (67,62,80) at 30 ms and (52,48,60) at 100 ms on both sides; segmented_spawn.rs). What remains in this area is the Week label: Flutter wraps it onto two lines ('We'/'ek', segmented_button.dart:592-605) and shifts every segment's contents ~4 dp down (its 56 dp two-line child height clamped by the 48 dp harness height, segmented_button.dart:950-971), while the kit keeps 'Week' on one centred line — Bevy's character-breaking LineBreak::WordOrCharacter collapses flex text measurement to min-content (every label breaks per glyph when set), so the word-boundary default stays (segmented_spawn.rs label spawn)."
 
 [[difference]]
 case = "segmented_button"
@@ -775,7 +667,7 @@ area = [26, 27, 273, 69]
 shape = 224
 tone = 164.2
 hue = 15.0
-reason = "Selection switch animation: the kit cross-fades segment colours (Md3ActionPaletteTransition, segmented_spawn.rs:763-785) — at 30 ms the Day segment still measures ~(217,208,231) where Flutter has already switched it to the unselected surface ~(249,243,251), and Flutter's Week segment already shows its wrapped label (segmented_button.dart:592-605) while the kit keeps one line."
+reason = "Selection switch colours now match: the container snaps (Day interior measures the surface colour (253,247,255) on both sides already at 30 ms) and the content lerps linearly (darkest Day label (67,62,80) at 30 ms and (52,48,60) at 100 ms on both sides; segmented_spawn.rs). What remains in this area is the Week label: Flutter wraps it onto two lines ('We'/'ek', segmented_button.dart:592-605) and shifts every segment's contents ~4 dp down (its 56 dp two-line child height clamped by the 48 dp harness height, segmented_button.dart:950-971), while the kit keeps 'Week' on one centred line — Bevy's character-breaking LineBreak::WordOrCharacter collapses flex text measurement to min-content (every label breaks per glyph when set), so the word-boundary default stays (segmented_spawn.rs label spawn)."
 
 [[difference]]
 case = "segmented_button"
@@ -784,7 +676,7 @@ area = [139, 27, 273, 69]
 shape = 224
 tone = 164.2
 hue = 17.0
-reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp. The area also covers the widened Flutter group against the kit's uniform width (segmented.rs:301-338)."
+reason = "Group width now matches at 248 dp on both sides (the kit re-measures on selection and clamps to the parent width like Flutter's maxWidth/childCount, segmented.rs/segmented_group_spawn.rs). What remains inside the Week segment: Flutter wraps 'Week' onto two lines and shifts all contents ~4 dp down (56 dp child height clamped by the 48 dp harness height, segmented_button.dart:950-971,1061-1083), while the kit keeps one centred line (Bevy's WordOrCharacter breaking collapses flex text to min-content; segmented_spawn.rs label spawn)."
 
 [[difference]]
 case = "segmented_button"
@@ -793,7 +685,7 @@ area = [100, 28, 109, 68]
 shape = 131
 tone = 64.0
 hue = 18.0
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+reason = "Divider placement: the group width now matches at 248 dp on both sides (re-measured on selection and clamped to the parent width, segmented.rs/segmented_group_spawn.rs), but Flutter centres its 1 dp divider stroke on the boundary at x=106.7 (two blended columns measured, (166,160,170) and (188,179,199)) while the kit paints one full outline column at x=107 plus a 1 dp fill-edge column. Colours match; only the covered columns differ."
 
 [[difference]]
 case = "segmented_button"
@@ -802,7 +694,7 @@ area = [50, 41, 79, 61]
 shape = 224
 tone = 139.2
 hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+reason = "Label position: x now matches within ~1 dp (Day ink x54.5..78.5 in the kit against x53.5..78 in Flutter at selected_week) and the ink colour matches (darkest (74,68,88) both sides); the difference is vertical — Flutter's contents sit ~4 dp lower (Day ink y46.5..60 against y43..55.5) because its 56 dp two-line child height is clamped to the harness's 48 dp height and painted top-aligned inside the 40 dp pill (segmented_button.dart:950-971,1061-1083), while the kit centres contents in the pill."
 
 [[difference]]
 case = "segmented_button"
@@ -811,7 +703,7 @@ area = [116, 43, 135, 58]
 shape = 147
 tone = 84.8
 hue = 5.9
-reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp."
+reason = "Checkmark in the Week segment: x position and ink colour match (darkest (74,68,88) both sides), but Flutter's check sits ~4 dp lower (ink y47.5..57 against the kit's y43..53) with the same clamped-child-height shift as the labels (segmented_button.dart:950-971), and the glyph designs differ (Material Symbols against Material Icons check)."
 
 [[difference]]
 case = "segmented_button"
@@ -820,7 +712,7 @@ area = [139, 27, 273, 69]
 shape = 224
 tone = 164.2
 hue = 18.0
-reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp. The area also covers the widened Flutter group against the kit's uniform width (segmented.rs:301-338)."
+reason = "Group width now matches at 248 dp on both sides (the kit re-measures on selection and clamps to the parent width like Flutter's maxWidth/childCount, segmented.rs/segmented_group_spawn.rs). What remains inside the Week segment: Flutter wraps 'Week' onto two lines and shifts all contents ~4 dp down (56 dp child height clamped by the 48 dp harness height, segmented_button.dart:950-971,1061-1083), while the kit keeps one centred line (Bevy's WordOrCharacter breaking collapses flex text to min-content; segmented_spawn.rs label spawn)."
 
 [[difference]]
 case = "segmented_button"
@@ -829,7 +721,7 @@ area = [100, 29, 109, 67]
 shape = 121
 tone = 40.7
 hue = 18.0
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+reason = "Divider placement: the group width now matches at 248 dp on both sides (re-measured on selection and clamped to the parent width, segmented.rs/segmented_group_spawn.rs), but Flutter centres its 1 dp divider stroke on the boundary at x=106.7 (two blended columns measured, (166,160,170) and (188,179,199)) while the kit paints one full outline column at x=107 plus a 1 dp fill-edge column. Colours match; only the covered columns differ."
 
 [[difference]]
 case = "segmented_button"
@@ -838,7 +730,7 @@ area = [50, 41, 79, 61]
 shape = 206
 tone = 128.0
 hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+reason = "Label position: x now matches within ~1 dp (Day ink x54.5..78.5 in the kit against x53.5..78 in Flutter at selected_week) and the ink colour matches (darkest (74,68,88) both sides); the difference is vertical — Flutter's contents sit ~4 dp lower (Day ink y46.5..60 against y43..55.5) because its 56 dp two-line child height is clamped to the harness's 48 dp height and painted top-aligned inside the 40 dp pill (segmented_button.dart:950-971,1061-1083), while the kit centres contents in the pill."
 
 [[difference]]
 case = "segmented_button"
@@ -847,7 +739,7 @@ area = [116, 43, 135, 58]
 shape = 160
 tone = 92.4
 hue = 6.0
-reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp."
+reason = "Checkmark in the Week segment: x position and ink colour match (darkest (74,68,88) both sides), but Flutter's check sits ~4 dp lower (ink y47.5..57 against the kit's y43..53) with the same clamped-child-height shift as the labels (segmented_button.dart:950-971), and the glyph designs differ (Material Symbols against Material Icons check)."
 
 [[difference]]
 case = "segmented_button"
@@ -856,7 +748,7 @@ area = [139, 27, 273, 69]
 shape = 224
 tone = 164.2
 hue = 18.0
-reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp. The area also covers the widened Flutter group against the kit's uniform width (segmented.rs:301-338)."
+reason = "Group width now matches at 248 dp on both sides (the kit re-measures on selection and clamps to the parent width like Flutter's maxWidth/childCount, segmented.rs/segmented_group_spawn.rs). What remains inside the Week segment: Flutter wraps 'Week' onto two lines and shifts all contents ~4 dp down (56 dp child height clamped by the 48 dp harness height, segmented_button.dart:950-971,1061-1083), while the kit keeps one centred line (Bevy's WordOrCharacter breaking collapses flex text to min-content; segmented_spawn.rs label spawn)."
 
 [[difference]]
 case = "segmented_button"
@@ -865,7 +757,7 @@ area = [50, 41, 86, 66]
 shape = 183
 tone = 112.3
 hue = 3.4
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+reason = "Label position: x now matches within ~1 dp (Day ink x54.5..78.5 in the kit against x53.5..78 in Flutter at selected_week) and the ink colour matches (darkest (74,68,88) both sides); the difference is vertical — Flutter's contents sit ~4 dp lower (Day ink y46.5..60 against y43..55.5) because its 56 dp two-line child height is clamped to the harness's 48 dp height and painted top-aligned inside the 40 dp pill (segmented_button.dart:950-971,1061-1083), while the kit centres contents in the pill."
 
 [[difference]]
 case = "segmented_button"
@@ -874,7 +766,7 @@ area = [100, 29, 109, 67]
 shape = 121
 tone = 47.6
 hue = 19.0
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+reason = "Divider placement: the group width now matches at 248 dp on both sides (re-measured on selection and clamped to the parent width, segmented.rs/segmented_group_spawn.rs), but Flutter centres its 1 dp divider stroke on the boundary at x=106.7 (two blended columns measured, (166,160,170) and (188,179,199)) while the kit paints one full outline column at x=107 plus a 1 dp fill-edge column. Colours match; only the covered columns differ."
 
 [[difference]]
 case = "segmented_button"
@@ -883,43 +775,7 @@ area = [116, 43, 135, 58]
 shape = 160
 tone = 92.4
 hue = 6.0
-reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp."
-
-[[difference]]
-case = "segmented_button"
-shot = "selected_day"
-area = [240, 27, 266, 69]
-shape = 131
-tone = 50.2
-hue = 1.7
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "selected_day"
-area = [194, 41, 247, 54]
-shape = 224
-tone = 164.2
-hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
-
-[[difference]]
-case = "segmented_button"
-shot = "selected_day"
-area = [176, 29, 186, 67]
-shape = 131
-tone = 37.4
-hue = 1.7
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
-
-[[difference]]
-case = "segmented_button"
-shot = "selected_day"
-area = [120, 42, 163, 54]
-shape = 224
-tone = 173.3
-hue = 4.0
-reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+reason = "Checkmark in the Week segment: x position and ink colour match (darkest (74,68,88) both sides), but Flutter's check sits ~4 dp lower (ink y47.5..57 against the kit's y43..53) with the same clamped-child-height shift as the labels (segmented_button.dart:950-971), and the glyph designs differ (Material Symbols against Material Icons check)."
 
 [[difference]]
 case = "segmented_button"
@@ -928,7 +784,7 @@ area = [100, 28, 106, 68]
 shape = 131
 tone = 49.7
 hue = 16.3
-reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+reason = "Divider placement: the group width now matches (240.5 dp kit against 241 dp Flutter; segment geometry segmented.rs `segmented_segment_width`, parent-width clamp in segmented_group_spawn.rs), but Flutter centres its 1 dp divider stroke on the segment boundary (x=104.3, `segmented_button.dart` paint with strokeAlign 0.0) while the kit paints the divider as the right segment's 1 dp leading border column (x=105). The outline colour matches (122,117,127 on both sides); only the covered column differs."
 
 [[difference]]
 case = "segmented_button"
@@ -937,7 +793,7 @@ area = [62, 42, 89, 56]
 shape = 123
 tone = 22.4
 hue = 2.3
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button"
@@ -946,61 +802,7 @@ area = [38, 47, 43, 53]
 shape = 147
 tone = 29.3
 hue = 3.9
-reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [176, 30, 186, 66]
-shape = 27
-tone = 7.9
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [100, 30, 106, 66]
-shape = 27
-tone = 7.7
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [194, 41, 216, 54]
-shape = 85
-tone = 67.4
-hue = 2.1
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [194, 41, 246, 54]
-shape = 85
-tone = 50.8
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [120, 42, 163, 54]
-shape = 85
-tone = 66.6
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [242, 27, 266, 69]
-shape = 27
-tone = 10.4
-hue = 0.4
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1009,7 +811,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1018,61 +820,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [176, 30, 186, 66]
-shape = 27
-tone = 7.9
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [100, 30, 106, 66]
-shape = 27
-tone = 7.7
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [194, 41, 216, 54]
-shape = 85
-tone = 67.4
-hue = 2.1
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [194, 41, 246, 54]
-shape = 85
-tone = 50.8
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [120, 42, 163, 54]
-shape = 85
-tone = 66.6
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [242, 27, 266, 69]
-shape = 27
-tone = 10.4
-hue = 0.4
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1081,7 +829,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1090,61 +838,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [176, 30, 186, 66]
-shape = 27
-tone = 7.9
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [100, 30, 106, 66]
-shape = 27
-tone = 7.7
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [194, 41, 216, 54]
-shape = 85
-tone = 67.4
-hue = 2.1
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [194, 41, 246, 54]
-shape = 85
-tone = 50.8
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [120, 42, 163, 54]
-shape = 85
-tone = 66.6
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [242, 27, 266, 69]
-shape = 27
-tone = 10.4
-hue = 0.4
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1153,7 +847,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1162,61 +856,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [176, 30, 186, 66]
-shape = 27
-tone = 7.9
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [100, 30, 106, 66]
-shape = 27
-tone = 7.7
-hue = 0.7
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [194, 41, 216, 54]
-shape = 85
-tone = 67.4
-hue = 2.1
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [194, 41, 246, 54]
-shape = 85
-tone = 50.8
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [120, 42, 163, 54]
-shape = 85
-tone = 66.6
-hue = 1.2
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [242, 27, 266, 69]
-shape = 27
-tone = 10.4
-hue = 0.4
-reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1225,7 +865,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1234,7 +874,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "navigation_bar"

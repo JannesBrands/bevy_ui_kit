@@ -863,6 +863,15 @@ pub struct Md3ActionPaletteTransition {
     ///
     /// Empty means "the entity carrying this component".
     pub border_entities: Vec<Entity>,
+    /// Advances the lerp linearly instead of over
+    /// [`ACTION_PALETTE_EASING`].
+    ///
+    /// Segmented-button selection is the consumer: Flutter snaps the segment
+    /// background (Material does not animate its colour) but lerps the
+    /// foreground over `kThemeChangeDuration` through `AnimatedTheme`,
+    /// whose curve is linear (`button_style_button.dart` › build,
+    /// `segmented_button.dart` defaults).
+    pub linear_progress: bool,
 }
 
 /// Mixes two colours in premultiplied space.
@@ -925,7 +934,16 @@ impl Md3ActionPaletteTransition {
             container_entities: Vec::new(),
             content_entities: Vec::new(),
             border_entities: Vec::new(),
+            linear_progress: false,
         }
+    }
+
+    /// Sets whether the lerp runs linearly (see [`Self::linear_progress`])
+    /// instead of over [`ACTION_PALETTE_EASING`].
+    #[must_use]
+    pub const fn with_linear_progress(mut self, linear: bool) -> Self {
+        self.linear_progress = linear;
+        self
     }
 
     /// Sets the border colours being tweened.
@@ -982,10 +1000,15 @@ impl Md3ActionPaletteTransition {
         (self.elapsed_secs / self.duration_secs).clamp(0.0, 1.0)
     }
 
-    /// Returns the eased progress (`Curves.fastOutSlowIn`).
+    /// Returns the eased progress (`Curves.fastOutSlowIn`, or the raw
+    /// progress when [`Self::linear_progress`] is set).
     #[must_use]
     pub fn eased_progress(&self) -> f32 {
-        sample_cubic(ACTION_PALETTE_EASING, self.progress())
+        if self.linear_progress {
+            self.progress()
+        } else {
+            sample_cubic(ACTION_PALETTE_EASING, self.progress())
+        }
     }
 
     /// Returns the current blended container colour.
@@ -1287,6 +1310,29 @@ mod tests {
             .with_duration(0.0);
         assert!(snapped.is_settled());
         assert_eq!(snapped.container_color(), white);
+    }
+
+    #[test]
+    fn palette_transition_linear_progress_advances_straight() {
+        use bevy::color::Color;
+
+        use super::{ACTION_PALETTE_TRANSITION_SECS, Md3ActionPaletteTransition};
+        let black = Color::srgb(0.0, 0.0, 0.0);
+        let white = Color::srgb(1.0, 1.0, 1.0);
+        let mut transition = Md3ActionPaletteTransition::new(black, white, white, black, 0.0, 0.0)
+            .with_linear_progress(true);
+        let half = transition.advance(ACTION_PALETTE_TRANSITION_SECS / 2.0);
+        // Linear: exactly the midpoint at half duration, where the default
+        // fastOutSlowIn easing is already past it (asserted above).
+        assert!(
+            (half - 0.5).abs() < 1.0e-6,
+            "linear progress at half duration: {half}"
+        );
+        let content = transition.content_color().to_srgba();
+        assert!(
+            (content.red - 0.5).abs() < 1.0e-6,
+            "linear content midpoint: {content:?}"
+        );
     }
 
     #[test]

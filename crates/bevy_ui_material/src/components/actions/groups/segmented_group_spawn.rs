@@ -302,6 +302,19 @@ fn populate_segmented_group(
             column_gap: Val::Px(0.0),
             row_gap: Val::Px(0.0),
             width: group_width,
+            // Flutter clamps the uniform child width to
+            // `constraints.maxWidth / childCount` in a narrower parent
+            // (`segmented_button.dart:962`): a definite parent width caps
+            // the group at its content width here and the shrinking
+            // segments divide the capped width equally (their labels wrap
+            // inside instead of overflowing). An indefinite parent width
+            // leaves the percentage unresolved and the group keeps its
+            // measured width.
+            max_width: if vertical || expanded {
+                Val::Auto
+            } else {
+                Val::Percent(100.0)
+            },
             padding: group_padding,
             height: group_height,
             overflow: Overflow::visible(),
@@ -349,12 +362,16 @@ fn populate_segmented_group(
             Val::Px(visual_height_dp),
         )
     } else {
+        // The pill stretches between the horizontal insets instead of
+        // carrying the measured group width, so a parent-capped group
+        // (see the root's `max_width`) keeps its outline inside the
+        // capped segments.
         (
             Val::Px(insets.horizontal_dp),
-            Val::Auto,
+            Val::Px(insets.horizontal_dp),
             Val::Px(pill_top_dp + insets.vertical_dp),
             Val::Auto,
-            Val::Px(group_width_dp),
+            Val::Auto,
             Val::Px(visual_height_dp),
         )
     };
