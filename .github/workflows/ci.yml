@@ -176,8 +176,13 @@ jobs:
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked --version 0.9.4
 
+      # The two picture comparisons of `xtask widget-parity` take longer than
+      # the rest of the job under instrumentation; the `test` job runs them.
       - name: Run tests with coverage summary
-        run: cargo llvm-cov --workspace --summary-only
+        run: >-
+          cargo llvm-cov --workspace --summary-only --
+          --skip widget_parity::tests::equal_pictures_have_no_findings
+          --skip widget_parity::tests::every_deliberate_mistake_is_found
 
   doc:
     name: doc
