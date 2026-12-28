@@ -1007,6 +1007,148 @@ fn thumb_drag_emits_each_value_change_once() {
     );
 }
 
+/// `tapOnly` (Flutter `slider.dart:1658-1661`): the press snaps to the
+/// tapped position, the drag is ignored, and the release must not jump
+/// either — `_endInteraction` only fires `onChangeEnd` with the current
+/// drag value (`slider.dart:1621-1635`), never a new `onChanged`. The
+/// native widget's drag-end final payload arrives after the picking
+/// `PointerRelease` has already torn the gesture gate down, so without
+/// carrying the suppression across the release that final payload
+/// applies at the dragged-to position.
+#[test]
+fn tap_only_thumb_drag_release_does_not_jump() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    let (press, drag_end, release) = thumb_press_scenario(
+        false,
+        false,
+        Md3SliderAllowedInteraction::TapOnly,
+        None,
+        true,
+    );
+    assert!(
+        (press.value - 0.2917).abs() < 0.001,
+        "tapOnly press snaps to the tapped position (Flutter \
+         `_startInteraction`, slider.dart:1587-1589), got {}",
+        press.value
+    );
+    assert!(
+        (drag_end.value - 0.2917).abs() < 0.001,
+        "tapOnly drag is ignored, got {}",
+        drag_end.value
+    );
+    assert!(
+        (release.value - drag_end.value).abs() < f32::EPSILON,
+        "tapOnly release must not jump to the drag-end position, \
+         drag end {} release {}",
+        drag_end.value,
+        release.value
+    );
+    assert_eq!(
+        release.changed,
+        drag_end.changed + 1,
+        "exactly the release commit follows the drag end, no change from \
+         the suppressed final payload"
+    );
+    assert_eq!(
+        release.value_changes.len(),
+        drag_end.value_changes.len() + 1,
+        "the native final payload still arrives once (suppressed here)"
+    );
+}
+
+/// Range upper-thumb drag (Flutter `range_slider.dart:1410-1428` drags
+/// only the selected end thumb; `_endInteraction` at 1431-1446 fires
+/// `onChangeEnd` only): the release must not move the lower value. The
+/// native drag-end final payload is computed from the lower value's
+/// offset, so it applies to the start thumb if the upper-thumb
+/// suppression is torn down by `PointerRelease` before it arrives.
+#[test]
+fn range_upper_thumb_drag_release_does_not_move_lower_value() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    let (press, drag_end, release) = thumb_press_scenario(
+        true,
+        true,
+        Md3SliderAllowedInteraction::TapAndSlide,
+        None,
+        true,
+    );
+    assert_eq!(press.value, 0.25, "upper press leaves the lower value");
+    assert!(
+        drag_end.range_end > 0.95,
+        "the upper drag moved range_end toward the drag target, got {}",
+        drag_end.range_end
+    );
+    assert_eq!(
+        drag_end.value, 0.25,
+        "lower value untouched during the drag"
+    );
+    assert_eq!(
+        release.value, 0.25,
+        "release must not jump the lower value (drag end range_end {}), got {}",
+        drag_end.range_end, release.value
+    );
+    assert!(
+        (release.range_end - drag_end.range_end).abs() < f32::EPSILON,
+        "release leaves range_end at {}, got {}",
+        drag_end.range_end,
+        release.range_end
+    );
+}
+
+/// `slideThumb` off-thumb (Flutter `slider.dart:1590-1594,1649-1657`):
+/// a press on the track never starts the interaction, so neither the
+/// drag nor the release may move the value. The release goes through
+/// the same gate teardown as the `tapOnly` case above, so the native
+/// drag-end final payload must stay suppressed there too.
+#[test]
+fn slide_thumb_track_drag_release_does_not_move_value() {
+    use bevy_ui_material::components::selection::Md3SliderAllowedInteraction;
+
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(480.0),
+            height: Val::Px(120.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::new()
+            .bounds(0.0, 1.0)
+            .value(0.25)
+            .length(240.0)
+            .allowed_interaction(Md3SliderAllowedInteraction::SlideThumb)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let centre = settle_centre(&mut app, slider);
+    // On the track, well left of the thumb (centre 72 dp from the box
+    // edge at value 0.25) and outside its 48 dp overlay.
+    let press_at = centre + bevy::math::Vec2::new(-90.0, 0.0);
+    let value = |app: &App| {
+        app.world()
+            .get::<Md3SliderState>(slider)
+            .expect("state")
+            .value
+    };
+    move_mouse(&mut app, window, press_at);
+    set_mouse_button(&mut app, window, true);
+    assert_eq!(value(&app), 0.25, "off-thumb press starts nothing");
+    for frac in [0.25_f32, 0.5, 0.75, 1.0] {
+        let p = press_at.lerp(press_at + bevy::math::Vec2::new(40.0, 0.0), frac);
+        move_mouse(&mut app, window, p);
+    }
+    assert_eq!(value(&app), 0.25, "off-thumb drag is ignored");
+    set_mouse_button(&mut app, window, false);
+    tick(&mut app, Duration::from_millis(50));
+    assert_eq!(value(&app), 0.25, "release must not jump either");
+}
+
 /// Discrete slider: pressing beside the centre snaps to the same
 /// stop as the baseline with a single native payload.
 #[test]

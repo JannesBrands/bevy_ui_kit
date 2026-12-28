@@ -1394,6 +1394,27 @@ pub(crate) struct Md3SliderOverlayState {
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3SliderPointerDragging;
 
+/// Set at pointer release when the native drag-end final payload that
+/// picking still owes the slider must be suppressed.
+///
+/// Picking delivers `PointerRelease` before `PointerDragEnd`
+/// (`bevy_picking` events dispatch), and the release observer tears the
+/// gesture gate and the upper-thumb ownership marker down. The native
+/// slider's drag-end handler then emits its final `ValueChange` — from
+/// the pre-gesture offset — after those markers are gone, so the
+/// value-change observer would apply it: in `tapOnly` the value jumped
+/// to the dragged-to position on release, and after an upper-thumb
+/// range drag the lower value jumped. Flutter's `_endInteraction`
+/// (`slider.dart:1621-1635`, `range_slider.dart:1431-1446`) only fires
+/// `onChangeEnd`, never a new change. The release observer therefore
+/// carries the suppression decision (computed from the gate snapshot
+/// before teardown) across the release in this marker; the value-change
+/// observer consumes it on the first final payload. Non-final payloads
+/// pass through, and press/cancel/drag-start clear a stale marker when
+/// a synthetic sequence never delivers the final payload.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub(crate) struct Md3SliderSuppressFinalPayload;
+
 /// Set while a pointer gesture owns the slider and has fired
 /// [`Md3SliderChangeStart`] but not yet [`Md3SliderChangeEnd`].
 ///

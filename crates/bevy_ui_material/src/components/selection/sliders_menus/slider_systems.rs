@@ -13,8 +13,8 @@ use super::slider_state::{
     Md3SliderChangeEnd, Md3SliderChangeStart, Md3SliderDragAnchor, Md3SliderGestureActive,
     Md3SliderInactiveTrack, Md3SliderOrientation, Md3SliderOverlay, Md3SliderPointerDragging,
     Md3SliderPointerGate, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack, Md3SliderState,
-    Md3SliderTapAnimation, Md3SliderThumbPress, Md3SliderTick, Md3SliderUpperThumb,
-    Md3SliderUpperThumbActive, Md3SliderValueBubble, Md3SliderValueBubbleText,
+    Md3SliderSuppressFinalPayload, Md3SliderTapAnimation, Md3SliderThumbPress, Md3SliderTick,
+    Md3SliderUpperThumb, Md3SliderUpperThumbActive, Md3SliderValueBubble, Md3SliderValueBubbleText,
     SLIDER_DEFAULT_LENGTH_DP, SLIDER_TAP_BASE_SECS, default_range_thumb_selector, display_fraction,
     logical_pointer_value, normalize, slider_active_span, slider_percent,
 };
@@ -68,6 +68,7 @@ pub(super) fn on_md3_slider_value_changed(
         Option<&mut Md3SliderPointerGate>,
         Option<&Md3SliderDragAnchor>,
         Option<&Md3SliderThumbPress>,
+        Option<&Md3SliderSuppressFinalPayload>,
     )>,
     mut tap_animations: Query<&mut Md3SliderTapAnimation>,
     dragging: Query<(), With<Md3SliderPointerDragging>>,
@@ -151,11 +152,27 @@ pub(super) fn on_md3_slider_value_changed(
         mut gate,
         anchor_ref,
         thumb_press,
+        suppress_final,
     )) = sliders.get_mut(entity)
     else {
         return;
     };
     if state.disabled {
+        return;
+    }
+
+    // The release observer already tore the gesture gate down (picking
+    // delivers `PointerRelease` before `PointerDragEnd`) and recorded in
+    // `Md3SliderSuppressFinalPayload` that this drag-end final payload
+    // must not apply — see that marker. Consume it exactly once; the
+    // release path already emitted the committed change and ChangeEnd
+    // at the pre-release value (Flutter `_endInteraction` fires no new
+    // change, `slider.dart:1621-1635`).
+    if change.is_final && suppress_final.is_some() {
+        commands
+            .entity(entity)
+            .remove::<Md3SliderSuppressFinalPayload>()
+            .insert(SliderValue(state.value));
         return;
     }
 
@@ -603,6 +620,9 @@ pub(super) fn on_md3_slider_pointer_release(
     parents: Query<&ChildOf>,
     upper_active: Query<(), With<Md3SliderUpperThumbActive>>,
     gestures: Query<(), With<Md3SliderGestureActive>>,
+    dragging: Query<(), With<Md3SliderPointerDragging>>,
+    thumb_presses: Query<(), With<Md3SliderThumbPress>>,
+    gates: Query<&Md3SliderPointerGate>,
     mut sliders: Query<(&mut Md3InteractionState, &Md3SliderState, &Children)>,
     mut bubbles: Query<
         (&mut Md3SliderValueBubble, &mut Node, &Children),
@@ -639,13 +659,41 @@ pub(super) fn on_md3_slider_pointer_release(
         return;
     };
     let gesture_active = gestures.contains(entity);
+    // Picking delivers this release before `PointerDragEnd`, whose native
+    // handler emits the drag-end final payload computed from the
+    // pre-drag offset. Decide *now*, from the still-live gate snapshot,
+    // whether that payload would have been suppressed had the gate
+    // survived (mode gate with the drag still marked, upper-thumb
+    // ownership, or a track selection routed to the upper handle whose
+    // final payload would misroute to the lower one once the gate is
+    // gone), and carry the decision across the teardown in
+    // `Md3SliderSuppressFinalPayload`. Without this, `tapOnly` jumped
+    // to the drag-end position on release and an upper-thumb range drag
+    // jumped the lower value.
+    let was_upper = upper_active.contains(entity);
+    if dragging.contains(entity) {
+        let gate_snapshot = gates.get(entity).ok().copied();
+        let on_thumb =
+            gate_snapshot.is_some_and(|gate| gate.on_thumb) || thumb_presses.contains(entity);
+        let mode = state.allowed_interaction;
+        let would_suppress = gate_snapshot.is_some_and(|gate| {
+            gate.range_upper == Some(true)
+                || !mode.starts_gesture(on_thumb)
+                || mode == Md3SliderAllowedInteraction::TapOnly
+        });
+        if was_upper || would_suppress {
+            commands
+                .entity(entity)
+                .insert(Md3SliderSuppressFinalPayload);
+        }
+    }
     commands.entity(entity).remove::<(
         Md3SliderPointerDragging,
         Md3SliderPointerGate,
         Md3SliderThumbPress,
         Md3SliderDragAnchor,
     )>();
-    if upper_active.contains(entity) {
+    if was_upper {
         // The upper thumb owned this interaction: hand the native mirror back
         // to the (unchanged) lower value instead of the raw payload the
         // suppressed native path wrote, then release the suppression.
@@ -752,6 +800,7 @@ pub(super) fn on_md3_slider_pointer_cancel(
         Md3SliderPointerGate,
         Md3SliderThumbPress,
         Md3SliderDragAnchor,
+        Md3SliderSuppressFinalPayload,
     )>();
     if let Ok(state) = sliders.get(entity) {
         end_slider_gesture(&mut commands, entity, state, gesture_active);
@@ -797,7 +846,10 @@ pub(super) fn on_md3_slider_drag_started(
     if disabled || state.disabled {
         return;
     }
-    commands.entity(slider).insert(Md3SliderPointerDragging);
+    commands
+        .entity(slider)
+        .insert(Md3SliderPointerDragging)
+        .remove::<Md3SliderSuppressFinalPayload>();
     // MAT-01/02: record the drag-start anchor the pointer conversion
     // applies drag deltas around. Its logical half is the pointer's
     // logical position at drag start: the selected thumb's post-snap
@@ -874,10 +926,13 @@ pub(super) fn on_md3_slider_pointer_press(
     // event entity has been traversed to this root, so the thumb
     // origin cannot be read here — the thumb-registered press
     // observers record it in `Md3SliderThumbPress` instead.
-    commands.entity(slider).insert(Md3SliderPointerGate {
-        on_thumb: false,
-        range_upper: None,
-    });
+    commands
+        .entity(slider)
+        .insert(Md3SliderPointerGate {
+            on_thumb: false,
+            range_upper: None,
+        })
+        .remove::<Md3SliderSuppressFinalPayload>();
     // `slideThumb` track presses never start an interaction
     // (Flutter `_startInteraction`, `slider.dart:1589-1593`); the
     // thumb-registered observers begin thumb gestures instead. The
