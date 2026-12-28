@@ -581,6 +581,22 @@ fn real_mouse_hover_on_thumb_reaches_slider_root_and_drag_still_works() {
         "the mirrored interaction state hovers the slider root over its thumb"
     );
 
+    // A resting pointer writes nothing: a11y and paint systems react to
+    // `Changed<Md3InteractionState>`.
+    let changed_tick = |app: &App| {
+        use bevy::ecs::change_detection::DetectChanges as _;
+        app.world()
+            .entity(slider)
+            .get_ref::<bevy_ui_material::core::interaction::Md3InteractionState>()
+            .expect("interaction state")
+            .last_changed()
+    };
+    app.update();
+    let resting = changed_tick(&app);
+    app.update();
+    app.update();
+    assert_eq!(changed_tick(&app), resting, "resting hover stays unchanged");
+
     // The overlay reaction forwards on hover entry: the 48 dp halo
     // around the thumb grows to full size.
     tick(&mut app, Duration::from_millis(200));

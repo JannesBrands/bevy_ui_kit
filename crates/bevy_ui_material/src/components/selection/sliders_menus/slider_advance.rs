@@ -228,19 +228,22 @@ pub(crate) fn advance_slider_value_indicators_system(
                     PickingInteraction::Hovered | PickingInteraction::Pressed
                 )
             });
-        match overlay_state.as_deref_mut() {
-            Some(reaction) => {
-                if over_thumb && !state.disabled {
-                    interaction.hovered = true;
-                } else if reaction.thumb_hovered {
-                    interaction.hovered = own_over;
-                }
-                reaction.thumb_hovered = over_thumb;
-            }
-            None if over_thumb && !state.disabled => {
-                interaction.hovered = true;
-            }
-            None => {}
+        let hovered_now = if over_thumb && !state.disabled {
+            Some(true)
+        } else if overlay_state.as_ref().is_some_and(|r| r.thumb_hovered) {
+            Some(own_over)
+        } else {
+            None
+        };
+        // Write only on a real change: a11y and paint systems react to
+        // `Changed<Md3InteractionState>`.
+        if let Some(hovered) = hovered_now
+            && interaction.hovered != hovered
+        {
+            interaction.hovered = hovered;
+        }
+        if let Some(reaction) = overlay_state.as_mut() {
+            reaction.thumb_hovered = over_thumb;
         }
         // --- Discrete tap-to-position -----------------------------------
         let mut displayed_fraction = state.normalized_value();
