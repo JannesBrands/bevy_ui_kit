@@ -4,9 +4,9 @@
 //!
 //! Split out of `theme` (WP-28-1, LOC limit); `theme` re-exports
 //! every item at its historical path, so callers are unchanged.
-//! The key itself is built by `Md3Theme::scheme_cache_key` in
-//! `theme` (it reads the theme's generation inputs); this module
-//! owns only the key type, its storage, and the lookup helpers.
+//! This module owns the key type, its storage, the lookup helpers,
+//! and `Md3Theme::scheme_cache_key`, which reads the theme's
+//! generation inputs.
 
 use std::borrow::Cow;
 
@@ -16,7 +16,10 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::Res;
 
 use crate::effects::ripple::Md3SplashFactory;
-use crate::foundations::color::{Md3ColorScheme, SchemeVariant};
+use crate::foundations::color::{
+    Md3ColorScheme, SchemeVariant, color_overrides_fingerprint, contrast_value_cache_bits,
+    quantise_channel_u8,
+};
 use crate::foundations::theme::{Md3InkColors, Md3Theme};
 use crate::foundations::theme_scope::{ScopedThemeQueries, nearest_theme_scope_ref};
 use bevy::color::Color;
@@ -34,6 +37,12 @@ use bevy::color::Color;
 pub struct SchemeCacheKey {
     /// Resolved dark appearance.
     pub(crate) is_dark: bool,
+    /// Whether the theme selects Flutter's fixed baseline constants
+    /// rather than a seed-generated scheme
+    /// (`Md3Theme::uses_baseline_scheme`): an unset-inputs theme and an
+    /// explicitly seeded one share every effective generation input yet
+    /// resolve to different schemes, so this bit must invalidate.
+    pub(crate) baseline: bool,
     /// Effective continuous contrast level, quantised to `1e-4`
     /// steps and stored as bit pattern (see
     /// `contrast_value_cache_bits`): the preset enum and an explicit
@@ -64,6 +73,42 @@ pub struct SchemeCacheKey {
 /// [`resolve_scheme`]) so the 43-role scheme is generated once per theme
 /// change instead of once per system, and no public system signature names
 /// this type.
+impl Md3Theme {
+    /// Returns the cache key that identifies the generated colour scheme.
+    ///
+    /// The seed is quantised to 8-bit channels (alpha dropped) because the
+    /// HCT solver consumes the seed through the same 8-bit grid: sub-8-bit
+    /// seed changes produce byte-identical schemes and must not regenerate.
+    pub(crate) fn scheme_cache_key(&self) -> SchemeCacheKey {
+        let srgba = self.effective_seed_color().to_srgba();
+        SchemeCacheKey {
+            is_dark: self.is_dark(),
+            // An unset-inputs theme and an explicitly seeded one quantise
+            // to the same effective inputs (baseline seed, TonalSpot,
+            // standard contrast) yet resolve to different schemes, so
+            // the baseline selection is part of the key.
+            baseline: self.uses_baseline_scheme(),
+            contrast_value_bits: contrast_value_cache_bits(self.effective_contrast_value()),
+            variant: self.effective_variant(),
+            seed: [
+                quantise_channel_u8(srgba.red),
+                quantise_channel_u8(srgba.green),
+                quantise_channel_u8(srgba.blue),
+            ],
+            overrides: color_overrides_fingerprint(&self.color_overrides),
+            surface_tint: self.surface_tint.map(|tint| {
+                let srgba = tint.to_srgba();
+                [
+                    quantise_channel_u8(srgba.red),
+                    quantise_channel_u8(srgba.green),
+                    quantise_channel_u8(srgba.blue),
+                    quantise_channel_u8(srgba.alpha),
+                ]
+            }),
+        }
+    }
+}
+
 pub(crate) type SchemeCache = Option<(SchemeCacheKey, Md3ColorScheme)>;
 
 /// Shared, app-wide cache for the generated colour scheme.

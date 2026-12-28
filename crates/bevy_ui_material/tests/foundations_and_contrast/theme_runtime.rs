@@ -86,12 +86,7 @@ fn nearest_context_is_inherited_through_the_hierarchy() {
 
     app.update();
 
-    let scheme = Md3ColorScheme::from_seed(
-        Md3Theme::default().seed_color,
-        false,
-        ContrastLevel::Standard,
-        SchemeVariant::TonalSpot,
-    );
+    let scheme = Md3ColorScheme::default_light();
     let background = app
         .world()
         .entity(label)
@@ -121,12 +116,7 @@ fn deep_hierarchy_resolves_its_context_beyond_the_old_depth_cap() {
 
     app.update();
 
-    let scheme = Md3ColorScheme::from_seed(
-        Md3Theme::default().seed_color,
-        false,
-        ContrastLevel::Standard,
-        SchemeVariant::TonalSpot,
-    );
+    let scheme = Md3ColorScheme::default_light();
     let background = app
         .world()
         .entity(label)
@@ -216,12 +206,7 @@ fn runtime_theme_switch_updates_in_place_without_respawning() {
 
     app.update();
 
-    let light = Md3ColorScheme::from_seed(
-        Md3Theme::default().seed_color,
-        false,
-        ContrastLevel::Standard,
-        SchemeVariant::TonalSpot,
-    );
+    let light = Md3ColorScheme::default_light();
     let world = app.world();
     assert_eq!(
         world
@@ -249,8 +234,8 @@ fn runtime_theme_switch_updates_in_place_without_respawning() {
     let new_seed = Color::srgb(0.9, 0.1, 0.2);
     set_theme(&mut app, |theme| {
         theme.mode = ThemeMode::Dark;
-        theme.contrast = ContrastLevel::High;
-        theme.seed_color = new_seed;
+        theme.contrast = Some(ContrastLevel::High);
+        theme.seed_color = Some(new_seed);
     });
     app.update();
 
@@ -336,12 +321,7 @@ fn themed_alpha_bindings_survive_runtime_theme_switches() {
 
     app.update();
 
-    let scheme = Md3ColorScheme::from_seed(
-        Md3Theme::default().seed_color,
-        false,
-        ContrastLevel::Standard,
-        SchemeVariant::TonalSpot,
-    );
+    let scheme = Md3ColorScheme::default_light();
     let world = app.world();
     let background_color = world.get::<BackgroundColor>(background).unwrap().0;
     assert!((background_color.alpha() - 0.12).abs() < 1.0e-6);
@@ -356,8 +336,8 @@ fn themed_alpha_bindings_survive_runtime_theme_switches() {
     let new_seed = Color::srgb(0.9, 0.1, 0.2);
     set_theme(&mut app, |theme| {
         theme.mode = ThemeMode::Dark;
-        theme.contrast = ContrastLevel::High;
-        theme.seed_color = new_seed;
+        theme.contrast = Some(ContrastLevel::High);
+        theme.seed_color = Some(new_seed);
     });
     app.update();
 
@@ -416,12 +396,18 @@ fn theme_mode_direction_and_text_scale_are_sanitised() {
 
 #[test]
 fn theme_default_matches_the_stock_scheme_defaults() {
-    // Flutter's unseeded `ThemeData` is the baseline M3 scheme with
-    // primary `0xFF6750A4` (theme_data.dart:444,3380-3382); the theme
-    // default resolves System+light to that same light scheme, while
+    // Flutter's unseeded `ThemeData` is the fixed baseline M3 scheme
+    // with primary `0xFF6750A4` (theme_data.dart:444,3380-3382); the
+    // theme default leaves every generation input unset, resolves
+    // System+light to that same light scheme, while
     // `with_default_seed` remains the brand-green migration path.
+    let default = Md3Theme::default();
+    assert!(default.uses_baseline_scheme());
+    assert_eq!(default.seed_color, None);
+    assert_eq!(default.variant, None);
+    assert_eq!(default.contrast, None);
     assert_eq!(
-        Md3Theme::default().seed_color,
+        default.effective_seed_color(),
         Color::srgb_u8(0x67, 0x50, 0xA4)
     );
     assert_eq!(
@@ -437,7 +423,7 @@ fn theme_default_matches_the_stock_scheme_defaults() {
     );
     assert_eq!(
         Md3Theme::with_default_seed().seed_color,
-        Color::srgb_u8(0x38, 0x8E, 0x3C)
+        Some(Color::srgb_u8(0x38, 0x8E, 0x3C))
     );
 }
 
@@ -605,7 +591,7 @@ fn continuous_contrast_value_overrides_the_preset_and_moves_the_cache() {
     assert_eq!(
         theme.color_scheme(),
         Md3ColorScheme::from_seed_with_contrast(
-            theme.seed_color,
+            theme.effective_seed_color(),
             false,
             0.25,
             SchemeVariant::TonalSpot
@@ -619,7 +605,7 @@ fn continuous_contrast_value_overrides_the_preset_and_moves_the_cache() {
     assert_eq!(
         theme.color_scheme(),
         Md3ColorScheme::from_seed(
-            theme.seed_color,
+            theme.effective_seed_color(),
             false,
             ContrastLevel::High,
             SchemeVariant::TonalSpot
@@ -640,15 +626,23 @@ fn continuous_contrast_value_overrides_the_preset_and_moves_the_cache() {
     let quarter_scheme = cache.scheme(&quarter);
     assert_eq!(quarter_scheme, quarter.color_scheme());
     let explicit_standard = Md3Theme::default().with_contrast_value(Some(0.0));
+    // An explicit continuous `0.0` selects generation from the baseline
+    // seed — the generated scheme, not Flutter's fixed baseline
+    // constants (`default_light`).
     assert_eq!(
         cache.scheme(&explicit_standard),
-        Md3ColorScheme::default_light()
+        Md3ColorScheme::from_seed(
+            Color::srgb_u8(0x67, 0x50, 0xA4),
+            false,
+            ContrastLevel::Standard,
+            SchemeVariant::TonalSpot,
+        )
     );
     let low = Md3Theme::default().with_contrast_value(Some(-1.0));
     assert_eq!(
         cache.scheme(&low),
         Md3ColorScheme::from_seed(
-            low.seed_color,
+            low.effective_seed_color(),
             false,
             ContrastLevel::Low,
             SchemeVariant::TonalSpot

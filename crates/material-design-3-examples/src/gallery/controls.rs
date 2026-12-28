@@ -294,20 +294,20 @@ const fn cycle_mode(theme: &mut Md3Theme) {
 
 /// Advances the contrast level standard → medium → high → standard.
 const fn cycle_contrast(theme: &mut Md3Theme) {
-    theme.contrast = match theme.contrast {
+    theme.contrast = Some(match theme.effective_contrast() {
         ContrastLevel::Standard => ContrastLevel::Medium,
         ContrastLevel::Medium => ContrastLevel::High,
         ContrastLevel::High | _ => ContrastLevel::Standard,
-    };
+    });
 }
 
 /// Switches to the next seed colour in `SEEDS`, wrapping around.
 fn cycle_seed(theme: &mut Md3Theme) {
     let index = SEEDS
         .iter()
-        .position(|seed| *seed == theme.seed_color)
+        .position(|seed| *seed == theme.effective_seed_color())
         .map_or(0, |index| index + 1);
-    theme.seed_color = SEEDS[index % SEEDS.len()];
+    theme.seed_color = Some(SEEDS[index % SEEDS.len()]);
 }
 
 /// Flips the layout direction between LTR and RTL.
@@ -350,10 +350,10 @@ pub(crate) fn apply_keyboard_shortcuts(
 fn status_text(theme: &Md3Theme, layout: &GalleryLayout, motion: &UiMotionConfig) -> String {
     let seed = SEEDS
         .iter()
-        .position(|candidate| *candidate == theme.seed_color)
+        .position(|candidate| *candidate == theme.effective_seed_color())
         .map_or(0, |index| index + 1);
     let appearance = theme.resolved().as_str();
-    let contrast = match theme.contrast {
+    let contrast = match theme.effective_contrast() {
         ContrastLevel::Medium => "medium",
         ContrastLevel::High => "high",
         ContrastLevel::Standard | _ => "standard",

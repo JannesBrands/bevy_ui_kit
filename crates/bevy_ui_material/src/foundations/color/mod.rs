@@ -90,11 +90,12 @@ pub(crate) fn quantise_channel_u8(value: f32) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::palettes::{VIBRANT_HUES, VIBRANT_SECONDARY_ROTATIONS, rotated_hue};
-    use super::scheme::{BASELINE_SEED, DEFAULT_SEED};
+    use super::scheme::DEFAULT_SEED;
     use super::tone_plan::TonePlan;
     use super::*;
     use crate::foundations::hct::HctColor;
     use crate::foundations::hct::{contrast_ratio, relative_luminance};
+    use crate::foundations::theme::BASELINE_SEED;
     use bevy::color::Color;
 
     /// Upstream `Spec2021` resolved tones for `#388E3C`
@@ -344,15 +345,19 @@ mod tests {
 
     #[test]
     fn stock_defaults_use_the_flutter_baseline_seed_and_brand_uses_green() {
-        // Flutter's unseeded `ThemeData` defaults to `_colorSchemeLightM3`
-        // with primary `0xFF6750A4` (`theme_data.dart:444,3380-3382`), so
-        // the stock defaults generate from that baseline purple while the
-        // brand schemes keep the former green default `#388E3C`.
+        // Flutter's unseeded `ThemeData` defaults to the fixed
+        // `_colorSchemeLightM3` constants with primary `0xFF6750A4`
+        // (`theme_data.dart:444,3380-3432`): the stock defaults store
+        // those constants verbatim instead of generating from the
+        // baseline purple (whose generated primary would be
+        // `0xFF65558F`), while the brand schemes keep generating from
+        // the former green default `#388E3C`.
         let baseline = Color::srgb_u8(0x67, 0x50, 0xA4);
         let green = Color::srgb_u8(0x38, 0x8E, 0x3C);
         assert_eq!(BASELINE_SEED, baseline);
         assert_eq!(DEFAULT_SEED, green);
-        assert_eq!(
+        assert_eq!(Md3ColorScheme::default_light().primary, baseline);
+        assert_ne!(
             Md3ColorScheme::default_light(),
             Md3ColorScheme::from_seed(
                 baseline,
@@ -361,7 +366,7 @@ mod tests {
                 SchemeVariant::TonalSpot,
             )
         );
-        assert_eq!(
+        assert_ne!(
             Md3ColorScheme::default_dark(),
             Md3ColorScheme::from_seed(
                 baseline,

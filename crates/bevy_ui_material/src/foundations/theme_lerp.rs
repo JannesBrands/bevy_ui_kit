@@ -107,13 +107,20 @@ fn lerp_color_overrides(from: &Md3Theme, to: &Md3Theme, t: f32) -> Vec<(Semantic
     let overridden = |theme: &Md3Theme, token: SemanticToken| {
         theme.color_overrides.iter().any(|(role, _)| *role == token)
     };
+    // A baseline endpoint is not seed-generated, so regenerating the
+    // interior from the blended inputs would jump away from its fixed
+    // constants as soon as `t` leaves an endpoint. Materialising every
+    // role keeps the interior a direct blend of the resolved endpoint
+    // schemes (Flutter's `ColorScheme.lerp`), exactly like the
+    // published transitional scheme.
+    let materialise_all = from.uses_baseline_scheme() || to.uses_baseline_scheme();
     // `SemanticToken::ALL` holds the 43 seed-generated roles; the two
     // optional rendering roles are appended so overrides for them
     // blend (through their black fallback) instead of snapping.
     SemanticToken::ALL
         .into_iter()
         .chain([SemanticToken::Scrim, SemanticToken::Shadow])
-        .filter(|token| overridden(from, *token) || overridden(to, *token))
+        .filter(|token| materialise_all || overridden(from, *token) || overridden(to, *token))
         .map(|token| {
             (
                 token,
@@ -190,7 +197,18 @@ impl Md3Theme {
         if t >= 1.0 {
             return other;
         }
-        let seed_color = lerp_srgba(self.seed_color, other.seed_color, t);
+        // The interior stays unset only when both endpoints are unset,
+        // so a baseline-to-baseline blend keeps following the baseline
+        // constants (with every role materialised above); any explicit
+        // seed blends through the effective seeds.
+        let seed_color = match (self.seed_color, other.seed_color) {
+            (None, None) => None,
+            _ => Some(lerp_srgba(
+                self.effective_seed_color(),
+                other.effective_seed_color(),
+                t,
+            )),
+        };
         let contrast_value = Some(lerp(
             self.effective_contrast_value(),
             other.effective_contrast_value(),
@@ -472,6 +490,26 @@ impl Md3Theme {
         self
     }
 
+    /// Clears the preset contrast (and any continuous
+    /// [`Self::contrast_value`]), returning this input to the unset
+    /// state of [`Self::uses_baseline_scheme`].
+    pub const fn clear_contrast(&mut self) {
+        self.contrast = None;
+        self.contrast_value = None;
+    }
+
+    /// Clears the scheme variant back to the unset state of
+    /// [`Self::uses_baseline_scheme`].
+    pub const fn clear_variant(&mut self) {
+        self.variant = None;
+    }
+
+    /// Clears the seed colour back to the unset state of
+    /// [`Self::uses_baseline_scheme`].
+    pub const fn clear_seed_color(&mut self) {
+        self.seed_color = None;
+    }
+
     /// Returns this theme with the preset contrast level set.
     ///
     /// Fluent counterpart of [`Self::set_contrast`]: also clears any
@@ -479,7 +517,7 @@ impl Md3Theme {
     /// the single source again.
     #[must_use]
     pub const fn with_contrast(mut self, contrast: ContrastLevel) -> Self {
-        self.contrast = contrast;
+        self.contrast = Some(contrast);
         self.contrast_value = None;
         self
     }
@@ -489,7 +527,7 @@ impl Md3Theme {
     /// Fluent counterpart of [`Self::set_variant`].
     #[must_use]
     pub const fn with_variant(mut self, variant: SchemeVariant) -> Self {
-        self.variant = variant;
+        self.variant = Some(variant);
         self
     }
 
@@ -498,7 +536,7 @@ impl Md3Theme {
     /// Fluent counterpart of [`Self::set_seed_color`].
     #[must_use]
     pub const fn with_seed_color(mut self, seed_color: Color) -> Self {
-        self.seed_color = seed_color;
+        self.seed_color = Some(seed_color);
         self
     }
 
@@ -622,7 +660,7 @@ mod tests {
         let (from, to) = endpoint_themes();
         let early = from.clone().lerp(to.clone(), 0.49);
         assert_eq!(early.mode, ThemeMode::Light);
-        assert_eq!(early.variant, SchemeVariant::TonalSpot);
+        assert_eq!(early.variant, Some(SchemeVariant::TonalSpot));
         assert_eq!(early.direction, LayoutDirection::Ltr);
         assert!(!early.reduced_motion);
         assert_eq!(early.locale.as_str(), "en");
@@ -639,11 +677,11 @@ mod tests {
             Md3MaterialTapTargetSize::ShrinkWrap
         );
         assert_eq!(late.mode, ThemeMode::Dark);
-        assert_eq!(late.variant, SchemeVariant::Vibrant);
+        assert_eq!(late.variant, Some(SchemeVariant::Vibrant));
         assert_eq!(late.direction, LayoutDirection::Rtl);
         assert!(late.reduced_motion);
         assert_eq!(late.locale.as_str(), "de-DE");
-        assert_eq!(late.contrast, ContrastLevel::High);
+        assert_eq!(late.contrast, Some(ContrastLevel::High));
     }
 
     #[test]
@@ -655,11 +693,11 @@ mod tests {
         // Seed: exact sRGB midpoint of #6750A4 and #008040.
         assert_eq!(
             mid.seed_color,
-            lerp_srgba(
+            Some(lerp_srgba(
                 Color::srgb_u8(0x67, 0x50, 0xA4),
                 Color::srgb_u8(0x00, 0x80, 0x40),
                 0.5
-            )
+            ))
         );
         // Effective contrast 0.0 (Standard) -> 1.0 (High) blends to 0.5.
         assert_eq!(mid.contrast_value, Some(0.5));
@@ -778,7 +816,7 @@ mod tests {
         // the blended inputs: dark appearance (discrete flip at 0.5),
         // effective contrast 0.5, target variant (discrete flip).
         let generated = Md3ColorScheme::from_seed_with_contrast(
-            mid.seed_color,
+            mid.effective_seed_color(),
             true,
             0.5,
             SchemeVariant::Vibrant,
@@ -806,8 +844,8 @@ mod tests {
             .with_locale(Locale::parse("ar-EG").unwrap_or_default());
         assert_eq!(theme.mode, ThemeMode::Dark);
         assert!(!theme.system_is_dark);
-        assert_eq!(theme.variant, SchemeVariant::Rainbow);
-        assert_eq!(theme.seed_color, Color::srgb_u8(0x12, 0x34, 0x56));
+        assert_eq!(theme.variant, Some(SchemeVariant::Rainbow));
+        assert_eq!(theme.seed_color, Some(Color::srgb_u8(0x12, 0x34, 0x56)));
         assert!(theme.reduced_motion);
         assert_eq!(theme.direction, LayoutDirection::Rtl);
         assert_eq!(theme.visual_density, Md3VisualDensity::COMPACT);
@@ -816,6 +854,33 @@ mod tests {
             Md3MaterialTapTargetSize::ShrinkWrap
         );
         assert_eq!(theme.locale.as_str(), "ar-EG");
+    }
+
+    #[test]
+    fn baseline_endpoints_blend_through_their_resolved_schemes() {
+        // Neither endpoint is seed-generated, so the interior must be a
+        // direct blend of the fixed baseline constants — regenerating
+        // from the blended effective inputs would jump to the generated
+        // scheme (primary `#65558F`) just after an endpoint.
+        let from = Md3Theme::default().with_mode(ThemeMode::Light);
+        let to = Md3Theme::default().with_mode(ThemeMode::Dark);
+        let light = Md3ColorScheme::default_light();
+        let dark = Md3ColorScheme::default_dark();
+        for t in [0.25, 0.5] {
+            let mid = from.clone().lerp(to.clone(), t);
+            assert_eq!(mid.color_scheme(), light.lerp(dark, t), "t = {t}");
+        }
+
+        // A baseline endpoint against an explicit seed blends the same
+        // resolved way instead of snapping to generation.
+        let seeded = Md3Theme::default()
+            .with_mode(ThemeMode::Dark)
+            .with_seed_color(Color::srgb_u8(0x67, 0x50, 0xA4));
+        let mid = from.lerp(seeded.clone(), 0.25);
+        assert_eq!(mid.color_scheme(), light.lerp(seeded.color_scheme(), 0.25));
+        // Just past the baseline endpoint the primary is still near the
+        // baseline primary, not the generated `#65558F`.
+        assert_ne!(mid.color_scheme().primary, seeded.color_scheme().primary);
     }
 
     #[test]

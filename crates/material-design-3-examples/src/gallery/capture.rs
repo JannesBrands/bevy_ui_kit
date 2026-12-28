@@ -268,7 +268,7 @@ pub(super) fn run_capture_session(
         CaptureStage::Settle => {
             if session.frames == 0 {
                 theme.mode = preset.mode;
-                theme.contrast = preset.contrast;
+                theme.contrast = Some(preset.contrast);
                 // Stable output: no spinning orb and springs snap in place.
                 theme.reduced_motion = true;
                 layout.breakpoint = preset.breakpoint;

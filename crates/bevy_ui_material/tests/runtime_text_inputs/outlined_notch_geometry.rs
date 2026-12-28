@@ -687,7 +687,7 @@ fn outlined_top_colour_stays_transparent_in_theme_change_frame() {
     assert_eq!(before.top, Color::NONE, "settled container top transparent");
     assert_ne!(before.left, Color::NONE, "settled container sides painted");
 
-    app.world_mut().resource_mut::<Md3Theme>().seed_color = Color::srgb(0.2, 0.6, 0.3);
+    app.world_mut().resource_mut::<Md3Theme>().seed_color = Some(Color::srgb(0.2, 0.6, 0.3));
     tick(&mut app, Duration::ZERO);
 
     let after = component::<BorderColor>(&app, container);

@@ -417,7 +417,7 @@ impl OptionButton {
                     2 => ContrastLevel::High,
                     _ => ContrastLevel::Standard,
                 };
-                theme.contrast == expected
+                theme.effective_contrast() == expected
             }
             ControlGroup::Motion => theme.reduced_motion == (self.index == 0),
             ControlGroup::Breakpoint => Breakpoint::ALL
@@ -440,11 +440,11 @@ impl OptionButton {
                 };
             }
             ControlGroup::Contrast => {
-                theme.contrast = match self.index {
+                theme.contrast = Some(match self.index {
                     1 => ContrastLevel::Medium,
                     2 => ContrastLevel::High,
                     _ => ContrastLevel::Standard,
-                };
+                });
             }
             ControlGroup::Motion => theme.reduced_motion = self.index == 0,
             ControlGroup::Breakpoint => {
@@ -555,14 +555,15 @@ pub struct DemoImages {
 /// set in both directions.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SchemeKey {
-    /// Seed colour of the dynamic scheme.
-    seed: Color,
-    /// Contrast level of the scheme.
-    contrast: ContrastLevel,
+    /// Seed colour of the dynamic scheme (`None` = unset/baseline).
+    seed: Option<Color>,
+    /// Contrast level of the scheme (`None` = unset/baseline).
+    contrast: Option<ContrastLevel>,
     /// Resolved dark-mode flag.
     dark: bool,
-    /// Scheme variant spreading the seed across the palettes.
-    variant: SchemeVariant,
+    /// Scheme variant spreading the seed across the palettes
+    /// (`None` = unset/baseline).
+    variant: Option<SchemeVariant>,
     /// Design-system family shown by the preview.
     family: GalleryFamily,
 }

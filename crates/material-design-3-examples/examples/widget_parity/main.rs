@@ -33,7 +33,7 @@ use bevy::time::TimeUpdateStrategy;
 use bevy::window::{WindowPlugin, WindowResolution};
 
 use bevy_ui_material::{
-    Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3RippleSparkleSeed,
+    BASELINE_SEED, Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3RippleSparkleSeed,
     Md3TargetPlatform, Md3TextFontOverride, Md3Theme, Md3VisualDensity, SPARKLE_CONSTANT_SEED,
 };
 
@@ -152,9 +152,15 @@ fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) 
         ..default()
     };
     let mut theme = Md3Theme::default();
+    // The Flutter side records with an explicit `colorSchemeSeed`, so
+    // the kit side sets the same seed explicitly: setting it selects
+    // the generated scheme (primary `#65558F`) the reference images
+    // were recorded with, instead of the kit's unset-seed baseline
+    // constants. Animations stay on (the default).
+    theme.set_seed_color(BASELINE_SEED);
     // The Flutter baselines were recorded on Android: standard density
     // and padded (48 dp) tap targets, unlike the desktop-compact
-    // theme default. Animations stay on (the default).
+    // theme default.
     theme.platform = Some(Md3TargetPlatform::Android);
     theme.set_visual_density(Md3VisualDensity::STANDARD);
     theme.set_material_tap_target_size(Md3MaterialTapTargetSize::Padded);
