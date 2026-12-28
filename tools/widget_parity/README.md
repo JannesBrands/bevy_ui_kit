@@ -91,10 +91,12 @@ listed one with a tone up to 4.5 may stay away.
 
 ## Limits
 
-- Without any setting, Flutter uses fixed baseline colours (primary `#6750A4`),
-  while the kit generates its default scheme from that colour (primary
-  `#65558F`). Both sides therefore use the generated scheme here, otherwise
-  this one difference would cover the colours of every widget.
+- Without any setting, both sides now use the same fixed baseline colours
+  (primary `#6750A4`). The reference images were recorded with a scheme
+  generated from the seed `#6750A4` (primary `#65558F`), so both sides set
+  that seed explicitly here — the Flutter side via `colorSchemeSeed`, the
+  kit side via `set_seed_color(BASELINE_SEED)` — to keep the recorded
+  references valid.
 - Shapes are compared with a tolerance of one pixel (0.5 dp), because both
   renderers smooth edges differently.
 - A text weight that is off by 100 looks like another rasterization in a short

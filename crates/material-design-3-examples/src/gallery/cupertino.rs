@@ -61,7 +61,7 @@ fn cupertino_theme(theme: &Md3Theme) -> CupertinoThemeData {
     } else {
         CupertinoBrightness::Light
     });
-    cupertino.high_contrast = matches!(theme.contrast, ContrastLevel::High);
+    cupertino.high_contrast = matches!(theme.effective_contrast(), ContrastLevel::High);
     cupertino.reduced_motion = theme.reduced_motion;
     cupertino.direction = if theme.direction.is_rtl() {
         CupertinoTextDirection::Rtl

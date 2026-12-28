@@ -17,12 +17,6 @@ use std::cell::RefCell;
 /// [`Md3ColorScheme::default_light`]).
 pub(super) use crate::foundations::theme::DEFAULT_SEED;
 
-/// The M3 baseline purple seed (`#6750A4`) behind the stock defaults.
-///
-/// Re-exported from [`crate::foundations::theme::BASELINE_SEED`] for the
-/// same drift-proofing reason as [`DEFAULT_SEED`].
-pub(super) use crate::foundations::theme::BASELINE_SEED;
-
 // Tone plans mirror upstream `Spec2021` (the `ColorSpec2021` tables in
 // `material-colors` 0.5, itself a port of `material_color_utilities`),
 // resolved through the repository's own `TonePlan` rather than the
@@ -347,36 +341,155 @@ impl Md3ColorScheme {
 
     /// The stock M3 light scheme, matching Flutter's default `ThemeData`.
     ///
-    /// Flutter defaults an unseeded `ThemeData` to `_colorSchemeLightM3`
-    /// with primary `0xFF6750A4` (`theme_data.dart:444,3380-3382`), so this
-    /// generates from [`BASELINE_SEED`] — the same seed
-    /// [`crate::foundations::theme::Md3Theme::default`] uses, which makes
-    /// `Md3Theme::default().color_scheme()` equal to this scheme. Hosts that
-    /// identified with the former green default use [`Self::brand_light`]
-    /// (or `Md3Theme::with_default_seed`).
+    /// Flutter defaults an unseeded `ThemeData` to the fixed
+    /// `_colorSchemeLightM3` constants, *not* to a scheme generated from
+    /// the baseline seed (`theme_data.dart:444,3380-3432`): primary is
+    /// `0xFF6750A4` itself, where `ColorScheme.fromSeed(seed:
+    /// 0xFF6750A4)` yields primary `0xFF65558F`. This scheme therefore
+    /// stores Flutter's constants verbatim, role by role. Generation from
+    /// a seed — including an explicitly set baseline seed — stays
+    /// available through [`Self::from_seed`]. Hosts that identified with
+    /// the former green default use [`Self::brand_light`] (or
+    /// `Md3Theme::with_default_seed`).
     #[must_use]
-    pub fn default_light() -> Self {
-        Self::from_seed(
-            BASELINE_SEED,
-            false,
-            ContrastLevel::Standard,
-            SchemeVariant::TonalSpot,
-        )
+    pub const fn default_light() -> Self {
+        Self::flutter_baseline(false)
     }
 
     /// The stock M3 dark scheme, matching Flutter's default `ThemeData`.
     ///
-    /// Dark counterpart of [`Self::default_light`]: generated from
-    /// [`BASELINE_SEED`] (`theme_data.dart:444`; the dark M3 constants sit
-    /// beside the light ones at `theme_data.dart:3380` ff.).
+    /// Dark counterpart of [`Self::default_light`]: Flutter's fixed
+    /// `_colorSchemeDarkM3` constants (`theme_data.dart:3434-3486`).
     #[must_use]
-    pub fn default_dark() -> Self {
-        Self::from_seed(
-            BASELINE_SEED,
-            true,
-            ContrastLevel::Standard,
-            SchemeVariant::TonalSpot,
-        )
+    pub const fn default_dark() -> Self {
+        Self::flutter_baseline(true)
+    }
+
+    /// Flutter's fixed baseline constants (`_colorSchemeLightM3` /
+    /// `_colorSchemeDarkM3`, `theme_data.dart:3380-3486`).
+    ///
+    /// `background`/`onBackground` share their values with
+    /// `surface`/`onSurface` in both appearances, so the crate's surface
+    /// roles carry them. `shadow`/`scrim` stay unset (resolving to opaque
+    /// black, exactly the baseline values) and the surface tint stays
+    /// unset so it resolves through the `primary` fallback to the
+    /// baseline tint (`0xFF6750A4` light / `0xFFD0BCFF` dark).
+    const fn flutter_baseline(is_dark: bool) -> Self {
+        if is_dark {
+            Self::baseline_dark()
+        } else {
+            Self::baseline_light()
+        }
+    }
+
+    const fn baseline_dark() -> Self {
+        const fn rgb(red: u8, green: u8, blue: u8) -> Color {
+            Color::srgb_u8(red, green, blue)
+        }
+        Self {
+            is_dark: true,
+            primary: rgb(0xD0, 0xBC, 0xFF),
+            on_primary: rgb(0x38, 0x1E, 0x72),
+            primary_container: rgb(0x4F, 0x37, 0x8B),
+            on_primary_container: rgb(0xEA, 0xDD, 0xFF),
+            secondary: rgb(0xCC, 0xC2, 0xDC),
+            on_secondary: rgb(0x33, 0x2D, 0x41),
+            secondary_container: rgb(0x4A, 0x44, 0x58),
+            on_secondary_container: rgb(0xE8, 0xDE, 0xF8),
+            tertiary: rgb(0xEF, 0xB8, 0xC8),
+            on_tertiary: rgb(0x49, 0x25, 0x32),
+            tertiary_container: rgb(0x63, 0x3B, 0x48),
+            on_tertiary_container: rgb(0xFF, 0xD8, 0xE4),
+            error: rgb(0xF2, 0xB8, 0xB5),
+            on_error: rgb(0x60, 0x14, 0x10),
+            error_container: rgb(0x8C, 0x1D, 0x18),
+            on_error_container: rgb(0xF9, 0xDE, 0xDC),
+            surface: rgb(0x14, 0x12, 0x18),
+            on_surface: rgb(0xE6, 0xE0, 0xE9),
+            on_surface_variant: rgb(0xCA, 0xC4, 0xD0),
+            surface_container_lowest: rgb(0x0F, 0x0D, 0x13),
+            surface_container_low: rgb(0x1D, 0x1B, 0x20),
+            surface_container: rgb(0x21, 0x1F, 0x26),
+            surface_container_high: rgb(0x2B, 0x29, 0x30),
+            surface_container_highest: rgb(0x36, 0x34, 0x3B),
+            outline: rgb(0x93, 0x8F, 0x99),
+            outline_variant: rgb(0x49, 0x45, 0x4F),
+            inverse_surface: rgb(0xE6, 0xE0, 0xE9),
+            inverse_on_surface: rgb(0x32, 0x2F, 0x35),
+            inverse_primary: rgb(0x67, 0x50, 0xA4),
+            primary_fixed: rgb(0xEA, 0xDD, 0xFF),
+            primary_fixed_dim: rgb(0xD0, 0xBC, 0xFF),
+            on_primary_fixed: rgb(0x21, 0x00, 0x5D),
+            on_primary_fixed_variant: rgb(0x4F, 0x37, 0x8B),
+            secondary_fixed: rgb(0xE8, 0xDE, 0xF8),
+            secondary_fixed_dim: rgb(0xCC, 0xC2, 0xDC),
+            on_secondary_fixed: rgb(0x1D, 0x19, 0x2B),
+            on_secondary_fixed_variant: rgb(0x4A, 0x44, 0x58),
+            tertiary_fixed: rgb(0xFF, 0xD8, 0xE4),
+            tertiary_fixed_dim: rgb(0xEF, 0xB8, 0xC8),
+            on_tertiary_fixed: rgb(0x31, 0x11, 0x1D),
+            on_tertiary_fixed_variant: rgb(0x63, 0x3B, 0x48),
+            surface_dim: rgb(0x14, 0x12, 0x18),
+            surface_bright: rgb(0x3B, 0x38, 0x3E),
+            shadow: None,
+            scrim: None,
+            surface_tint: None,
+        }
+    }
+
+    const fn baseline_light() -> Self {
+        const fn rgb(red: u8, green: u8, blue: u8) -> Color {
+            Color::srgb_u8(red, green, blue)
+        }
+        Self {
+            is_dark: false,
+            primary: rgb(0x67, 0x50, 0xA4),
+            on_primary: rgb(0xFF, 0xFF, 0xFF),
+            primary_container: rgb(0xEA, 0xDD, 0xFF),
+            on_primary_container: rgb(0x4F, 0x37, 0x8B),
+            secondary: rgb(0x62, 0x5B, 0x71),
+            on_secondary: rgb(0xFF, 0xFF, 0xFF),
+            secondary_container: rgb(0xE8, 0xDE, 0xF8),
+            on_secondary_container: rgb(0x4A, 0x44, 0x58),
+            tertiary: rgb(0x7D, 0x52, 0x60),
+            on_tertiary: rgb(0xFF, 0xFF, 0xFF),
+            tertiary_container: rgb(0xFF, 0xD8, 0xE4),
+            on_tertiary_container: rgb(0x63, 0x3B, 0x48),
+            error: rgb(0xB3, 0x26, 0x1E),
+            on_error: rgb(0xFF, 0xFF, 0xFF),
+            error_container: rgb(0xF9, 0xDE, 0xDC),
+            on_error_container: rgb(0x8C, 0x1D, 0x18),
+            surface: rgb(0xFE, 0xF7, 0xFF),
+            on_surface: rgb(0x1D, 0x1B, 0x20),
+            on_surface_variant: rgb(0x49, 0x45, 0x4F),
+            surface_container_lowest: rgb(0xFF, 0xFF, 0xFF),
+            surface_container_low: rgb(0xF7, 0xF2, 0xFA),
+            surface_container: rgb(0xF3, 0xED, 0xF7),
+            surface_container_high: rgb(0xEC, 0xE6, 0xF0),
+            surface_container_highest: rgb(0xE6, 0xE0, 0xE9),
+            outline: rgb(0x79, 0x74, 0x7E),
+            outline_variant: rgb(0xCA, 0xC4, 0xD0),
+            inverse_surface: rgb(0x32, 0x2F, 0x35),
+            inverse_on_surface: rgb(0xF5, 0xEF, 0xF7),
+            inverse_primary: rgb(0xD0, 0xBC, 0xFF),
+            primary_fixed: rgb(0xEA, 0xDD, 0xFF),
+            primary_fixed_dim: rgb(0xD0, 0xBC, 0xFF),
+            on_primary_fixed: rgb(0x21, 0x00, 0x5D),
+            on_primary_fixed_variant: rgb(0x4F, 0x37, 0x8B),
+            secondary_fixed: rgb(0xE8, 0xDE, 0xF8),
+            secondary_fixed_dim: rgb(0xCC, 0xC2, 0xDC),
+            on_secondary_fixed: rgb(0x1D, 0x19, 0x2B),
+            on_secondary_fixed_variant: rgb(0x4A, 0x44, 0x58),
+            tertiary_fixed: rgb(0xFF, 0xD8, 0xE4),
+            tertiary_fixed_dim: rgb(0xEF, 0xB8, 0xC8),
+            on_tertiary_fixed: rgb(0x31, 0x11, 0x1D),
+            on_tertiary_fixed_variant: rgb(0x63, 0x3B, 0x48),
+            surface_dim: rgb(0xDE, 0xD8, 0xE1),
+            surface_bright: rgb(0xFE, 0xF7, 0xFF),
+            shadow: None,
+            scrim: None,
+            surface_tint: None,
+        }
     }
 
     /// The brand-green light scheme (`#388E3C`).

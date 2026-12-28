@@ -34,10 +34,10 @@ fn theme_summary(theme: &Md3Theme) -> String {
     format!(
         "{} · {:?} · {:?} contrast ({:.2}) · seed {} · primary {}",
         if theme.is_dark() { "Dark" } else { "Light" },
-        theme.variant,
-        theme.contrast,
+        theme.effective_variant(),
+        theme.effective_contrast(),
         theme.effective_contrast_value(),
-        helpers::hex(theme.seed_color),
+        helpers::hex(theme.effective_seed_color()),
         helpers::hex(scheme.primary),
     )
 }
@@ -96,7 +96,7 @@ pub(super) fn spawn_theme_seed(cx: &mut SampleContext<'_, '_, '_>) {
         move |_: On<Activate>, mut theme: ResMut<Md3Theme>, mut texts: Query<&mut Text>| {
             let index = SchemeVariant::ALL
                 .iter()
-                .position(|candidate| *candidate == theme.variant)
+                .position(|candidate| *candidate == theme.effective_variant())
                 .map_or(0, |index| (index + 1) % SchemeVariant::ALL.len());
             let next = SchemeVariant::ALL[index];
             theme.set_variant(next);
@@ -109,7 +109,7 @@ pub(super) fn spawn_theme_seed(cx: &mut SampleContext<'_, '_, '_>) {
         move |_: On<Activate>, mut theme: ResMut<Md3Theme>, mut texts: Query<&mut Text>| {
             let index = ContrastLevel::ALL
                 .iter()
-                .position(|candidate| *candidate == theme.contrast)
+                .position(|candidate| *candidate == theme.effective_contrast())
                 .map_or(0, |index| (index + 1) % ContrastLevel::ALL.len());
             let next = ContrastLevel::ALL[index];
             theme.set_contrast(next);
@@ -209,7 +209,7 @@ pub(super) fn spawn_color_system(cx: &mut SampleContext<'_, '_, '_>) {
         move |_: On<Activate>, mut theme: ResMut<Md3Theme>, mut texts: Query<&mut Text>| {
             let index = SchemeVariant::ALL
                 .iter()
-                .position(|candidate| *candidate == theme.variant)
+                .position(|candidate| *candidate == theme.effective_variant())
                 .map_or(0, |index| (index + 1) % SchemeVariant::ALL.len());
             let next = SchemeVariant::ALL[index];
             theme.set_variant(next);
@@ -261,7 +261,7 @@ pub(super) fn spawn_color_system(cx: &mut SampleContext<'_, '_, '_>) {
               children: Query<&Children>| {
             let index = SEEDS
                 .iter()
-                .position(|(_, seed)| *seed == theme.seed_color)
+                .position(|(_, seed)| *seed == theme.effective_seed_color())
                 .map_or(0, |index| (index + 1) % SEEDS.len());
             theme.set_seed_color(SEEDS[index].1);
             rebuild_ramps(&mut commands, &children, seed_host, &theme);
@@ -330,7 +330,7 @@ pub(super) fn spawn_color_system(cx: &mut SampleContext<'_, '_, '_>) {
 
 /// Formats the seed's HCT coordinates with the current scheme state and override flag.
 fn hct_summary(theme: &Md3Theme) -> String {
-    let hct = HctColor::from_color(theme.seed_color);
+    let hct = HctColor::from_color(theme.effective_seed_color());
     let overridden = theme
         .color_overrides
         .iter()
@@ -341,7 +341,7 @@ fn hct_summary(theme: &Md3Theme) -> String {
         hct.chroma,
         hct.tone,
         if theme.is_dark() { "Dark" } else { "Light" },
-        theme.variant,
+        theme.effective_variant(),
         helpers::hex(theme.color_scheme().primary),
         if overridden { "on" } else { "off" }
     )
@@ -367,7 +367,7 @@ fn rebuild_ramps(
 
 /// Spawns one row per tonal palette with swatches for tones 0 through 100.
 fn spawn_ramps_in(spawner: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) {
-    let hct = HctColor::from_color(theme.seed_color);
+    let hct = HctColor::from_color(theme.effective_seed_color());
     let palettes = [
         ("Primary", TonalPalette::new(hct.hue, 36.0)),
         ("Secondary", TonalPalette::new(hct.hue, 16.0)),
@@ -449,7 +449,7 @@ pub(super) fn spawn_contrast_pairs(cx: &mut SampleContext<'_, '_, '_>) {
               mut pairs: Query<(&ContrastPairLabel, &mut Text), Without<ContrastReadout>>| {
             let index = ContrastLevel::ALL
                 .iter()
-                .position(|candidate| *candidate == theme.contrast)
+                .position(|candidate| *candidate == theme.effective_contrast())
                 .map_or(0, |index| (index + 1) % ContrastLevel::ALL.len());
             let next = ContrastLevel::ALL[index];
             theme.set_contrast(next);
@@ -500,7 +500,7 @@ pub(super) fn spawn_contrast_pairs(cx: &mut SampleContext<'_, '_, '_>) {
               mut pairs: Query<(&ContrastPairLabel, &mut Text), Without<ContrastReadout>>| {
             let index = SEEDS
                 .iter()
-                .position(|(_, candidate)| *candidate == theme.seed_color)
+                .position(|(_, candidate)| *candidate == theme.effective_seed_color())
                 .map_or(0, |index| (index + 1) % SEEDS.len());
             theme.set_seed_color(SEEDS[index].1);
             refresh_pairs(&theme, &mut pairs);
@@ -516,7 +516,7 @@ pub(super) fn spawn_contrast_pairs(cx: &mut SampleContext<'_, '_, '_>) {
               mut pairs: Query<(&ContrastPairLabel, &mut Text), Without<ContrastReadout>>| {
             let index = SchemeVariant::ALL
                 .iter()
-                .position(|candidate| *candidate == theme.variant)
+                .position(|candidate| *candidate == theme.effective_variant())
                 .map_or(0, |index| (index + 1) % SchemeVariant::ALL.len());
             let next = SchemeVariant::ALL[index];
             theme.set_variant(next);
@@ -592,11 +592,11 @@ fn contrast_summary(theme: &Md3Theme) -> String {
     format!(
         "{} · contrast {:?} (continuous {:.2}) · text target {:.1}:1 · UI target {:.1}:1 · seed {}",
         if theme.is_dark() { "Dark" } else { "Light" },
-        theme.contrast,
+        theme.effective_contrast(),
         theme.effective_contrast_value(),
         level.min_text_ratio(),
         level.min_ui_ratio(),
-        helpers::hex(theme.seed_color),
+        helpers::hex(theme.effective_seed_color()),
     )
 }
 

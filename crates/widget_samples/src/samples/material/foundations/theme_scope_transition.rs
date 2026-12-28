@@ -163,7 +163,7 @@ pub(super) fn spawn_theme_scope(cx: &mut SampleContext<'_, '_, '_>) {
             if let Ok(mut scope) = scopes.get_mut(outer) {
                 let index = SEEDS
                     .iter()
-                    .position(|(_, seed)| *seed == scope.0.seed_color)
+                    .position(|(_, seed)| *seed == scope.0.effective_seed_color())
                     .map_or(0, |index| (index + 1) % SEEDS.len());
                 scope.0.set_seed_color(SEEDS[index].1);
                 helpers::update_status(
@@ -198,7 +198,7 @@ pub(super) fn spawn_theme_scope(cx: &mut SampleContext<'_, '_, '_>) {
             if let Ok(mut scope) = scopes.get_mut(nested) {
                 let index = SEEDS
                     .iter()
-                    .position(|(_, seed)| *seed == scope.0.seed_color)
+                    .position(|(_, seed)| *seed == scope.0.effective_seed_color())
                     .map_or(0, |index| (index + 1) % SEEDS.len());
                 scope.0.set_seed_color(SEEDS[index].1);
                 helpers::update_status(
@@ -214,7 +214,7 @@ pub(super) fn spawn_theme_scope(cx: &mut SampleContext<'_, '_, '_>) {
         move |_: On<Activate>, mut theme: ResMut<Md3Theme>, mut texts: Query<&mut Text>| {
             let index = SEEDS
                 .iter()
-                .position(|(_, seed)| *seed == theme.seed_color)
+                .position(|(_, seed)| *seed == theme.effective_seed_color())
                 .map_or(0, |index| (index + 1) % SEEDS.len());
             theme.set_seed_color(SEEDS[index].1);
             helpers::update_status(
@@ -464,7 +464,7 @@ pub(super) fn spawn_theme_transitions(cx: &mut SampleContext<'_, '_, '_>) {
                     "Md3Theme::lerp t={:.2}: {:?} · seed {} · primary {}",
                     demo.theme_t,
                     blended.resolved(),
-                    helpers::hex(blended.seed_color),
+                    helpers::hex(blended.effective_seed_color()),
                     helpers::hex(scheme.primary)
                 ),
             );

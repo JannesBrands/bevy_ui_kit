@@ -38,6 +38,8 @@ fn set_theme(app: &mut App, update: impl FnOnce(&mut Md3Theme)) {
     update(&mut theme);
 }
 
+#[path = "foundations_and_contrast/baseline_scheme.rs"]
+mod baseline_scheme;
 #[path = "foundations_and_contrast/colour_and_contrast.rs"]
 mod colour_and_contrast;
 #[path = "foundations_and_contrast/focus_and_runtime_scales.rs"]

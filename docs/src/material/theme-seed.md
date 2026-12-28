@@ -4,9 +4,9 @@
 
 ## Usage
 
-Call `color_scheme()` to expand `seed_color` into a full palette. It returns an `Md3ColorScheme` with all 43 semantic roles.
+Call `color_scheme()` to resolve the full palette. It returns an `Md3ColorScheme` with all 43 semantic roles.
 
-The scheme `variant`, `contrast`, and optional continuous `contrast_value` all participate in generation.
+With no seed, variant, or contrast set, the scheme is Flutter's fixed baseline constants (primary `#6750A4`) — exactly what an unseeded Flutter `ThemeData` paints. Setting a seed, `variant`, `contrast`, or the optional continuous `contrast_value` switches to generation from the effective seed (`BASELINE_SEED` when only a variant or contrast was set); even an explicitly set seed `#6750A4` generates (primary `#65558F`). The generation inputs are `Option`s: assign `None` (or the `clear_*` setters) to return to the baseline.
 
 Mutate the resource in place to update widgets. Change tracking detects the mutation. Bound colours then re-resolve without respawning.
 
@@ -16,7 +16,8 @@ Mutate the resource in place to update widgets. Change tracking detects the muta
 
 | Method or value | Effect |
 |---|---|
-| `Md3Theme::default()` | Stock Material baseline purple (`BASELINE_SEED`) |
+| `Md3Theme::default()` | Flutter's fixed baseline scheme (no generation input set) |
+| `Md3Theme::default().with_seed_color(BASELINE_SEED)` | Scheme generated from the baseline purple (primary `#65558F`) |
 | `Md3Theme::with_default_seed()` | Brand green (`DEFAULT_SEED`) |
 | `ThemeMode::Light` | Light appearance |
 | `ThemeMode::Dark` | Dark appearance |
@@ -36,7 +37,7 @@ It also handles optional `ThemeColorAlpha` multipliers. It handles `ThemeContext
 
 ### Overrides
 
-Overrides apply after seed generation. They survive later appearance or variant changes.
+Overrides apply after the scheme is chosen (baseline or generated). They survive later appearance, variant, and seed changes, including clearing the seed back to the baseline.
 
 ### Generation
 

@@ -7,8 +7,9 @@
 //! Reduced Motion preference. Mutating it re-resolves every themed entity in
 //! the next frame without despawning or respawning widgets:
 //!
-//! * [`Md3Theme::color_scheme`] regenerates the full 43-role [`Md3ColorScheme`]
-//!   from the seed.
+//! * [`Md3Theme::color_scheme`] resolves the full 43-role
+//!   [`Md3ColorScheme`]: Flutter's fixed baseline constants while no
+//!   generation input is set, otherwise generated from the seed.
 //! * [`ThemeContext`] is inherited through the [`ChildOf`] hierarchy and
 //!   raises the base surface role so cards, dialogs, sheets, menus, and HUDs
 //!   read as visually raised without per-widget recolouring, while explicit
@@ -37,7 +38,6 @@ pub use super::action_icon_theme::{Md3ActionIconKind, Md3ActionIconThemeData};
 use crate::effects::ripple::Md3SplashFactory;
 use crate::foundations::color::{
     ContrastLevel, Md3ColorScheme, SchemeVariant, SemanticToken, apply_color_overrides,
-    color_overrides_fingerprint, contrast_value_cache_bits, quantise_channel_u8,
     sanitize_contrast_value, upsert_color_override,
 };
 use crate::foundations::component_themes::{
@@ -90,10 +90,14 @@ use bevy_ui_foundation::numeric::fraction_or;
 /// Material green `#388E3C` keeps its identity in both light and dark
 /// appearance and matches the host application's existing identity.
 ///
-/// This is *not* the seed behind the defaults: `Md3Theme::default()` and
-/// `Md3ColorScheme::default_light/dark` deliberately use the M3 baseline
-/// purple ([`BASELINE_SEED`]) so they reproduce Flutter's stock M3 scheme
-/// (`theme_data.dart:444,3380-3382`, primary `0xFF6750A4`).
+/// This is *not* the seed behind the defaults: with no seed, variant, or
+/// contrast set, `Md3Theme::default()` and
+/// `Md3ColorScheme::default_light/dark` return Flutter's fixed baseline
+/// constants (`_colorSchemeLightM3`/`_colorSchemeDarkM3`,
+/// `theme_data.dart:444,3380-3486`, primary `0xFF6750A4`) verbatim rather
+/// than a scheme generated from the baseline purple. Setting any of the
+/// generation inputs — including an explicit [`BASELINE_SEED`] — switches
+/// to seed generation.
 ///
 /// `Md3Theme::default().color_scheme()` equals
 /// `Md3ColorScheme::default_light()`, and `with_default_seed()` (and the
@@ -378,7 +382,16 @@ pub struct Md3Theme {
     /// override from the browser OS.
     pub platform: Option<Md3TargetPlatform>,
     /// Colour contrast level used for scheme generation.
-    pub contrast: ContrastLevel,
+    ///
+    /// `None` (the default) leaves the contrast unset: together with an
+    /// unset [`Self::seed_color`], unset [`Self::variant`], and unset
+    /// [`Self::contrast_value`] it selects Flutter's fixed baseline
+    /// scheme (see [`Self::uses_baseline_scheme`]). `Some` — through this
+    /// field, [`Self::set_contrast`], or [`Self::with_contrast`] — asks
+    /// for a seed-generated scheme at that contrast, even for
+    /// [`ContrastLevel::Standard`]. Read the effective preset through
+    /// [`Self::effective_contrast`].
+    pub contrast: Option<ContrastLevel>,
     /// Continuous contrast override (Flutter's `contrastLevel`,
     /// `color_scheme.dart:249-252`) taking precedence over
     /// [`Self::contrast`] whenever it is `Some`.
@@ -393,9 +406,23 @@ pub struct Md3Theme {
     /// behaviour.
     pub contrast_value: Option<f32>,
     /// Scheme variant used to spread the seed across the palettes.
-    pub variant: SchemeVariant,
+    ///
+    /// `None` (the default) leaves the variant unset and selects the
+    /// baseline scheme (see [`Self::uses_baseline_scheme`]); `Some`
+    /// selects seed generation with that variant, even for the former
+    /// default [`SchemeVariant::TonalSpot`]. Read the effective variant
+    /// through [`Self::effective_variant`].
+    pub variant: Option<SchemeVariant>,
     /// Seed colour for dynamic colour generation.
-    pub seed_color: Color,
+    ///
+    /// `None` (the default) leaves the seed unset and selects Flutter's
+    /// fixed baseline scheme — the same colours as an unseeded Flutter
+    /// `ThemeData`, *not* the scheme generated from that seed. `Some`
+    /// selects seed generation, including an explicit
+    /// [`BASELINE_SEED`] (`#6750A4`), whose generated primary is
+    /// `#65558F`. Read the effective seed (the baseline purple when
+    /// unset) through [`Self::effective_seed_color`].
+    pub seed_color: Option<Color>,
     /// Per-role colour overrides applied on top of the seed-generated
     /// scheme by [`Self::color_scheme`] (Flutter's `ColorScheme.fromSeed`
     /// named parameters, `color_scheme.dart:268-334`).
@@ -713,10 +740,10 @@ impl Default for Md3Theme {
             system_is_dark: false,
             preferred_touch_profile: None,
             platform: None,
-            contrast: ContrastLevel::Standard,
+            contrast: None,
             contrast_value: None,
-            variant: SchemeVariant::TonalSpot,
-            seed_color: BASELINE_SEED,
+            variant: None,
+            seed_color: None,
             color_overrides: Vec::new(),
             surface_tint: None,
             reduced_motion: false,
@@ -799,9 +826,64 @@ impl Md3Theme {
     #[must_use]
     pub fn with_default_seed() -> Self {
         Self {
-            seed_color: DEFAULT_SEED,
+            seed_color: Some(DEFAULT_SEED),
             ..Self::default()
         }
+    }
+
+    /// Returns the seed colour scheme generation would use: the
+    /// explicit [`Self::seed_color`] when set, otherwise the M3 baseline
+    /// purple ([`BASELINE_SEED`], the seed Flutter's generated-from-seed
+    /// examples use — and the seed an explicit variant or contrast
+    /// generates from when no seed was set).
+    #[must_use]
+    pub const fn effective_seed_color(&self) -> Color {
+        match self.seed_color {
+            Some(seed) => seed,
+            None => BASELINE_SEED,
+        }
+    }
+
+    /// Returns the variant scheme generation would use: the explicit
+    /// [`Self::variant`] when set, otherwise
+    /// [`SchemeVariant::TonalSpot`].
+    #[must_use]
+    pub const fn effective_variant(&self) -> SchemeVariant {
+        match self.variant {
+            Some(variant) => variant,
+            None => SchemeVariant::TonalSpot,
+        }
+    }
+
+    /// Returns the preset contrast scheme generation would use from the
+    /// enum alone: the explicit [`Self::contrast`] when set, otherwise
+    /// [`ContrastLevel::Standard`]. A set [`Self::contrast_value`] still
+    /// wins for generation; see [`Self::effective_contrast_value`].
+    #[must_use]
+    pub const fn effective_contrast(&self) -> ContrastLevel {
+        match self.contrast {
+            Some(contrast) => contrast,
+            None => ContrastLevel::Standard,
+        }
+    }
+
+    /// Returns `true` when no generation input is set — no seed, no
+    /// variant, no preset contrast, and no continuous
+    /// [`Self::contrast_value`] — so [`Self::color_scheme`] yields
+    /// Flutter's fixed baseline constants for the resolved appearance
+    /// instead of a seed-generated scheme.
+    ///
+    /// This mirrors Flutter: an unseeded `ThemeData` uses
+    /// `_colorSchemeLightM3`/`_colorSchemeDarkM3` verbatim
+    /// (`theme_data.dart:444,3380-3486`), while `ColorScheme.fromSeed`
+    /// (or any explicit seed/variant/contrast here) generates — from
+    /// [`BASELINE_SEED`] when only the variant or contrast was set.
+    #[must_use]
+    pub const fn uses_baseline_scheme(&self) -> bool {
+        self.seed_color.is_none()
+            && self.variant.is_none()
+            && self.contrast.is_none()
+            && self.contrast_value.is_none()
     }
 
     /// Resolves [`Self::mode`] into a concrete appearance.
@@ -844,8 +926,8 @@ impl Md3Theme {
         self
     }
 
-    /// Drops every per-role colour override, restoring the pure
-    /// seed-generated scheme for the current configuration.
+    /// Drops every per-role colour override, restoring the scheme for
+    /// the current configuration (baseline constants or seed-generated).
     pub fn clear_color_overrides(&mut self) {
         self.color_overrides.clear();
     }
@@ -876,9 +958,19 @@ impl Md3Theme {
 
     /// Generates the full 43-role colour scheme for the current configuration.
     ///
-    /// [`Self::color_overrides`] are applied after seed generation, so they
-    /// survive appearance, contrast, variant, and seed changes, and an
-    /// overridden primary also moves the surface-tint fallback
+    /// With no generation input set ([`Self::uses_baseline_scheme`]) the
+    /// scheme is Flutter's fixed `_colorSchemeLightM3` /
+    /// `_colorSchemeDarkM3` constants for the resolved appearance —
+    /// exactly what an unseeded Flutter `ThemeData` paints. As soon as a
+    /// seed, variant, preset contrast, or continuous
+    /// [`Self::contrast_value`] is set, the scheme is generated from the
+    /// effective inputs instead (an explicit [`BASELINE_SEED`] included;
+    /// its generated primary is `#65558F`, not the baseline `#6750A4`).
+    ///
+    /// [`Self::color_overrides`] are applied after the scheme is chosen,
+    /// so they survive appearance, contrast, variant, and seed changes —
+    /// including clearing every generation input back to the baseline —
+    /// and an overridden primary also moves the surface-tint fallback
     /// (`Md3ColorScheme::surface_tint`).
     ///
     /// [`Self::surface_tint`] applies after the overrides (WP-28-1/MAT-07):
@@ -892,12 +984,20 @@ impl Md3Theme {
     /// [`Self::surface_tint`].
     #[must_use]
     pub fn color_scheme(&self) -> Md3ColorScheme {
-        let scheme = Md3ColorScheme::from_seed_with_contrast(
-            self.seed_color,
-            self.is_dark(),
-            self.effective_contrast_value(),
-            self.variant,
-        );
+        let scheme = if self.uses_baseline_scheme() {
+            if self.is_dark() {
+                Md3ColorScheme::default_dark()
+            } else {
+                Md3ColorScheme::default_light()
+            }
+        } else {
+            Md3ColorScheme::from_seed_with_contrast(
+                self.effective_seed_color(),
+                self.is_dark(),
+                self.effective_contrast_value(),
+                self.effective_variant(),
+            )
+        };
         apply_color_overrides(scheme, &self.color_overrides).with_surface_tint(self.surface_tint)
     }
 
@@ -908,7 +1008,7 @@ impl Md3Theme {
     pub const fn effective_contrast_value(&self) -> f32 {
         match self.contrast_value {
             Some(value) => sanitize_contrast_value(value),
-            None => self.contrast.value(),
+            None => self.effective_contrast().value(),
         }
     }
 
@@ -1012,7 +1112,7 @@ impl Md3Theme {
     /// [`Self::contrast_value`] override so the enum becomes the
     /// single source again.
     pub const fn set_contrast(&mut self, contrast: ContrastLevel) {
-        self.contrast = contrast;
+        self.contrast = Some(contrast);
         self.contrast_value = None;
     }
 
@@ -1033,8 +1133,12 @@ impl Md3Theme {
     }
 
     /// Sets the scheme variant used to spread the seed across the palettes.
+    ///
+    /// Setting a variant selects seed generation (see
+    /// [`Self::uses_baseline_scheme`]), even for
+    /// [`SchemeVariant::TonalSpot`].
     pub const fn set_variant(&mut self, variant: SchemeVariant) {
-        self.variant = variant;
+        self.variant = Some(variant);
     }
 
     /// Sets the free visual density (Flutter `VisualDensity`,
@@ -1054,8 +1158,13 @@ impl Md3Theme {
     }
 
     /// Sets the seed colour for dynamic colour generation.
+    ///
+    /// Setting a seed selects seed generation (see
+    /// [`Self::uses_baseline_scheme`]) — including an explicit
+    /// [`BASELINE_SEED`], whose generated scheme differs from the
+    /// baseline constants.
     pub const fn set_seed_color(&mut self, seed_color: Color) {
-        self.seed_color = seed_color;
+        self.seed_color = Some(seed_color);
     }
 
     /// Sets whether spatial and spring motion collapses to instant fades.
@@ -1123,40 +1232,11 @@ impl Md3Theme {
             0.0
         }
     }
-
-    /// Returns the cache key that identifies the generated colour scheme.
-    ///
-    /// The seed is quantised to 8-bit channels (alpha dropped) because the
-    /// HCT solver consumes the seed through the same 8-bit grid: sub-8-bit
-    /// seed changes produce byte-identical schemes and must not regenerate.
-    pub(crate) fn scheme_cache_key(&self) -> SchemeCacheKey {
-        let srgba = self.seed_color.to_srgba();
-        SchemeCacheKey {
-            is_dark: self.is_dark(),
-            contrast_value_bits: contrast_value_cache_bits(self.effective_contrast_value()),
-            variant: self.variant,
-            seed: [
-                quantise_channel_u8(srgba.red),
-                quantise_channel_u8(srgba.green),
-                quantise_channel_u8(srgba.blue),
-            ],
-            overrides: color_overrides_fingerprint(&self.color_overrides),
-            surface_tint: self.surface_tint.map(|tint| {
-                let srgba = tint.to_srgba();
-                [
-                    quantise_channel_u8(srgba.red),
-                    quantise_channel_u8(srgba.green),
-                    quantise_channel_u8(srgba.blue),
-                    quantise_channel_u8(srgba.alpha),
-                ]
-            }),
-        }
-    }
 }
 
 pub use crate::foundations::scheme_cache::Md3SchemeCache;
 pub(crate) use crate::foundations::scheme_cache::{
-    SchemeCache, SchemeCacheKey, cached_color_scheme, resolve_scheme,
+    SchemeCache, cached_color_scheme, resolve_scheme,
 };
 
 /// Surface elevation context inherited through the entity hierarchy.
