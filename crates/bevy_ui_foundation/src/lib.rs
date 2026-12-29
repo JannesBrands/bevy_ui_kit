@@ -119,8 +119,8 @@ pub use a11y::{
     sync_semantics_passthrough_system, sync_semantics_properties_system,
 };
 pub use color_blend::{
-    srgb_blended_color, srgb_matched_alpha, srgb_matched_alpha_to, srgb_matched_color,
-    srgb_matched_color_to,
+    srgb_blended_color, srgb_exact_color, srgb_matched_alpha, srgb_matched_alpha_to,
+    srgb_matched_color, srgb_matched_color_to,
 };
 pub use controlled_sync::{ControlledOutcome, ControlledSync, reconcile};
 pub use core::{

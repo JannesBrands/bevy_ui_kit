@@ -58,26 +58,15 @@ fn solved_fills_keep_rgb_and_label_clamps_to_offered_height() {
             .expect("tinted background")
             .0,
     );
-    let primary = theme.resolved_primary_color();
-    let (tinted_rgb, primary_rgb) = (tinted_bg.to_srgba(), primary.to_srgba());
-    assert_close(
-        tinted_rgb.red,
-        primary_rgb.red,
-        1e-5,
-        "tinted keeps primary red",
-    );
-    assert_close(
-        tinted_rgb.green,
-        primary_rgb.green,
-        1e-5,
-        "tinted keeps primary green",
-    );
-    assert_close(
-        tinted_rgb.blue,
-        primary_rgb.blue,
-        1e-5,
-        "tinted keeps primary blue",
-    );
+    // A theme-derived tinted fill uses the exact colour+alpha
+    // solve: primary (0,122,255) at 18% over the white scaffold
+    // paints (0,178,255) at alpha 0.362, landing byte-exactly on
+    // Flutter's (209,231,255) blend.
+    assert_close(tinted_bg.alpha(), 0.362, 0.002, "exact tinted alpha");
+    let tinted_rgb = tinted_bg.to_srgba();
+    assert_close(tinted_rgb.red, 0.0, 0.004, "exact tinted red");
+    assert_close(tinted_rgb.green, 178.0 / 255.0, 0.004, "exact tinted green");
+    assert_close(tinted_rgb.blue, 1.0, 0.004, "exact tinted blue");
 
     let disabled_bg = theme.resolved_color(
         &app.world()
@@ -117,25 +106,20 @@ fn tinted_background_solves_each_brightness_against_its_scaffold() {
     let binding = CupertinoButton::tinted("Save")
         .resolved_background(&light)
         .expect("tinted background");
+    // Exact solve: light primary (0,122,255) at 18% over the
+    // white scaffold is alpha 0.362; dark primary (10,132,255)
+    // at 26% over the black scaffold is alpha 0.055.
     assert_close(
         light.resolved_color(&binding).alpha(),
-        bevy_ui_foundation::srgb_matched_alpha(
-            light.resolved_primary_color(),
-            light.resolved_scaffold_background_color(),
-            0.18,
-        ),
-        1e-5,
-        "light tinted alpha solves at 0.18 over the light scaffold",
+        0.362,
+        0.002,
+        "light tinted exact alpha at 0.18 over the light scaffold",
     );
     assert_close(
         dark.resolved_color(&binding).alpha(),
-        bevy_ui_foundation::srgb_matched_alpha(
-            dark.resolved_primary_color(),
-            dark.resolved_scaffold_background_color(),
-            0.26,
-        ),
-        1e-5,
-        "dark tinted alpha solves at 0.26 over the dark scaffold",
+        0.055,
+        0.002,
+        "dark tinted exact alpha at 0.26 over the dark scaffold",
     );
 }
 

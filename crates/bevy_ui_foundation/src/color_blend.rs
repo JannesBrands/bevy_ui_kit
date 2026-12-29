@@ -133,14 +133,69 @@ pub fn srgb_blended_color(fg: Color, backdrop: Color, nominal_alpha: f32) -> Col
     )
 }
 
+/// Returns a colour landing **exactly** on Flutter's sRGB blend
+/// of `fg` at `nominal_alpha` over `backdrop`.
+///
+/// The solve takes the smallest alpha `a` for which
+/// `F = (T - (1-a)*B) / a` (linear channels, `T` the sRGB-blend
+/// target, `B` the backdrop) lies in `[0, 1]` in every channel,
+/// and paints `F` at `a`. Unlike [`srgb_matched_alpha`], which
+/// only moves the alpha and
+/// so cannot land a saturated foreground exactly (one alpha cannot
+/// satisfy every channel), this solve also moves the RGB — the
+/// minimum-alpha `F` is in-gamut by construction. Over the assumed
+/// `backdrop` the linear blend reproduces `T` byte-for-byte;
+/// over any other backdrop the hue shifts slightly (the solved
+/// `F` is a different colour than `fg`), so this is for kit
+/// defaults painted on the page surface, not for explicit host
+/// colours. When the target equals the backdrop (nominal 0, or
+/// `fg` over itself) the result is transparent.
+#[must_use]
+pub fn srgb_exact_color(fg: Color, backdrop: Color, nominal_alpha: f32) -> Color {
+    let nominal = nominal_alpha.clamp(0.0, 1.0);
+    let fg_srgb = fg.to_srgba();
+    let bg_srgb = backdrop.to_srgba();
+    let target_srgb = Srgba::new(
+        nominal.mul_add(fg_srgb.red - bg_srgb.red, bg_srgb.red),
+        nominal.mul_add(fg_srgb.green - bg_srgb.green, bg_srgb.green),
+        nominal.mul_add(fg_srgb.blue - bg_srgb.blue, bg_srgb.blue),
+        1.0,
+    );
+    let target = Color::Srgba(target_srgb).to_linear();
+    let bg = backdrop.to_linear();
+    let needed = |t: f32, b: f32| {
+        if t < b {
+            if b > 0.0 { (b - t) / b } else { 0.0 }
+        } else if t > b {
+            if b < 1.0 { (t - b) / (1.0 - b) } else { 0.0 }
+        } else {
+            0.0
+        }
+    };
+    let alpha = needed(target.red, bg.red)
+        .max(needed(target.green, bg.green))
+        .max(needed(target.blue, bg.blue))
+        .clamp(0.0, 1.0);
+    if alpha <= 0.0 {
+        return Color::NONE;
+    }
+    let channel = |t: f32, b: f32| ((1.0 - alpha).mul_add(-b, t) / alpha).clamp(0.0, 1.0);
+    Color::LinearRgba(bevy::color::LinearRgba::new(
+        channel(target.red, bg.red),
+        channel(target.green, bg.green),
+        channel(target.blue, bg.blue),
+        alpha,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use bevy::color::Alpha as _;
     use bevy::prelude::Color;
 
     use super::{
-        srgb_blended_color, srgb_matched_alpha, srgb_matched_alpha_to, srgb_matched_color,
-        srgb_matched_color_to,
+        srgb_blended_color, srgb_exact_color, srgb_matched_alpha, srgb_matched_alpha_to,
+        srgb_matched_color, srgb_matched_color_to,
     };
 
     /// Linear-space blend of `fg` at `alpha` over `bg`, back in sRGB
@@ -279,6 +334,83 @@ mod tests {
         assert_eq!(
             painted(srgb_blended_color(fg, bg, 1.0), 1.0, bg),
             [0x1D, 0x1B, 0x20]
+        );
+    }
+
+    #[test]
+    fn srgb_exact_color_lands_exactly_on_the_srgb_blend() {
+        // Light: system blue at 18% over white (the Cupertino
+        // tinted fill). The minimum exact alpha is the red
+        // channel's need; the solved colour is (0,178,255) at
+        // alpha 0.362 and lands byte-exact.
+        let fg = Color::srgb_u8(0, 122, 255);
+        let solved = srgb_exact_color(fg, Color::WHITE, 0.18);
+        assert!(
+            (solved.alpha() - 0.362).abs() < 0.002,
+            "exact alpha: {}",
+            solved.alpha()
+        );
+        assert_eq!(
+            painted(solved, solved.alpha(), Color::WHITE),
+            flutter_painted(fg, 0.18, Color::WHITE),
+            "exact colour lands on the sRGB blend (209,231,255)"
+        );
+        // Dark: system blue at 26% over black (the dark tinted
+        // fill arithmetic): alpha 0.055, colour (32,148,255),
+        // lands exactly on (3,34,66).
+        let dark_fg = Color::srgb_u8(10, 132, 255);
+        let dark_solved = srgb_exact_color(dark_fg, Color::BLACK, 0.26);
+        assert!(
+            (dark_solved.alpha() - 0.055).abs() < 0.002,
+            "dark exact alpha: {}",
+            dark_solved.alpha()
+        );
+        assert_eq!(
+            painted(dark_solved, dark_solved.alpha(), Color::BLACK),
+            flutter_painted(dark_fg, 0.26, Color::BLACK),
+            "dark exact colour lands on the sRGB blend (3,34,66)"
+        );
+        // Near-neutral pairs land exactly too, at every nominal.
+        for nominal in [0.04, 0.12, 0.38, 0.58] {
+            let grey = Color::srgb_u8(0x3C, 0x3C, 0x44);
+            let exact = srgb_exact_color(grey, Color::WHITE, nominal);
+            assert_eq!(
+                painted(exact, exact.alpha(), Color::WHITE),
+                flutter_painted(grey, nominal, Color::WHITE),
+                "grey exact at {nominal}"
+            );
+        }
+        // The alpha-only solve cannot do this for saturated blue:
+        // its residual is the reason the exact solve exists.
+        let alpha_only = srgb_matched_alpha(fg, Color::WHITE, 0.18);
+        let miss = painted(fg, alpha_only, Color::WHITE)
+            .iter()
+            .zip(flutter_painted(fg, 0.18, Color::WHITE))
+            .map(|(g, w)| (g - w).abs())
+            .max()
+            .unwrap_or(0);
+        assert!(miss >= 4, "alpha-only miss {miss} unexpectedly exact");
+    }
+
+    #[test]
+    fn srgb_exact_color_is_transparent_when_target_is_backdrop() {
+        let fg = Color::srgb_u8(0, 122, 255);
+        assert_eq!(
+            srgb_exact_color(fg, Color::WHITE, 0.0).alpha(),
+            0.0,
+            "nominal 0 paints nothing"
+        );
+        assert_eq!(
+            srgb_exact_color(fg, fg, 0.38).alpha(),
+            0.0,
+            "foreground over itself needs no paint"
+        );
+        // Nominal 1 lands on the foreground itself.
+        let full = srgb_exact_color(fg, Color::WHITE, 1.0);
+        assert_eq!(
+            painted(full, full.alpha(), Color::WHITE),
+            [0, 122, 255],
+            "nominal 1 is the foreground"
         );
     }
 

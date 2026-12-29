@@ -683,9 +683,11 @@ impl CupertinoButton {
     /// The tinted and disabled fills are translucent: their alphas
     /// are re-solved against the theme's scaffold colour (the
     /// assumed backdrop) so Bevy's linear blend lands on Flutter's
-    /// sRGB blend over the page background. Foreground RGB is kept
-    /// verbatim, so an explicit host colour keeps its hue; only its
-    /// coverage changes. Solving per appearance quadrant re-solves
+    /// sRGB blend over the page background. The alpha-only solves
+    /// keep the foreground RGB verbatim, so an explicit host colour
+    /// keeps its hue; a theme-derived tinted fill instead uses the
+    /// exact colour+alpha solve (its RGB is adjusted to land
+    /// byte-exactly). Solving per appearance quadrant re-solves
     /// on a light/dark switch through ordinary binding resolution.
     #[must_use]
     pub fn resolved_background(&self, theme: &CupertinoThemeData) -> Option<CupertinoDynamicColor> {
@@ -714,7 +716,7 @@ impl CupertinoButton {
         // explicit colour's own alpha.
         match base {
             Some(color) if self.variant == CupertinoButtonVariant::Tinted => {
-                Some(tinted_background(&color, theme))
+                Some(tinted_background(&color, theme, self.background.is_none()))
             }
             other => other,
         }
