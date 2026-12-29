@@ -33,74 +33,56 @@ reason = "Below the bottom corners at 12 dp the kit shadow is up to 10/255 too l
 [[difference]]
 case = "tabs_primary"
 shot = "rest"
-area = [79, 47, 80, 52]
+area = [60, 40, 305, 54]
 shape = 0
 tone = 6.6
 hue = 13.0
-reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+reason = "Rasterization of the One/Two/Three label line: ink bboxes match within 0.5 dp on both sides (x63..89, 166.5..193, 265..302.5; y41.5..51.5), darkest pixels are the same roles (selected primary (101,85,143), unselected onSurfaceVariant (73,69,78)), and kit ink is only 8-13% lower (194/219/315 against Flutter 211/251/358) — the usual opaque-text coverage gap, below the 15% wrong-colour bound."
 
 [[difference]]
 case = "tabs_primary"
 shot = "slide_30ms"
-area = [74, 47, 75, 52]
+area = [60, 40, 305, 54]
 shape = 1
 tone = 11.4
-hue = 11.0
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
-
-[[difference]]
-case = "tabs_primary"
-shot = "slide_30ms"
-area = [79, 47, 80, 52]
-shape = 1
-tone = 6.9
 hue = 12.7
-reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+reason = "Rasterization of the One/Two/Three label line at 30 ms of the slide: bboxes as at rest, the lerped label colours match on both sides (darkest (98,83,137) leaving and (76,71,84) entering), and kit ink is 9-12% lower (198/215/315 against 217/246/358)."
 
 [[difference]]
 case = "tabs_primary"
 shot = "selected_three"
-area = [271, 42, 276, 52]
-shape = 0
-tone = 5.6
-hue = 12.7
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
-
-[[difference]]
-case = "tabs_primary"
-shot = "selected_three"
-area = [283, 47, 284, 52]
+area = [60, 40, 305, 54]
 shape = 0
 tone = 13.9
-hue = 12.0
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+hue = 12.7
+reason = "Rasterization of the One/Two/Three label line with Three selected: bboxes match within 0.5 dp (Three x265..302.5, y41.5..51.5 both sides), darkest primary (101,85,143) on Three and onSurfaceVariant (73,69,78) on One/Two match, and kit ink is 10-13% lower (238/219/258 against 266/251/285)."
 
 [[difference]]
 case = "tabs_primary"
 shot = "selected_one"
-area = [79, 47, 80, 52]
+area = [60, 40, 305, 54]
 shape = 0
 tone = 6.6
 hue = 13.0
-reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+reason = "Rasterization of the One/Two/Three label line with One selected again: same measured line as at rest (bboxes within 0.5 dp, y41.5..51.5; darkest primary (101,85,143) / onSurfaceVariant (73,69,78) both sides; kit ink 194/219/315 against 211/251/358, -8 to -13%)."
 
 [[difference]]
 case = "tabs_primary"
 shot = "mouse_hover"
-area = [79, 47, 80, 52]
+area = [60, 40, 305, 54]
 shape = 0
 tone = 6.6
 hue = 13.0
-reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+reason = "Rasterization of the One/Two/Three label line under hover on Two: bboxes match within 0.5 dp (Two x166.5..193 both), darkest onSurfaceVariant (73,69,78) both, and kit ink is 7-12% lower (194/308/315 against 211/329/358, Two measured under its hover wash)."
 
 [[difference]]
 case = "tabs_primary"
 shot = "mouse_press_100ms"
-area = [79, 47, 80, 52]
+area = [60, 40, 305, 54]
 shape = 0
 tone = 6.6
 hue = 13.0
-reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+reason = "Rasterization of the One/Two/Three label line at 100 ms of the mouse press on Two: bboxes match within 0.5 dp, darkest onSurfaceVariant (73,69,78) both, and kit ink is 5-12% lower (194/394/315 against 211/413/358, Two measured under its pressed wash)."
 
 [[difference]]
 case = "textfield_filled"
@@ -240,101 +222,29 @@ reason = "Flutter paints Icons.favorite from the Material Icons font (filled hea
 [[difference]]
 case = "tabs_scrollable"
 shot = "slide_100ms"
-area = [243, 47, 244, 52]
-shape = 0
-tone = 9.3
-hue = 10.0
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "slide_100ms"
-area = [260, 47, 261, 52]
+area = [85, 40, 340, 56]
 shape = 0
 tone = 10.4
-hue = 7.3
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+hue = 10.0
+reason = "Rasterization of the visible label line at 100 ms of the slide: bboxes match within 0.5 dp (Overview x92.5..155.5 against 93..155, Components 189..273.5 against 189..274, Typography partial 307.5..335.5 against 308..335.5), the lerped darkest colours match on both sides ((85,76,106) and (89,78,115)), and kit ink is 8-12% lower (480/735/246 against 534/799/278)."
 
 [[difference]]
 case = "tabs_scrollable"
 shot = "selected"
-area = [243, 46, 244, 52]
-shape = 0
-tone = 8.1
-hue = 15.0
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "selected"
-area = [260, 47, 261, 52]
+area = [85, 40, 340, 56]
 shape = 0
 tone = 9.3
-hue = 10.0
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+hue = 15.0
+reason = "Rasterization of the visible label line with Components selected: bboxes match within 0.5 dp (Components x189..273.5 against 189.5..274), darkest primary (101,85,143) on Components and onSurfaceVariant (73,69,78) elsewhere match, and kit ink is 8-12% lower (520/587/246 against 586/640/278)."
 
 [[difference]]
 case = "tabs_scrollable"
 shot = "scrolled"
-area = [252, 41, 254, 52]
-shape = 72
-tone = 11.3
-hue = 0.3
-reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [300, 41, 312, 52]
+area = [20, 40, 340, 56]
 shape = 107
-tone = 15.5
-hue = 0.9
-reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [257, 44, 261, 52]
-shape = 68
-tone = 10.7
-hue = 0.7
-reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [327, 45, 329, 50]
-shape = 103
 tone = 21.8
-hue = 0.9
-reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [123, 46, 124, 52]
-shape = 0
-tone = 8.1
 hue = 15.0
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [140, 47, 141, 52]
-shape = 0
-tone = 9.3
-hue = 10.0
-reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [316, 46, 320, 50]
-shape = 84
-tone = 14.8
-hue = 1.3
-reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
+reason = "Rasterization of the label line after the drag: the drag shift itself matches (Components moves -120 dp on both sides from the selected shot), word bboxes match within 1 dp (Typography x187.5..267.5 against 188..268; the clipped Accessibility edge sits +1 dp in the kit, accumulating per-tab text-width rounding), darkest roles match (Components primary), and kit ink is 8-11% lower per word (91/587/720/278 against 108/640/812/310)."
 
 [[difference]]
 case = "chip_filter"
@@ -425,6 +335,7 @@ shape = 123
 tone = 57.5
 hue = 41.3
 reason = "Selection animation at 100 ms: drawer and label geometry now match Flutter (label ink x60 on both sides, drawer driven by its separate 150 ms controller) and backgrounds snapped at the toggle on both sides; remaining diff clusters are the checkmark glyph (x35.5..45, y45.5..51.5: Flutter progressive stroke path against the kit scaled font glyph) and the fading splash disc interior ((209,203,218) in the kit against (214,208,223) in Flutter at (35,33))."
+
 [[difference]]
 case = "chip_choice"
 shot = "press_100ms"
@@ -486,7 +397,7 @@ area = [24, 24, 80, 88]
 shape = 19
 tone = 7.1
 hue = 11.8
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries)."
+reason = "Rasterization at 100 ms: the pressed interior colour now matches within 1/255 (mode (214,204,233) on both sides at corner patches; rest (233,221,255), hover (221,208,244) and released also match within 1), so what remains is InkSparkle speckle placement — the per-press seed differs and the speckles land on different pixels — plus the add glyph's rounded ends in Material Symbols against Material Icons."
 
 [[difference]]
 case = "fab"
@@ -513,7 +424,7 @@ area = [28, 28, 68, 79]
 shape = 16
 tone = 7.6
 hue = 9.3
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries). The CI software renderer places speckles 2 dp further down than the local one."
+reason = "Rasterization at 100 ms: the pressed interior colour now matches within 1/255 (mode (214,204,233) on both sides at corner patches; rest (233,221,255), hover (221,208,244) and released also match within 1), so what remains is InkSparkle speckle placement — the per-press seed differs and the speckles land on different pixels — plus the add glyph's rounded ends in Material Symbols against Material Icons. The CI software renderer places speckles 2 dp further down than the local one."
 
 [[difference]]
 case = "fab_large"
@@ -522,7 +433,7 @@ area = [24, 24, 120, 122]
 shape = 19
 tone = 8.9
 hue = 10.2
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries)."
+reason = "Rasterization at 100 ms: the pressed interior colour now matches within 1/255 (mode (214,204,233) on both sides at corner patches; rest (233,221,255), hover (221,208,244) and released also match within 1), so what remains is InkSparkle speckle placement — the per-press seed differs and the speckles land on different pixels — plus the add glyph's rounded ends in Material Symbols against Material Icons."
 
 [[difference]]
 case = "fab_extended"
@@ -540,7 +451,7 @@ area = [24, 24, 139, 84]
 shape = 18
 tone = 10.4
 hue = 11.9
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest and hover only differ below the bottom corners, see the shadow entries)."
+reason = "Rasterization at 100 ms: the pressed interior colour now matches within 1/255 (mode (214,204,233) on both sides at corner patches; rest (233,221,255), hover (221,208,244) and released also match within 1), so what remains is InkSparkle speckle placement — the per-press seed differs and the speckles land on different pixels — plus the add glyph's rounded ends in Material Symbols against Material Icons."
 
 [[difference]]
 case = "fab_extended"
@@ -666,7 +577,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark glyph: segment geometry matches (group x24..264 and dividers within 0.5 dp on both sides) and the disabled content colour matches the sRGB onSurface-at-38% blend (darkest (168,163,170) both sides; Day/Week/Month labels match within 0.5 dp at ±5% ink). The check ink measures x39..51, y43.5..52.5 in Flutter against x40.5..51, y44..51.5 in the kit (centroid +0.8/-0.3 dp, ink 29 against 31): the Material Symbols check design against Material Icons in the same slot."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -675,7 +586,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark glyph: segment geometry matches (group x24..264 and dividers within 0.5 dp on both sides) and the disabled content colour matches the sRGB onSurface-at-38% blend (darkest (168,163,170) both sides; Day/Week/Month labels match within 0.5 dp at ±5% ink). The check ink measures x39..51, y43.5..52.5 in Flutter against x40.5..51, y44..51.5 in the kit (centroid +0.8/-0.3 dp, ink 29 against 31): the Material Symbols check design against Material Icons in the same slot."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -684,7 +595,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark glyph: segment geometry matches (group x24..264 and dividers within 0.5 dp on both sides) and the disabled content colour matches the sRGB onSurface-at-38% blend (darkest (168,163,170) both sides; Day/Week/Month labels match within 0.5 dp at ±5% ink). The check ink measures x39..51, y43.5..52.5 in Flutter against x40.5..51, y44..51.5 in the kit (centroid +0.8/-0.3 dp, ink 29 against 31): the Material Symbols check design against Material Icons in the same slot."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -693,7 +604,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark glyph: segment geometry matches (group x24..264 and dividers within 0.5 dp on both sides) and the disabled content colour matches the sRGB onSurface-at-38% blend (darkest (168,163,170) both sides; Day/Week/Month labels match within 0.5 dp at ±5% ink). The check ink measures x39..51, y43.5..52.5 in Flutter against x40.5..51, y44..51.5 in the kit (centroid +0.8/-0.3 dp, ink 29 against 31): the Material Symbols check design against Material Icons in the same slot."
 
 [[difference]]
 case = "navigation_bar"
@@ -860,38 +771,20 @@ reason = "Mid-fade glyph tone: at 50ms the barrier corner is identical on both s
 [[difference]]
 case = "alert_dialog"
 shot = "opening_150ms"
-area = [168, 220, 208, 231]
+area = [155, 218, 290, 233]
 shape = 125
-tone = 20.8
-hue = 23.0
-reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
-
-[[difference]]
-case = "alert_dialog"
-shot = "opening_150ms"
-area = [161, 223, 165, 229]
-shape = 116
 tone = 21.9
-hue = 19.9
-reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
+hue = 23.0
+reason = "Rasterization of the Cancel/Delete actions line: darkest primary (101,85,143) on both sides and rows y220.5..230.5 on both; Cancel ink bbox x162.5..207 in Flutter against x161.5..206 in the kit and Delete x241.5..283 against 241..282 (the ~1 dp left shift is per-button text-width rounding accumulated across the right-aligned row; ink widths are equal), kit ink -6% on both (284/298 against 303/319)."
 
 [[difference]]
 case = "alert_dialog"
 shot = "open"
-area = [168, 220, 208, 231]
+area = [155, 218, 290, 233]
 shape = 125
-tone = 20.8
-hue = 23.0
-reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
-
-[[difference]]
-case = "alert_dialog"
-shot = "open"
-area = [161, 223, 165, 229]
-shape = 116
 tone = 21.9
-hue = 19.9
-reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
+hue = 23.0
+reason = "Rasterization of the Cancel/Delete actions line: darkest primary (101,85,143) on both sides and rows y220.5..230.5 on both; Cancel ink bbox x162.5..207 in Flutter against x161.5..206 in the kit and Delete x241.5..283 against 241..282 (the ~1 dp left shift is per-button text-width rounding accumulated across the right-aligned row; ink widths are equal), kit ink -6% on both (284/298 against 303/319)."
 
 [[difference]]
 case = "snackbar_action"
@@ -941,47 +834,20 @@ reason = "Rasterization: the Show snackbar label's white ink bbox is identical o
 [[difference]]
 case = "list_tile"
 shot = "rest"
-area = [122, 68, 140, 73]
-shape = 148
-tone = 11.1
-hue = 0.8
-reason = "Supporting-text rasterization after the two-line tier fix: same onSurfaceVariant colour (darkest (73,69,78) both sides) and same ink bbox x81..208 (y66..79 in Flutter against y67..79 in the kit), headline and both icons now at the Flutter positions; only glyph stems in this part of the supporting line land about 1dp apart (dark ink 368 px in Flutter against 306 in the kit over x70..220, y58..82, sampled every second device pixel)."
-
-[[difference]]
-case = "list_tile"
-shot = "rest"
-area = [198, 68, 207, 71]
-shape = 149
-tone = 9.7
-hue = 1.1
-reason = "Supporting-text rasterization after the two-line tier fix: same onSurfaceVariant colour (darkest (73,69,78) both sides) and same ink bbox x81..208 (y66..79 in Flutter against y67..79 in the kit), headline and both icons now at the Flutter positions; only glyph stems in this part of the supporting line land about 1dp apart (dark ink 368 px in Flutter against 306 in the kit over x70..220, y58..82, sampled every second device pixel)."
-
-[[difference]]
-case = "list_tile"
-shot = "rest"
-area = [144, 68, 153, 69]
+area = [75, 62, 215, 82]
 shape = 151
-tone = 10.1
-hue = 0.7
-reason = "Supporting-text rasterization after the two-line tier fix: same onSurfaceVariant colour (darkest (73,69,78) both sides) and same ink bbox x81..208 (y66..79 in Flutter against y67..79 in the kit), headline and both icons now at the Flutter positions; only glyph stems in this part of the supporting line land about 1dp apart (dark ink 368 px in Flutter against 306 in the kit over x70..220, y58..82, sampled every second device pixel)."
+tone = 11.1
+hue = 1.1
+reason = "Rasterization of the supporting-text line (ada@example.com): same onSurfaceVariant colour (darkest (73,69,78) both sides), ink bbox x80.5..208.5 in Flutter against x80.5..208 in the kit (y66..79 against 67..79.5, subpixel edges +0.5 dp = 1 device px), and kit ink 934 against 1073 (-13%). The headline line above matches without an entry (bbox within 0.5 dp, ink -8 to -11%)."
 
 [[difference]]
 case = "list_tile"
 shot = "hover"
-area = [122, 68, 140, 69]
-shape = 139
+area = [75, 62, 215, 82]
+shape = 140
 tone = 10.3
 hue = 0.8
-reason = "Supporting-text rasterization over the now-matching hover fill (the tile hover paints on both sides at the pointer over the headline): same onSurfaceVariant colour (darkest (73,69,78) both sides) and same ink bbox x81..208 (y66..79 in Flutter against y67..79 in the kit); only glyph stems in this part of the supporting line land about 1dp apart (dark ink 378 px in Flutter against 311 in the kit over x70..220, y58..82, sampled every second device pixel)."
-
-[[difference]]
-case = "list_tile"
-shot = "hover"
-area = [199, 68, 207, 71]
-shape = 140
-tone = 8.8
-hue = 0.8
-reason = "Supporting-text rasterization over the now-matching hover fill (the tile hover paints on both sides at the pointer over the headline): same onSurfaceVariant colour (darkest (73,69,78) both sides) and same ink bbox x81..208 (y66..79 in Flutter against y67..79 in the kit); only glyph stems in this part of the supporting line land about 1dp apart (dark ink 378 px in Flutter against 311 in the kit over x70..220, y58..82, sampled every second device pixel)."
+reason = "Rasterization of the supporting-text line over the matching hover fill: same onSurfaceVariant colour (darkest (73,69,78) both sides), ink bbox x80.5..208.5 in Flutter against x80.5..208 in the kit (y66..79 against 67..79.5), and kit ink 886 against 1013 (-13%)."
 
 [[difference]]
 case = "snackbar_action"
@@ -1812,6 +1678,7 @@ shape = 91
 tone = 60.6
 hue = 1.8
 reason = "Disabled filled foreground (the documented kit deviation in resolved_foreground, kept for contrast): the kit paints secondaryLabel grey (sampled about (167,167,169) ink at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (cupertino/button.dart:497). The disabled fill itself now matches exactly - scaffold-solved (239,239,240) sampled on both sides at (30,30)dp - and the label position matches; the remaining difference is the foreground colour at the glyphs."
+
 [[difference]]
 case = "cupertino_switch"
 shot = "rest"
@@ -2009,7 +1876,6 @@ shape = 101
 tone = 13.5
 hue = 34.2
 reason = "Rasterization: the filled map icon sits at the same measured bbox on both sides (x334-385px, y57-105px both) in the same primary tint after the tap switch; summed ink is within 2% (709 kit vs 720 Flutter), so the remaining differences are vertical-stem coverage. Label weight 500 and positions were compared and agree (labels y122-139px both; weight asserted in the tab-bar unit test), so label thinness is coverage only."
-
 
 [[difference]]
 case = "cupertino_list_inset_grouped"

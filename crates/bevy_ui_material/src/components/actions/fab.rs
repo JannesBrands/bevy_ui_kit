@@ -173,10 +173,10 @@ pub struct Fab {
     /// `on*` role at `0.08`). See [`Self::focus_color`] for the RGB/alpha
     /// contract.
     pub hover_color: Option<Color>,
-    /// Explicit pressed-state overlay colour (`splashColor`, default wash
-    /// `on*` role at `0.10`). Paints the pressed layer — and therefore
-    /// the splash disc, whose RGB is the state-layer colour — while the
-    /// splash *alpha* snapshot stays the pressed token.
+    /// Explicit splash-disc colour (`splashColor`, default
+    /// `onPrimaryContainer` at `0.10`). Paints the splash disc only;
+    /// the pressed layer keeps the plain `highlightColor` grey, and
+    /// the splash *alpha* snapshot stays the pressed token.
     pub splash_color: Option<Color>,
     /// Pre-spawned entity used as the FAB content.
     pub child: Option<Entity>,
@@ -731,12 +731,19 @@ impl Md3Fab {
         surface.container_color = spec.background_color;
         surface.content_color = spec.foreground_color;
         // Per-state overlay colours (`focusColor`/`hoverColor`/
-        // `splashColor`): hover and focus tint their own layers, splash
-        // tints the pressed layer; the splash-alpha snapshot is
-        // deliberately unchanged (plan WP-6 step 4).
+        // `splashColor`): hover and focus tint their own layers. The
+        // FAB's `RawMaterialButton` InkWell passes no `highlightColor`
+        // (`button.dart:400-403`), so the pressed layer keeps Flutter's
+        // plain highlight (`ThemeData.highlightColor` grey) while the
+        // splash disc paints the `splashColor` (`onPrimaryContainer` by
+        // default, `fab_defaults_m3.g.dart:38`); the splash-alpha
+        // snapshot is deliberately unchanged (plan WP-6 step 4).
         surface.state_layer_hover_tint = spec.hover_color;
         surface.state_layer_focus_tint = spec.focus_color;
         surface.state_layer_pressed_tint = spec.splash_color;
+        surface.pressed_plain_highlight = true;
+        surface.splash_token = Some(SemanticToken::OnPrimaryContainer);
+        surface.splash_tint = spec.splash_color;
 
         let parts = spawn_action_parts(commands, parent, theme, surface, false);
         let root = parts.root;

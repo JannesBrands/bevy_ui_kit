@@ -397,8 +397,13 @@ pub(crate) fn sync_extended_fab_system(
             let mut stacked = visuals.stackeds.get_mut(entity).ok();
             if let Some(stacked) = stacked.as_deref_mut() {
                 stacked.hover_tint = spec.hover_color;
-                stacked.pressed_tint = spec.splash_color;
                 stacked.focus_tint = spec.focus_color;
+                // The FAB pressed highlight stays the plain theme grey;
+                // the spec's `splashColor` paints only the disc (see
+                // `Md3Fab::spawn`).
+                stacked.pressed_plain_highlight = true;
+                stacked.splash_token = Some(SemanticToken::OnPrimaryContainer);
+                stacked.splash_tint = spec.splash_color;
             }
             apply_state_layer_tokens(fade.as_deref_mut(), stacked.as_deref_mut(), colors, 1.0);
         }

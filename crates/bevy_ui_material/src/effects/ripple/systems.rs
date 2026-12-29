@@ -582,6 +582,14 @@ pub fn update_md3_ripple_materials_system(
                 let composed = stacked.composed_with_resolver(Some(theme), fallback, resolver);
                 splash_color =
                     Some(stacked.layers_with_resolver(Some(theme), fallback, resolver)[2].0);
+                // An explicit disc colour (a FAB's `splashColor`) wins over
+                // the pressed layer: Flutter resolves the disc colour at
+                // the press edge independently of the pressed highlight.
+                if let Some(tint) = stacked.splash_tint {
+                    splash_color = Some(tint);
+                } else if let Some(token) = stacked.splash_token {
+                    splash_color = Some(resolver(token));
+                }
                 let alpha = composed.to_srgba().alpha;
                 if alpha <= f32::EPSILON {
                     // No channel is active, but a splash released
@@ -604,6 +612,9 @@ pub fn update_md3_ripple_materials_system(
             } else {
                 let composed = stacked.composed(None, Color::BLACK);
                 splash_color = Some(stacked.layers(None, Color::BLACK)[2].0);
+                if let Some(tint) = stacked.splash_tint {
+                    splash_color = Some(tint);
+                }
                 let alpha = composed.to_srgba().alpha;
                 (composed, alpha)
             };

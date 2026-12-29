@@ -271,6 +271,27 @@ pub struct Md3StackedHighlights {
     /// `focusColor`). In plain mode it replaces the focus ink RGB while
     /// keeping the plain ink focus alpha.
     pub focus_tint: Option<Color>,
+    /// Optional explicit splash-disc colour (`InkWell.splashColor`): when
+    /// set, the ripple runtime paints the disc in this colour instead of
+    /// the pressed layer's colour. Flutter resolves the disc colour
+    /// independently of the pressed highlight (`ink_well.dart` ›
+    /// `_createSplash`), which matters where the two differ — a FAB's
+    /// disc is `onPrimaryContainer` while its pressed highlight is the
+    /// theme grey (see [`Self::pressed_plain_highlight`]).
+    pub splash_tint: Option<Color>,
+    /// Optional splash-disc role resolved through the scheme when no
+    /// [`Self::splash_tint`] is set (a FAB's default `splashColor`,
+    /// `onPrimaryContainer`). Kept as a role so a light/dark switch
+    /// re-resolves it like every other scheme colour.
+    pub splash_token: Option<SemanticToken>,
+    /// Whether the pressed layer paints the plain `InkWell` highlight
+    /// (`ThemeData.highlightColor`, resolved from the effective theme
+    /// per frame) instead of the M3 pressed token/tint at
+    /// [`Self::pressed_alpha`]. A FAB's `RawMaterialButton` `InkWell`
+    /// passes no `highlightColor`, so Flutter paints that grey under
+    /// its `onPrimaryContainer` hover/focus/disc colours
+    /// (`floating_action_button.dart` › defaults, `button.dart:400-403`).
+    pub pressed_plain_highlight: bool,
 }
 
 impl Default for Md3StackedHighlights {
@@ -293,6 +314,9 @@ impl Default for Md3StackedHighlights {
             hover_tint: None,
             pressed_tint: None,
             focus_tint: None,
+            splash_tint: None,
+            splash_token: None,
+            pressed_plain_highlight: false,
         }
     }
 }
@@ -320,6 +344,9 @@ impl Md3StackedHighlights {
             hover_tint: None,
             pressed_tint: None,
             focus_tint: None,
+            splash_tint: None,
+            splash_token: None,
+            pressed_plain_highlight: false,
         }
     }
 
@@ -429,6 +456,29 @@ impl Md3StackedHighlights {
     #[must_use]
     pub const fn with_focus_tint(mut self, tint: Color) -> Self {
         self.focus_tint = Some(tint);
+        self
+    }
+
+    /// Sets the explicit splash-disc colour (see [`Self::splash_tint`]).
+    #[must_use]
+    pub const fn with_splash_tint(mut self, tint: Color) -> Self {
+        self.splash_tint = Some(tint);
+        self
+    }
+
+    /// Sets the splash-disc role resolved through the scheme (see
+    /// [`Self::splash_token`]).
+    #[must_use]
+    pub const fn with_splash_token(mut self, token: SemanticToken) -> Self {
+        self.splash_token = Some(token);
+        self
+    }
+
+    /// Marks (or unmarks) the pressed layer as the plain `InkWell`
+    /// highlight (see [`Self::pressed_plain_highlight`]).
+    #[must_use]
+    pub const fn with_pressed_plain_highlight(mut self, plain: bool) -> Self {
+        self.pressed_plain_highlight = plain;
         self
     }
 
@@ -590,6 +640,19 @@ impl Md3StackedHighlights {
                     alpha,
                 )
             };
+            // A plain pressed highlight (a FAB's InkWell) keeps the theme
+            // `highlightColor` verbatim — RGB and its own alpha — resolved
+            // from the effective theme so a brightness switch repaints it.
+            let pressed = if self.pressed_plain_highlight {
+                theme
+                    .map_or(Md3InkColors::LIGHT, Md3Theme::ink_colors)
+                    .highlight
+            } else {
+                let color = channel_color(self.pressed_tint, self.pressed_token);
+                let alpha = self.pressed_alpha;
+                let srgb = color.to_srgba();
+                Color::Srgba(Srgba::new(srgb.red, srgb.green, srgb.blue, alpha))
+            };
             [
                 layer(
                     channel_color(self.hover_tint, self.hover_token),
@@ -599,10 +662,7 @@ impl Md3StackedHighlights {
                     channel_color(self.focus_tint, self.focus_token),
                     self.focus_alpha,
                 ),
-                layer(
-                    channel_color(self.pressed_tint, self.pressed_token),
-                    self.pressed_alpha,
-                ),
+                (pressed, pressed.to_srgba().alpha),
             ]
         }
     }
@@ -1064,6 +1124,52 @@ mod tests {
         );
         assert_eq!(tinted.hover_token, Some(SemanticToken::OnSurfaceVariant));
         assert_eq!(tinted.focus_tint, None);
+    }
+
+    #[test]
+    fn m3_plain_pressed_highlight_uses_the_theme_highlight_grey() {
+        // A FAB's InkWell passes no `highlightColor`, so its pressed
+        // layer is `ThemeData.highlightColor` verbatim (light
+        // `0x66BCBCBC`, dark `0x40CCCCCC`) even in M3 mode, while hover
+        // keeps the surface's own token/tint row.
+        let stacked = Md3StackedHighlights::default()
+            .with_pressed_plain_highlight(true)
+            .with_pressed_token(SemanticToken::OnSurface)
+            .with_pressed_tint(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))
+            .with_splash_token(SemanticToken::OnPrimaryContainer);
+        assert_eq!(
+            stacked.splash_token,
+            Some(SemanticToken::OnPrimaryContainer)
+        );
+        assert_eq!(stacked.splash_tint, None);
+
+        let light = light_theme();
+        let layers = stacked.layers(Some(&light), Color::BLACK);
+        let grey = layers[2].0.to_srgba();
+        let bc = 188.0_f32 / 255.0;
+        assert!(
+            (grey.red - bc).abs() < 1e-6
+                && (grey.green - bc).abs() < 1e-6
+                && (grey.blue - bc).abs() < 1e-6,
+            "light pressed highlight is the 0xBC grey, tint/token ignored: {grey:?}"
+        );
+        assert!(
+            (layers[2].1 - 102.0_f32 / 255.0).abs() < 1e-6,
+            "light highlight alpha is 0x66/255, not the 0.10 token: {}",
+            layers[2].1
+        );
+
+        // A brightness switch re-resolves the grey (and its alpha) from
+        // the effective theme instead of keeping the light snapshot.
+        let dark = Md3Theme::default().with_mode(ThemeMode::Dark);
+        let layers = stacked.layers(Some(&dark), Color::BLACK);
+        let grey = layers[2].0.to_srgba();
+        let cc = 204.0_f32 / 255.0;
+        assert!(
+            (grey.red - cc).abs() < 1e-6 && (layers[2].1 - 64.0_f32 / 255.0).abs() < 1e-6,
+            "dark pressed highlight is the 0xCC grey at 0x40/255: {grey:?} @{}",
+            layers[2].1
+        );
     }
 
     #[test]

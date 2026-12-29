@@ -247,12 +247,32 @@ fn coloured_fab_app() -> (App, Entity) {
     (app, fab)
 }
 
+/// The splash-disc colour uniform of the painted surface's ripple
+/// material.
+fn ripple_disc_color(app: &App, entity: Entity) -> LinearRgba {
+    let painted = painted_of(app, entity);
+    let handle = app
+        .world()
+        .get::<MaterialNode<Md3RippleMaterial>>(painted)
+        .expect("painted surface carries the ripple material")
+        .0
+        .id();
+    app.world()
+        .resource::<Assets<Md3RippleMaterial>>()
+        .get(handle)
+        .expect("fed material")
+        .splash_color
+}
+
 #[test]
 fn fab_overlay_colours_reach_the_material_uniforms() {
     // `floating_action_button.dart:590-592` forwards focus/hover/splash
     // colours into the ink feature: hover tints the hover layer, focus
-    // the focus layer, splash the pressed layer (M3 defaults wash the
-    // `on*` container role at 0.08/0.10/0.10, `_FABDefaultsM3`).
+    // the focus layer, and splash paints the disc, while the pressed
+    // layer keeps the plain `highlightColor` grey — the FAB passes no
+    // `highlightColor` (`button.dart:400-403`; M3 hover/focus/disc
+    // defaults wash `onPrimaryContainer` at 0.08/0.10/0.10,
+    // `_FABDefaultsM3`).
     let (mut app, fab) = coloured_fab_app();
     let fade = app.world().get::<Md3StateLayerFade>(fab).expect("fade");
     assert_eq!(fade.hover_tint, Some(Color::srgb(1.0, 0.0, 0.0)));
@@ -263,7 +283,8 @@ fn fab_overlay_colours_reach_the_material_uniforms() {
         .get::<Md3StackedHighlights>(fab)
         .expect("stacked");
     assert_eq!(stacked.hover_tint, Some(Color::srgb(1.0, 0.0, 0.0)));
-    assert_eq!(stacked.pressed_tint, Some(Color::srgb(0.0, 0.0, 1.0)));
+    assert_eq!(stacked.splash_tint, Some(Color::srgb(0.0, 0.0, 1.0)));
+    assert!(stacked.pressed_plain_highlight);
 
     hover(&mut app, fab, true);
     tick(&mut app, Duration::from_secs_f32(0.05));
@@ -283,22 +304,29 @@ fn fab_overlay_colours_reach_the_material_uniforms() {
     assert_rgb_close(rgb, Color::srgb(0.0, 1.0, 0.0), "focusColor wash");
 
     // A pointer press stacks the hover colour (red @ 0.08) under the
-    // splash colour (blue @ 0.10) to 0.172, and the splash alpha
-    // snapshot stays the pressed token (plan WP-6 step 4).
+    // plain pressed highlight (theme grey 0xBC @ 0x66 settled) to
+    // 1-(1-0.08)*(1-0.4) = 0.448; the splash disc itself still paints
+    // the splash colour (blue), and the splash alpha snapshot stays
+    // the pressed token (plan WP-6 step 4).
     let (mut app, fab) = coloured_fab_app();
     press_pointer(&mut app, fab);
     tick(&mut app, Duration::from_secs_f32(0.2));
     let (rgb, alpha, splash_alpha) = ripple_uniform(&app, fab);
-    assert_alpha_close(alpha, 0.172, "FAB hovered+pressed stacked wash");
+    assert_alpha_close(alpha, 0.448, "FAB hovered+pressed stacked wash");
     assert_rgb_close(
         rgb,
         stacked_pair_rgb(
             Color::srgb(1.0, 0.0, 0.0),
             0.08,
-            Color::srgb(0.0, 0.0, 1.0),
-            0.10,
+            Color::srgb_u8(0xBC, 0xBC, 0xBC),
+            102.0_f32 / 255.0,
         ),
-        "splashColor layer over the hoverColor layer",
+        "highlight grey layer over the hoverColor layer",
+    );
+    assert_rgb_close(
+        ripple_disc_color(&app, fab),
+        Color::srgb(0.0, 0.0, 1.0),
+        "splashColor disc independent of the pressed layer",
     );
     assert_alpha_close(splash_alpha, 0.10, "splash alpha snapshot unchanged");
 

@@ -185,7 +185,14 @@ fn wp28_extended_fab_sync_reapplies_all_states() {
         .get::<Md3StackedHighlights>(fab)
         .expect("stacked");
     assert_eq!(stacked.hover_tint, Some(hover_tint));
-    assert_eq!(stacked.pressed_tint, Some(splash_tint));
+    // The spec's `splashColor` paints the disc; the pressed layer keeps
+    // the plain highlight grey (see `Fab::spawn`).
+    assert_eq!(stacked.splash_tint, Some(splash_tint));
+    assert!(stacked.pressed_plain_highlight);
+    assert_eq!(
+        stacked.splash_token,
+        Some(bevy_ui_material::SemanticToken::OnPrimaryContainer)
+    );
     assert_eq!(stacked.focus_tint, Some(focus_tint));
     let base = app
         .world()

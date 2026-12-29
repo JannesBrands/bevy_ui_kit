@@ -683,10 +683,15 @@ impl Md3ExtendedFab {
         surface.paint_enabled_colors_when_disabled = true;
         // Per-state overlay colours, like the standard FAB (see
         // `Md3Fab::spawn`): `hoverColor`/`focusColor` tint their layers,
-        // `splashColor` the pressed layer, splash alpha unchanged.
+        // the pressed layer keeps the plain `highlightColor` grey, and
+        // the splash disc paints `splashColor` (`onPrimaryContainer` by
+        // default), splash alpha unchanged.
         surface.state_layer_hover_tint = spec.hover_color;
         surface.state_layer_focus_tint = spec.focus_color;
         surface.state_layer_pressed_tint = spec.splash_color;
+        surface.pressed_plain_highlight = true;
+        surface.splash_token = Some(SemanticToken::OnPrimaryContainer);
+        surface.splash_tint = spec.splash_color;
 
         let parts = spawn_action_parts(commands, parent, theme, surface, false);
         spec.label_entity = parts.label.unwrap_or(Entity::PLACEHOLDER);
