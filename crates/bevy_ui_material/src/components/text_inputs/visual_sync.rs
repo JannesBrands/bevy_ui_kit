@@ -29,10 +29,10 @@ use crate::foundations::theme::{
 use super::enabled_sync::sync_text_field_enabled_markers;
 use super::markers::{
     Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchClearButton,
-    Md3SearchPlaceholderText, Md3SearchQueryText, Md3TextFieldClearButton, Md3TextFieldContainer,
-    Md3TextFieldCounterText, Md3TextFieldLabelText, Md3TextFieldPlaceholderText,
-    Md3TextFieldPrefixText, Md3TextFieldShellStyle, Md3TextFieldSuffixText,
-    Md3TextFieldSupportingText, Md3TextFieldValueText,
+    Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchViewPanel, Md3TextFieldClearButton,
+    Md3TextFieldContainer, Md3TextFieldCounterText, Md3TextFieldLabelText,
+    Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldShellStyle,
+    Md3TextFieldSuffixText, Md3TextFieldSupportingText, Md3TextFieldValueText,
 };
 use super::motion::{Md3TextFieldMotion, hint_alpha, label_is_floating};
 use super::search_bar_view::{SearchHoverAccess, paint_search_hover_layer};
@@ -57,6 +57,15 @@ struct TextFieldShellPlan {
     border_color: BorderColor,
     border_token: Option<SemanticToken>,
     background_token: Option<SemanticToken>,
+}
+
+/// Panel/tab lookups bundled into one system parameter (the sync
+/// already sits at Bevy's 16-parameter limit): the open search
+/// panels by owner, and the tab-stop set for focus mirroring.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(super) struct SearchPanels<'w, 's> {
+    panels: Query<'w, 's, (Entity, &'static Md3SearchViewPanel)>,
+    tabs: Query<'w, 's, (), With<bevy::input_focus::tab_navigation::TabIndex>>,
 }
 
 /// Synchronises text input state, focus, colours, and accessibility metadata.
@@ -162,7 +171,7 @@ pub fn sync_text_field_visuals_system(
             ),
         ),
     >,
-    tabs: Query<(), With<bevy::input_focus::tab_navigation::TabIndex>>,
+    search_panels: SearchPanels<'_, '_>,
     mut commands: Commands,
 ) {
     let focused_entity = focus.as_deref().and_then(InputFocus::get);
@@ -242,7 +251,7 @@ pub fn sync_text_field_visuals_system(
                 entity,
                 state.enabled,
                 disabled_marker.is_some(),
-                tabs.contains(entity),
+                search_panels.tabs.contains(entity),
                 interaction.as_mut(),
             );
             let disabled = !state.enabled;
@@ -811,7 +820,12 @@ pub fn sync_text_field_visuals_system(
                 String::new()
             };
 
-            visit_descendants(entity, &children, &mut descendant_stack, |child| {
+            // The editor subtree may live in the view header (the
+            // panel sits under the viewport host in full-screen
+            // mode, outside this owner's descendants); paint the
+            // panel root too so the header query keeps the bar's
+            // text colours instead of its spawn-time placeholder tint.
+            let mut paint_search_text = |child: Entity| {
                 if paint_search_hover_layer(
                     &mut search_hover,
                     child,
@@ -889,7 +903,25 @@ pub fn sync_text_field_visuals_system(
                         false,
                     );
                 }
-            });
+            };
+            visit_descendants(
+                entity,
+                &children,
+                &mut descendant_stack,
+                &mut paint_search_text,
+            );
+            if let Some((panel, _)) = search_panels
+                .panels
+                .iter()
+                .find(|(_, panel)| panel.owner == entity)
+            {
+                visit_descendants(
+                    panel,
+                    &children,
+                    &mut descendant_stack,
+                    &mut paint_search_text,
+                );
+            }
         }
     }
 
