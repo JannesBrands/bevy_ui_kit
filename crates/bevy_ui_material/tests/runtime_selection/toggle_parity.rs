@@ -617,3 +617,80 @@ fn reduced_motion_snaps_the_reaction_disc() {
         "no deadline or growth under reduced motion"
     );
 }
+
+#[test]
+fn hovered_disc_repaints_on_theme_switch() {
+    // A settled hovered disc is idle, but a light/dark theme switch
+    // must repaint it at the new scheme's sRGB result.
+    use bevy::color::Alpha as _;
+    use bevy::picking::hover::PickingInteraction;
+    use bevy_ui_material::foundations::state_layer::srgb_matched_color;
+    use bevy_ui_material::foundations::theme::ThemeMode;
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let checkbox = {
+        let mut commands = app.world_mut().commands();
+        Md3Checkbox::new().spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let disc = children_of(&app, checkbox)[2];
+    let disc_color = |app: &App| {
+        app.world()
+            .get::<bevy::ui::BackgroundColor>(disc)
+            .expect("disc background")
+            .0
+    };
+    let close = |a: bevy::color::Color, b: bevy::color::Color| {
+        let a = a.to_srgba();
+        let b = b.to_srgba();
+        (a.red - b.red).abs() < 1e-4
+            && (a.green - b.green).abs() < 1e-4
+            && (a.blue - b.blue).abs() < 1e-4
+            && (a.alpha - b.alpha).abs() < 1e-4
+    };
+
+    app.world_mut()
+        .entity_mut(checkbox)
+        .insert(PickingInteraction::Hovered);
+    for _ in 0..10 {
+        tick(&mut app, Duration::from_millis(10));
+    }
+    let light_scheme = current_theme(&app).color_scheme();
+    let light = disc_color(&app);
+    assert!(close(
+        light,
+        srgb_matched_color(
+            light_scheme
+                .color(bevy_ui_material::SemanticToken::OnSurface)
+                .with_alpha(0.08),
+            light_scheme.surface,
+            0.08
+        )
+    ));
+
+    app.world_mut().resource_mut::<Md3Theme>().mode = ThemeMode::Dark;
+    for _ in 0..3 {
+        tick(&mut app, Duration::from_millis(10));
+    }
+    let dark_scheme = current_theme(&app).color_scheme();
+    let dark = disc_color(&app);
+    assert!(
+        close(
+            dark,
+            srgb_matched_color(
+                dark_scheme
+                    .color(bevy_ui_material::SemanticToken::OnSurface)
+                    .with_alpha(0.08),
+                dark_scheme.surface,
+                0.08
+            )
+        ),
+        "hovered disc repaints at the dark scheme result"
+    );
+    assert!(
+        !close(dark, light),
+        "the disc colour actually changed with the theme"
+    );
+}
