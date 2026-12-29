@@ -498,7 +498,12 @@ fn slider_overlay_halo_reacts_over_one_hundred_milliseconds() {
 
     // Pressing raises the 100 ms `fastOutSlowIn` reaction
     // (`slider.dart:688,1204`) towards the 0.10 pressed state-layer alpha:
-    // at 50 ms the halo sits at `0.10 * fastOutSlowIn(0.5) = 0.0776`.
+    // at 50 ms the nominal sits at `0.10 * fastOutSlowIn(0.5) = 0.0776`,
+    // painted at the sRGB-matched alpha (`srgb_matched_alpha` against
+    // the scheme surface, since Bevy blends in linear space).
+    use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
+    let scheme = current_theme(&app).color_scheme();
+    let fg = scheme.color(SemanticToken::Primary);
     app.world_mut()
         .get_mut::<Md3InteractionState>(slider)
         .expect("interaction state")
@@ -506,15 +511,17 @@ fn slider_overlay_halo_reacts_over_one_hundred_milliseconds() {
     app.update();
     tick(&mut app, Duration::from_millis(50));
     let mid = halo_alpha(&app);
+    let mid_expected = srgb_matched_alpha(fg, scheme.surface, 0.0776);
     assert!(
-        (mid - 0.0776).abs() < 0.015,
-        "the halo reacts mid-flight at ~0.078 alpha, got {mid}"
+        (mid - mid_expected).abs() < 0.005,
+        "the halo reacts mid-flight at the solved ~0.078 alpha ({mid_expected}), got {mid}"
     );
     tick(&mut app, Duration::from_millis(50));
     let settled = halo_alpha(&app);
+    let settled_expected = srgb_matched_alpha(fg, scheme.surface, 0.10);
     assert!(
-        (settled - 0.10).abs() < 0.005,
-        "the settled halo carries the pressed state-layer alpha, got {settled}"
+        (settled - settled_expected).abs() < 0.005,
+        "the settled halo carries the sRGB-matched pressed alpha ({settled_expected}), got {settled}"
     );
 
     app.world_mut()
