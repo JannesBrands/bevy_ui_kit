@@ -94,6 +94,61 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       border: OutlineInputBorder(),
     ),
   ),
+  'textfield_helper_counter': (_) => const TextField(
+    maxLength: 12,
+    decoration: InputDecoration(
+      labelText: 'Name',
+      helperText: 'Your full name',
+      filled: true,
+    ),
+  ),
+  'textfield_affix_icons': (_) => const TextField(
+    decoration: InputDecoration(
+      labelText: 'Name',
+      border: OutlineInputBorder(),
+      prefixIcon: Icon(Icons.search),
+      suffixIcon: Icon(Icons.close),
+    ),
+  ),
+  'textfield_affix_text': (_) => const TextField(
+    decoration: InputDecoration(
+      labelText: 'Website',
+      prefixText: 'https://',
+      suffixText: '.com',
+      filled: true,
+    ),
+  ),
+  'textfield_hint': (_) => const TextField(
+    decoration: InputDecoration(
+      labelText: 'Name',
+      hintText: 'e.g. Ada',
+      filled: true,
+    ),
+  ),
+  'textfield_multiline': (_) => const TextField(
+    maxLines: 3,
+    decoration: InputDecoration(labelText: 'Bio', filled: true),
+  ),
+  'textfield_label_return': (_) => const Column(
+    children: <Widget>[
+      TextField(
+        decoration: InputDecoration(labelText: 'First', filled: true),
+      ),
+      TextField(
+        decoration: InputDecoration(labelText: 'Second', filled: true),
+      ),
+    ],
+  ),
+  'textfield_searchbar': (_) => SearchAnchor(
+    builder: (BuildContext context, SearchController controller) => SearchBar(
+      controller: controller,
+      leading: const Icon(Icons.search),
+      onTap: () => controller.openView(),
+      onChanged: (String value) => controller.openView(),
+    ),
+    suggestionsBuilder: (BuildContext context, SearchController controller) =>
+        const <Widget>[],
+  ),
   'button_filled_disabled': (_) =>
       FilledButton(onPressed: null, child: const Text('Save')),
   'button_filled_icon': (_) => FilledButton.icon(

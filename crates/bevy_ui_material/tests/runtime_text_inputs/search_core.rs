@@ -85,17 +85,17 @@ fn search_click_expands_the_view_and_blur_collapses_it() {
         "the click observer couples focus to expansion"
     );
     assert!(interaction(&app, search).focused);
-    // Pointer focus keeps `InputFocus` on the query buffer but never paints
-    // the Material indicator; the next keyboard traversal does.
+    // The search surface carries no focus ring for pointer or
+    // keyboard focus (Flutter draws none on the search bar).
     assert!(
-        !component::<Md3FocusRing>(&app, search).is_visible(),
-        "pointer focus never paints the ring"
+        app.world().get::<Md3FocusRing>(search).is_none(),
+        "no focus ring component on the search bar"
     );
     app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![search];
     press_key(&mut app, KeyCode::Tab);
     assert!(
-        component::<Md3FocusRing>(&app, search).is_visible(),
-        "keyboard traversal paints the ring"
+        app.world().get::<Md3FocusRing>(search).is_none(),
+        "keyboard traversal paints no ring on the search bar"
     );
     assert_eq!(
         children_of(&app, search).len(),
@@ -127,7 +127,7 @@ fn search_click_expands_the_view_and_blur_collapses_it() {
         "blur closes the search view"
     );
     assert!(!interaction(&app, search).focused);
-    assert!(!component::<Md3FocusRing>(&app, search).is_visible());
+    assert!(app.world().get::<Md3FocusRing>(search).is_none());
     // Flutter pops the `SearchView` route over `_kOpenViewDuration` (600 ms);
     // the panel stays mounted while its close transition runs and is removed
     // once the progress reaches zero.

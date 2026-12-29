@@ -7,7 +7,8 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::text::{
-    FontSize, LetterSpacing, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode,
+    FontSize, LetterSpacing, LineBreak, LineHeight, TextColor, TextFont, TextLayout,
+    TextReadWriteMode,
 };
 use bevy::ui::widget::Text;
 use bevy::ui::{
@@ -18,7 +19,7 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy::ui_widgets::TextInput;
 use bevy_ui_foundation::KeyboardScrollExempt;
 
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::interaction::{
     Md3InteractionState, Md3TouchGestureState, track_md3_pointer_move, track_md3_pointer_press,
 };
@@ -40,9 +41,9 @@ use super::interaction::{
 };
 use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
-    Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarOverlayColor, Md3SearchClearButton,
-    Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchViewIcon, Md3TextClickLatch,
-    clear_button_icon, clear_button_node, clear_button_visibility,
+    Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchBarOverlayColor,
+    Md3SearchClearButton, Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchViewIcon,
+    Md3TextClickLatch, clear_button_icon, clear_button_node, clear_button_visibility,
 };
 use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion, body_large_letter_spacing};
 // The panel spawn lives in `search_panel` (line-limit split); the
@@ -63,7 +64,6 @@ pub(super) use super::search_bar_view::{
 };
 use super::search_state::{
     Md3SearchItem, Md3SearchState, Md3SearchStyle, SEARCH_VIEW_BAR_HEIGHT_DP,
-    SEARCH_VIEW_FULL_SCREEN_BAR_HEIGHT_DP,
 };
 use super::text_field_pointer::{
     on_text_field_pointer_click_place, on_text_field_pointer_drag_select,
@@ -436,7 +436,6 @@ impl Md3Search {
             a11y,
             PickingInteraction::default(),
             TabIndex(0),
-            Md3FocusRing::new(),
             // WP-7 follow-up: query arrow keys stay with the search
             // surface while focus is inside it (foundation keyboard
             // scrolling skips exempt subtrees).
@@ -538,18 +537,12 @@ impl Md3Search {
                 slot_color,
             );
         }
-        // Full-screen views open under a taller header bar
-        // (`fullScreenBarHeight = 72`, `search_anchor.dart:1937`); the
-        // floating view keeps the bar's own `56 dp` minimum
-        // (`search_anchor.dart:1911-1912`).
-        let bar_min_height_dp = if self
-            .state
-            .resolved_full_screen(theme.preferred_touch_profile)
-        {
-            SEARCH_VIEW_FULL_SCREEN_BAR_HEIGHT_DP
-        } else {
-            SEARCH_VIEW_BAR_HEIGHT_DP
-        };
+        // The anchor bar keeps its own `56 dp` minimum in both view
+        // modes (`search_anchor.dart:1911-1912`); the `72 dp`
+        // `fullScreenBarHeight` belongs to the full-screen view's
+        // header bar, which this crate does not render as a separate
+        // row yet.
+        let bar_min_height_dp = SEARCH_VIEW_BAR_HEIGHT_DP;
         entity.with_children(|child| {
             let mut bar = child.spawn((
                 Md3SearchBarContainer,
@@ -609,6 +602,23 @@ impl Md3Search {
                 String::new()
             };
             bar.with_children(|bar_child| {
+                // Hover overlay behind the bar content (Flutter's
+                // `InkWell` overlay at 8 % while hovered); the visual
+                // sync solves and paints its alpha.
+                bar_child.spawn((
+                    Md3SearchBarHoverLayer { owner },
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(-bar_border_width),
+                        right: Val::Px(-bar_border_width),
+                        top: Val::Px(-bar_border_width),
+                        bottom: Val::Px(-bar_border_width),
+                        border_radius: BorderRadius::all(Val::Px(bar_radius)),
+                        ..Node::default()
+                    },
+                    BackgroundColor(Color::NONE),
+                    Pickable::IGNORE,
+                ));
                 if let Some(leading) = self.leading {
                     bar_child.commands().entity(leading).insert(ChildOf(bar_id));
                 }
@@ -657,6 +667,9 @@ impl Md3Search {
                             ..TextFont::default()
                         },
                         LetterSpacing::Px(tracking),
+                        // `bodyLarge` line height (24 dp at 16 sp), so
+                        // the query baseline matches Flutter's.
+                        LineHeight::RelativeToFont(1.5),
                         TextColor(color),
                         Node {
                             width: Val::Percent(100.0),
@@ -697,6 +710,7 @@ impl Md3Search {
                     // Hint style defaults to `bodyLarge` too
                     // (`search_anchor.dart:1907-1908`).
                     LetterSpacing::Px(body_large_letter_spacing(font_size)),
+                    LineHeight::RelativeToFont(1.5),
                     TextColor(placeholder_content),
                     Node {
                         position_type: PositionType::Absolute,
@@ -736,7 +750,6 @@ impl Md3Search {
                         UiWidgetButton,
                         PickingInteraction::default(),
                         TabIndex(0),
-                        Md3FocusRing::new(),
                         Md3A11yMeta::new(Md3A11yRole::Button)
                             .with_label(md3_builtin_label(&theme.locale, Md3BuiltInLabel::Clear)),
                         clear_button_node(clear_visible),

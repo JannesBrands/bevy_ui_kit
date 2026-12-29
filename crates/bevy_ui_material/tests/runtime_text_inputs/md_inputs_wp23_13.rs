@@ -64,12 +64,12 @@ fn spawn_min_lines_reserve_height_and_expands_fills_parent() {
     settle(&mut app);
 
     assert!(
-        descendant_min_height(&app, reserved, Val::Px(60.0)),
-        "minLines(3) reserves 3 x 20dp in the value row"
+        descendant_min_height(&app, reserved, Val::Px(72.0)),
+        "minLines(3) reserves 3 x 24dp (the bodyLarge pitch) in the value row"
     );
     assert!(
-        descendant_min_height(&app, plain, Val::Px(20.0)),
-        "default reserves one 20dp value line"
+        descendant_min_height(&app, plain, Val::Px(24.0)),
+        "default reserves one 24dp value line"
     );
     assert_eq!(
         component::<Node>(&app, expanded).height,

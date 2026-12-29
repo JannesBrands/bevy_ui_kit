@@ -227,13 +227,17 @@ fn search_app_bar_embeds_a_focusable_search_field() {
     );
 
     // The embedded field is a first-class focus stop: `TabIndex`, a native
-    // button (for pointer/accessibility activation), `Md3InteractionState`, and
-    // `Md3FocusRing` drive the shared a11y system.
+    // button (for pointer/accessibility activation), and
+    // `Md3InteractionState` drive the shared a11y system. As a text
+    // field it carries no focus ring.
     assert_eq!(
         app.world().entity(field).get::<TabIndex>(),
         Some(&TabIndex(0))
     );
-    assert!(app.world().entity(field).get::<Md3FocusRing>().is_some());
+    assert!(
+        app.world().entity(field).get::<Md3FocusRing>().is_none(),
+        "the app-bar search field carries no focus ring"
+    );
     assert!(
         app.world()
             .entity(field)

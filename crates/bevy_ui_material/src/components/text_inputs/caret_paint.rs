@@ -379,7 +379,7 @@ pub(super) fn blink_text_field_caret_system(
         );
         let single_line = !state.effective_multiline();
         let max_height_dp = if single_line {
-            None
+            Some(super::motion::VALUE_ROW_HEIGHT_DP * text_scale)
         } else {
             let (_, maximum) = state.visible_line_bounds();
             (maximum != usize::MAX)

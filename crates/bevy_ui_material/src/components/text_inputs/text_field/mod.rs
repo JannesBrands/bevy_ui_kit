@@ -13,18 +13,18 @@ use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::text::{
-    FontSize, Justify, LetterSpacing, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode,
+    FontSize, Justify, LetterSpacing, LineBreak, LineHeight, TextColor, TextFont, TextLayout,
+    TextReadWriteMode,
 };
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, Display, FlexDirection, JustifyContent,
     Node, PositionType, UiRect, Val,
 };
-use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy::ui_widgets::TextInput;
 use bevy_ui_foundation::KeyboardScrollExempt;
 
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3FocusRingSuppressed};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::interaction::{Md3InteractionState, Md3PointerCursor, Md3TouchGestureState};
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
@@ -35,11 +35,9 @@ use crate::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeColorAlpha, ThemeTextColor,
 };
 
-use super::interaction::{on_clear_action_activate, on_clear_action_click};
 use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
-    Md3NativeTextInput, Md3TextFieldClearButton, Md3TextFieldHoverLayer, Md3TextFieldValueText,
-    Md3TextFieldVariant, clear_button_icon, clear_button_node, clear_button_visibility,
+    Md3NativeTextInput, Md3TextFieldHoverLayer, Md3TextFieldValueText, Md3TextFieldVariant,
 };
 use super::motion::{
     FOOTER_HEIGHT_DP, FOOTER_TOP_GAP_DP, Md3TextFieldMotion, hint_target, label_is_floating,
@@ -565,7 +563,7 @@ impl Md3TextField {
         // WP-27-1: shell layout resolves in `decoration` (split for
         // the line limit): builder padding/bounds win, themed
         // content padding/constraints/density fill the gaps.
-        let shell = super::decoration::shell_layout(
+        let mut shell = super::decoration::shell_layout(
             input_theme.as_ref(),
             filled,
             border_type,
@@ -576,9 +574,45 @@ impl Md3TextField {
             self.max_width_dp,
             self.state.label.is_empty(),
         );
+        // A locked multiline field (minLines > 1) keeps Flutter's
+        // full content height even unfocused, where the narrower
+        // resting border would otherwise shrink the shell by the
+        // focus delta (the vertical padding gives it back below).
+        if self.state.min_lines > 1 && !self.state.expands {
+            let scale = theme.effective_text_scale();
+            let label_row = if self.state.label.is_empty() || outlined {
+                0.0
+            } else {
+                super::motion::LABEL_ROW_HEIGHT_DP * scale
+            };
+            super::decoration::raise_multiline_floor(
+                &mut shell,
+                label_row,
+                self.state.min_lines,
+                scale,
+            );
+        }
         let shell_padding = shell.padding;
         let shell_min_width = shell.min_width_dp.map_or(Val::Auto, Val::Px);
         let shell_max_width = shell.max_width_dp.map_or(Val::Auto, Val::Px);
+        // WP-27-1: themed affix colours/icon minima plus the icon-side
+        // padding replacement (resolved in `decoration`); the footer
+        // keeps the base padding.
+        let footer_shell_padding = shell_padding;
+        let (shell_padding, p_tok, s_tok, p_icon_w, s_icon_w) =
+            super::decoration::affix_shell_padding(
+                shell_padding,
+                input_theme.as_ref(),
+                &self.state,
+                disabled,
+                error,
+                decoration && self.prefix_icon.is_some(),
+                decoration && self.suffix_icon.is_some(),
+                rtl,
+            );
+        // `affix_shell_padding` also gives the focused border widths
+        // back from the vertical padding (border inside the shell
+        // height, as in Flutter); the footer keeps the base padding.
         // B25-01: the field entity is the plain column wrapper; the
         // decorated container below paints border/fill. The border
         // colour component stays mirrored on the wrapper (it paints
@@ -616,6 +650,7 @@ impl Md3TextField {
             super::markers::Md3TextFieldShellStyle {
                 has_notch: decoration && outlined && !self.state.label.is_empty(),
                 padding: shell_padding,
+                base_padding: footer_shell_padding,
                 border_radius,
                 min_width: shell_min_width,
                 max_width: shell_max_width,
@@ -685,14 +720,10 @@ impl Md3TextField {
             if decoration {
                 entity.insert(ThemeBorderColor::new(border_token));
             }
-            // WP-4/T6: a disabled field is not a tab stop.
-            entity.insert((TabIndex(self.tab_index_value), Md3FocusRing::new()));
-        }
-        // Outlined fields whose focused outline differs from the
-        // resting outline signal focus themselves: no ring from frame
-        // one (the runtime sync keeps the marker in step afterwards).
-        if super::decoration::focus_ring_suppressed(&self.state, input_theme.as_ref()) {
-            entity.insert(Md3FocusRingSuppressed);
+            // WP-4/T6: a disabled field is not a tab stop. Text fields
+            // carry no keyboard focus ring (Flutter draws none on
+            // them; the border/label signal focus instead).
+            entity.insert(TabIndex(self.tab_index_value));
         }
         // B25-01: the fill token binding lives on the decorated
         // container (spawned below), not on this wrapper.
@@ -724,7 +755,7 @@ impl Md3TextField {
 
         let text_scale = theme.effective_text_scale();
         let font_size = 16.0 * text_scale;
-        // MAT-04: the value row reserves one 20 dp line per minimum
+        // MAT-04: the value row reserves one 24 dp line per minimum
         // visible line (spawn-shaped, like the scroll wrapper below).
         let value_row_min_height = super::editing_value::value_row_min_height_dp(
             self.state.min_lines,
@@ -756,7 +787,8 @@ impl Md3TextField {
         } else {
             0.0
         };
-        let (label_font_size_base, label_offset) = label_visual(float, font_size);
+        let inline_offset = super::motion::inline_label_offset_dp(&self.state);
+        let (label_font_size_base, label_offset) = label_visual(float, font_size, inline_offset);
         // WP-27-1: themed text-style sizes (`labelStyle` when inline,
         // `floatingLabelStyle` once floated, `hintStyle`, the affix
         // styles, and `helperStyle`/`errorStyle`/`counterStyle` for
@@ -880,22 +912,20 @@ impl Md3TextField {
         // (`error`/`onErrorContainer` hovered) while the prefix icon
         // keeps `onSurfaceVariant` (Flutter `prefixIconColor` /
         // `suffixIconColor`, `input_decorator.dart:6015-6035`).
-        // WP-27-1: themed affix colours and icon minima (resolved in
-        // `decoration`, split for the line limit).
-        let (prefix_token, suffix_token, prefix_icon_min_width, suffix_icon_min_width) =
-            super::decoration::themed_affix(input_theme.as_ref(), &self.state, disabled, error);
+        // The affix tokens and icon minima resolved above drive the
+        // affix colours and slots below.
         let prefix_color = themed_colors.prefix.unwrap_or_else(|| {
             if disabled {
                 disabled_content
             } else {
-                scheme.color(prefix_token)
+                scheme.color(p_tok)
             }
         });
         let suffix_color = themed_colors.suffix.unwrap_or_else(|| {
             if disabled {
                 disabled_content
             } else {
-                scheme.color(suffix_token)
+                scheme.color(s_tok)
             }
         });
         // The native `TextInput` mirror keeps the buffer representation
@@ -935,6 +965,7 @@ impl Md3TextField {
                         super::markers::Md3TextFieldShellStyle {
                             has_notch,
                             padding: shell_padding,
+                            base_padding: footer_shell_padding,
                             border_radius,
                             min_width: shell_min_width,
                             max_width: shell_max_width,
@@ -1022,6 +1053,7 @@ impl Md3TextField {
                                 outlined,
                                 disabled_border,
                                 shell_padding,
+                                base_padding: footer_shell_padding,
                                 border_width: match border.top {
                                     Val::Px(px) => px,
                                     _ => 1.0,
@@ -1045,10 +1077,6 @@ impl Md3TextField {
                         // `content_insets::content_row_padding`).
                         // Prefix *text* starts at the input inset too
                         // (`input_decorator.dart:1508-1527`).
-                        let prefix_box_present =
-                            self.prefix_entity.is_some() || self.prefix_icon.is_some();
-                        let suffix_icon_present =
-                            self.suffix_entity.is_some() || self.suffix_icon.is_some();
                         let content_row = child
                             .spawn(Node {
                                 flex_direction: if rtl {
@@ -1063,8 +1091,9 @@ impl Md3TextField {
                                     filled,
                                     border_type,
                                     border,
-                                    prefix_box_present,
-                                    suffix_icon_present,
+                                    shell_padding,
+                                    decoration && self.prefix_icon.is_some(),
+                                    decoration && self.suffix_icon.is_some(),
                                     rtl,
                                 ),
                                 min_height: Val::Px(value_row_min_height),
@@ -1092,9 +1121,10 @@ impl Md3TextField {
                                         &prefix,
                                         self.prefix_icon.as_ref(),
                                         prefix_font_size,
+                                        if self.is_dense { 18.0 } else { 24.0 },
                                         prefix_color,
-                                        themed_colors.prefix.is_none().then_some(prefix_token),
-                                        prefix_icon_min_width,
+                                        themed_colors.prefix.is_none().then_some(p_tok),
+                                        p_icon_w,
                                         affix_display,
                                         disabled,
                                         rtl,
@@ -1122,7 +1152,7 @@ impl Md3TextField {
                                             * text_scale
                                     })
                                 } else {
-                                    None
+                                    Some(super::motion::VALUE_ROW_HEIGHT_DP * text_scale)
                                 };
                                 // WP-5/T7 + found-text WP-7/T15: selection
                                 // highlight pool (positioned by the caret system
@@ -1197,6 +1227,10 @@ impl Md3TextField {
                                         LineBreak::WordBoundary
                                     },
                                 ));
+                                // `bodyLarge`'s line height (24 dp at
+                                // 16 sp): the paragraph baseline lands
+                                // where Flutter's does in the 24 dp row.
+                                value_text.insert(LineHeight::RelativeToFont(1.5));
                                 // The hint sits after the (empty) editor in the flow: the
                                 // caret stays at the content start and the hint is painted
                                 // over the same x position. The sync system blanks it as
@@ -1265,9 +1299,10 @@ impl Md3TextField {
                                         &suffix,
                                         self.suffix_icon.as_ref(),
                                         suffix_font_size,
+                                        if self.is_dense { 18.0 } else { 24.0 },
                                         suffix_color,
-                                        themed_colors.suffix.is_none().then_some(suffix_token),
-                                        suffix_icon_min_width,
+                                        themed_colors.suffix.is_none().then_some(s_tok),
+                                        s_icon_w,
                                         affix_display,
                                         disabled,
                                         rtl,
@@ -1283,34 +1318,15 @@ impl Md3TextField {
                                     } else {
                                         scheme.color(SemanticToken::OnSurfaceVariant)
                                     };
-                                    let mut clear = content.spawn((
-                                        Md3TextFieldClearButton { owner },
-                                        UiWidgetButton,
-                                        PickingInteraction::default(),
-                                        TabIndex(0),
-                                        Md3FocusRing::new(),
-                                        Md3A11yMeta::new(Md3A11yRole::Button).with_label(
-                                            md3_builtin_label(
-                                                &theme.locale,
-                                                Md3BuiltInLabel::Clear,
-                                            ),
-                                        ),
-                                        clear_button_node(clear_visible),
-                                        BackgroundColor(Color::NONE),
-                                        clear_button_visibility(clear_visible),
-                                    ));
-                                    clear.observe(on_clear_action_click);
-                                    clear.observe(on_clear_action_activate);
-                                    clear.with_children(|glyph| {
-                                        let size = if self.is_dense { 18.0 } else { 24.0 };
-                                        let mut icon =
-                                            glyph.spawn(clear_button_icon(size, clear_color));
-                                        if !disabled {
-                                            icon.insert(ThemeTextColor::new(
-                                                SemanticToken::OnSurfaceVariant,
-                                            ));
-                                        }
-                                    });
+                                    super::markers::spawn_text_field_clear_button(
+                                        content,
+                                        owner,
+                                        clear_visible,
+                                        clear_color,
+                                        disabled,
+                                        self.is_dense,
+                                        md3_builtin_label(&theme.locale, Md3BuiltInLabel::Clear),
+                                    );
                                 }
                             });
                     });
@@ -1322,7 +1338,7 @@ impl Md3TextField {
                                 rtl,
                                 justify: supporting_justify,
                                 padding: content_insets::footer_padding(
-                                    shell_padding,
+                                    footer_shell_padding,
                                     filled,
                                     border_type,
                                 ),

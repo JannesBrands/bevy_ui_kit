@@ -85,10 +85,12 @@ fn filled_text_field_container_matches_flutter_defaults() {
     // container child; the wrapper keeps the height constraint.
     let container = text_field_container(&app, field);
     let shell = component::<Node>(&app, container);
-    // WP-4/T2: Flutter M3 filled padding table (12, 8, 12, 8).
+    // WP-4/T2: Flutter M3 filled padding table (12, 8, 12, 8) measured
+    // from the outer edge; Bevy's padding box starts inside the
+    // border, so the bottom gives back the focused 2 dp indicator.
     assert_eq!(
         shell.padding,
-        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(8.0), Val::Px(8.0))
+        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(8.0), Val::Px(6.0))
     );
     assert_eq!(shell.border, UiRect::bottom(Val::Px(1.0)));
     assert_eq!(shell.border_radius, BorderRadius::px(4.0, 4.0, 0.0, 0.0));

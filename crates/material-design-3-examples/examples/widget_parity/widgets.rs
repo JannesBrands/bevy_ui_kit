@@ -11,19 +11,19 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, PositionType, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Badge, Md3Card, Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3Dialog,
-    Md3DialogAction, Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar,
-    Md3NavigationRail, Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger,
-    Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Switch, Md3TextField,
-    Md3Theme, Md3Tooltip, TypeScaleToken,
+    Md3Badge, Md3ButtonIcon, Md3Card, Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton,
+    Md3Dialog, Md3DialogAction, Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem,
+    Md3NavigationBar, Md3NavigationRail, Md3ProgressIndicator, Md3RadioButton, Md3Scaffold,
+    Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider, Md3Snackbar,
+    Md3Switch, Md3TextField, Md3Theme, Md3Tooltip, SemanticToken, ThemeTextColor, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::navigation::destinations::Md3TabSpec,
     components::navigation::{Md3NavigationDestination, Md3Tabs},
     components::selection::Md3RadioGroupState,
-    components::text_inputs::Md3TextFieldVariant,
+    components::text_inputs::{Md3Search, Md3TextFieldVariant},
     core::events::Activate,
-    md_elevated_button, md_filled_button, md_icon_button, md_outlined_button, md_text_button,
-    md_tonal_button, show_dialog,
+    material_symbol_glyph, md_elevated_button, md_filled_button, md_icon_button,
+    md_outlined_button, md_text_button, md_tonal_button, show_dialog,
 };
 
 /// Spawns the case widget as a child of the case root.
@@ -198,6 +198,108 @@ pub(crate) fn spawn_widget(
                     .value("ada@example.com")
                     .disabled(true)
                     .spawn(parent, theme);
+            });
+        }
+        // Flutter: TextField(maxLength: 12, decoration: InputDecoration(
+        // labelText: 'Name', helperText: 'Your full name', filled: true)).
+        "textfield_helper_counter" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Name")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .supporting_text("Your full name")
+                    .max_chars(12)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: an outlined TextField with prefixIcon Icons.search and
+        // suffixIcon Icons.close.
+        "textfield_affix_icons" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Name")
+                    .variant(Md3TextFieldVariant::Outlined)
+                    .prefix_icon(Md3IconId::Search)
+                    .suffix_icon(Md3IconId::Close)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: a filled TextField with prefixText 'https://' and
+        // suffixText '.com' (empty value; the case types 'ada').
+        "textfield_affix_text" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Website")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .prefix("https://")
+                    .suffix(".com")
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: a filled TextField with hintText 'e.g. Ada'.
+        "textfield_hint" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Name")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .placeholder("e.g. Ada")
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: a filled TextField(maxLines: 3); the case types
+        // 'Ada\nLovelace!' into it.
+        "textfield_multiline" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Bio")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .max_lines(3)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: a Column of two filled TextFields labelled 'First' and
+        // 'Second'; the case taps the first, then the second.
+        "textfield_label_return" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("First")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .spawn(parent, theme);
+                Md3TextField::new("Second")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: SearchAnchor with an empty suggestionsBuilder, whose
+        // default bar carries the search leading icon (painted in
+        // `onSurface`, `search_anchor.dart:1879`) and no hint text.
+        // The kit bar renders only a host-supplied leading slot, so the
+        // case spawns the same search icon entity a host would.
+        "textfield_searchbar" => {
+            commands.entity(root).with_children(|parent| {
+                let leading = parent
+                    .spawn((
+                        Node {
+                            width: Val::Px(24.0),
+                            height: Val::Px(24.0),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                    ))
+                    .with_children(|child| {
+                        child.spawn((
+                            Md3ButtonIcon {
+                                icon: Md3IconId::Search,
+                            },
+                            Text::new(material_symbol_glyph(&Md3IconId::Search)),
+                            TextFont {
+                                font_size: FontSize::Px(24.0),
+                                ..default()
+                            },
+                            TextColor(theme.color_scheme().on_surface),
+                            ThemeTextColor::new(SemanticToken::OnSurface),
+                            Pickable::IGNORE,
+                        ));
+                    })
+                    .id();
+                Md3Search::new().leading(Some(leading)).spawn(parent, theme);
             });
         }
         // Flutter: FilledButton(onPressed: null, child: Text('Save')).

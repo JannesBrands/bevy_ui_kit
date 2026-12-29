@@ -120,21 +120,6 @@ pub struct Md3FocusRingPolicy {
     pub pointer_focus: bool,
 }
 
-/// Suppresses the keyboard focus ring of an [`Md3FocusRing`] entity.
-///
-/// The ring component stays attached, so focus mirroring
-/// ([`sync_focus_interaction_state_system`]) and tab-stop parking keep working unchanged.
-///
-/// Only the paint is suppressed, for controls whose own border already signals keyboard focus:
-/// an outlined text field whose focused outline differs from its resting outline. Text fields
-/// sync this marker from their resolved border.
-#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
-#[allow(
-    clippy::redundant_pub_crate,
-    reason = "the marker is re-exported crate-wide through the private a11y module, like the tab-stop parking items"
-)]
-pub(crate) struct Md3FocusRingSuppressed;
-
 /// Observer: a pointer press hides the keyboard focus indicator.
 ///
 /// The observer is global because clicking anywhere leaves Flutter's
@@ -206,12 +191,7 @@ pub fn sync_focus_interaction_state_system(
 /// (`FocusHighlightMode.traditional`), so a click that focuses a button must not draw the
 /// Material outline.
 ///
-/// The next `Tab` or arrow traversal clears the suppression again. An outlined text field never
-/// paints the ring if its own border already shows the focus.
-#[allow(
-    private_interfaces,
-    reason = "the suppression marker is internal to the a11y module while the system stays public for standalone hosts (same split as the text-field visual sync)"
-)]
+/// The next `Tab` or arrow traversal clears the suppression again.
 pub fn sync_focus_ring_system(
     focus: Option<Res<InputFocus>>,
     policy: Option<Res<Md3FocusRingPolicy>>,
@@ -220,17 +200,16 @@ pub fn sync_focus_ring_system(
         &mut Md3FocusRing,
         Option<&Md3InteractionState>,
         Has<Md3Focused>,
-        Has<Md3FocusRingSuppressed>,
     )>,
 ) {
     let pointer_focus = policy.as_deref().is_some_and(|policy| policy.pointer_focus);
     let focused_entity = focus.as_deref().and_then(InputFocus::get);
-    for (entity, mut ring, interaction, focused_marker, suppressed) in &mut rings {
+    for (entity, mut ring, interaction, focused_marker) in &mut rings {
         let focused = focused_marker
             || focused_entity == Some(entity)
             || interaction.is_some_and(|state| state.focused);
         let disabled = interaction.is_some_and(|state| state.disabled);
-        let visible = focused && !disabled && !pointer_focus && !suppressed;
+        let visible = focused && !disabled && !pointer_focus;
         if ring.visible != visible {
             ring.visible = visible;
         }

@@ -5,9 +5,12 @@
 //! Flutter's contract (`material/text_field.dart:513-521`,
 //! `widgets/editable_text.dart:950-957`): `minLines` > 0,
 //! `minLines <= maxLines`, and `expands` requires null line bounds.
+//! A non-null `maxLines` with unset `minLines` locks the field to
+//! exactly that many lines of height (`editable_text.dart:1265-1296`).
 //!
 //! This crate stores bounds as `usize` (default `1` each), so the
-//! builders clamp `0` to `1` and
+//! builders clamp `0` to `1`, `max_lines` raises `min_lines` to match
+//! until `min_lines` was set explicitly, and
 //! [`Md3TextFieldState::visible_line_bounds`] normalises every other
 //! combination (including fluent call order, where an intermediate
 //! `min > max` pairing is not a Flutter state).
@@ -23,6 +26,9 @@ impl Md3TextField {
     #[must_use]
     pub const fn max_lines(mut self, lines: usize) -> Self {
         self.state.max_lines = if lines == 0 { 1 } else { lines };
+        if !self.state.min_lines_explicit {
+            self.state.min_lines = self.state.max_lines;
+        }
         self
     }
 
@@ -32,6 +38,7 @@ impl Md3TextField {
     #[must_use]
     pub const fn min_lines(mut self, lines: usize) -> Self {
         self.state.min_lines = if lines == 0 { 1 } else { lines };
+        self.state.min_lines_explicit = true;
         self
     }
 

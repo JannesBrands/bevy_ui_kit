@@ -4,7 +4,7 @@ use bevy::color::{Alpha, Color};
 use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
-use bevy::ecs::query::{Has, Or, With};
+use bevy::ecs::query::{Has, Or, With, Without};
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::input_focus::InputFocus;
 use bevy::picking::hover::PickingInteraction;
@@ -28,12 +28,14 @@ use crate::foundations::theme::{
 
 use super::enabled_sync::sync_text_field_enabled_markers;
 use super::markers::{
-    Md3NativeTextInput, Md3SearchClearButton, Md3SearchPlaceholderText, Md3SearchQueryText,
-    Md3TextFieldClearButton, Md3TextFieldContainer, Md3TextFieldCounterText, Md3TextFieldLabelText,
-    Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldShellStyle,
-    Md3TextFieldSuffixText, Md3TextFieldSupportingText, Md3TextFieldValueText,
+    Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchClearButton,
+    Md3SearchPlaceholderText, Md3SearchQueryText, Md3TextFieldClearButton, Md3TextFieldContainer,
+    Md3TextFieldCounterText, Md3TextFieldLabelText, Md3TextFieldPlaceholderText,
+    Md3TextFieldPrefixText, Md3TextFieldShellStyle, Md3TextFieldSuffixText,
+    Md3TextFieldSupportingText, Md3TextFieldValueText,
 };
 use super::motion::{Md3TextFieldMotion, hint_alpha, label_is_floating};
+use super::search_bar_view::{SearchHoverAccess, paint_search_hover_layer};
 use super::search_state::Md3SearchState;
 use super::text_state::Md3TextFieldState;
 use super::visual_sync_a11y::{
@@ -98,6 +100,7 @@ pub fn sync_text_field_visuals_system(
     field_clear_buttons: Query<&Md3TextFieldClearButton>,
     search_clear_buttons: Query<&Md3SearchClearButton>,
     pickings: Query<&PickingInteraction>,
+    mut search_hover: SearchHoverAccess<'_, '_>,
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     mut descendant_stack: Local<Vec<Entity>>,
     children: Query<&Children>,
@@ -147,11 +150,17 @@ pub fn sync_text_field_visuals_system(
             Option<&Md3TextFieldShellStyle>,
             Option<&Md3TextFieldContainer>,
         ),
-        Or<(
-            With<Md3TextFieldState>,
-            With<Md3SearchState>,
-            With<Md3TextFieldContainer>,
-        )>,
+        (
+            Or<(
+                With<Md3TextFieldState>,
+                With<Md3SearchState>,
+                With<Md3TextFieldContainer>,
+            )>,
+            (
+                Without<Md3SearchBarHoverLayer>,
+                Without<Md3SearchBarContainer>,
+            ),
+        ),
     >,
     tabs: Query<(), With<bevy::input_focus::tab_navigation::TabIndex>>,
     mut commands: Commands,
@@ -746,7 +755,24 @@ pub fn sync_text_field_visuals_system(
             {
                 interaction.focused = focused;
             }
-            if !changed && !focus_changed {
+            // The bar's hover overlay (Flutter `InkWell` overlayColor
+            // at 8 % while hovered) repaints on interaction or theme
+            // changes even when the search state itself is settled.
+            let interaction_changed = interaction.as_ref().is_some_and(Mut::is_changed);
+            let hovered = !disabled
+                && (interaction
+                    .as_deref()
+                    .is_some_and(|interaction| interaction.hovered)
+                    || descendant_is_hovered(entity, &children, &pickings, &mut descendant_stack));
+            // The hover layer's own colour is the painted state: a
+            // descendant-only hover that never marked the interaction
+            // still repaints here until the layer matches.
+            let layer_stale = search_hover.layers.iter().any(|(bg, layer)| {
+                layer.owner == entity
+                    && ((hovered && bg.0 == Color::NONE) || (!hovered && bg.0 != Color::NONE))
+            });
+            if !changed && !focus_changed && !interaction_changed && !theme_changed && !layer_stale
+            {
                 continue;
             }
 
@@ -776,6 +802,15 @@ pub fn sync_text_field_visuals_system(
             };
 
             visit_descendants(entity, &children, &mut descendant_stack, |child| {
+                if paint_search_hover_layer(
+                    &mut search_hover,
+                    child,
+                    hovered,
+                    scheme.on_surface,
+                    scheme.surface_container_high,
+                ) {
+                    return;
+                }
                 let Ok((
                     mut text,
                     mut text_color,
@@ -1098,48 +1133,5 @@ pub(super) fn visit_descendants(
             visit(child);
             stack.push(child);
         }
-    }
-}
-
-/// Keeps prefix/suffix affix visibility in step with the float state
-/// (WP-4/T5): affixes show without a label, while focused, or once
-/// the label floats (`input_decorator.dart:2406-2536`).
-pub(super) fn sync_text_field_affixes_system(
-    mut fields: Query<
-        (Entity, &Md3TextFieldState, &Children),
-        bevy::ecs::query::Changed<Md3TextFieldState>,
-    >,
-    children: Query<&Children>,
-    mut affixes: Query<
-        (
-            &mut Node,
-            Option<&Text>,
-            Option<&crate::core::assets::Md3ButtonIcon>,
-        ),
-        Or<(With<Md3TextFieldPrefixText>, With<Md3TextFieldSuffixText>)>,
-    >,
-    mut stack: Local<Vec<Entity>>,
-) {
-    for (entity, state, _children) in &mut fields {
-        // md-inputs WP-28-1/MAT-24: entity slots and string affixes
-        // alike hide with the decoration.
-        let visible = state.decoration_enabled && super::decoration::affix_visible(state);
-        visit_descendants(entity, &children, &mut stack, |child| {
-            if let Ok((mut node, text, icon)) = affixes.get_mut(child) {
-                // Icon affixes with an empty glyph (cleared by a host
-                // selection write-back) stay hidden even when focused.
-                // Entity slots without a `Text` glyph are host content
-                // and stay visible (MAT-24 slot pattern).
-                let icon_cleared = icon.is_some() && text.is_some_and(|text| text.0.is_empty());
-                let display = if visible && !icon_cleared {
-                    bevy::ui::Display::Flex
-                } else {
-                    bevy::ui::Display::None
-                };
-                if node.display != display {
-                    node.display = display;
-                }
-            }
-        });
     }
 }

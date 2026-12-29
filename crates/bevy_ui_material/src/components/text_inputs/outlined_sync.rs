@@ -102,6 +102,7 @@ pub(super) struct OutlinedLabelGeometry {
 pub(super) const fn outlined_label_geometry(
     progress: f32,
     pad_start: f32,
+    base_pad_start: f32,
     border_width: f32,
     label_height: f32,
     shell_height: f32,
@@ -111,10 +112,20 @@ pub(super) const fn outlined_label_geometry(
     let inline_top = (shell_height - label_height).mul_add(0.5, -border_width);
     let floated_top = -(border_width + label_height) * 0.5;
     let top_delta = floated_top - inline_top;
+    // With a prefix icon the inline label sits after the icon box
+    // (`pad_start` then carries the icon width), but Flutter floats
+    // it from the standard start edge: the paint transform pulls
+    // the floated label back by the icon width less the content
+    // padding (`input_decorator.dart:1673-1680`). The notch gap
+    // follows the same travel.
+    let inline_start = pad_start + super::decoration::INPUT_GAP_DP - border_width;
+    let floated_start = base_pad_start + super::decoration::INPUT_GAP_DP - border_width;
+    let inline_gap = pad_start - border_width;
+    let floated_gap = base_pad_start - border_width;
     OutlinedLabelGeometry {
-        start: pad_start + super::decoration::INPUT_GAP_DP - border_width,
+        start: (floated_start - inline_start).mul_add(progress, inline_start),
         top: top_delta.mul_add(progress, inline_top),
-        gap_start: pad_start - border_width,
+        gap_start: (floated_gap - inline_gap).mul_add(progress, inline_gap),
         gap_width: full_gap_width * progress,
     }
 }
@@ -131,6 +142,7 @@ pub(super) const fn px_of(value: Val) -> f32 {
 struct ContainerSnapshot {
     border_width: f32,
     pad_start: f32,
+    base_pad_start: f32,
     border_color: Color,
     border_radius: BorderRadius,
     /// Laid-out top corner radii in logical pixels, when a layout
@@ -187,6 +199,7 @@ fn container_snapshot(
     border_color: Color,
     computed: Option<&ComputedNode>,
     min_height: Option<Val>,
+    base_padding: UiRect,
     rtl: bool,
     text_scale: f32,
 ) -> Option<ContainerSnapshot> {
@@ -203,16 +216,23 @@ fn container_snapshot(
     let content = VALUE_ROW_HEIGHT_DP.mul_add(text_scale, pad_top + pad_bottom);
     let computed_height =
         computed.map(|computed| computed.size().y * computed.inverse_scale_factor);
+    // Fallback total: padding + one 24 dp line, border inside (the
+    // laid-out height above already includes it as a border box).
     let shell_height = computed_height
         .filter(|height| *height > 0.0)
         .or(min_px)
-        .unwrap_or_else(|| border_width.mul_add(2.0, content));
+        .unwrap_or(content);
     Some(ContainerSnapshot {
         border_width,
         pad_start: if rtl {
             px_of(node.padding.right)
         } else {
             px_of(node.padding.left)
+        },
+        base_pad_start: if rtl {
+            px_of(base_padding.right)
+        } else {
+            px_of(base_padding.left)
         },
         border_color,
         border_radius: node.border_radius,
@@ -437,6 +457,7 @@ fn apply_field(
     let geometry = outlined_label_geometry(
         progress,
         plan.snapshot.pad_start,
+        plan.snapshot.base_pad_start,
         border_width,
         font_px,
         plan.snapshot.shell_height,
@@ -672,6 +693,7 @@ pub(super) fn sync_outlined_text_field_system(
                 border_color.left,
                 part.computed,
                 shell_style.map(|style| style.min_height),
+                shell_style.map_or(part.node.padding, |style| style.base_padding),
                 rtl,
                 text_scale,
             ) else {

@@ -563,9 +563,11 @@ fn text_field_input_theme_drives_padding_dense_and_constraints() {
         .entity(container)
         .get::<Node>()
         .expect("container node");
+    // Themed padding is measured from the outer edge; the bottom
+    // gives back the focused 2 dp indicator inside Bevy's box.
     assert_eq!(
         shell.padding,
-        UiRect::all(Val::Px(7.0)),
+        UiRect::new(Val::Px(7.0), Val::Px(7.0), Val::Px(7.0), Val::Px(5.0)),
         "themed contentPadding"
     );
     assert_eq!(

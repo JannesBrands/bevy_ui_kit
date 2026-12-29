@@ -91,10 +91,13 @@ fn dense_collapsed_and_disabled_shell_metrics() {
         UiRect::ZERO,
         "collapsed zeroes the padding"
     );
+    // Explicit content padding is measured from the container's outer
+    // edge in Flutter; Bevy's padding box starts inside the border,
+    // so the bottom gives back the focused 2 dp indicator width.
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, custom)).padding,
-        UiRect::new(Val::Px(3.0), Val::Px(4.0), Val::Px(5.0), Val::Px(6.0)),
-        "explicit content_padding wins over the table"
+        UiRect::new(Val::Px(3.0), Val::Px(4.0), Val::Px(5.0), Val::Px(4.0)),
+        "explicit content_padding wins over the table (bottom minus the focused border)"
     );
     assert!(
         app.world()
