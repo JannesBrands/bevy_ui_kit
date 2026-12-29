@@ -56,18 +56,9 @@ pub(crate) use progress::circular_arc_border_with_stroke;
     reason = "crate-internal re-export consumed through the indicators facade by the sibling indicator modules"
 )]
 pub(crate) use progress_nodes::{
-    ArcTickGeometry, apply_arc_tick_geometry, arc_cap_extension_radians,
-    arc_tick_geometry_at_centre, arc_tick_geometry_for_interval, arc_tick_width_dp, spawn_arc_tick,
-};
-#[allow(
-    unused_imports,
-    reason = "crate-internal re-export consumed through the indicators facade by the sibling indicator modules"
-)]
-pub(crate) use progress_nodes::{
-    CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode,
-    Md3ProgressRingNode, Md3ProgressTrackSegmentNode, Md3ProgressTrackTick,
-    circular_arc_tick_visible, circular_arc_tick_visible_arc, circular_reduced_motion_arc,
-    fast_out_slow_in,
+    Md3ProgressArcLayer, Md3ProgressEndStopNode, Md3ProgressFillNode, Md3ProgressRingNode,
+    Md3ProgressTrackLayer, Md3ProgressTrackSegmentNode, circular_reduced_motion_arc,
+    fast_out_slow_in, progress_arc_paint, sync_progress_arc_layer_node,
 };
 pub(crate) use progress_painters::{
     Md3ProgressRuntimeRegistered, animate_indeterminate_rings_system, linear_track_segment_insets,

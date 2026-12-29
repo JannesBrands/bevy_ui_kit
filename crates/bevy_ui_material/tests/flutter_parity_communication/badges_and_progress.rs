@@ -2,14 +2,14 @@ use super::common::{
     a11y_meta, assert_px, background_token, border_token, children_of, current_theme, node,
     spawn_widget_frame, test_app_with_communication, text_token,
 };
-use super::{elevation_level, visible_arc_ticks};
+use super::{arc_paints, elevation_level};
 
 use bevy::prelude::{Text, Val};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use bevy::text::{FontSize, TextFont};
 
-use bevy::ui::{BackgroundColor, BorderRadius};
+use bevy::ui::BorderRadius;
 use bevy_ui_material::components::communication::{
     CIRCULAR_PROGRESS_SIZE_2024_DP, CIRCULAR_TRACK_PADDING_2024_DP, DEFAULT_TRACK_HEIGHT_DP,
     INDETERMINATE_DURATION_SECS, LARGE_BADGE_SIZE_DP, LINEAR_TRACK_RADIUS_2024_DP,
@@ -23,7 +23,7 @@ use bevy_ui_material::foundations::elevation::ElevationLevel;
 
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole};
 
-use bevy_ui_material::{LayoutDirection, Md3Theme, SemanticToken};
+use bevy_ui_material::{LayoutDirection, Md3ArcCapMode, Md3Theme, SemanticToken};
 
 /// Ports `test/badge_test.dart` › `Large Badge defaults`.
 #[test]
@@ -317,9 +317,8 @@ fn circular_progress_sweep_matches_value() {
 /// Ports `test/progress_indicator_test.dart` › `CircularProgressIndicator paint
 /// colors` (primary stroke on a transparent ring).
 ///
-/// A determinate ring paints one primary tick per angular step instead of the
-/// quarter-border approximation, so a 50 % value covers exactly half the ring
-/// (`indicators.rs`, `Md3ProgressArcTick`).
+/// A determinate ring paints one continuous primary arc layer instead of the
+/// quarter-border approximation, so a 50 % value covers exactly half the ring.
 #[test]
 fn circular_progress_spawns_primary_ring() {
     let mut app = test_app_with_communication();
@@ -343,14 +342,16 @@ fn circular_progress_spawns_primary_ring() {
     assert_px(layout.border.bottom, 0.0);
     assert_eq!(background_token(&app, entity), None);
     assert_eq!(border_token(&app, entity), None);
-    assert_eq!(visible_arc_ticks(&app, entity), 24);
-    for tick in children_of(&app, entity) {
-        assert_eq!(
-            app.world().get::<BackgroundColor>(tick),
-            Some(&BackgroundColor(current_theme(&app).color_scheme().primary)),
-            "the determinate arc paints the primary role"
-        );
-    }
+    let paints = arc_paints(&app, entity);
+    assert_eq!(paints.len(), 1, "one continuous arc layer");
+    assert_eq!(paints[0].token, SemanticToken::Primary);
+    assert_eq!(paints[0].color_override, None);
+    assert!(
+        (paints[0].sweep_radians - std::f32::consts::PI).abs() < 1e-3,
+        "50 % covers exactly half the ring, got {} rad",
+        paints[0].sweep_radians
+    );
+    assert_eq!(paints[0].cap_mode, Md3ArcCapMode::Butt);
 }
 
 /// Ports the Expressive loading indicator against
@@ -394,12 +395,14 @@ fn circular_progress_determinate_changes_painted_arc() {
             .determinate(1.0)
             .spawn(commands, parent, active_theme)
     });
-    assert_eq!(visible_arc_ticks(&app, quarter), 12);
-    assert_eq!(visible_arc_ticks(&app, full), 48);
-    assert_ne!(
-        visible_arc_ticks(&app, quarter),
-        visible_arc_ticks(&app, full)
+    let quarter_sweep = arc_paints(&app, quarter)[0].sweep_radians;
+    let full_sweep = arc_paints(&app, full)[0].sweep_radians;
+    assert!(
+        (quarter_sweep - FRAC_PI_2).abs() < 1e-3,
+        "quarter sweep {quarter_sweep}"
     );
+    assert!((full_sweep - TAU).abs() < 1e-3, "full sweep {full_sweep}");
+    assert_ne!(quarter_sweep, full_sweep);
 }
 
 /// Ports `test/progress_indicator_test.dart` › `Material3 - Default size of
@@ -562,11 +565,9 @@ fn linear_progress_runtime_painter_mirrors_in_rtl() {
 /// The post-2023 circular track gap shortens the painted arc at its end
 /// (`progress_indicator.dart:732-741`): at 50 % with the default 4 dp gap on
 /// the 18 dp centreline radius (40 dp box, inside-aligned 4 dp stroke,
-/// `progress_indicator.dart:1596-1602,719-721`), the gap-shortened span
-/// covers 23 whole cells, and the post-2023 round caps add one partial tick
-/// at each end (the start cap reaches into the last cell before the top,
-/// the end cap reaches past the shortened end), so 25 primary ticks paint
-/// and the inactive track paints behind the rest.
+/// `progress_indicator.dart:1596-1602,719-721`), the arc layer's sweep is
+/// the gap-shortened span with round caps, and the track layer paints the
+/// rest past the value with the gap span left unpainted.
 #[test]
 fn circular_progress_track_gap_shortens_the_arc() {
     let state = Md3ProgressIndicator::circular()
@@ -585,48 +586,41 @@ fn circular_progress_track_gap_shortens_the_arc() {
             .year2023(false)
             .spawn(commands, parent, active_theme)
     });
-    // Primary arc ticks shortened by the gap; track ticks paint the rest
-    // past the value in the secondary-container role.
-    let primary = children_of(&app, gapped)
-        .into_iter()
-        .filter(|child| {
-            background_token(&app, *child) == Some(SemanticToken::Primary)
-                && app
-                    .world()
-                    .get::<bevy::prelude::Visibility>(*child)
-                    .is_some_and(|v| *v == bevy::prelude::Visibility::Inherited)
-        })
-        .count();
-    assert_eq!(
-        primary, 25,
-        "23 gap-shortened cells plus both round-cap ticks"
+    // Track layer first, then the primary arc layer shortened by the gap
+    // with round caps; the track paints the rest past the value.
+    let paints = arc_paints(&app, gapped);
+    assert_eq!(paints.len(), 2, "track layer plus arc layer");
+    let (track, arc) = (&paints[0], &paints[1]);
+    assert_eq!(track.token, SemanticToken::SecondaryContainer);
+    assert!(
+        (track.sweep_radians - std::f32::consts::PI).abs() < 1e-3,
+        "track covers the past-value half, got {} rad",
+        track.sweep_radians
     );
-    let track = children_of(&app, gapped)
-        .into_iter()
-        .filter(|child| {
-            background_token(&app, *child) == Some(SemanticToken::SecondaryContainer)
-                && app
-                    .world()
-                    .get::<bevy::prelude::Visibility>(*child)
-                    .is_some_and(|v| *v == bevy::prelude::Visibility::Inherited)
-        })
-        .count();
-    assert_eq!(track, 24, "inactive track ticks past the 50 % value");
+    assert_eq!(arc.token, SemanticToken::Primary);
+    assert_eq!(arc.cap_mode, Md3ArcCapMode::Round, "post-2023 round caps");
+    assert!(
+        (arc.sweep_radians - visible * TAU).abs() < 1e-3,
+        "arc sweep shortened by the gap, got {} rad",
+        arc.sweep_radians
+    );
 
     let plain = spawn_widget_frame(&mut app, |commands, parent, active_theme| {
         Md3ProgressIndicator::circular()
             .determinate(0.5)
             .spawn(commands, parent, active_theme)
     });
-    assert_eq!(
-        visible_arc_ticks(&app, plain),
-        24,
+    let plain_paints = arc_paints(&app, plain);
+    assert_eq!(plain_paints.len(), 1, "2023 style has no track layer");
+    assert!(
+        (plain_paints[0].sweep_radians - std::f32::consts::PI).abs() < 1e-3,
         "2023 style keeps the full arc"
     );
+    assert_eq!(plain_paints[0].cap_mode, Md3ArcCapMode::Butt);
 }
 
 /// Flutter's circular `constraints`/`strokeWidth` overrides
-/// (`progress_indicator.dart:1599-1605`): the ring minimum and the tick
+/// (`progress_indicator.dart:1599-1605`): the ring minimum and the arc
 /// stroke follow `with_size`/`with_stroke_width`.
 #[test]
 fn circular_progress_size_and_stroke_overrides_paint() {
@@ -642,14 +636,21 @@ fn circular_progress_size_and_stroke_overrides_paint() {
     assert_px(layout.min_width, 48.0);
     assert_px(layout.min_height, 48.0);
     assert_eq!(layout.border_radius, BorderRadius::all(Val::Px(24.0)));
-    assert_eq!(visible_arc_ticks(&app, entity), 24);
-    for child in children_of(&app, entity) {
-        assert_eq!(
-            node(&app, child).height,
-            Val::Px(6.0),
-            "arc ticks paint the overridden stroke width"
-        );
-    }
+    let paints = arc_paints(&app, entity);
+    assert_eq!(paints.len(), 1);
+    assert!(
+        (paints[0].stroke_dp - 6.0).abs() < 1e-3,
+        "arc paints the overridden stroke width"
+    );
+    assert!(
+        (paints[0].radius_dp - 24.0).abs() < 1e-3,
+        "centreline radius follows the overridden size, got {}",
+        paints[0].radius_dp
+    );
+    assert!(
+        (paints[0].sweep_radians - std::f32::consts::PI).abs() < 1e-3,
+        "50 % sweep at the overridden size"
+    );
 }
 
 /// Ports `test/badge_test.dart` › large label: a labelled badge shows its
@@ -874,36 +875,43 @@ fn circular_progress_post2023_padded_ring_with_track() {
     assert_px(layout.padding.top, 4.0);
     assert_eq!(layout.border_radius, BorderRadius::all(Val::Px(24.0)));
 
-    // First primary tick centres on the 18 dp centreline around the padded
-    // box centre (4 + 40 / 2 = 24).
-    let tick = children_of(&app, entity)
-        .into_iter()
-        .find(|child| background_token(&app, *child) == Some(SemanticToken::Primary))
-        .expect("first primary tick");
-    let tick_node = node(&app, tick);
-    // The tick box centres on its geometry centre before rotation, so the
-    // centreline point is left/top plus half the actual tick width/height
-    // (the post-2023 round-cap extension trims the first tick, so its
-    // width is no longer the old fixed 5 dp pill width).
-    let centre_x = match (tick_node.left, tick_node.width) {
-        (Val::Px(left), Val::Px(width)) => left + width * 0.5,
-        other => panic!("tick left/width are not pixels: {other:?}"),
-    };
-    let centre_y = match (tick_node.top, tick_node.height) {
-        (Val::Px(top), Val::Px(height)) => top + height * 0.5,
-        other => panic!("tick top/height are not pixels: {other:?}"),
-    };
-    let radius = (centre_x - 24.0).hypot(centre_y - 24.0);
+    // The arc layer centres on the padded box centre (4 + 40 / 2 = 24) and
+    // paints the 18 dp inside centreline; the track layer paints behind it.
+    let paints = arc_paints(&app, entity);
+    assert_eq!(paints.len(), 2, "track layer plus arc layer");
+    let arc = &paints[1];
+    assert_eq!(arc.token, SemanticToken::Primary);
     assert!(
-        (radius - 18.0).abs() < 1e-3,
-        "tick centreline radius {radius}"
+        (arc.radius_dp - 18.0).abs() < 1e-3,
+        "arc centreline radius {}",
+        arc.radius_dp
     );
-
-    let track = children_of(&app, entity)
+    assert_eq!(paints[0].token, SemanticToken::SecondaryContainer);
+    let arc_node = children_of(&app, entity)
         .into_iter()
-        .filter(|child| background_token(&app, *child) == Some(SemanticToken::SecondaryContainer))
-        .count();
-    assert_eq!(track, 48, "one track tick per angular step");
+        .find(|child| {
+            app.world()
+                .get::<bevy_ui_material::Md3CircularArcPaint>(*child)
+                .is_some_and(|p| p == arc)
+        })
+        .expect("arc layer node");
+    let arc_layout = node(&app, arc_node);
+    let centre_x = match (arc_layout.left, arc_layout.width) {
+        (Val::Px(left), Val::Px(width)) => left + width * 0.5,
+        other => panic!("arc left/width are not pixels: {other:?}"),
+    };
+    let centre_y = match (arc_layout.top, arc_layout.height) {
+        (Val::Px(top), Val::Px(height)) => top + height * 0.5,
+        other => panic!("arc top/height are not pixels: {other:?}"),
+    };
+    assert!(
+        (centre_x - 24.0).abs() < 1e-3,
+        "arc layer centre x {centre_x}"
+    );
+    assert!(
+        (centre_y - 24.0).abs() < 1e-3,
+        "arc layer centre y {centre_y}"
+    );
 }
 
 /// WP-17 (F15): the determinate linear track gap ramps linearly over the

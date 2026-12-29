@@ -15,17 +15,17 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::World;
-use bevy::prelude::Visibility;
-use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect, UiSystems, UiTransform, Val};
+use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect, UiSystems, Val};
 use bevy_ui_foundation::numeric::{fraction_or, positive_or};
 
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, ThemeBackgroundColor, resolve_scheme};
 
 use super::loading::sync_loading_paint_system;
+use crate::effects::circular_arc::{Md3ArcCapMode, Md3CircularArcPaint};
+
 use super::progress_nodes::{
-    CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressCircularWaveDot,
-    Md3ProgressRingNode, Md3ProgressWaveDot, apply_arc_tick_geometry, arc_cap_extension_radians,
-    arc_tick_geometry_for_interval, circular_reduced_motion_arc,
+    Md3ProgressArcLayer, Md3ProgressCircularWaveDot, Md3ProgressRingNode, Md3ProgressWaveDot,
+    circular_reduced_motion_arc, progress_arc_paint, sync_progress_arc_layer_node,
 };
 use super::progress_state::Md3ProgressState;
 use super::wave::{circular_wave_radius_dp, linear_wave_y_dp};
@@ -285,35 +285,29 @@ pub(crate) fn sync_circular_wave_dots_system(
 
 /// Paints Flutter's head/tail sweep and rotation on indeterminate rings.
 ///
-/// `bevy_ui` cannot stroke an arbitrary arc, so the ring drops its rounded
-/// border quarters and paints [`Md3ProgressArcTick`] children instead. The
-/// start/sweep pair comes from [`Md3ProgressState::circular_indeterminate_arc`];
-/// under Reduced Motion the ring shows the static left-open reference arc of
-/// [`circular_reduced_motion_arc`]. Every tick is trimmed to its intersection
-/// with the cap-extended interval ([`arc_cap_extension_radians`]: Flutter's
-/// indeterminate square cap, `progress_indicator.dart:754-757`), so head and
-/// tail land on the exact angles instead of snapping to tick centres.
+/// The ring drops its rounded border quarters and paints one continuous
+/// arc layer instead. The start/sweep pair comes from
+/// [`Md3ProgressState::circular_indeterminate_arc`]; under Reduced Motion
+/// the ring shows the static left-open reference arc of
+/// [`circular_reduced_motion_arc`]. Caps follow Flutter: square in the
+/// 2023 style, round post-2023 (`progress_indicator.dart:754-763`). The
+/// paint is rewritten only on change, so a Reduced-Motion ring at rest
+/// causes no per-frame writes.
 pub(crate) fn animate_indeterminate_rings_system(
     theme: Option<Res<Md3Theme>>,
-    mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     mut rings: Query<(&Md3ProgressState, &mut Node), With<Md3ProgressRingNode>>,
-    mut ticks: Query<
+    mut layers: Query<
         (
             &ChildOf,
-            &Md3ProgressArcTick,
-            &mut Visibility,
-            &mut BackgroundColor,
+            &Md3ProgressArcLayer,
+            &mut Md3CircularArcPaint,
             &mut Node,
-            &mut UiTransform,
         ),
         bevy::ecs::query::Without<Md3ProgressRingNode>,
     >,
     states: Query<&Md3ProgressState>,
 ) {
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
-    // Resolved lazily through the shared cache on the first painted tick:
-    // an empty query never generates the 43-role scheme.
-    let mut scheme_cell = None;
     let zero_border = UiRect::all(Val::Px(0.0));
 
     for (state, mut node) in &mut rings {
@@ -324,12 +318,12 @@ pub(crate) fn animate_indeterminate_rings_system(
         }
     }
 
-    for (child, tick, mut visibility, mut background, mut node, mut transform) in &mut ticks {
+    for (child, _layer, mut paint, mut node) in &mut layers {
         let Ok(state) = states.get(child.parent()) else {
             continue;
         };
         if !state.is_indeterminate() {
-            // Determinate ticks are driven by `sync_progress_ring_nodes_system`.
+            // Determinate layers are driven by `sync_progress_ring_nodes_system`.
             continue;
         }
         let (start, sweep) = if reduced_motion {
@@ -337,41 +331,27 @@ pub(crate) fn animate_indeterminate_rings_system(
         } else {
             state.circular_indeterminate_arc()
         };
-        let radius = state.effective_centreline_radius_dp();
-        let stroke = state.effective_stroke_width_dp();
-        let cap = arc_cap_extension_radians(radius, stroke, true);
-        let centre = bevy::math::Vec2::splat(
-            state
-                .effective_size_dp()
-                .mul_add(0.5, state.effective_circular_track_padding_dp()),
-        );
-        let geometry = arc_tick_geometry_for_interval(
-            tick.index,
-            CIRCULAR_PROGRESS_SEGMENTS,
-            start - cap,
-            start + sweep + cap,
-            centre,
-            radius,
-            stroke,
-        );
-        let next_visibility = if geometry.is_some() {
-            Visibility::Inherited
+        let cap_mode = if state.year2023 {
+            Md3ArcCapMode::Square
         } else {
-            Visibility::Hidden
+            Md3ArcCapMode::Round
         };
-        if *visibility != next_visibility {
-            *visibility = next_visibility;
-        }
-        if let Some(geometry) = &geometry {
-            apply_arc_tick_geometry(&mut node, &mut transform, geometry);
-        }
-        if let Some(theme) = theme.as_ref() {
-            let scheme = scheme_cell
-                .get_or_insert_with(|| resolve_scheme(theme, scheme_cache.as_deref_mut()));
-            let next = state.indicator_paint_color(scheme);
-            if background.0 != next {
-                background.0 = next;
-            }
+        let expected = progress_arc_paint(
+            state,
+            start,
+            sweep,
+            cap_mode,
+            state.indicator_paint_token(),
+            state.color_override,
+        );
+        if *paint != expected {
+            *paint = expected;
+            let centre = bevy::math::Vec2::splat(
+                state
+                    .effective_size_dp()
+                    .mul_add(0.5, state.effective_circular_track_padding_dp()),
+            );
+            sync_progress_arc_layer_node(&mut node, centre, &paint);
         }
     }
 }

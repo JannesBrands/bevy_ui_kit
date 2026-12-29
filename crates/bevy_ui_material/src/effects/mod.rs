@@ -13,9 +13,9 @@ pub mod shape_morph;
 pub mod state_layer;
 
 pub use circular_arc::{
-    MD3_CIRCULAR_ARC_WGSL, Md3CircularArcMaterial, Md3CircularArcPaint, Md3CircularArcShaderHandle,
-    attach_md3_circular_arc_materials_system, register_md3_circular_arc_shader,
-    update_md3_circular_arc_materials_system,
+    MD3_CIRCULAR_ARC_WGSL, Md3ArcCapMode, Md3CircularArcMaterial, Md3CircularArcPaint,
+    Md3CircularArcShaderHandle, attach_md3_circular_arc_materials_system,
+    register_md3_circular_arc_shader, update_md3_circular_arc_materials_system,
 };
 pub use filled_polygon::{
     MD3_FILLED_POLYGON_MAX_POINTS, MD3_FILLED_POLYGON_WGSL, Md3FilledPolygonMaterial,

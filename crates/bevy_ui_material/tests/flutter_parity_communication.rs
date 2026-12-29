@@ -39,23 +39,20 @@ use common::children_of;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::prelude::Visibility;
+use bevy_ui_material::Md3CircularArcPaint;
 
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 
-/// Counts the visible arc ticks of a determinate circular indicator.
+/// Returns the arc paints of a circular ring in spawn order (the
+/// inactive-track layer first when present, then the primary arc layer).
 ///
-/// Determinate rings paint the real fraction with one tick per `1 / 48` of the
-/// sweep (`indicators.rs`, `Md3ProgressArcTick`).
-fn visible_arc_ticks(app: &App, ring: Entity) -> usize {
+/// The ring paints each span as one continuous shader layer, so tests
+/// read the painted start/sweep/caps from [`Md3CircularArcPaint`].
+fn arc_paints(app: &App, ring: Entity) -> Vec<Md3CircularArcPaint> {
     children_of(app, ring)
         .into_iter()
-        .filter(|child| {
-            app.world()
-                .get::<Visibility>(*child)
-                .is_some_and(|visibility| *visibility == Visibility::Inherited)
-        })
-        .count()
+        .filter_map(|child| app.world().get::<Md3CircularArcPaint>(child).copied())
+        .collect()
 }
 
 /// Returns the elevation level bound to `entity`.

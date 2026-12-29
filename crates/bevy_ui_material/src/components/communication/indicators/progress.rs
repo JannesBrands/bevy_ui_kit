@@ -14,10 +14,12 @@ use bevy::ecs::system::Commands;
 use bevy::picking::Pickable;
 use bevy::prelude::Visibility;
 use bevy::ui::{
-    AlignSelf, BackgroundColor, BorderColor, BorderRadius, Node, PositionType, UiRect, Val,
+    AlignSelf, BackgroundColor, BorderColor, BorderRadius, Node, PositionType, UiRect, UiTransform,
+    Val,
 };
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
+use crate::effects::circular_arc::{Md3ArcCapMode, Md3CircularArcPaint};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::component_themes_more::Md3ProgressIndicatorThemeData;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
@@ -27,10 +29,9 @@ use super::constants::{
     WAVE_DOT_DIAMETER_DP, WAVE_WAVELENGTH_DP,
 };
 use super::progress_nodes::{
-    CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode,
-    Md3ProgressRingNode, Md3ProgressTrackSegmentNode, Md3ProgressTrackTick,
-    arc_tick_geometry_at_centre, arc_tick_width_dp, circular_arc_tick_visible,
-    circular_arc_tick_visible_arc, circular_reduced_motion_arc, spawn_arc_tick,
+    Md3ProgressArcLayer, Md3ProgressEndStopNode, Md3ProgressFillNode, Md3ProgressRingNode,
+    Md3ProgressTrackLayer, Md3ProgressTrackSegmentNode, circular_reduced_motion_arc,
+    progress_arc_paint,
 };
 use super::progress_painters::{
     ensure_progress_runtime, linear_track_segment_insets, mirror_progress_segment,
@@ -385,7 +386,7 @@ impl Md3ProgressIndicator {
     ///
     /// A flat circular indicator is a ring box (36 dp under the 2023 style,
     /// 40 dp plus twice the 4 dp circular track padding post-2023) whose
-    /// painted arc is a sequence of `Md3ProgressArcTick` children at the
+    /// painted arc is one continuous shader layer at the
     /// stroke-align-aware centreline radius.
     ///
     /// Determinate rings follow the value (with a `secondaryContainer` track
@@ -606,11 +607,11 @@ impl Md3ProgressIndicator {
                 ring
             }
             Md3ProgressShape::Circular => {
-                // Both variants paint the arc with ticks: the determinate ring
-                // shows `0..value`, the indeterminate ring shows Flutter's
-                // moving head/tail span (see `animate_indeterminate_rings_system`).
+                // Both variants paint the arc as one continuous shader layer
+                // (`Md3CircularArcPaint`): the determinate ring shows
+                // `0..value`, the indeterminate ring shows Flutter's moving
+                // head/tail span (see `animate_indeterminate_rings_system`).
                 let size = state.effective_size_dp();
-                let stroke = state.effective_stroke_width_dp();
                 let padding = state.effective_circular_track_padding_dp();
                 let outer = padding.mul_add(2.0, size);
                 let ring = commands
@@ -624,7 +625,7 @@ impl Md3ProgressIndicator {
                             // `Padding` around the constraints box
                             // (`progress_indicator.dart:1183-1185`): the
                             // footprint is `size + 2 × padding` while the
-                            // ticks paint inside the padded box.
+                            // arc layers paint inside the padded box.
                             min_width: Val::Px(outer),
                             min_height: Val::Px(outer),
                             padding: UiRect::all(Val::Px(padding)),
@@ -638,47 +639,75 @@ impl Md3ProgressIndicator {
                         Pickable::IGNORE,
                     ))
                     .id();
-                let initial_arc = value.is_none().then(|| {
-                    if theme.reduced_motion {
-                        circular_reduced_motion_arc()
-                    } else {
-                        state.circular_indeterminate_arc()
-                    }
-                });
-                spawn_circular_arc_ticks(
-                    commands,
-                    ring,
-                    state.indicator_paint_color(&scheme),
-                    // The post-2023 track gap shortens the painted arc at
-                    // its end; the stop dot still sits at the value angle.
-                    state.circular_visible_fraction(),
-                    initial_arc,
-                    state.color_override.is_none(),
-                    state.indicator_paint_token(),
-                    size,
-                    stroke,
-                    padding,
-                    state.effective_centreline_radius_dp(),
-                );
+                let centre = bevy::math::Vec2::splat(size.mul_add(0.5, padding));
                 if state.circular_track_active() {
                     // Determinate rings paint the inactive track behind the
                     // arc (`circularTrackColor`, `progress_indicator.dart:1590`):
-                    // secondary-container ticks everywhere past the value,
-                    // with the track gap left unpainted between the arc end
-                    // and the value.
-                    spawn_circular_track_ticks(
+                    // the track colour everywhere past the value, with the
+                    // track gap left unpainted between the arc end and the
+                    // value.
+                    let value = value.unwrap_or(0.0);
+                    spawn_arc_layer(
                         commands,
                         ring,
-                        state.track_paint_color(&scheme),
-                        value,
-                        state.track_color_override.is_none(),
-                        state.track_paint_token(),
-                        size,
-                        stroke,
-                        padding,
-                        state.effective_centreline_radius_dp(),
+                        centre,
+                        progress_arc_paint(
+                            &state,
+                            value * TAU,
+                            value.mul_add(-TAU, TAU),
+                            Md3ArcCapMode::Butt,
+                            state.track_paint_token(),
+                            state.track_color_override,
+                        ),
+                        true,
                     );
                 }
+                // The arc layer's first frame already shows the painted span
+                // (the value, the moving head/tail arc, or the Reduced
+                // Motion reference) instead of spawning blank while the
+                // painters have not run yet.
+                // The post-2023 track gap shortens the painted arc at its
+                // end; the stop dot still sits at the value angle.
+                let (arc_start, arc_sweep, arc_cap) = if value.is_some() {
+                    (
+                        0.0,
+                        state.circular_visible_fraction().unwrap_or(0.0) * TAU,
+                        if state.year2023 {
+                            Md3ArcCapMode::Butt
+                        } else {
+                            Md3ArcCapMode::Round
+                        },
+                    )
+                } else {
+                    let (start, sweep) = if theme.reduced_motion {
+                        circular_reduced_motion_arc()
+                    } else {
+                        state.circular_indeterminate_arc()
+                    };
+                    (
+                        start,
+                        sweep,
+                        if state.year2023 {
+                            Md3ArcCapMode::Square
+                        } else {
+                            Md3ArcCapMode::Round
+                        },
+                    )
+                };
+                spawn_arc_layer(
+                    commands,
+                    ring,
+                    centre,
+                    progress_arc_paint(
+                        &state,
+                        arc_start,
+                        arc_sweep,
+                        arc_cap,
+                        state.indicator_paint_token(),
+                        state.color_override,
+                    ),
+                    false,
+                );
                 if let Some(value) = value {
                     if let Some(stop) = end_stop {
                         spawn_circular_end_stop(
@@ -697,8 +726,8 @@ impl Md3ProgressIndicator {
                 } else {
                     ensure_progress_runtime(commands);
                     if !state.four_color_active() && state.color_override.is_none() {
-                        // The animated ticks own the arc colour; keep the ring
-                        // border token for hosts that only read the role.
+                        // The animated arc layer owns the arc colour; keep
+                        // the ring border token for hosts that only read the role.
                         commands
                             .entity(ring)
                             .insert(ThemeBorderColor::new(state.indicator_paint_token()));
@@ -849,9 +878,10 @@ fn spawn_circular_end_stop(
             ..Node::default()
         },
         BackgroundColor(color),
-        // `Visibility::Visible` keeps the stop dot out of the arc-tick count
-        // (tests count `Inherited` ticks) while still painting it above the
-        // ring. `Display::None` on an ancestor still removes it from layout.
+        // `Visibility::Visible` keeps the stop dot distinct from the arc
+        // layers (tests address layers by marker) while still painting it
+        // above the ring. `Display::None` on an ancestor still removes it
+        // from layout.
         Visibility::Visible,
         Pickable::IGNORE,
         ChildOf(ring),
@@ -861,112 +891,42 @@ fn spawn_circular_end_stop(
     }
 }
 
-/// Spawns the tick nodes that paint a circular arc.
+/// Spawns one continuous-arc layer node of a circular ring.
 ///
-/// A determinate `value` switches on the ticks below the value. An
-/// indeterminate ring passes its current `initial_arc` so the first rendered
-/// frame already shows the moving (or, under Reduced Motion, the static
-/// reference) arc instead of spawning blank while the lazily registered
-/// animation has not run yet.
-///
-/// That animation owns the ticks and their colour from then on, so they bind
-/// no theme token (a token would overwrite the four-colour cycle each frame).
-#[allow(
-    clippy::too_many_arguments,
-    reason = "arc tick spawn mirrors the ring geometry inputs"
-)]
-pub(super) fn spawn_circular_arc_ticks(
+/// The node is a square covering the widest cap reach around the ring
+/// centre (see [`progress_arc_paint`]); the arc shader paints the stroke
+/// band and discards everything else, so the quad never clips a cap. The
+/// runtime painters own the paint from spawn on (diff-gated writes, so a
+/// settled ring causes no per-frame work).
+fn spawn_arc_layer(
     commands: &mut Commands,
     ring: Entity,
-    color: Color,
-    value: Option<f32>,
-    initial_arc: Option<(f32, f32)>,
-    bind_theme_token: bool,
-    theme_token: SemanticToken,
-    size_dp: f32,
-    stroke_dp: f32,
-    padding_dp: f32,
-    centreline_radius_dp: f32,
-) {
-    let centre = bevy::math::Vec2::splat(size_dp.mul_add(0.5, padding_dp));
-    for index in 0..CIRCULAR_PROGRESS_SEGMENTS {
-        let visible = match initial_arc {
-            Some((start, sweep)) => circular_arc_tick_visible_arc(index, start, sweep),
-            None => circular_arc_tick_visible(index, value),
-        };
-        // Only determinate ticks bind the primary role, and only without an
-        // explicit colour override (a binding would let the theme sync
-        // clobber the custom colour every frame).
-        let token = (value.is_some() && bind_theme_token).then_some(theme_token);
-        spawn_arc_tick(
-            commands,
-            ring,
-            arc_tick_geometry_at_centre(
-                index,
-                CIRCULAR_PROGRESS_SEGMENTS,
-                centre,
-                centreline_radius_dp,
-                stroke_dp,
-                arc_tick_width_dp(centreline_radius_dp, stroke_dp, CIRCULAR_PROGRESS_SEGMENTS),
-            ),
-            color,
-            token,
-            visible,
-            |mut tick| {
-                tick.insert(Md3ProgressArcTick { index });
-                tick
-            },
-        );
+    centre: bevy::math::Vec2,
+    paint: Md3CircularArcPaint,
+    track: bool,
+) -> Entity {
+    let box_dp = paint.node_size_dp;
+    let mut layer = commands.spawn((
+        paint,
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(box_dp.mul_add(-0.5, centre.x)),
+            top: Val::Px(box_dp.mul_add(-0.5, centre.y)),
+            width: Val::Px(box_dp),
+            height: Val::Px(box_dp),
+            ..Node::default()
+        },
+        BackgroundColor(Color::NONE),
+        UiTransform::default(),
+        Pickable::IGNORE,
+        ChildOf(ring),
+    ));
+    if track {
+        layer.insert(Md3ProgressTrackLayer);
+    } else {
+        layer.insert(Md3ProgressArcLayer);
     }
-}
-
-/// Spawns the tick nodes that paint the inactive determinate circular track.
-///
-/// Ticks past the value paint the track colour; the arc itself and the
-/// track-gap span between the (gap-shortened) arc end and the value stay
-/// unpainted, mirroring Flutter's gapped background arc
-/// (`progress_indicator.dart:730-751`). The runtime ring painter owns the
-/// tick visibility from spawn on.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "track tick spawn mirrors the arc tick geometry inputs"
-)]
-fn spawn_circular_track_ticks(
-    commands: &mut Commands,
-    ring: Entity,
-    color: Color,
-    value: Option<f32>,
-    bind_theme_token: bool,
-    theme_token: SemanticToken,
-    size_dp: f32,
-    stroke_dp: f32,
-    padding_dp: f32,
-    centreline_radius_dp: f32,
-) {
-    let centre = bevy::math::Vec2::splat(size_dp.mul_add(0.5, padding_dp));
-    for index in 0..CIRCULAR_PROGRESS_SEGMENTS {
-        let visible = !circular_arc_tick_visible(index, value);
-        let token = bind_theme_token.then_some(theme_token);
-        spawn_arc_tick(
-            commands,
-            ring,
-            arc_tick_geometry_at_centre(
-                index,
-                CIRCULAR_PROGRESS_SEGMENTS,
-                centre,
-                centreline_radius_dp,
-                stroke_dp,
-                arc_tick_width_dp(centreline_radius_dp, stroke_dp, CIRCULAR_PROGRESS_SEGMENTS),
-            ),
-            color,
-            token,
-            visible,
-            |mut tick| {
-                tick.insert(Md3ProgressTrackTick { index });
-                tick
-            },
-        );
-    }
+    layer.id()
 }
 
 /// Approximates the indeterminate circular arc with `bevy_ui` border quarters.
@@ -974,11 +934,11 @@ fn spawn_circular_track_ticks(
 /// A rounded border exposes four quarter arcs. The communication sync system
 /// still writes this fallback for indeterminate rings (with the indicator's own
 /// stroke width), and `animate_indeterminate_rings_system` clears it again
-/// before layout so the tick-based head/tail animation is not doubled.
+/// before layout so the quarter-border fallback is not doubled over the
+/// shader arc layer.
 ///
-/// Determinate rings paint one [`Md3ProgressArcTick`] per angular step instead,
-/// so their sweep follows the exact value rather than snapping to quarter
-/// turns.
+/// Determinate rings paint the continuous arc layer instead, so their sweep
+/// follows the exact value rather than snapping to quarter turns.
 pub(crate) const fn circular_arc_border_with_stroke(sweep_radians: f32, stroke_dp: f32) -> UiRect {
     let quarter = TAU / 4.0;
     let half = TAU / 2.0;

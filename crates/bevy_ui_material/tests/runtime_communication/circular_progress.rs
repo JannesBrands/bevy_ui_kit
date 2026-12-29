@@ -2,13 +2,13 @@ use super::common::{
     assert_close, current_theme, progress_state, pump, px, spawn_widget, test_app_with_raised_clamp,
 };
 
-use super::{EPS, visible_arc_ticks};
+use super::{EPS, arc_paints, arc_sweep};
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 
-use bevy::prelude::{BackgroundColor, Node, Val};
+use bevy::prelude::{Node, Val};
 
 use bevy::ui::{BorderColor, UiRect};
 
@@ -23,19 +23,22 @@ use bevy_ui_material::components::communication::{
 };
 
 use bevy_ui_material::{
-    Md3ProgressIndicatorThemeData, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeBorderColor,
-    ThemeMode,
+    Md3ArcCapMode, Md3ProgressIndicatorThemeData, Md3Theme, SemanticToken, ThemeBackgroundColor,
+    ThemeBorderColor, ThemeMode,
 };
 
 #[test]
 fn circular_progress_arc_reflects_value() {
-    // Determinate rings paint one tick per `1 / 48` of the sweep
-    // (`src/components/communication/indicators.rs`, `Md3ProgressArcTick`).
-    // The previous quarter-border approximation turned a 50 % ring into a
-    // three-quarter arc (`circular_arc_border`); that approximation is now
-    // reserved for the indeterminate ring.
-    let cases: [(f32, usize); 3] = [(0.25, 12), (0.5, 24), (1.0, 48)];
-    for (value, expected_ticks) in cases {
+    // Determinate rings paint one continuous arc layer whose sweep is the
+    // exact value fraction (`progress_indicator.dart`,
+    // `_CircularProgressIndicatorPainter`); the previous quarter-border
+    // approximation turned a 50 % ring into a three-quarter arc.
+    let cases: [(f32, f32); 3] = [
+        (0.25, std::f32::consts::FRAC_PI_2),
+        (0.5, std::f32::consts::PI),
+        (1.0, std::f32::consts::TAU),
+    ];
+    for (value, expected_sweep) in cases {
         let mut app = test_app_with_raised_clamp();
         let ring = spawn_widget(&mut app, move |commands, parent, theme| {
             Md3ProgressIndicator::circular()
@@ -56,23 +59,28 @@ fn circular_progress_arc_reflects_value() {
             Val::Auto,
             "loose height, not a tight 36 dp box"
         );
+        let paints = arc_paints(&app, ring);
         assert_eq!(
-            visible_arc_ticks(&app, ring),
-            expected_ticks,
-            "painted ticks for value {value}"
+            paints.len(),
+            1,
+            "one continuous arc layer for value {value}"
         );
-        let scheme = current_theme(&app).color_scheme();
-        for child in app.world().get::<Children>(ring).into_iter().flatten() {
-            assert_eq!(
-                app.world().get::<BackgroundColor>(*child),
-                Some(&BackgroundColor(scheme.primary)),
-                "every arc tick paints the primary role"
-            );
-        }
+        let paint = &paints[0];
+        assert_close(
+            paint.sweep_radians,
+            expected_sweep,
+            EPS,
+            "painted sweep for the case value",
+        );
+        assert_eq!(paint.cap_mode, Md3ArcCapMode::Butt, "2023 determinate cap");
+        assert_close(paint.radius_dp, 18.0, EPS, "centreline radius");
+        assert_close(paint.stroke_dp, 4.0, EPS, "stroke width");
+        assert_eq!(paint.token, SemanticToken::Primary, "arc paints primary");
+        assert_eq!(paint.color_override, None);
     }
 
-    // The indeterminate ring paints Flutter's moving head/tail arc with ticks;
-    // the rounded border quarters stay empty so the arc is not doubled.
+    // The indeterminate ring paints Flutter's moving head/tail arc as one
+    // layer; the rounded border quarters stay empty so the arc is not doubled.
     let mut app = test_app_with_raised_clamp();
     let ring = spawn_widget(&mut app, |commands, parent, theme| {
         Md3ProgressIndicator::circular()
@@ -91,8 +99,13 @@ fn circular_progress_arc_reflects_value() {
         "the animated arc replaces the quarter-border approximation"
     );
     assert!(
-        visible_arc_ticks(&app, ring) >= 1,
+        arc_sweep(&app, ring) > 0.0,
         "the collapsed sweep still paints Flutter's square-cap dot at phase zero"
+    );
+    assert_eq!(
+        arc_paints(&app, ring)[0].cap_mode,
+        Md3ArcCapMode::Square,
+        "indeterminate 2023 square cap"
     );
 
     // The head grows over the first half of the 1333 ms cycle, so the painted
@@ -108,59 +121,60 @@ fn circular_progress_arc_reflects_value() {
             px(border.left)
         ],
         [0.0, 0.0, 0.0, 0.0],
-        "the ring border stays clear while the ticks animate"
+        "the ring border stays clear while the layer animates"
     );
-    let grown = visible_arc_ticks(&app, ring);
-    assert!(
-        grown >= 30,
-        "the arc grows to the three-quarter span at mid-cycle, saw {grown} ticks"
+    let grown = arc_sweep(&app, ring);
+    assert_close(
+        grown,
+        1.5 * std::f32::consts::PI,
+        0.01,
+        "the arc grows to the three-quarter span at mid-cycle",
     );
 
     // The tail then catches up over the second half, shrinking the arc again.
     pump(&mut app, CIRCULAR_INDETERMINATE_DURATION_SECS * 0.25);
-    let shrunk = visible_arc_ticks(&app, ring);
+    let shrunk = arc_sweep(&app, ring);
     assert!(
         shrunk < grown,
         "the tail shrinks the arc after the midpoint: {shrunk} < {grown}"
     );
 
     // A determinate value change repaints the arc through the sync system: a
-    // 25 % ring grows to 50 % (12 -> 24 ticks) instead of jumping to 75 %.
+    // 25 % ring grows to 50 % instead of jumping to 75 %.
     let mut app = test_app_with_raised_clamp();
     let ring = spawn_widget(&mut app, |commands, parent, theme| {
         Md3ProgressIndicator::circular()
             .determinate(0.25)
             .spawn(commands, parent, theme)
     });
-    assert_eq!(visible_arc_ticks(&app, ring), 12);
+    assert_close(
+        arc_sweep(&app, ring),
+        std::f32::consts::FRAC_PI_2,
+        EPS,
+        "quarter sweep at spawn",
+    );
     app.world_mut()
         .entity_mut(ring)
         .get_mut::<Md3ProgressState>()
         .expect("progress state")
         .set_value(0.5);
     pump(&mut app, 0.0);
-    assert_eq!(
-        visible_arc_ticks(&app, ring),
-        24,
-        "the arc follows a runtime value change"
+    assert_close(
+        arc_sweep(&app, ring),
+        std::f32::consts::PI,
+        EPS,
+        "the arc follows a runtime value change",
     );
 }
 
-/// The determinate arc is one continuous stroke, not pill ticks: square
-/// segments centred on their cells, with the boundary ticks trimmed to the
-/// exact painted interval. At the 36dp default (centreline radius 18dp,
-/// stroke 4dp) a 0.6 ring ends at 216° — inside tick 28's cell [210°, 217.5°]
-/// — so tick 28 paints only [210°, 216°] centred on 213°, and tick 0 starts
-/// at the top instead of straddling it. The old pill ticks (5dp wide,
-/// corner radius 2.5dp, centred on cell starts) overshot both caps (ink to
-/// −8° before the top and 219° at the end, measured in the parity images)
-/// and beaded along the outer edge where the pill ends bulged.
+/// The determinate arc is one continuous shader layer, not segments:
+/// a 0.6 ring paints a single quad whose paint starts at the top
+/// (start −π/2 from +x) with a 216° sweep and butt caps, so there are no
+/// joints to bead or crack. The old pill ticks overshot both caps (ink to
+/// −8° before the top and 219° at the end, measured in the parity images).
 #[test]
-fn circular_arc_ticks_are_square_and_trimmed_to_the_value_interval() {
-    use std::f32::consts::PI;
-
-    use bevy::prelude::Visibility;
-    use bevy::ui::{BorderRadius, UiTransform};
+fn circular_arc_is_one_continuous_layer() {
+    use std::f32::consts::FRAC_PI_2;
 
     let mut app = test_app_with_raised_clamp();
     let ring = spawn_widget(&mut app, |commands, parent, theme| {
@@ -177,70 +191,54 @@ fn circular_arc_ticks_are_square_and_trimmed_to_the_value_interval() {
         .iter()
         .copied()
         .collect();
-    assert_eq!(
-        children.len(),
-        48,
-        "one tick per cell, 2023 style has no track"
-    );
+    assert_eq!(children.len(), 1, "one arc layer, 2023 style has no track");
 
-    let tick = |app: &App, index: usize| {
-        let entity = children[index];
-        let node = app.world().get::<Node>(entity).expect("tick node");
-        let transform = app
-            .world()
-            .get::<UiTransform>(entity)
-            .expect("tick transform");
-        let visibility = *app
-            .world()
-            .get::<Visibility>(entity)
-            .expect("tick visibility");
-        (
-            px(node.width),
-            transform.rotation.as_radians(),
-            node.border_radius,
-            visibility,
-        )
-    };
-
-    // Tick 0: full cell [0°, 7.5°] centred on 3.75°, square corners.
-    let (_width, rotation, radius, visibility) = tick(&app, 0);
-    assert_eq!(visibility, Visibility::Inherited);
+    let paints = arc_paints(&app, ring);
+    assert_eq!(paints.len(), 1);
+    let paint = &paints[0];
     assert_close(
-        rotation,
-        3.75_f32.to_radians(),
+        paint.start_radians,
+        -FRAC_PI_2,
+        EPS,
+        "arc starts exactly at the top",
+    );
+    assert_close(
+        paint.sweep_radians,
+        216.0_f32.to_radians(),
         0.001,
-        "first tick is centred on its cell, starting exactly at the top",
+        "arc sweep is the exact 0.6 fraction",
     );
+    assert_eq!(paint.cap_mode, Md3ArcCapMode::Butt, "2023 determinate cap");
+    assert_close(paint.radius_dp, 18.0, EPS, "centreline radius");
+    assert_close(paint.stroke_dp, 4.0, EPS, "stroke width");
+
+    // The layer node covers the widest cap reach around the ring centre
+    // (18, 18): box 2 * (18 + 4) = 44 dp centred there.
+    let node = app.world().get::<Node>(children[0]).expect("layer node");
+    assert_close(px(node.width), 44.0, EPS, "layer box width");
+    assert_close(px(node.height), 44.0, EPS, "layer box height");
+    assert_close(
+        px(node.width).mul_add(0.5, px(node.left)),
+        18.0,
+        EPS,
+        "layer centred on the ring centre x",
+    );
+    assert_close(
+        px(node.height).mul_add(0.5, px(node.top)),
+        18.0,
+        EPS,
+        "layer centred on the ring centre y",
+    );
+
+    // A settled determinate ring rewrites nothing per frame: pumping more
+    // frames leaves the paint bit-identical.
+    let before = *paint;
+    pump(&mut app, 0.5);
     assert_eq!(
-        radius,
-        BorderRadius::all(Val::Px(0.0)),
-        "square ticks merge into one stroke instead of beading"
+        arc_paints(&app, ring)[0],
+        before,
+        "no per-frame writes at rest"
     );
-
-    // Tick 28: trimmed to [210°, 216°], centred on 213° with the width the
-    // span derives at the outer radius: 2 * (18 + 2) * tan(3°) * 1.05.
-    let (width, rotation, _radius, visibility) = tick(&app, 28);
-    assert_eq!(visibility, Visibility::Inherited);
-    // `Rot2::as_radians` normalises to [-π, π], so 213° reads as −147°.
-    assert_close(
-        rotation,
-        2.0f32.mul_add(-PI, 213.0_f32.to_radians()),
-        0.001,
-        "end tick centre is the middle of the trimmed span",
-    );
-    let expected_width = 2.0 * 20.0 * 3.0_f32.to_radians().tan() * 1.05;
-    assert_close(
-        width,
-        expected_width,
-        0.05,
-        "end tick width derives from its 6° span, not a fixed pill width",
-    );
-
-    // Ticks past the value stay hidden; the visible count is the ceiling of
-    // the painted cells (the end tick is partial, not dropped).
-    let (_width, _rotation, _radius, visibility) = tick(&app, 29);
-    assert_eq!(visibility, Visibility::Hidden);
-    assert_eq!(visible_arc_ticks(&app, ring), 29);
 }
 
 #[test]
@@ -260,7 +258,7 @@ fn indeterminate_circular_progress_animates_head_tail_and_rotation() {
     assert_eq!(state.circular_phase, 0.0);
     assert_eq!(state.circular_rotation, 0.0);
     assert!(
-        visible_arc_ticks(&app, ring) >= 1,
+        arc_sweep(&app, ring) > 0.0,
         "the collapsed arc keeps its square-cap dot instead of vanishing"
     );
 
@@ -269,10 +267,16 @@ fn indeterminate_circular_progress_animates_head_tail_and_rotation() {
     let state = progress_state(&app, ring);
     assert_close(state.circular_phase, 0.25, EPS, "quarter circular cycle");
     let (start_quarter, sweep_quarter) = state.circular_indeterminate_arc();
-    let quarter_ticks = visible_arc_ticks(&app, ring);
+    let quarter_sweep = arc_sweep(&app, ring);
     assert!(
-        quarter_ticks > 0,
+        quarter_sweep > 0.0,
         "the head sweep grows the arc after a quarter cycle"
+    );
+    assert_close(
+        quarter_sweep,
+        sweep_quarter,
+        0.01,
+        "the layer paint follows the head sweep",
     );
     assert!(
         sweep_quarter > 0.0 && sweep_quarter < 1.5 * std::f32::consts::PI,
@@ -291,10 +295,10 @@ fn indeterminate_circular_progress_animates_head_tail_and_rotation() {
         EPS,
         "the head sweep reaches three quarters at the midpoint",
     );
-    let half_ticks = visible_arc_ticks(&app, ring);
+    let half_sweep = arc_sweep(&app, ring);
     assert!(
-        half_ticks > quarter_ticks,
-        "the arc keeps growing until the midpoint: {half_ticks} > {quarter_ticks}"
+        half_sweep > quarter_sweep,
+        "the arc keeps growing until the midpoint: {half_sweep} > {quarter_sweep}"
     );
     assert!(
         (start_half - start_quarter).abs() > 0.01,
@@ -317,8 +321,8 @@ fn indeterminate_circular_progress_animates_head_tail_and_rotation() {
         "the tail shrinks the arc after the midpoint"
     );
     assert!(
-        visible_arc_ticks(&app, ring) < half_ticks,
-        "fewer ticks are painted while the tail catches up"
+        arc_sweep(&app, ring) < half_sweep,
+        "the painted sweep shrinks while the tail catches up"
     );
     let elapsed = quarter * 3.0;
     assert_close(
@@ -341,25 +345,35 @@ fn reduced_motion_shows_static_circular_reference_arc() {
 
     // The still reference is the Flutter gallery's frozen snapshot: a 298°
     // sweep starting 301° clockwise from the top (gap centred on the left),
-    // extended by Flutter's indeterminate square caps (half the 4dp stroke
-    // along the path at each end, `progress_indicator.dart:754-757`), so the
-    // painted interval is [301° − 6.4°, 301° + 298° + 6.4°] crossing 42 of
-    // the 48 tick cells; `advance` pins the circular phase and rotation to
-    // zero under Reduced Motion.
+    // painted with Flutter's indeterminate square caps (the shader extends
+    // half the stroke past each end, `progress_indicator.dart:754-757`);
+    // `advance` pins the circular phase and rotation to zero under Reduced
+    // Motion.
     pump(&mut app, 0.5);
     let state = progress_state(&app, ring);
     assert_close(state.circular_phase, 0.0, EPS, "frozen circular phase");
     assert_close(state.circular_rotation, 0.0, EPS, "frozen rotation");
-    let reference = visible_arc_ticks(&app, ring);
-    assert_eq!(
-        reference, 42,
-        "the static reference arc spans the gallery's 298° frozen sweep plus square caps"
+    let paint = arc_paints(&app, ring)[0];
+    let start_from_top =
+        (paint.start_radians + std::f32::consts::FRAC_PI_2).rem_euclid(std::f32::consts::TAU);
+    assert_close(
+        start_from_top,
+        301.0_f32.to_radians(),
+        0.001,
+        "the static reference arc starts at 301° from the top",
     );
+    assert_close(
+        paint.sweep_radians,
+        298.0_f32.to_radians(),
+        0.001,
+        "the static reference arc spans the gallery's 298° frozen sweep",
+    );
+    assert_eq!(paint.cap_mode, Md3ArcCapMode::Square);
 
     pump(&mut app, 2.0);
     assert_eq!(
-        visible_arc_ticks(&app, ring),
-        reference,
+        arc_paints(&app, ring)[0],
+        paint,
         "the reference arc does not animate under Reduced Motion"
     );
 }
@@ -565,7 +579,7 @@ fn indeterminate_circular_progress_cycles_four_colors() {
     );
 }
 
-/// Circular track ticks must bind the theme track token, not
+/// The circular track layer must carry the theme track token, not
 /// a hard-coded `SecondaryContainer`: several frames, a runtime value
 /// change, and a brightness flip keep the configured colour. The 2023
 /// style paints the track only when a track colour is configured (theme
@@ -601,36 +615,36 @@ fn circular_track_theme_color_survives_theme_sync_and_brightness_change() {
     });
 
     let assert_ring = |app: &App, ring: Entity, with_stop: bool| {
-        let scheme = current_theme(app).color_scheme();
-        let world = app.world();
-        let children: Vec<Entity> = world
+        // Spawn order: track layer first, then the primary arc layer, then
+        // the optional stop dot (still a themed background node).
+        let paints = arc_paints(app, ring);
+        assert_eq!(paints.len(), 2, "one track layer and one arc layer");
+        assert_eq!(
+            paints[0].token,
+            SemanticToken::Tertiary,
+            "track layer keeps the theme track token"
+        );
+        assert_eq!(
+            paints[1].token,
+            SemanticToken::Error,
+            "arc layer keeps the theme active token"
+        );
+        assert_eq!(
+            paints[0].color_override, None,
+            "track colour resolves through the token (theme sync safe)"
+        );
+        assert_eq!(paints[1].color_override, None);
+        let stop = app
+            .world()
             .get::<Children>(ring)
             .into_iter()
             .flatten()
-            .copied()
-            .collect();
-        let mut track = 0usize;
-        let mut arc = 0usize;
-        let mut stop = 0usize;
-        for child in &children {
-            let token = world
-                .get::<ThemeBackgroundColor>(*child)
-                .map(|t| t.0)
-                .expect("circular tick carries a theme binding");
-            assert_eq!(
-                world.get::<BackgroundColor>(*child).map(|c| c.0),
-                Some(scheme.color(token)),
-                "tick paints its bound token colour"
-            );
-            match token {
-                SemanticToken::Tertiary => track += 1,
-                SemanticToken::Error => arc += 1,
-                SemanticToken::Secondary => stop += 1,
-                other => panic!("unexpected circular token {other:?}"),
-            }
-        }
-        assert_eq!(track, 48, "every track tick keeps the theme track token");
-        assert_eq!(arc, 48, "every arc tick keeps the theme active token");
+            .filter(|child| {
+                app.world()
+                    .get::<ThemeBackgroundColor>(**child)
+                    .is_some_and(|t| t.0 == SemanticToken::Secondary)
+            })
+            .count();
         assert_eq!(stop, usize::from(with_stop));
     };
 
@@ -641,32 +655,10 @@ fn circular_track_theme_color_survives_theme_sync_and_brightness_change() {
     assert_ring(&app, ring_2023, false);
     // Default post-2023 ring: track stays SecondaryContainer, arc Primary.
     {
-        let scheme = current_theme(&app).color_scheme();
-        let world = app.world();
-        let children: Vec<Entity> = world
-            .get::<Children>(default_ring)
-            .into_iter()
-            .flatten()
-            .copied()
-            .collect();
-        assert_eq!(children.len(), 96, "default ring owns arc + track ticks");
-        for child in &children {
-            let token = world
-                .get::<ThemeBackgroundColor>(*child)
-                .map(|t| t.0)
-                .expect("default tick token");
-            assert_eq!(
-                world.get::<BackgroundColor>(*child).map(|c| c.0),
-                Some(scheme.color(token))
-            );
-            assert!(
-                matches!(
-                    token,
-                    SemanticToken::Primary | SemanticToken::SecondaryContainer
-                ),
-                "default ring token {token:?}"
-            );
-        }
+        let paints = arc_paints(&app, default_ring);
+        assert_eq!(paints.len(), 2, "default ring owns track + arc layers");
+        assert_eq!(paints[0].token, SemanticToken::SecondaryContainer);
+        assert_eq!(paints[1].token, SemanticToken::Primary);
     }
 
     app.world_mut()

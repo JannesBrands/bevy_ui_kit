@@ -11,7 +11,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
-use bevy::prelude::{Text, Val, Visibility};
+use bevy::prelude::{Text, Val};
 use bevy::text::LineHeight;
 
 use bevy::ui::BorderRadius;
@@ -363,22 +363,26 @@ fn communication_arcs_icons_and_banner_line_box_match_flutter() {
             .determinate(0.5)
             .spawn(commands, parent, theme)
     });
-    let tick = children_of(&app, progress)
-        .into_iter()
-        .find(|child| {
-            app.world()
-                .get::<Visibility>(*child)
-                .is_some_and(|visibility| *visibility == Visibility::Inherited)
-        })
-        .expect("visible arc tick");
-    // Square full-cell segment (no pill radius): the width derives from
-    // the centreline radius and stroke, `2 * (18 + 2) * tan(π / 48) * 1.05`
-    // ≈ 2.7528 dp at the 36 dp default, so neighbouring ticks merge into
-    // the continuous stroke instead of beading at the joints.
-    assert_px(node(&app, tick).width, 2.7528);
-    assert_eq!(
-        node(&app, tick).border_radius,
-        BorderRadius::all(Val::Px(0.0))
+    // One continuous arc layer (no segments to bead or crack at joints):
+    // centreline radius 18 dp, stroke 4 dp, butt caps at the 2023 default.
+    let paints = super::arc_paints(&app, progress);
+    assert_eq!(paints.len(), 1, "one continuous arc layer");
+    let paint = &paints[0];
+    assert!(
+        (paint.radius_dp - 18.0).abs() < 1e-3,
+        "radius {}",
+        paint.radius_dp
+    );
+    assert!(
+        (paint.stroke_dp - 4.0).abs() < 1e-3,
+        "stroke {}",
+        paint.stroke_dp
+    );
+    assert_eq!(paint.cap_mode, bevy_ui_material::Md3ArcCapMode::Butt);
+    assert!(
+        (paint.sweep_radians - std::f32::consts::PI).abs() < 1e-3,
+        "50 % sweep, got {} rad",
+        paint.sweep_radians
     );
 
     let snackbar = spawn_widget_frame(&mut app, |commands, parent, theme| {
