@@ -86,26 +86,27 @@ impl Md3SearchViewMotion {
 
     /// Samples one fade interval for the current direction.
     ///
-    /// Forward playback reads the interval directly on the linear
-    /// progress. The closing transition reads its flipped
-    /// `reverseCurve`, `1 - interval(1 - p)`, mirroring Flutter's
-    /// `FlippedCurve(Interval(...))` (`search_anchor.dart`). The
-    /// content intervals (divider, icons, list) parent the route's
-    /// *curved* animation in Flutter (`_ViewContent` receives
-    /// `curvedAnimation`, `search_anchor.dart:947,1108-1122`), so on
-    /// the way out they sample the flipped interval on the eased
-    /// rect progress: the header icons and list clear within the
-    /// first part of the pop instead of lingering to its end. The
-    /// surface curve parents the raw route animation
-    /// (`search_anchor.dart:924-928`) and keeps the raw reading.
-    fn interval_opacity(self, start: f32, end: f32, eased_close: bool) -> f32 {
+    /// The content intervals (divider, icons, list) parent the
+    /// route's *curved* animation in Flutter (`_ViewContent`
+    /// receives `curvedAnimation`, `search_anchor.dart:947,1108-1122`),
+    /// so they sample the eased rect progress in both directions:
+    /// forward directly, closing through the flipped
+    /// `reverseCurve`. That puts the header icons at full interval
+    /// value well before mid-open (the eased progress crosses the
+    /// icons interval by ~100 ms) and clears them within the first
+    /// part of the pop. The surface curve parents the raw route
+    /// animation (`search_anchor.dart:924-928`) and keeps the raw
+    /// reading in both directions.
+    fn interval_opacity(self, start: f32, end: f32, on_curved_animation: bool) -> f32 {
         if self.closing {
-            let elapsed = if eased_close {
+            let elapsed = if on_curved_animation {
                 EasingToken::EmphasizedCubic.sample(1.0 - self.progress)
             } else {
                 1.0 - self.progress
             };
             1.0 - interval_progress(elapsed, start, end)
+        } else if on_curved_animation {
+            interval_progress(self.rect_progress(), start, end)
         } else {
             interval_progress(self.progress, start, end)
         }

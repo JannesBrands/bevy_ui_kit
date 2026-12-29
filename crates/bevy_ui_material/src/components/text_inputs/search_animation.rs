@@ -29,9 +29,9 @@ use crate::foundations::state_layer::{
 };
 
 use super::markers::{
-    Md3SearchBarContainer, Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton,
-    Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeader, Md3SearchViewHeading,
-    Md3SearchViewIcon, Md3SearchViewPanel, Md3SearchViewPanelElevation,
+    Md3SearchBarContainer, Md3SearchBarTextCopy, Md3SearchPlaceholderText, Md3SearchQueryText,
+    Md3SearchSuggestionButton, Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeader,
+    Md3SearchViewHeading, Md3SearchViewIcon, Md3SearchViewPanel, Md3SearchViewPanelElevation,
 };
 use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion};
 use super::search_bar::{
@@ -841,6 +841,8 @@ pub(super) fn animate_search_anchor_system(
         With<Md3SearchBarContainer>,
     >,
     mut searches: Query<(Entity, &Md3SearchState, &mut Md3SearchAnchorMotion)>,
+    copies: Query<(Entity, &Md3SearchBarTextCopy)>,
+    mut copy_texts: Query<(&mut Text, &mut ThemeColorAlpha), Without<Md3SearchBarContainer>>,
 ) {
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let delta_secs = time.as_deref().map_or(0.0, Time::delta_secs);
@@ -871,6 +873,29 @@ pub(super) fn animate_search_anchor_system(
                     if **elevation != desired {
                         **elevation = desired;
                     }
+                }
+            }
+        }
+        // The bar text copy (present while the editor lives in the
+        // view header) mirrors the query and rides the anchor fade.
+        let display = state.display_text();
+        for (copy, marker) in copies.iter() {
+            if marker.owner != entity {
+                continue;
+            }
+            let Some(text_entity) = children
+                .get(copy)
+                .ok()
+                .and_then(|kids| kids.first().copied())
+            else {
+                continue;
+            };
+            if let Ok((mut text, mut alpha)) = copy_texts.get_mut(text_entity) {
+                if text.0 != display {
+                    display.clone_into(&mut text.0);
+                }
+                if alpha.0.to_bits() != opacity.0.to_bits() {
+                    *alpha = opacity;
                 }
             }
         }
