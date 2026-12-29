@@ -6,15 +6,23 @@
 //! weight) Flutter paints in `_Segment`/`_SegmentSeparator`
 //! (`sliding_segmented_control.dart:126-128,187-307,1480-1499`).
 
+use super::super::segmented_shared::{
+    blended_against_backdrop_dynamic, exact_against_backdrop_dynamic,
+};
 use super::super::shared::{CupertinoControlPart, PartVisuals};
 use super::{
     CupertinoSlidingSegmentedControlState, SLIDING_SEGMENTED_FONT_WEIGHT,
-    SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT, SLIDING_SEGMENTED_SEPARATOR_COLOR,
-    SLIDING_SEGMENTED_SEPARATOR_INSET_DP, SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP,
-    SLIDING_SEGMENTED_VERTICAL_PADDING_DP,
+    SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT, SLIDING_SEGMENTED_MOMENTARY_MAX_SCALE,
+    SLIDING_SEGMENTED_SEPARATOR_COLOR, SLIDING_SEGMENTED_SEPARATOR_INSET_DP,
+    SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP, SLIDING_SEGMENTED_SPRING_DAMPING,
+    SLIDING_SEGMENTED_SPRING_STIFFNESS, SLIDING_SEGMENTED_VERTICAL_PADDING_DP,
 };
 use crate::foundation::UiOpacity;
+use crate::foundation::motion::{
+    EasingCurve, SpringScalar, TimedCurve, Tween, TweenSequence, TweenSequenceItem,
+};
 use crate::foundations::colors::CupertinoDynamicColor;
+use bevy::ecs::component::Component;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::Query;
 use bevy::math::Vec2;
@@ -50,6 +58,7 @@ pub(in crate::components::selection) fn paint_sliding_segments(
     rtl: bool,
     parts: &mut Query<PartVisuals<'_>>,
     content: &mut Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: &Query<&Children>,
 ) {
     let left = state.thumb_spring.left_value();
     let width = state.thumb_spring.width_value();
@@ -96,6 +105,17 @@ pub(in crate::components::selection) fn paint_sliding_segments(
     };
     let thumb_width = if thumb_visible { scaled_width } else { 0.0 };
     let separator_alpha = SLIDING_SEGMENTED_SEPARATOR_COLOR.to_srgba().alpha;
+    // Translucent nominal colours are re-solved against their paint
+    // backdrops so Bevy's linear blend lands on Flutter's sRGB
+    // blend: the separator over the opaque track composite over
+    // the scaffold, and disabled content over what is really
+    // behind it (the thumb for the highlighted segment, the track
+    // composite otherwise — solved per segment in the loop below).
+    let track_backdrop = blended_against_backdrop_dynamic(
+        &state.scaffold_color,
+        &state.background_color.unwrap_or(state.scaffold_color),
+        1.0,
+    );
     let mut separator_index = 0_usize;
     for child in children.iter().copied() {
         let Ok((part, node, _, _, background, _, _, _, text_color, transform)) =
@@ -104,18 +124,32 @@ pub(in crate::components::selection) fn paint_sliding_segments(
             continue;
         };
         match *part {
-            CupertinoControlPart::SlidingThumb => {
-                if let Some(mut node) = node {
-                    node.left = Val::Px(thumb_left);
-                    node.width = Val::Px(thumb_width);
-                    node.top = Val::Px(scaled_top);
-                    node.height = Val::Px(scaled_height);
-                }
-                if let Some(mut transform) = transform {
-                    transform.scale = Vec2::ONE;
-                }
-                if let Some(mut background) = background {
-                    background.0 = state.thumb_color;
+            // The thumb lives under its clip node; paint it through
+            // the clip node's children.
+            CupertinoControlPart::SlidingThumbClip => {
+                if let Some(thumb_entity) =
+                    clip_children.get(child).ok().and_then(|clip_children| {
+                        clip_children.iter().copied().find(|grandchild| {
+                            parts
+                                .get(*grandchild)
+                                .is_ok_and(|(part, ..)| *part == CupertinoControlPart::SlidingThumb)
+                        })
+                    })
+                    && let Ok((_, thumb_node, _, _, thumb_bg, _, _, _, _, thumb_transform)) =
+                        parts.get_mut(thumb_entity)
+                {
+                    if let Some(mut node) = thumb_node {
+                        node.left = Val::Px(thumb_left);
+                        node.width = Val::Px(thumb_width);
+                        node.top = Val::Px(scaled_top);
+                        node.height = Val::Px(scaled_height);
+                    }
+                    if let Some(mut transform) = thumb_transform {
+                        transform.scale = Vec2::ONE;
+                    }
+                    if let Some(mut background) = thumb_bg {
+                        background.0 = state.thumb_color;
+                    }
                 }
             }
             CupertinoControlPart::SlidingSeparator => {
@@ -146,8 +180,9 @@ pub(in crate::components::selection) fn paint_sliding_segments(
                 }
                 if let Some(mut background) = background {
                     let opacity = state.separator_opacity_at(separator_index);
-                    background.0 = CupertinoDynamicColor::new(SLIDING_SEGMENTED_SEPARATOR_COLOR)
+                    let nominal = CupertinoDynamicColor::new(SLIDING_SEGMENTED_SEPARATOR_COLOR)
                         .with_alpha(separator_alpha * opacity);
+                    background.0 = exact_against_backdrop_dynamic(&track_backdrop, &nominal, 1.0);
                 }
                 separator_index += 1;
             }
@@ -161,9 +196,28 @@ pub(in crate::components::selection) fn paint_sliding_segments(
                 };
                 if let Some(mut text_color) = text_color {
                     text_color.0 = if state.is_segment_disabled(value) {
-                        super::SLIDING_SEGMENTED_DISABLED_CONTENT_COLOR
+                        let backdrop = if highlighted == Some(index) && !state.is_momentary {
+                            &state.thumb_color
+                        } else {
+                            &track_backdrop
+                        };
+                        exact_against_backdrop_dynamic(
+                            backdrop,
+                            &super::SLIDING_SEGMENTED_DISABLED_CONTENT_COLOR,
+                            1.0,
+                        )
                     } else {
-                        state.content_color
+                        // The pressed-content fade bakes into the
+                        // text colour alpha, solved against the
+                        // track composite: Flutter's `AnimatedOpacity`
+                        // blends in sRGB, while a nominal `UiOpacity`
+                        // would blend in Bevy's linear space and
+                        // fade the glyphs much faster than Flutter.
+                        exact_against_backdrop_dynamic(
+                            &track_backdrop,
+                            &state.content_color,
+                            state.content_opacity_at(index),
+                        )
                     };
                 }
                 if let Some(mut transform) = transform {
@@ -171,7 +225,9 @@ pub(in crate::components::selection) fn paint_sliding_segments(
                 }
                 if let Ok((opacity, font)) = content.get_mut(child) {
                     if let Some(mut opacity) = opacity {
-                        opacity.0 = state.content_opacity_at(index);
+                        // The fade lives in the solved text colour
+                        // alpha above; the node opacity stays 1.
+                        opacity.0 = 1.0;
                     }
                     if let Some(mut font) = font {
                         let weight = if Some(index) == highlighted && !state.is_momentary {
@@ -185,5 +241,92 @@ pub(in crate::components::selection) fn paint_sliding_segments(
             }
             _ => {}
         }
+    }
+}
+
+// ── Measurement probes and spring helpers (moved from `mod.rs` for the LOC limit) ──
+
+/// Creates a settled opacity tween pinned at `value` over
+/// `duration_secs` with Flutter's `Curves.ease` (the implicit-widget
+/// fade curve, `sliding_segmented_control.dart:201-204`).
+pub(super) fn settled_opacity_tween(value: f32, duration_secs: f32) -> TimedCurve {
+    let mut tween = TimedCurve::new(value, value, duration_secs, EasingCurve::Ease);
+    tween.elapsed_secs = tween.duration_secs;
+    tween.completed = true;
+    tween
+}
+
+/// Hidden w600 measurement probe of one segment, carrying the
+/// segment's application value.
+///
+/// Flutter's `_Segment` stacks the visible child over a hidden
+/// w600 copy in an `IndexedStack`
+/// (`sliding_segmented_control.dart:198-232`), so the segment's
+/// intrinsic width is the w600 width even while the painted label
+/// is w500. The kit spawns one hidden, non-pickable probe text per
+/// segment at w600 (never painted, no accessibility node) and the
+/// width sync measures it for the intrinsic basis.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SlidingSegmentMeasureProbe(pub u32);
+
+/// Spring parameters of the sliding-segment thumb/content animations
+/// (`_kThumbSpringAnimationSimulation`: mass 1, stiffness 503.551,
+/// damping 44.8799).
+pub(super) fn sliding_segment_spring(initial: f32) -> SpringScalar {
+    SpringScalar::new(initial).with_params(
+        SLIDING_SEGMENTED_SPRING_STIFFNESS,
+        SLIDING_SEGMENTED_SPRING_DAMPING,
+    )
+}
+
+/// Evaluates Flutter's momentary press `TweenSequence`.
+///
+/// Mirrors `sliding_segmented_control.dart:157-171`: scale
+/// `start_scale → 1.05` over the first 50 % of the spring-driven
+/// controller progress, then `1.05 → 1.0` over the second 50 %.
+/// Composed from the foundation [`TweenSequence`] primitive.
+#[must_use]
+pub fn sliding_segment_momentary_pulse(start_scale: f32, progress: f32) -> f32 {
+    let peak = SLIDING_SEGMENTED_MOMENTARY_MAX_SCALE;
+    let sequence = TweenSequence::new(vec![
+        TweenSequenceItem::new(Tween::new(start_scale, peak), 50.0),
+        TweenSequenceItem::new(Tween::new(peak, 1.0), 50.0),
+    ]);
+    sequence.transform(progress)
+}
+
+/// Per-segment momentary press pulse state (Flutter's `_Segment`
+/// `TweenSequence` driven by `_kThumbSpringAnimationSimulation`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SlidingSegmentPulse {
+    /// Scale the pulse sequence started from (the current animated scale
+    /// when the press began).
+    pub start_scale: f32,
+    /// Spring driving the pulse progress from `0.0` to `1.0`; restarted
+    /// from rest on every `shouldScaleContent` transition.
+    pub progress: SpringScalar,
+    /// Whether a press pulse is active (cleared when the press ends and
+    /// the linear return-to-`1.0` spring takes over).
+    pub active: bool,
+}
+
+impl SlidingSegmentPulse {
+    /// Settled, inactive pulse at scale `1.0`.
+    #[must_use]
+    pub fn settled() -> Self {
+        Self {
+            start_scale: 1.0,
+            progress: sliding_segment_spring(0.0),
+            active: false,
+        }
+    }
+
+    /// Restarts the pulse progress spring from rest (`animateWith`)
+    /// starting at `start_scale`.
+    pub(super) fn restart(&mut self, start_scale: f32) {
+        self.start_scale = start_scale;
+        self.progress = sliding_segment_spring(0.0);
+        self.progress.set_target_from_rest(1.0);
+        self.active = true;
     }
 }

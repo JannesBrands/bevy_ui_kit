@@ -48,11 +48,10 @@ fn selection_app() -> App {
     app
 }
 
-/// Classic segmented segments must reserve a minimum horizontal inset
-/// (8 dp per side) beyond the widest label's intrinsic width, so a label
-/// never touches the border/separator and never wraps at the boundary.
+/// Classic segmented segments size to exactly the widest label's
+/// intrinsic width (Flutter `_calculateChildSize`), with no inset.
 #[test]
-fn segmented_classic_segments_reserve_a_minimum_inset() {
+fn segmented_classic_segments_size_to_widest_intrinsic() {
     let mut app = selection_app();
     let theme = app
         .world()
@@ -107,10 +106,10 @@ fn segmented_classic_segments_reserve_a_minimum_inset() {
     let widest_intrinsic = 7.0 * 0.55 * 17.0;
     for width in &segments {
         assert!(
-            *width >= widest_intrinsic + 16.0,
-            "classic segment width {width:.1} must reserve >= 8 dp inset per side \
-             beyond the widest label intrinsic {widest_intrinsic:.1} \
-             (labels currently sit flush against border/separators)"
+            (*width - widest_intrinsic).abs() <= 0.5,
+            "classic segment width {width:.1} must equal the widest label \
+             intrinsic {widest_intrinsic:.1} (Flutter `_calculateChildSize` \
+             sizes every segment to the widest child with no inset)"
         );
     }
 }

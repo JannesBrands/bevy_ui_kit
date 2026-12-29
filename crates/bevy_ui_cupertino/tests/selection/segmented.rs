@@ -67,24 +67,24 @@ fn classic_segmented_insets_and_equalizes_segments() {
 
     // Every segment carries `flex_grow: 0` and the widest label's
     // intrinsic width as its shared flex basis (CUP-16; Flutter sizes
-    // every segment to the widest child's intrinsic width plus the
-    // 8 dp inset on each side (audit fix: intrinsic + 16 dp), so the
-    // control shrink-wraps instead of stretching into a loose parent.
-    // Segments carry no padding of their own (CUP-07): the inset lives
-    // in the basis and the 16 dp outer padding stays on the control.
+    // every segment to exactly the widest child's intrinsic width,
+    // `segmented_control.dart:751-767`, so the control shrink-wraps
+    // instead of stretching into a loose parent. Segments carry no
+    // padding of their own (CUP-07): the 16 dp outer padding stays
+    // on the control.
     let font_size = app
         .world()
         .resource::<bevy_ui_cupertino::foundations::theme::CupertinoThemeData>()
         .text_theme
         .text
         .font_size;
-    let widest_intrinsic = 5.0 * font_size * 0.55 + 16.0;
+    let widest_intrinsic = 5.0 * font_size * 0.55;
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));
         assert_eq!(
             node(&app, segment).flex_basis,
             Val::Px(widest_intrinsic),
-            "segment {value} uses the widest label intrinsic plus inset as basis"
+            "segment {value} uses the widest label intrinsic as basis"
         );
         assert_eq!(node(&app, segment).flex_grow, 0.0);
         assert_eq!(
@@ -187,9 +187,23 @@ fn classic_segmented_press_shows_feedback() {
         .get::<CupertinoBgColor>()
         .expect("segment background binding")
         .0;
-    // The pressed overlay is the primary colour at 20 % opacity.
+    // The pressed overlay is the primary colour at 20 % opacity,
+    // re-solved against the white scaffold so Bevy's linear blend
+    // lands on Flutter's sRGB blend (204, 228, 255) over the page.
     assert!(fill.color.alpha() < 1.0);
-    assert_eq!(fill.color, Color::srgb_u8(0, 122, 255).with_alpha(0.2));
+    let expected = bevy_ui_cupertino::foundation::srgb_exact_color(
+        Color::srgb_u8(0, 122, 255),
+        Color::WHITE,
+        0.2,
+    );
+    let (actual_lin, expected_lin) = (fill.color.to_linear(), expected.to_linear());
+    assert!(
+        (fill.color.alpha() - expected.alpha()).abs() < 1e-4
+            && (actual_lin.red - expected_lin.red).abs() < 1e-3
+            && (actual_lin.green - expected_lin.green).abs() < 1e-3
+            && (actual_lin.blue - expected_lin.blue).abs() < 1e-3,
+        "pressed fill {fill:?} vs exact solve {expected:?}"
+    );
 }
 
 #[test]
@@ -203,7 +217,9 @@ fn classic_segmented_colours_fade_over_165ms() {
     activate(&mut app, segment2);
     // Frozen clock: `activate`'s bare update advances nothing, so exactly
     // 82 ms into the 165 ms linear fade the newly selected segment is
-    // halfway from white to active blue.
+    // halfway from the pressed colour (20 % primary) to active blue:
+    // Flutter's forward tween starts at the pressed colour
+    // (`segmented_control.dart:343,386-391`).
     tick(&mut app, Duration::from_millis(82));
     let fill = app
         .world()
@@ -214,11 +230,22 @@ fn classic_segmented_colours_fade_over_165ms() {
         .color
         .to_srgba();
     let t = 82.0 / 165.0;
+    let blue = Color::srgb_u8(0, 122, 255);
+    let nominal_alpha = 0.2 + t * 0.8;
+    let expected =
+        bevy_ui_cupertino::foundation::srgb_exact_color(blue, Color::WHITE, nominal_alpha);
+    let (actual_lin, expected_lin) = (Color::Srgba(fill).to_linear(), expected.to_linear());
     assert!(
-        (fill.red - (1.0 - t)).abs() < 1e-3,
-        "red at 82 ms: {fill:?}"
+        (fill.alpha - expected.alpha()).abs() < 1e-3 && fill.alpha > 0.5 && fill.alpha < 1.0,
+        "mid-fade alpha at 82 ms: {fill:?}, expected solved {}",
+        expected.alpha()
     );
-    assert!(fill.red < 0.9 && fill.red > 0.1, "mid-fade fill: {fill:?}");
+    assert!(
+        (actual_lin.red - expected_lin.red).abs() < 1e-3
+            && (actual_lin.green - expected_lin.green).abs() < 1e-3
+            && (actual_lin.blue - expected_lin.blue).abs() < 1e-3,
+        "mid-fade colour at 82 ms: {fill:?} vs exact solve {expected:?}"
+    );
 
     tick(&mut app, Duration::from_millis(83));
     let settled = app
@@ -839,6 +866,33 @@ fn classic_arrow_key_roves_focus_and_selection() {
 }
 
 #[test]
+fn classic_newly_selected_fade_starts_at_pressed_colour() {
+    // Flutter's forward tween begins at the pressed colour
+    // (`segmented_control.dart:343,386-391`): the newly selected
+    // segment fades pressed -> selected, not unselected -> selected.
+    let mut app = selection_test_app();
+    let control = spawn_widget(&mut app, |commands, parent, theme| {
+        classic_control().spawn(commands, parent, theme)
+    });
+    let segment2 = child_with(&app, control, CupertinoControlPart::Segment(2));
+    activate(&mut app, segment2);
+
+    let state = app
+        .world()
+        .entity(control)
+        .get::<CupertinoSegmentedControlState>()
+        .expect("segmented state");
+    assert_eq!(
+        state.segment_fades[2].from_background, state.pressed_color,
+        "newly selected segment fades from the pressed colour"
+    );
+    assert_eq!(
+        state.segment_fades[0].from_background, state.selected_color,
+        "deselecting segment fades from the selected colour"
+    );
+}
+
+#[test]
 fn sliding_disabled_child_is_skipped_by_drag() {
     let mut app = selection_test_app();
     let control = spawn_widget(&mut app, |commands, parent, theme| {
@@ -866,16 +920,33 @@ fn sliding_disabled_child_is_skipped_by_drag() {
         .get::<CupertinoSlidingSegmentedControlState>()
         .expect("sliding state");
     assert_eq!(state.selected_index, Some(0));
-    // The disabled label paints the disabled content colour.
+    // The disabled label paints the disabled content colour,
+    // re-solved against the white scaffold at its nominal alpha.
     let middle = child_with(&app, control, CupertinoControlPart::SlidingSegment(20));
-    assert_eq!(
-        app.world()
-            .entity(middle)
-            .get::<CupertinoTextColor>()
-            .expect("label colour")
-            .0
-            .color,
-        Color::srgba_u8(122, 122, 122, 115)
+    // The disabled label sits on the track, so it solves against
+    // the opaque track composite over the scaffold, not the scaffold.
+    let track_fill = CupertinoColors::TERTIARY_SYSTEM_FILL.color;
+    let backdrop = bevy_ui_cupertino::foundation::srgb_blended_color(
+        track_fill,
+        Color::WHITE,
+        track_fill.alpha(),
+    );
+    let disabled_alpha = bevy_ui_cupertino::foundation::srgb_exact_color(
+        Color::srgba_u8(122, 122, 122, 115),
+        backdrop,
+        115.0 / 255.0,
+    )
+    .alpha();
+    let painted = app
+        .world()
+        .entity(middle)
+        .get::<CupertinoTextColor>()
+        .expect("label colour")
+        .0
+        .color;
+    assert!(
+        (painted.alpha() - disabled_alpha).abs() < 1e-4,
+        "disabled label alpha {painted:?} vs solved {disabled_alpha}"
     );
 }
 

@@ -8,16 +8,15 @@
 
 use super::segmented_shared::{
     CupertinoSegmentLabels, CupertinoSegmentedChanged, apply_segment_focus_or_disabled,
-    approximate_label_intrinsic_width, collect_segment_items, index_of_segment_value,
-    segment_changed_event, segment_semantics_properties, segment_tab_stop_index,
-    segment_values_and_selected, selected_segment_value,
+    approximate_label_intrinsic_width, blended_against_backdrop_dynamic, collect_segment_items,
+    exact_against_backdrop_dynamic, index_of_segment_value, segment_changed_event,
+    segment_semantics_properties, segment_tab_stop_index, segment_values_and_selected,
+    selected_segment_value, solved_against_backdrop_dynamic,
 };
 use super::shared::CupertinoControlPart;
 use crate::foundation::KeyboardScrollExempt;
 use crate::foundation::UiOpacity;
-use crate::foundation::motion::{
-    EasingCurve, SpringScalar, TimedCurve, Tween, TweenSequence, TweenSequenceItem,
-};
+use crate::foundation::motion::{SpringScalar, TimedCurve};
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoTextColor, CupertinoThemeData};
 use crate::usize_to_f32;
@@ -29,7 +28,7 @@ use bevy::ecs::system::Commands;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
-use bevy::prelude::{BackgroundColor, Text, TextColor};
+use bevy::prelude::{BackgroundColor, Text, TextColor, Visibility};
 use bevy::text::{FontSize, Justify, LetterSpacing, LineHeight, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BorderRadius, BoxShadow, Checked, FlexDirection, InteractionDisabled,
@@ -48,6 +47,8 @@ use observers::{
     on_sliding_segment_group_value_change, on_sliding_segment_press, on_sliding_segment_release,
 };
 pub(super) use paint::{SlidingSegmentContentVisuals, paint_sliding_segments};
+pub use paint::{SlidingSegmentMeasureProbe, SlidingSegmentPulse, sliding_segment_momentary_pulse};
+use paint::{settled_opacity_tween, sliding_segment_spring};
 
 /// Corner radius of a [`CupertinoSlidingSegmentedControl`] track
 /// (`_kCornerRadius`).
@@ -143,91 +144,6 @@ pub const SLIDING_SEGMENTED_OPACITY_ANIMATION_SECS: f32 = 0.470;
 /// (`_kMaxThumbScaleForMomentary`, 1.05 —
 /// `sliding_segmented_control.dart:55-57`).
 pub const SLIDING_SEGMENTED_MOMENTARY_MAX_SCALE: f32 = 1.05;
-
-/// Creates a settled opacity tween pinned at `value` over
-/// `duration_secs` with Flutter's `Curves.ease` (the implicit-widget
-/// fade curve, `sliding_segmented_control.dart:201-204`).
-fn settled_opacity_tween(value: f32, duration_secs: f32) -> TimedCurve {
-    let mut tween = TimedCurve::new(value, value, duration_secs, EasingCurve::Ease);
-    tween.elapsed_secs = tween.duration_secs;
-    tween.completed = true;
-    tween
-}
-
-/// Spring parameters of the sliding-segment thumb/content animations
-/// (`_kThumbSpringAnimationSimulation`: mass 1, stiffness 503.551,
-/// damping 44.8799).
-fn sliding_segment_spring(initial: f32) -> SpringScalar {
-    SpringScalar::new(initial).with_params(
-        SLIDING_SEGMENTED_SPRING_STIFFNESS,
-        SLIDING_SEGMENTED_SPRING_DAMPING,
-    )
-}
-
-/// Evaluates Flutter's momentary press `TweenSequence`.
-///
-/// Mirrors `sliding_segmented_control.dart:157-171`: scale
-/// `start_scale → 1.05` over the first 50 % of the spring-driven
-/// controller progress, then `1.05 → 1.0` over the second 50 %.
-/// Composed from the foundation [`TweenSequence`] primitive.
-#[must_use]
-pub fn sliding_segment_momentary_pulse(start_scale: f32, progress: f32) -> f32 {
-    let peak = SLIDING_SEGMENTED_MOMENTARY_MAX_SCALE;
-    let sequence = TweenSequence::new(vec![
-        TweenSequenceItem::new(Tween::new(start_scale, peak), 50.0),
-        TweenSequenceItem::new(Tween::new(peak, 1.0), 50.0),
-    ]);
-    sequence.transform(progress)
-}
-
-/// Per-segment momentary press pulse state (Flutter's `_Segment`
-/// `TweenSequence` driven by `_kThumbSpringAnimationSimulation`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SlidingSegmentPulse {
-    /// Scale the pulse sequence started from (the current animated scale
-    /// when the press began).
-    pub start_scale: f32,
-    /// Spring driving the pulse progress from `0.0` to `1.0`; restarted
-    /// from rest on every `shouldScaleContent` transition.
-    pub progress: SpringScalar,
-    /// Whether a press pulse is active (cleared when the press ends and
-    /// the linear return-to-`1.0` spring takes over).
-    pub active: bool,
-}
-
-impl SlidingSegmentPulse {
-    /// Settled, inactive pulse at scale `1.0`.
-    #[must_use]
-    pub fn settled() -> Self {
-        Self {
-            start_scale: 1.0,
-            progress: sliding_segment_spring(0.0),
-            active: false,
-        }
-    }
-
-    /// Restarts the pulse progress spring from rest (`animateWith`)
-    /// starting at `start_scale`.
-    fn restart(&mut self, start_scale: f32) {
-        self.start_scale = start_scale;
-        self.progress = sliding_segment_spring(0.0);
-        self.progress.set_target_from_rest(1.0);
-        self.active = true;
-    }
-}
-
-// ── CupertinoSlidingSegmentedControl ───────────────────────────────────
-
-/// Two-axis (left + width) damped-spring simulation of the sliding thumb,
-/// mirroring Flutter's spring-driven `RectTween`:
-///
-/// * spring `mass 1, stiffness 503.551, damping 44.8799` (critically
-///   damped), integrated with the exact analytic solution so a single
-///   large `dt` stays frame-rate independent;
-/// * retargeting changes the targets from the current rect and resets
-///   the velocity to zero, mirroring Flutter's fresh
-///   `SpringSimulation` on `animateWith` (`sliding_segmented_control.dart:
-///   89-94`: "Every time a new spring animation starts the previous
 ///   animation stops") while keeping the current thumb rect so the
 ///   switch never jumps (CUP-61).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -344,6 +260,19 @@ pub struct CupertinoSlidingSegmentedControlState {
     /// resolved layout width exceeding the intrinsic content width)
     /// rather than shrink-wrapping under loose constraints (CUP-16/17).
     pub width_is_tight: bool,
+    /// Whether the laid-out width resolved *narrower* than the
+    /// intrinsic total (a loose parent clamped the control): widths
+    /// then scale down to the available share like Flutter's clamp
+    /// under loose constraints, instead of overflowing the parent.
+    pub width_is_clamped: bool,
+    /// Parent content width the clamped widths scale to (the
+    /// parent's content-box width minus track padding and
+    /// separators), recorded by the width sync while clamped so
+    /// the share derives from the parent constraint — a stable
+    /// fixed point — instead of the adopted root width, whose
+    /// layout rounding would spiral the widths down frame by frame.
+    /// `0.0` while not clamped.
+    pub clamped_available_width: f32,
     /// Whether [`Self::width`] was authored through
     /// [`CupertinoSlidingSegmentedControl::width`] (kept tight even if
     /// the laid-out width is below the intrinsic sum; CUP-16/17).
@@ -419,6 +348,10 @@ pub struct CupertinoSlidingSegmentedControlState {
     /// explicit-duration `animateTo`, which does not scale
     /// `Curves.ease` durations by remaining fraction; CUP-62).
     pub separator_opacities: Vec<TimedCurve>,
+    /// Theme scaffold colour the translucent track/separator/disabled
+    /// colours are solved against at paint time; refreshed by the
+    /// step system on scaffold changes.
+    pub(super) scaffold_color: CupertinoDynamicColor,
     /// Momentary-mode dedup token (re-audit C-03, F-16/WP-26-10).
     ///
     /// Set when the release/finish observer emits a momentary tap, so a
@@ -496,12 +429,15 @@ impl CupertinoSlidingSegmentedControlState {
     /// (`sliding_segmented_control.dart:1233-1291`):
     ///
     /// * equal mode: the available share when the width is tight, else
-    ///   the widest intrinsic width capped at the available share;
+    ///   the widest intrinsic width uncapped — under loose constraints
+    ///   the laid-out width is the *result* of the intrinsic widths,
+    ///   never an incoming max-width constraint, so capping at the
+    ///   adopted-width share shrinks every segment onto its own
+    ///   laid-out width frame after frame;
     /// * proportional mode: each intrinsic width scaled by
-    ///   `clamp(totalWidth, allowedMinWidth, allowedMaxWidth) / totalWidth`,
-    ///   where the allowed bounds come from the layout constraints
-    ///   (tight: both equal the available width; loose: `min = 0`, so
-    ///   the control shrink-wraps instead of stretching).
+    ///   `clamp(totalWidth, allowedMinWidth, allowedMaxWidth) / totalWidth`
+    ///   when tight (both bounds equal the available width), and the
+    ///   intrinsic widths unscaled when loose, for the same reason.
     #[must_use]
     pub fn segment_width_at(&self, index: usize) -> f32 {
         let count = self.values.len().max(1);
@@ -512,26 +448,36 @@ impl CupertinoSlidingSegmentedControlState {
         if self.proportional_width && self.label_widths.len() == self.values.len() {
             let total: f32 = self.label_widths.iter().sum();
             if total > 0.0 {
-                let allowed_min = if self.width_is_tight { available } else { 0.0 };
-                let clamped = if total < allowed_min {
-                    allowed_min
-                } else if total > available {
-                    available
-                } else {
-                    total
-                };
-                return self.label_widths[index] * (clamped / total);
+                if !self.width_is_tight && !self.width_is_clamped {
+                    return self.label_widths[index];
+                }
+                // Tight or clamped: both allowed bounds are the
+                // available width, so the intrinsic total scales to
+                // fit it exactly (the parent-derived available width
+                // while clamped, the adopted width while tight).
+                let effective_available =
+                    if self.width_is_clamped && self.clamped_available_width > 0.0 {
+                        self.clamped_available_width
+                    } else {
+                        available
+                    };
+                return self.label_widths[index] * (effective_available / total);
             }
         }
-        if self.width_is_tight {
-            return available / usize_to_f32(count);
+        if self.width_is_tight || self.width_is_clamped {
+            let effective_available = if self.width_is_clamped && self.clamped_available_width > 0.0
+            {
+                self.clamped_available_width
+            } else {
+                available
+            };
+            return effective_available / usize_to_f32(count);
         }
-        let share = available / usize_to_f32(count);
         let widest = self.widest_intrinsic_width();
         if widest > 0.0 {
-            widest.min(share)
+            widest
         } else {
-            share
+            available / usize_to_f32(count)
         }
     }
 
@@ -1064,6 +1010,8 @@ impl CupertinoSlidingSegmentedControl {
             proportional_width: self.proportional_width,
             label_widths,
             width_is_tight: self.width.is_some(),
+            width_is_clamped: false,
+            clamped_available_width: 0.0,
             width_is_authored: self.width.is_some(),
             thumb_color: self.thumb_color,
             background_color: self.background_color,
@@ -1094,6 +1042,7 @@ impl CupertinoSlidingSegmentedControl {
                 .collect(),
             content_pulses: vec![SlidingSegmentPulse::settled(); segment_count],
             separator_opacities,
+            scaffold_color: theme.scaffold_background_color,
             momentary_press_emitted: false,
         };
         // Settle the spring on the initial thumb rect (LTR geometry;
@@ -1144,12 +1093,36 @@ impl CupertinoSlidingSegmentedControl {
         // highlight state (WP-10/C22); only the disabled colour and
         // the w600 highlight weight differ. The paint/step systems
         // recompute this from state on every repaint.
+        // Spawn separator paint, solved against the opaque track
+        // composite over the scaffold (the paint system maintains
+        // the same solve through the fade).
+        let track_backdrop_spawn = blended_against_backdrop_dynamic(
+            &theme.scaffold_background_color,
+            &self
+                .background_color
+                .unwrap_or(theme.scaffold_background_color),
+            1.0,
+        );
+        // Disabled label colours solve against what is really
+        // behind each segment: the thumb for the highlighted
+        // segment, the track composite otherwise (the paint system
+        // maintains the same per-segment solve).
         let segment_text_colors: Vec<CupertinoDynamicColor> = state
             .values
             .iter()
-            .map(|value| {
+            .enumerate()
+            .map(|(index, value)| {
                 if state.is_segment_disabled(*value) {
-                    SLIDING_SEGMENTED_DISABLED_CONTENT_COLOR
+                    let backdrop = if highlighted_now == Some(index) && !state.is_momentary {
+                        &state.thumb_color
+                    } else {
+                        &track_backdrop_spawn
+                    };
+                    exact_against_backdrop_dynamic(
+                        backdrop,
+                        &SLIDING_SEGMENTED_DISABLED_CONTENT_COLOR,
+                        1.0,
+                    )
                 } else {
                     state.content_color
                 }
@@ -1207,15 +1180,45 @@ impl CupertinoSlidingSegmentedControl {
             ))
             .id();
         if let Some(background) = self.background_color {
+            // The default track fill is translucent
+            // (`tertiarySystemFill`, alpha 30/255 light): solve its
+            // alpha against the scaffold so Bevy's linear blend
+            // lands on Flutter's sRGB blend over the page.
+            let solved_background = if background == CupertinoColors::TERTIARY_SYSTEM_FILL {
+                exact_against_backdrop_dynamic(&theme.scaffold_background_color, &background, 1.0)
+            } else {
+                solved_against_backdrop_dynamic(&theme.scaffold_background_color, &background, 1.0)
+            };
             commands.entity(root).insert((
-                BackgroundColor(theme.resolved_color(&background)),
-                CupertinoBgColor(background),
+                BackgroundColor(theme.resolved_color(&solved_background)),
+                CupertinoBgColor(solved_background),
             ));
         }
         if self.disabled {
             // Disabled labels paint explicitly; root only gates input.
             commands.entity(root).insert(InteractionDisabled);
         }
+
+        // Thumb clip node (the switch pattern): the thumb subtree
+        // lives under a track-sized clip node so its shadow never
+        // falls outside the rounded track.
+        let thumb_clip = commands
+            .spawn((
+                CupertinoControlPart::SlidingThumbClip,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(0.0),
+                    right: Val::Px(0.0),
+                    top: Val::Px(0.0),
+                    bottom: Val::Px(0.0),
+                    border_radius: BorderRadius::all(Val::Px(SLIDING_SEGMENTED_RADIUS_DP)),
+                    overflow: Overflow::clip(),
+                    ..Node::default()
+                },
+                Pickable::IGNORE,
+                ChildOf(root),
+            ))
+            .id();
 
         commands.spawn((
             CupertinoControlPart::SlidingThumb,
@@ -1260,7 +1263,7 @@ impl CupertinoSlidingSegmentedControl {
                 ),
             ]),
             Pickable::IGNORE,
-            ChildOf(root),
+            ChildOf(thumb_clip),
         ));
 
         for (index, (value, label)) in self.items.iter().enumerate() {
@@ -1278,8 +1281,12 @@ impl CupertinoSlidingSegmentedControl {
                 } else {
                     SLIDING_SEGMENTED_SEPARATOR_COLOR.to_srgba().alpha
                 };
-                let separator_color = CupertinoDynamicColor::new(SLIDING_SEGMENTED_SEPARATOR_COLOR)
-                    .with_alpha(separator_alpha);
+                let separator_color = exact_against_backdrop_dynamic(
+                    &track_backdrop_spawn,
+                    &CupertinoDynamicColor::new(SLIDING_SEGMENTED_SEPARATOR_COLOR)
+                        .with_alpha(separator_alpha),
+                    1.0,
+                );
                 commands.spawn((
                     CupertinoControlPart::SlidingSeparator,
                     Node {
@@ -1319,7 +1326,21 @@ impl CupertinoSlidingSegmentedControl {
                     CupertinoControlPart::SlidingSegment(*value),
                     Text::new(label.clone()),
                     TextFont {
+                        // The ambient text font (Flutter merges the
+                        // segment style onto the ambient
+                        // `DefaultTextStyle`, whose family the
+                        // `CupertinoApp` installs from the theme text
+                        // style); size/weight below override it.
+                        font: theme.text_theme.text.font_source(),
                         font_size: FontSize::Px(SLIDING_SEGMENTED_FONT_DP),
+                        style: theme.text_theme.text.font_style.unwrap_or_default(),
+                        font_features: theme
+                            .text_theme
+                            .text
+                            .font_features
+                            .clone()
+                            .unwrap_or_default(),
+                        font_variations: theme.text_theme.text.resolved_font_variations(),
                         // Highlight weight (w600) only while a
                         // non-momentary segment is highlighted
                         // (`shouldHighlightContent`,
@@ -1372,6 +1393,13 @@ impl CupertinoSlidingSegmentedControl {
                         // `flex_grow: 0`; the width sync writes the
                         // clamped Flutter widths back as the basis.
                         flex_grow: 0.0,
+                        // Shrink allowance for the clamped-loose case:
+                        // a parent narrower than the intrinsic total
+                        // clamps the root, and the segments shrink to
+                        // the share instead of overflowing (Flutter's
+                        // loose clamp at `maxWidth / childCount`).
+                        flex_shrink: 1.0,
+                        min_width: Val::Px(0.0),
                         flex_basis: Val::Px(spawn_segment_widths[index]),
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
@@ -1410,6 +1438,37 @@ impl CupertinoSlidingSegmentedControl {
             // (drag is recomputed from the absolute pointer
             // position, and a committed release clears `dragging`
             // so a bubbled re-run cannot re-emit).
+            // Hidden w600 measurement probe (see
+            // `SlidingSegmentMeasureProbe`): never painted, not
+            // pickable, no accessibility node.
+            commands.spawn((
+                SlidingSegmentMeasureProbe(*value),
+                Text::new(label.clone()),
+                TextFont {
+                    font: theme.text_theme.text.font_source(),
+                    font_size: FontSize::Px(SLIDING_SEGMENTED_FONT_DP),
+                    weight: bevy::text::FontWeight(SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT),
+                    style: theme.text_theme.text.font_style.unwrap_or_default(),
+                    font_features: theme
+                        .text_theme
+                        .text
+                        .font_features
+                        .clone()
+                        .unwrap_or_default(),
+                    font_variations: theme.text_theme.text.resolved_font_variations(),
+                    ..TextFont::default()
+                },
+                LetterSpacing::Px(theme.text_theme.text.letter_spacing),
+                Visibility::Hidden,
+                Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(0.0),
+                    top: Val::Px(0.0),
+                    ..Node::default()
+                },
+                ChildOf(root),
+            ));
             commands
                 .entity(segment)
                 .observe(on_sliding_segment_activate)
@@ -1420,6 +1479,19 @@ impl CupertinoSlidingSegmentedControl {
                 .observe(on_sliding_segment_cancel)
                 .observe(on_sliding_segment_focused_input);
         }
+
+        // Corner occluders cut everything bleeding past the 9dp
+        // rounded track corners (notably the thumb shadow at the
+        // end segments) along the arc, like Flutter's
+        // `Clip.antiAlias` on the track container
+        // (`sliding_segmented_control.dart:978-988`); the backdrop is
+        // the scaffold colour the track normally sits on.
+        bevy_ui_foundation::spawn_shape_clip_occluders(
+            commands,
+            root,
+            [SLIDING_SEGMENTED_RADIUS_DP; 4],
+            theme.resolved_scaffold_background_color(),
+        );
 
         // Bevy `RadioGroup` proposals (clicks, focused `Space`/`Enter`,
         // group-focused arrows/`Home`/`End`) land here and are applied
@@ -1474,6 +1546,8 @@ mod tests {
             proportional_width: true,
             label_widths: vec![20.0, 80.0],
             width_is_tight: true,
+            width_is_clamped: false,
+            clamped_available_width: 0.0,
             width_is_authored: true,
             thumb_color: SLIDING_SEGMENTED_DEFAULT_THUMB_COLOR,
             background_color: Some(CupertinoColors::TERTIARY_SYSTEM_FILL),
@@ -1493,6 +1567,7 @@ mod tests {
             content_scales: Vec::new(),
             content_pulses: Vec::new(),
             separator_opacities: Vec::new(),
+            scaffold_color: CupertinoColors::SYSTEM_BACKGROUND,
             momentary_press_emitted: false,
         }
     }

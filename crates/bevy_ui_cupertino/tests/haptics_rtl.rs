@@ -22,7 +22,7 @@ use bevy::ecs::observer::On;
 use bevy::prelude::MinimalPlugins;
 use bevy::time::TimeUpdateStrategy;
 use bevy::ui::widget::Text;
-use bevy::ui::{FlexDirection, Node, UiRect, Val};
+use bevy::ui::{FlexDirection, Node, UiRect};
 use bevy::ui_widgets::Activate;
 
 use bevy_ui_cupertino::CupertinoPlugin;
@@ -178,8 +178,8 @@ fn rtl_spawn_reverses_navigation_tab_and_segmented_rows() {
     assert_eq!(flex_of(&app, tab_bar), FlexDirection::RowReverse);
     assert_eq!(flex_of(&app, segmented), FlexDirection::RowReverse);
 
-    // The classic segmented separator moves to the physical left edge
-    // of every non-last segment under RowReverse.
+    // Under RowReverse the first segment's separator sits on its
+    // physical left edge.
     let first = first_child(&app, segmented);
     let border = app
         .world()
@@ -187,7 +187,19 @@ fn rtl_spawn_reverses_navigation_tab_and_segmented_rows() {
         .get::<Node>()
         .expect("node")
         .border;
-    assert_eq!(border, UiRect::left(Val::Px(1.0)));
+    // Side strokes are centred outlines on every segment (symmetric
+    // under RowReverse), so node borders stay zero and the outline
+    // paints both edges.
+    assert_eq!(border, UiRect::default());
+    assert!(
+        app.world()
+            .entity(segmented)
+            .get::<Children>()
+            .expect("segmented children")
+            .last()
+            .and_then(|overlay| { app.world().entity(*overlay).get::<bevy::ui::BorderColor>() })
+            .is_some()
+    );
 }
 
 #[test]
@@ -438,7 +450,8 @@ fn live_text_scaling_rescales_picker_segmented_and_button_fonts() {
             .expect("month layout")
             .column;
         let slot = first_child(&app, column);
-        let segment = first_child(&app, segmented);
+        // The classic label font lives on the segment's centred label child.
+        let segment = first_child(&app, first_child(&app, segmented));
         let label = first_child(&app, button);
         let _ = picker;
         (slot, segment, label)

@@ -12,7 +12,7 @@ use bevy::ui::{AlignItems, FlexDirection, Node, Val};
 
 use bevy_ui_cupertino::components::selection::{
     CupertinoControlPart, CupertinoSegmentedControl, CupertinoSlidingSegmentedControl,
-    CupertinoSlidingSegmentedControlState,
+    CupertinoSlidingSegmentedControlState, SlidingSegmentMeasureProbe,
 };
 use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
 
@@ -42,10 +42,9 @@ fn classic_text_scale_updates_intrinsic_flex_basis() {
         .text
         .font_size;
     // Flutter `_calculateChildSize`: widest intrinsic label width
-    // ("Three" = 5 characters at the ambient 17 pt font) plus the
-    // audit fix's 8 dp inset on each side, scaled with the effective
-    // text scale.
-    let base_basis = 5.0 * base_font_size * 0.55 + 16.0;
+    // ("Three" = 5 characters at the ambient 17 pt font), scaled
+    // with the effective text scale.
+    let base_basis = 5.0 * base_font_size * 0.55;
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));
         let Val::Px(basis) = node(&app, segment).flex_basis else {
@@ -59,7 +58,7 @@ fn classic_text_scale_updates_intrinsic_flex_basis() {
         .text_scale = 2.0;
     app.update();
     let scaled_font = base_font_size * 2.0;
-    let scaled_basis = 5.0 * scaled_font * 0.55 + 16.0;
+    let scaled_basis = 5.0 * scaled_font * 0.55;
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));
         let Val::Px(basis) = node(&app, segment).flex_basis else {
@@ -68,7 +67,7 @@ fn classic_text_scale_updates_intrinsic_flex_basis() {
         approx(basis, scaled_basis, 1e-3, "scaled intrinsic basis");
         assert_eq!(
             app.world()
-                .entity(segment)
+                .entity(super::segment_label(&app, segment))
                 .get::<TextFont>()
                 .map(|f| f.font_size),
             Some(FontSize::Px(scaled_font))
@@ -170,6 +169,255 @@ fn sliding_measured_text_layout_refreshes_label_width() {
 
 // ── CUP-16/17: tight parent without authored width ────────────────────
 
+// ── Loose shrink adoption (tight check reads the laid-out basis) ─────
+
+#[test]
+fn classic_loose_basis_adopts_measured_intrinsic_below_spawn_approximation() {
+    // With the real Inter font the widest label ("Three", 45 dp
+    // measured) is narrower than the spawn approximation
+    // (5 chars x 0.55 x 17 = 46.75 dp). A loose shrink-wrapped
+    // control must adopt the measured basis and stay loose: reading
+    // tightness against the just-shrunk basis would see the stale
+    // wider layout as a parent stretch and lock the approximation.
+    let mut app = test_app_with_ui();
+    let font = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+        .add(bevy::text::Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+        ));
+    let mut theme = app.world().resource::<CupertinoThemeData>().clone();
+    theme.text_theme.text.font_family = Some(font);
+    app.insert_resource(theme);
+    let control = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
+            .spawn(commands, parent, theme)
+    });
+    for _ in 0..5 {
+        app.update();
+    }
+
+    let state = app
+        .world()
+        .entity(control)
+        .get::<bevy_ui_cupertino::components::selection::CupertinoSegmentedControlState>()
+        .expect("classic state")
+        .clone();
+    assert!(
+        !state.width_is_tight,
+        "a loose shrink-wrapped control must not read as tight"
+    );
+    let widest = child_with(&app, control, CupertinoControlPart::Segment(2));
+    let measured = app
+        .world()
+        .entity(super::segment_label(&app, widest))
+        .get::<TextLayoutInfo>()
+        .expect("widest layout")
+        .size
+        .x;
+    let Val::Px(basis) = node(&app, widest).flex_basis else {
+        panic!("classic segment basis must be px");
+    };
+    approx(
+        basis,
+        measured,
+        1.0,
+        "loose basis adopts measured intrinsic",
+    );
+    approx(
+        computed_size(&app, control).x,
+        basis * 3.0,
+        2.0,
+        "loose root shrink-wraps to the adopted basis",
+    );
+}
+
+// ── Narrow tight parent: labels wrap like Flutter's child Text ───────
+
+#[test]
+fn classic_narrow_tight_parent_wraps_long_label_and_grows() {
+    // Flutter lays the child out at the clamped segment width
+    // (`_calculateChildSize` caps at `maxWidth / childCount`): a
+    // two-word label wraps onto two lines and the control height
+    // follows the taller wrapped child.
+    let mut app = test_app_with_ui();
+    let theme = app.world().resource::<CupertinoThemeData>().clone();
+    let mut commands = app.world_mut().commands();
+    let parent = commands
+        .spawn(Node {
+            width: Val::Px(120.0),
+            height: Val::Px(200.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Stretch,
+            ..Node::default()
+        })
+        .id();
+    let classic = CupertinoSegmentedControl::new(
+        [(0, "One Two"), (1, "Three"), (2, "Four")],
+        Some(0),
+    )
+    .spawn(&mut commands, parent, &theme);
+    app.world_mut().flush();
+    for _ in 0..6 {
+        app.update();
+    }
+
+    let state = app
+        .world()
+        .entity(classic)
+        .get::<bevy_ui_cupertino::components::selection::CupertinoSegmentedControlState>()
+        .expect("classic state");
+    assert!(state.width_is_clamped, "120dp parent clamps the control");
+    let seg0 = child_with(&app, classic, CupertinoControlPart::Segment(0));
+    let layout = app
+        .world()
+        .entity(super::segment_label(&app, seg0))
+        .get::<TextLayoutInfo>()
+        .expect("seg0 layout");
+    let max_line = layout
+        .glyphs
+        .iter()
+        .map(|glyph| glyph.line_index)
+        .max()
+        .expect("glyphs");
+    assert_eq!(max_line, 1, "two-word label wraps onto two lines at 40dp");
+    assert!(
+        computed_size(&app, classic).y > 28.0,
+        "wrapped label grows the control past the 28dp floor: {:?}",
+        computed_size(&app, classic)
+    );
+}
+
+// ── Hidden w600 probe + loose-parent clamp ───────────────────────────
+
+#[test]
+fn sliding_label_widths_come_from_w600_probe_not_painted_w500() {
+    // Flutter sizes segments from the hidden w600 child's intrinsic
+    // width (IndexedStack). With real Inter the w600 "Three" measure
+    // is wider than the painted w500 measure by ~0.6dp; the label
+    // widths must follow the probe, not the painted layout.
+    let mut app = test_app_with_ui();
+    let font = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+        .add(bevy::text::Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+        ));
+    let mut theme = app.world().resource::<CupertinoThemeData>().clone();
+    theme.text_theme.text.font_family = Some(font);
+    app.insert_resource(theme);
+    let control = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSlidingSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
+            .spawn(commands, parent, theme)
+    });
+    for _ in 0..6 {
+        app.update();
+    }
+
+    let state = app
+        .world()
+        .entity(control)
+        .get::<CupertinoSlidingSegmentedControlState>()
+        .expect("sliding state")
+        .clone();
+    let seg2 = child_with(&app, control, CupertinoControlPart::SlidingSegment(2));
+    let painted = app
+        .world()
+        .entity(seg2)
+        .get::<TextLayoutInfo>()
+        .expect("seg2 layout");
+    let painted_last_glyph_x = painted.glyphs.last().expect("painted glyphs").position.x;
+    // The probe for value 2 carries the same label at w600.
+    let mut probe_query = app
+        .world_mut()
+        .query_filtered::<bevy::ecs::entity::Entity, bevy::ecs::query::With<SlidingSegmentMeasureProbe>>();
+    let probe_entity = probe_query
+        .iter(app.world())
+        .find(|entity| {
+            app.world()
+                .entity(*entity)
+                .get::<SlidingSegmentMeasureProbe>()
+                .is_some_and(|probe| probe.0 == 2)
+        })
+        .expect("probe for segment 2");
+    let probe_layout = app
+        .world()
+        .entity(probe_entity)
+        .get::<TextLayoutInfo>()
+        .expect("probe layout");
+    let probe_last_glyph_x = probe_layout.glyphs.last().expect("probe glyphs").position.x;
+    assert!(
+        probe_last_glyph_x > painted_last_glyph_x + 0.3,
+        "probe w600 last glyph x {probe_last_glyph_x} must pass painted w500 {painted_last_glyph_x}"
+    );
+    approx(
+        state.label_widths[2],
+        probe_layout.size.x + 20.0,
+        0.6,
+        "label width follows the w600 probe measure",
+    );
+}
+
+#[test]
+fn sliding_loose_narrow_parent_clamps_without_spiralling() {
+    // A loose parent narrower than the intrinsic total clamps the
+    // control (Flutter caps segment widths at the available share):
+    // the root fits the parent and widths stay put over frames.
+    let mut app = test_app_with_ui();
+    let theme = app.world().resource::<CupertinoThemeData>().clone();
+    let mut commands = app.world_mut().commands();
+    let parent = commands
+        .spawn(Node {
+            width: Val::Px(120.0),
+            height: Val::Px(200.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::FlexStart,
+            ..Node::default()
+        })
+        .id();
+    let sliding =
+        CupertinoSlidingSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
+            .spawn(&mut commands, parent, &theme);
+    app.world_mut().flush();
+    for _ in 0..6 {
+        app.update();
+    }
+
+    let root_width = computed_size(&app, sliding).x;
+    assert!(
+        root_width <= 120.5,
+        "clamped control fits the 120dp parent, got {root_width}"
+    );
+    let state = app
+        .world()
+        .entity(sliding)
+        .get::<CupertinoSlidingSegmentedControlState>()
+        .expect("sliding state")
+        .clone();
+    assert!(state.width_is_clamped, "resolved narrower than intrinsic");
+    let share = (120.0 - 6.0 - 2.0) / 3.0;
+    for index in 0..3 {
+        approx(state.segment_width_at(index), share, 1.0, "clamped share");
+    }
+    let widths_before: Vec<f32> = (0..3).map(|i| state.segment_width_at(i)).collect();
+    for _ in 0..10 {
+        app.update();
+    }
+    let state = app
+        .world()
+        .entity(sliding)
+        .get::<CupertinoSlidingSegmentedControlState>()
+        .expect("sliding state");
+    for (index, before) in widths_before.iter().enumerate() {
+        approx(
+            state.segment_width_at(index),
+            *before,
+            0.01,
+            "clamped widths are stable (no shrink spiral)",
+        );
+    }
+}
+
 #[test]
 fn tight_parent_without_authored_width_scales_segments_evenly_up() {
     let mut app = test_app_with_ui();
@@ -256,7 +504,7 @@ fn tight_parent_without_authored_width_scales_segments_evenly_up() {
         1.0,
         "adopted classic width",
     );
-    let classic_share = (classic_state.width - 2.0) / 3.0;
+    let classic_share = classic_state.width / 3.0;
     assert!(
         classic_share > 46.75,
         "classic segments upscale beyond the widest intrinsic label"

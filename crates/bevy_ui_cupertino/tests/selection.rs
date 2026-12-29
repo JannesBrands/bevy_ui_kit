@@ -85,6 +85,22 @@ mod wp28_1_directional;
 /// Finds the descendant of `root` carrying `part` (breadth-first, so
 /// direct children win; the switch thumb lives under the track clip
 /// node, one level down).
+/// The centred label child of a classic segmented segment (the
+/// segment container's only child).
+#[allow(
+    clippy::expect_used,
+    reason = "test helper: a spawned classic segment always has its label child"
+)]
+fn segment_label(app: &App, segment: Entity) -> Entity {
+    app.world()
+        .entity(segment)
+        .get::<Children>()
+        .expect("segment children")
+        .first()
+        .copied()
+        .expect("segment label child")
+}
+
 fn child_with(app: &App, root: Entity, part: CupertinoControlPart) -> Entity {
     let mut frontier = vec![root];
     while let Some(entity) = frontier.first().copied() {

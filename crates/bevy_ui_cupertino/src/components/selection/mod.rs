@@ -113,8 +113,8 @@ pub use self::sliding_segmented::{
     SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP, SLIDING_SEGMENTED_SPRING_DAMPING,
     SLIDING_SEGMENTED_SPRING_STIFFNESS, SLIDING_SEGMENTED_THUMB_INSET_DP,
     SLIDING_SEGMENTED_THUMB_RADIUS_DP, SLIDING_SEGMENTED_TOUCH_Y_DISTANCE_THRESHOLD,
-    SLIDING_SEGMENTED_VERTICAL_PADDING_DP, SlidingSegmentPulse, SlidingSegmentThumbSpring,
-    sliding_segment_momentary_pulse,
+    SLIDING_SEGMENTED_VERTICAL_PADDING_DP, SlidingSegmentMeasureProbe, SlidingSegmentPulse,
+    SlidingSegmentThumbSpring, sliding_segment_momentary_pulse,
 };
 pub use self::switch::{
     CupertinoSwitch, CupertinoSwitchChanged, CupertinoSwitchState, SWITCH_ANIMATION_SECS,

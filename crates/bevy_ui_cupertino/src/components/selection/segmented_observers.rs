@@ -17,7 +17,7 @@
 //! can never double-fire.
 
 use super::segmented::CupertinoSegmentedControlState;
-use super::segmented_paint::paint_classic_segments;
+use super::segmented_paint::{ClassicSegmentLabel, paint_classic_segments};
 use super::segmented_shared::{
     CupertinoSegmentLabels, index_of_segment_value, roving_next_index,
     sync_segment_accessibility_children,
@@ -30,6 +30,7 @@ use crate::foundations::theme::CupertinoThemeData;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
+use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
@@ -66,6 +67,8 @@ pub(super) fn apply_cupertino_segment_selection(
         &Children,
     )>,
     parts: &mut Query<PartVisuals<'_>>,
+    label_marker: &Query<(), With<ClassicSegmentLabel>>,
+    segment_children: &Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     commands: &mut Commands,
 ) -> bool {
@@ -81,7 +84,14 @@ pub(super) fn apply_cupertino_segment_selection(
     if state.is_segment_disabled(value) || !state.select_value(value) {
         return false;
     }
-    paint_classic_segments(children, &state, parts);
+    paint_classic_segments(
+        children,
+        &state,
+        parts,
+        label_marker,
+        segment_children,
+        commands,
+    );
     // Exclusive `Checked` projection (Bevy `RadioButton` state): the
     // selected segment carries it, every sibling loses it.
     let selected_value = state.selected_value();
@@ -138,6 +148,8 @@ pub(super) fn on_cupertino_segment_group_value_change(
         &Children,
     )>,
     mut parts: Query<PartVisuals<'_>>,
+    label_marker: Query<(), With<ClassicSegmentLabel>>,
+    segment_children: Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     mut commands: Commands,
 ) {
@@ -147,6 +159,8 @@ pub(super) fn on_cupertino_segment_group_value_change(
         &segments_q,
         &mut controls,
         &mut parts,
+        &label_marker,
+        &segment_children,
         segment_a11y,
         &mut commands,
     );
@@ -171,6 +185,8 @@ pub(super) fn on_classic_segment_activate(
         &Children,
     )>,
     mut parts: Query<PartVisuals<'_>>,
+    label_marker: Query<(), With<ClassicSegmentLabel>>,
+    segment_children: Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     mut commands: Commands,
 ) {
@@ -184,6 +200,8 @@ pub(super) fn on_classic_segment_activate(
         &segments_q,
         &mut controls,
         &mut parts,
+        &label_marker,
+        &segment_children,
         segment_a11y,
         &mut commands,
     );
@@ -198,6 +216,9 @@ pub(super) fn on_classic_segment_press(
     parents: Query<&ChildOf>,
     mut controls: Query<(&mut CupertinoSegmentedControlState, &Children)>,
     mut parts: Query<PartVisuals<'_>>,
+    label_marker: Query<(), With<ClassicSegmentLabel>>,
+    segment_children: Query<&Children>,
+    mut commands: Commands,
 ) {
     if press.button != PointerButton::Primary {
         return;
@@ -225,7 +246,14 @@ pub(super) fn on_classic_segment_press(
         return;
     }
     state.pressed_index = Some(index);
-    paint_classic_segments(children, &state, &mut parts);
+    paint_classic_segments(
+        children,
+        &state,
+        &mut parts,
+        &label_marker,
+        &segment_children,
+        &mut commands,
+    );
 }
 
 /// Restores a classic segment after a press (clears the pressed paint).
@@ -235,6 +263,9 @@ pub(super) fn on_classic_segment_release(
     mut controls: Query<(&mut CupertinoSegmentedControlState, &Children)>,
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
+    label_marker: Query<(), With<ClassicSegmentLabel>>,
+    segment_children: Query<&Children>,
+    mut commands: Commands,
 ) {
     if release.button != PointerButton::Primary {
         return;
@@ -245,6 +276,9 @@ pub(super) fn on_classic_segment_release(
         &parents,
         &mut controls,
         &mut parts,
+        &label_marker,
+        &segment_children,
+        &mut commands,
     );
 }
 
@@ -255,6 +289,9 @@ pub(super) fn on_classic_segment_cancel(
     parents: Query<&ChildOf>,
     mut controls: Query<(&mut CupertinoSegmentedControlState, &Children)>,
     mut parts: Query<PartVisuals<'_>>,
+    label_marker: Query<(), With<ClassicSegmentLabel>>,
+    segment_children: Query<&Children>,
+    mut commands: Commands,
 ) {
     clear_classic_pressed(
         cancel.entity,
@@ -262,6 +299,9 @@ pub(super) fn on_classic_segment_cancel(
         &parents,
         &mut controls,
         &mut parts,
+        &label_marker,
+        &segment_children,
+        &mut commands,
     );
 }
 
@@ -272,6 +312,9 @@ fn clear_classic_pressed(
     parents: &Query<&ChildOf>,
     controls: &mut Query<(&mut CupertinoSegmentedControlState, &Children)>,
     parts: &mut Query<PartVisuals<'_>>,
+    label_marker: &Query<(), With<ClassicSegmentLabel>>,
+    segment_children: &Query<&Children>,
+    commands: &mut Commands,
 ) {
     let Ok(parent) = parents.get(entity) else {
         return;
@@ -280,7 +323,14 @@ fn clear_classic_pressed(
         return;
     };
     if segments.contains(entity) && state.pressed_index.take().is_some() {
-        paint_classic_segments(children, &state, parts);
+        paint_classic_segments(
+            children,
+            &state,
+            parts,
+            label_marker,
+            segment_children,
+            commands,
+        );
     }
 }
 

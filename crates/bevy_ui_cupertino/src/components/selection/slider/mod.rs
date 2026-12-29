@@ -73,6 +73,7 @@
 //! repainting the inner children on width change.
 
 mod inner;
+mod paint;
 mod rtl;
 
 use inner::apply_cupertino_slider_value;
@@ -80,7 +81,8 @@ pub(super) use inner::paint_slider;
 use rtl::mirror_value;
 
 use super::shared::{
-    PartVisuals, fast_out_slow_in, reduced_motion_scoped, step_context, text_direction_scoped,
+    CupertinoControlPart, PartVisuals, fast_out_slow_in, reduced_motion_scoped, step_context,
+    text_direction_scoped,
 };
 use crate::foundation::UiMotionConfig;
 use crate::foundation::motion::{EasingCurve, ReducedMotionStyle, TimedCurve};
@@ -321,6 +323,14 @@ pub struct CupertinoSliderState {
     /// not been painted yet (WP-29-1/ANIM-15): the resume step repaints
     /// to the wall-clock value.
     pub(super) muted_accrual_pending: bool,
+    /// Theme scaffold colour the translucent track fills are solved
+    /// against at paint time (the assumed backdrop behind the
+    /// slider); refreshed on theme changes.
+    pub(super) scaffold_color: CupertinoDynamicColor,
+    /// The scaffold colour resolved in the current appearance
+    /// quadrant, for solving the thumb shadows/border (plain
+    /// `Color` paint with no dynamic binding).
+    pub(super) resolved_scaffold: bevy::color::Color,
 }
 
 impl CupertinoSliderState {
@@ -346,6 +356,8 @@ impl CupertinoSliderState {
                 EasingCurve::Linear,
             ),
             muted_accrual_pending: false,
+            scaffold_color: CupertinoColors::SYSTEM_BACKGROUND,
+            resolved_scaffold: bevy::color::Color::WHITE,
         }
     }
 
@@ -881,6 +893,10 @@ fn sync_slider_disabled_surface(
     clippy::too_many_arguments,
     reason = "sync needs root state plus inner component queries"
 )]
+#[allow(
+    clippy::too_many_lines,
+    reason = "cohesive sync of value reconciliation, primary/scaffold refresh, disabled surface and accessibility"
+)]
 pub(super) fn sync_cupertino_slider_bevy_system(
     theme: Option<Res<CupertinoThemeData>>,
     scopes: Query<&CupertinoThemeScope>,
@@ -906,6 +922,7 @@ pub(super) fn sync_cupertino_slider_bevy_system(
         With<CupertinoSliderInner>,
     >,
     mut parts: Query<PartVisuals<'_>>,
+    thumb_parts: Query<&CupertinoControlPart>,
     mut inner_a11y: Query<&mut bevy_ui_foundation::SemanticsProperties, With<CupertinoSliderInner>>,
     mut commands: Commands,
 ) {
@@ -944,9 +961,35 @@ pub(super) fn sync_cupertino_slider_bevy_system(
             state.active_color = theme.primary_color;
             paint_slider(inner_children, &state, rtl, &mut parts);
         }
-        if tracker.needs_repaint(&state) {
+        // Scaffold refresh: the solved track/thumb/shadow paints
+        // derive from the scaffold colour, so a theme scaffold
+        // change re-solves them (brightness flips re-resolve through
+        // the bindings without this pass).
+        let scaffold_changed = theme_changed
+            && theme.as_deref().is_some_and(|theme| {
+                state.scaffold_color != theme.scaffold_background_color
+                    || state.resolved_scaffold != theme.resolved_scaffold_background_color()
+            });
+        if scaffold_changed && let Some(theme) = theme.as_deref() {
+            state.scaffold_color = theme.scaffold_background_color;
+            state.resolved_scaffold = theme.resolved_scaffold_background_color();
+            paint_slider(inner_children, &state, rtl, &mut parts);
+        }
+        let repaint_needed = tracker.needs_repaint(&state);
+        if repaint_needed {
             paint_slider(inner_children, &state, rtl, &mut parts);
             tracker.note_painted(&state);
+        }
+        let shadow_stale = scaffold_changed || repaint_needed;
+        if shadow_stale
+            && let Some(thumb) = inner_children.iter().copied().find(|child| {
+                thumb_parts
+                    .get(*child)
+                    .is_ok_and(|part| *part == CupertinoControlPart::SliderThumb)
+            })
+        {
+            let (shadow, border) = paint::slider_thumb_shadow_paint(&state);
+            commands.entity(thumb).insert((shadow, border));
         }
         // Accessibility (value/percent/actions/disabled) follows the
         // state even while disabled freezes the value reconciliation.

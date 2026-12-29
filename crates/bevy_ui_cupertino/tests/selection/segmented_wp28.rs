@@ -55,10 +55,9 @@ fn classic_segments_spawn_with_intrinsic_flex_basis_and_no_grow() {
         .text_theme
         .text
         .font_size;
-    // Flutter `_calculateChildSize` gives every segment the widest
-    // label intrinsic width ("Three" = 5 characters) plus the audit
-    // fix's 8 dp inset on each side.
-    let widest_intrinsic = 5.0 * font_size * 0.55 + 16.0;
+    // Flutter `_calculateChildSize` gives every segment exactly the
+    // widest label intrinsic width ("Three" = 5 characters).
+    let widest_intrinsic = 5.0 * font_size * 0.55;
     assert_eq!(node(&app, control).width, Val::Auto);
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));

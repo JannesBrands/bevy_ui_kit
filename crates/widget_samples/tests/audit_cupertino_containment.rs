@@ -416,13 +416,22 @@ fn x01_locked_barrier_dialog_ok_action_dismisses() {
 // ---------------------------------------------------------------------------
 
 fn assert_segment_single_line(app: &mut App, label: &str, context: &str) {
+    // The label text now lives on the segment's centred label child;
+    // its laid-out height is the segment's single-line check.
     let segment = text_entities(app, label)
         .into_iter()
         .find(|entity| {
-            matches!(
-                app.world().entity(*entity).get::<CupertinoControlPart>(),
-                Some(CupertinoControlPart::Segment(_))
-            )
+            app.world()
+                .entity(*entity)
+                .get::<bevy::ecs::hierarchy::ChildOf>()
+                .is_some_and(|parent| {
+                    matches!(
+                        app.world()
+                            .entity(parent.parent())
+                            .get::<CupertinoControlPart>(),
+                        Some(CupertinoControlPart::Segment(_))
+                    )
+                })
         })
         .unwrap_or_else(|| panic!("{context}: segment {label:?} not found"));
     let (_, height) = logical_text_size(app, segment);
