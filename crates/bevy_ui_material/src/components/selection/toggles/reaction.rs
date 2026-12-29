@@ -26,16 +26,17 @@ use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_layer::srgb_matched_color;
 use crate::foundations::state_property::{Md3StateProperty, resolve_state_property};
-use crate::foundations::theme::Md3Theme;
+use crate::foundations::theme::{Md3SchemeCache, Md3Theme, resolve_scheme};
 use bevy::color::Alpha as _;
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{With, Without};
-use bevy::ecs::system::{Query, Res, SystemParam};
+use bevy::ecs::system::{ParamSet, Query, Res, ResMut, SystemParam};
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, BorderRadius, Node, PositionType, UiRect, Val};
+use bevy::ui::{BackgroundColor, BorderRadius, Node, UiRect, Val};
 use bevy_ui_foundation::TickerGate;
 use bevy_ui_foundation::motion::EasingCurve;
 use bevy_ui_foundation::numeric::{lerp_srgba, move_towards};
@@ -102,6 +103,10 @@ pub(in crate::components::selection) struct Md3ToggleReaction {
     down_active: bool,
     /// Pressed flag of the previous advance (press edge detect).
     was_pressed: bool,
+    /// Transition progress the disc was last painted at (sentinel
+    /// `INFINITY` until the first paint): a settled disc repaints
+    /// only when the position, the theme or the style moved.
+    painted_position: f32,
 }
 
 impl Md3ToggleReaction {
@@ -115,6 +120,7 @@ impl Md3ToggleReaction {
             press_delay_left_secs: 0.0,
             down_active: false,
             was_pressed: false,
+            painted_position: f32::INFINITY,
         }
     }
 
@@ -136,6 +142,68 @@ impl Md3ToggleReaction {
     /// Whether every controller is dismissed (Flutter paints nothing then).
     pub(super) fn is_dismissed(&self) -> bool {
         self.reaction_raw <= 0.0 && self.hover_raw <= 0.0 && self.focus_raw <= 0.0
+    }
+
+    /// Whether any controller is away from the target `input`
+    /// implies (or a press edge / the deadline is pending), i.e. the
+    /// mutable advance path has work to do.
+    fn needs_advance(&self, input: ReactionInput, reduced_motion: bool) -> bool {
+        if self.was_pressed != input.pressed {
+            return true;
+        }
+        if input.disabled {
+            return self.reaction_raw != 0.0
+                || self.hover_raw != 0.0
+                || self.focus_raw != 0.0
+                || self.down_active
+                || self.press_delay_left_secs != 0.0;
+        }
+        if reduced_motion {
+            return self.down_active != input.pressed
+                || (self.reaction_raw - f32::from(input.pressed)).abs() > 1e-6
+                || (self.hover_raw - f32::from(input.hovered)).abs() > 1e-6
+                || (self.focus_raw - f32::from(input.focused)).abs() > 1e-6;
+        }
+        let reaction_target = if input.pressed {
+            self.down_active
+        } else {
+            false
+        };
+        // Deadline counting (pressed but not yet down) and a stale
+        // down flag after release both need the mutable path.
+        if input.pressed && !self.down_active {
+            return true;
+        }
+        if !input.pressed && self.down_active {
+            return true;
+        }
+        (self.reaction_raw - f32::from(reaction_target)).abs() > 1e-6
+            || (self.hover_raw - f32::from(input.hovered)).abs() > 1e-6
+            || (self.focus_raw - f32::from(input.focused)).abs() > 1e-6
+    }
+
+    /// Whether this toggle needs the mutable advance/paint path at
+    /// all: a controller in flight, or a settled but visible disc
+    /// whose inputs (theme, style, position) moved since the last
+    /// paint. Settled invisible discs stay untouched — the idle
+    /// path is read-only.
+    fn needs_work(
+        &self,
+        input: ReactionInput,
+        position: f32,
+        theme_changed: bool,
+        style_changed: bool,
+        reduced_motion: bool,
+    ) -> bool {
+        if self.needs_advance(input, reduced_motion) {
+            return true;
+        }
+        if self.is_dismissed() {
+            // Nothing painted to refresh; only the first settle
+            // (sentinel) still owes the disc its zero size.
+            return (self.painted_position - position).abs() > f32::EPSILON;
+        }
+        theme_changed || style_changed || (self.painted_position - position).abs() > f32::EPSILON
     }
 
     /// Disc radius in dp: the full splash radius while hovered or
@@ -258,17 +326,41 @@ fn reaction_paint_color(
 }
 
 /// Queries used by [`advance_toggle_reactions_system`].
+///
+/// The reaction pair is a [`ParamSet`]: the immutable first set
+/// decides which toggles have work (controllers in flight, or a
+/// visible disc whose theme/style/position moved), and only those
+/// entities take the mutable path — a settled toggle is never
+/// marked changed. Style components ride as [`Ref`] so the
+/// decision pass can see style edits.
 #[derive(SystemParam)]
 pub(in crate::components::selection) struct ToggleReactionQueries<'w, 's> {
-    reactions: Query<
+    reactions: ParamSet<
         'w,
         's,
         (
-            Entity,
-            &'static mut Md3ToggleReaction,
-            &'static Md3InteractionState,
-            Option<&'static Md3SelectionTransition>,
-            &'static Children,
+            Query<
+                'w,
+                's,
+                (
+                    Entity,
+                    &'static Md3ToggleReaction,
+                    &'static Md3InteractionState,
+                    Option<&'static Md3SelectionTransition>,
+                    &'static Children,
+                ),
+            >,
+            Query<
+                'w,
+                's,
+                (
+                    Entity,
+                    &'static mut Md3ToggleReaction,
+                    &'static Md3InteractionState,
+                    Option<&'static Md3SelectionTransition>,
+                    &'static Children,
+                ),
+            >,
         ),
     >,
     discs: Query<
@@ -295,6 +387,11 @@ pub(in crate::components::selection) struct ToggleReactionQueries<'w, 's> {
             Option<&'static Md3SwitchStyleProperties>,
         ),
     >,
+    checkbox_style_changed:
+        Query<'w, 's, Entity, bevy::ecs::query::Changed<Md3CheckboxStyleProperties>>,
+    radio_style_changed: Query<'w, 's, Entity, bevy::ecs::query::Changed<Md3RadioStyleProperties>>,
+    switch_style_changed:
+        Query<'w, 's, Entity, bevy::ecs::query::Changed<Md3SwitchStyleProperties>>,
 }
 
 /// Builds the synthetic interaction for one painter field colour:
@@ -515,9 +612,14 @@ fn switch_fields(
 /// Advances every toggle reaction disc and repaints it at Flutter's
 /// sRGB result over the scheme surface. Runs after
 /// [`advance_selection_transitions_system`](super::transition::advance_selection_transitions_system)
-/// so the switch disc follows the current thumb geometry. Writes
-/// are guarded: a settled disc at rest keeps its exact spawn paint
-/// and idle frames stay quiet.
+/// so the switch disc follows the current thumb geometry.
+///
+/// Idle cost: an immutable first pass collects the toggles with
+/// work outstanding (a controller in flight, or a visible disc
+/// whose theme, style or position moved since its last paint);
+/// only those take the mutable path. The scheme resolves lazily
+/// through [`resolve_scheme`] with the shared cache, so resting
+/// toggles — and frames without any toggle — generate nothing.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive per-kind disc advance and paint step"
@@ -525,23 +627,80 @@ fn switch_fields(
 pub(in crate::components::selection) fn advance_toggle_reactions_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
+    mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     ticker_gate: TickerGate,
     mut queries: ToggleReactionQueries,
 ) {
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
-    let scheme = theme.as_deref().map(Md3Theme::color_scheme);
+    let theme_changed = theme.as_ref().is_some_and(DetectChanges::is_changed);
 
-    for (entity, mut reaction, interaction, transition, root_children) in
-        queries.reactions.iter_mut()
-    {
-        let kind = transition.map(|t| t.kind);
-        let kind_disabled = match kind {
-            Some(Md3SelectionTransitionKind::Checkbox) => queries
+    let mut style_changed_entities: Vec<Entity> = Vec::new();
+    style_changed_entities.extend(queries.checkbox_style_changed.iter());
+    style_changed_entities.extend(queries.radio_style_changed.iter());
+    style_changed_entities.extend(queries.switch_style_changed.iter());
+
+    // Immutable decision pass: which toggles have work, and is a
+    // visible disc stale (theme/style/position moved)?
+    let mut pending: Vec<(Entity, bool)> = Vec::new();
+    for (entity, reaction, interaction, transition, _children) in queries.reactions.p0().iter() {
+        let Some(transition) = transition else {
+            continue;
+        };
+        let kind_disabled = match transition.kind {
+            Md3SelectionTransitionKind::Checkbox => queries
                 .checkbox_states
                 .get(entity)
                 .is_ok_and(|(state, _)| state.disabled),
-            Some(Md3SelectionTransitionKind::Switch) => queries
+            Md3SelectionTransitionKind::Switch => queries
+                .switch_states
+                .get(entity)
+                .is_ok_and(|(state, _)| state.disabled),
+            _ => false,
+        };
+        let style_changed = style_changed_entities.contains(&entity);
+        let input = ReactionInput {
+            pressed: interaction.pressed,
+            hovered: interaction.hovered,
+            focused: interaction.focused,
+            disabled: interaction.disabled || kind_disabled,
+        };
+        if reaction.needs_work(
+            input,
+            transition.progress,
+            theme_changed,
+            style_changed,
+            reduced_motion,
+        ) {
+            let paint_stale = theme_changed
+                || style_changed
+                || (reaction.painted_position - transition.progress).abs() > f32::EPSILON;
+            pending.push((entity, paint_stale));
+        }
+    }
+    if pending.is_empty() {
+        return;
+    }
+
+    let mut scheme_cell: Option<Md3ColorScheme> = None;
+    let mut reactions = queries.reactions.p1();
+    for (entity, paint_stale) in pending {
+        let Ok((_, mut reaction, interaction, transition, root_children)) =
+            reactions.get_mut(entity)
+        else {
+            continue;
+        };
+        let Some(transition) = transition else {
+            continue;
+        };
+        let transition_kind = transition.kind;
+        let position = transition.progress;
+        let kind_disabled = match transition_kind {
+            Md3SelectionTransitionKind::Checkbox => queries
+                .checkbox_states
+                .get(entity)
+                .is_ok_and(|(state, _)| state.disabled),
+            Md3SelectionTransitionKind::Switch => queries
                 .switch_states
                 .get(entity)
                 .is_ok_and(|(state, _)| state.disabled),
@@ -556,49 +715,52 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
         let muted = !ticker_gate.allows(entity);
         reaction.advance(dt_secs, input, reduced_motion);
         if muted {
+            // Accrued only; a stale visible disc repaints on unmute.
+            if paint_stale {
+                reaction.painted_position = f32::INFINITY;
+            }
             continue;
         }
-        let Some(scheme) = scheme.as_ref() else {
-            continue;
-        };
-        let Some(transition_kind) = kind else {
-            continue;
-        };
-        let position =
-            transition.map_or_else(|| f32::from(u8::from(interaction.selected)), |t| t.progress);
-        let live = *interaction;
-
-        let fields = match transition_kind {
-            Md3SelectionTransitionKind::Checkbox => {
-                let Ok((state, style)) = queries.checkbox_states.get(entity) else {
-                    continue;
-                };
-                checkbox_fields(scheme, *state, style, live, reaction.down_active)
-            }
-            Md3SelectionTransitionKind::Radio => {
-                let theme_overlay = queries
-                    .radio_styles
-                    .get(entity)
-                    .ok()
-                    .and_then(|style| style.theme_overlay_color.as_ref());
-                radio_fields(scheme, theme_overlay, live, reaction.down_active)
-            }
-            Md3SelectionTransitionKind::Switch => {
-                let theme_overlay = queries
-                    .switch_states
-                    .get(entity)
-                    .ok()
-                    .and_then(|(_, style)| style.and_then(|style| style.theme_overlay.as_ref()));
-                switch_fields(scheme, theme_overlay, live)
-            }
-            Md3SelectionTransitionKind::Chip => continue,
-        };
-
         let radius = reaction.disc_radius_dp(input);
         let dismissed = reaction.is_dismissed() || radius <= 0.0;
         let paint = if dismissed {
             Color::NONE
         } else {
+            let Some(theme) = theme.as_deref() else {
+                reaction.painted_position = f32::INFINITY;
+                continue;
+            };
+            let scheme = scheme_cell
+                .get_or_insert_with(|| resolve_scheme(theme, scheme_cache.as_deref_mut()));
+            let live = *interaction;
+            let fields = match transition_kind {
+                Md3SelectionTransitionKind::Checkbox => {
+                    let Ok((state, style)) = queries.checkbox_states.get(entity) else {
+                        continue;
+                    };
+                    checkbox_fields(scheme, *state, style, live, reaction.down_active)
+                }
+                Md3SelectionTransitionKind::Radio => {
+                    let theme_overlay = queries
+                        .radio_styles
+                        .get(entity)
+                        .ok()
+                        .and_then(|style| style.theme_overlay_color.as_ref());
+                    radio_fields(scheme, theme_overlay, live, reaction.down_active)
+                }
+                Md3SelectionTransitionKind::Switch => {
+                    let theme_overlay =
+                        queries
+                            .switch_states
+                            .get(entity)
+                            .ok()
+                            .and_then(|(_, style)| {
+                                style.and_then(|style| style.theme_overlay.as_ref())
+                            });
+                    switch_fields(scheme, theme_overlay, live)
+                }
+                Md3SelectionTransitionKind::Chip => continue,
+            };
             let color = reaction_paint_color(&fields, &reaction, position.clamp(0.0, 1.0));
             srgb_matched_color(color, scheme.surface, color.alpha())
         };
@@ -622,6 +784,8 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
                 // Centre on the thumb: Flutter's origin x is the
                 // thumb paint offset plus half the thumb *height*
                 // (`switch.dart:1666-1669`); y is the track centre.
+                // The disc spawn already places it absolutely, so
+                // only the offsets move here.
                 let thumb = root_children
                     .iter()
                     .copied()
@@ -647,7 +811,6 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
                 if node.margin.top != top_margin {
                     node.margin.top = top_margin;
                 }
-                node.position_type = PositionType::Absolute;
             } else {
                 let neg = Val::Px(-radius);
                 if node.margin != UiRect::all(neg) {
@@ -658,6 +821,7 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
                 background.0 = paint;
             }
         }
+        reaction.painted_position = position;
     }
 }
 
@@ -858,6 +1022,153 @@ mod tests {
         reaction.focus_raw = 1.0;
         let focused = reaction_paint_color(&fields, &reaction, 0.5).to_srgba();
         assert!((focused.blue - 1.0).abs() < 1e-6 && (focused.alpha - 0.10).abs() < 1e-6);
+    }
+
+    #[test]
+    #[allow(
+        clippy::too_many_lines,
+        clippy::expect_used,
+        reason = "test setup spawns real controls and reads their components back"
+    )]
+    fn settled_discs_do_not_mark_components_changed() {
+        // Idle contract: at rest (dismissed, hovered-settled and
+        // focused-settled), several further frames mark none of
+        // Md3ToggleReaction, the disc Node or its BackgroundColor.
+        use super::super::common::Md3ToggleReactionDisc;
+        use crate::components::selection::{
+            Md3Checkbox, Md3RadioButton, Md3RadioGroupState, Md3Switch,
+        };
+        use bevy::app::App;
+        use bevy::ecs::entity::Entity;
+        use bevy::ecs::hierarchy::Children;
+        use bevy::prelude::Node;
+        use bevy::time::TimeUpdateStrategy;
+        use bevy_ui_foundation::test_support::tick;
+        use std::time::Duration;
+
+        let mut app = App::new();
+        app.add_plugins(bevy::prelude::MinimalPlugins);
+        app.insert_resource(crate::foundations::theme::Md3Theme::default());
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+        app.add_systems(
+            bevy::prelude::Update,
+            super::advance_toggle_reactions_system,
+        );
+        let theme = crate::foundations::theme::Md3Theme::default();
+        let parent = app.world_mut().spawn(Node::default()).id();
+        let checkbox = {
+            let mut commands = app.world_mut().commands();
+            Md3Checkbox::new().spawn(&mut commands, parent, &theme)
+        };
+        let checked = {
+            let mut commands = app.world_mut().commands();
+            Md3Checkbox::checked().spawn(&mut commands, parent, &theme)
+        };
+        let switch = {
+            let mut commands = app.world_mut().commands();
+            Md3Switch::new(false).spawn(&mut commands, parent, &theme)
+        };
+        let group = app
+            .world_mut()
+            .spawn((Md3RadioGroupState::new(1), Node::default()))
+            .id();
+        let radio = {
+            let mut commands = app.world_mut().commands();
+            Md3RadioButton::new(0).spawn(&mut commands, group, &theme)
+        };
+        app.update();
+
+        let disc_of = |app: &App, root: Entity| {
+            app.world()
+                .get::<Children>(root)
+                .expect("root children")
+                .iter()
+                .copied()
+                .find(|child| app.world().get::<Md3ToggleReactionDisc>(*child).is_some())
+                .expect("reaction disc")
+        };
+        let ticks = |app: &App, root: Entity, disc: Entity| {
+            let world = app.world();
+            (
+                world
+                    .entity(root)
+                    .get_change_ticks::<Md3ToggleReaction>()
+                    .map(|ticks| ticks.changed.get()),
+                world
+                    .entity(disc)
+                    .get_change_ticks::<Node>()
+                    .map(|ticks| ticks.changed.get()),
+                world
+                    .entity(disc)
+                    .get_change_ticks::<bevy::ui::BackgroundColor>()
+                    .map(|ticks| ticks.changed.get()),
+            )
+        };
+        let roots = [
+            ("checkbox", checkbox, disc_of(&app, checkbox)),
+            ("switch", switch, disc_of(&app, switch)),
+            ("radio", radio, disc_of(&app, radio)),
+        ];
+
+        // Resting (dismissed): settle once, then quiet.
+        let settled: Vec<_> = roots
+            .iter()
+            .map(|(_, root, disc)| ticks(&app, *root, *disc))
+            .collect();
+        for _ in 0..5 {
+            app.update();
+        }
+        for ((label, root, disc), before) in roots.iter().zip(&settled) {
+            assert_eq!(
+                ticks(&app, *root, *disc),
+                *before,
+                "{label} resting disc is idle"
+            );
+        }
+
+        // Hovered at rest: fade settles, then quiet.
+        for (_, root, _) in &roots {
+            app.world_mut()
+                .get_mut::<Md3InteractionState>(*root)
+                .expect("interaction state")
+                .hovered = true;
+        }
+        for _ in 0..10 {
+            tick(&mut app, Duration::from_millis(10));
+        }
+        let settled: Vec<_> = roots
+            .iter()
+            .map(|(_, root, disc)| ticks(&app, *root, *disc))
+            .collect();
+        for _ in 0..5 {
+            app.update();
+        }
+        for ((label, root, disc), before) in roots.iter().zip(&settled) {
+            assert_eq!(
+                ticks(&app, *root, *disc),
+                *before,
+                "{label} hovered disc is idle"
+            );
+        }
+
+        // Focused at rest (on the checked box): fade settles, then quiet.
+        for (_, root, _) in &roots {
+            let mut state = app
+                .world_mut()
+                .get_mut::<Md3InteractionState>(*root)
+                .expect("interaction state");
+            state.hovered = false;
+            state.focused = true;
+        }
+        for _ in 0..10 {
+            tick(&mut app, Duration::from_millis(10));
+        }
+        let disc = disc_of(&app, checked);
+        let before = ticks(&app, checked, disc);
+        for _ in 0..5 {
+            app.update();
+        }
+        assert_eq!(ticks(&app, checked, disc), before, "focused disc is idle");
     }
 
     #[test]
