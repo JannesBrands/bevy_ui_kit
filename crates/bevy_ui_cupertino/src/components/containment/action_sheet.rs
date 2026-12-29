@@ -8,17 +8,23 @@
 //! Fixed-duration inset-animation timing lives in the
 //! `action_sheet_timing` submodule.
 
+use super::action_sheet_fonts::{
+    ACTION_SHEET_BUTTON_VERTICAL_PADDING_BASE_DP, ACTION_SHEET_BUTTON_VERTICAL_PADDING_FACTOR,
+    action_sheet_action_style, action_sheet_actions_min_height_dp,
+    action_sheet_button_font_size_for_theme, action_sheet_content_style, solved_sheet_colors,
+};
 use super::modal_slide::{
-    ModalActionDividerColors, ModalActionMarker, ModalSlideContainer, observe_modal_slide_container,
+    ModalActionDividerColors, ModalActionMarker, ModalSlideContainer, modal_pressed_radius,
+    observe_modal_slide_container,
 };
 use super::shared::{
     CupertinoModalAction, ModalBarrierMarker, ModalDismiss, ModalSpringState, logical_node_size,
-    resolve_modal_barrier_color, spawn_hairline_sized, spawn_modal_action_button,
-    spawn_modal_scaffold, spawn_modal_text, step_timing,
+    modal_dimmed_scaffold, resolve_modal_barrier_color, spawn_hairline_sized,
+    spawn_modal_action_button, spawn_modal_scaffold, spawn_modal_text, step_timing,
 };
 use crate::foundations::backdrop::CUPERTINO_POPUP_BACKDROP_BLUR_SIGMA_DP;
 use crate::foundations::colors::{CupertinoDynamicColor, CupertinoInterfaceLevelScope};
-use crate::foundations::theme::{CupertinoBgColor, CupertinoTextStyle, CupertinoThemeData};
+use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -29,7 +35,6 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::TabGroup;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
-use bevy::text::FontWeight;
 use bevy::time::Time;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
@@ -80,21 +85,6 @@ pub const ACTION_SHEET_DIVIDER_THICKNESS_DP: f32 = 0.3;
 /// [`action_sheet_actions_min_height_dp`], derived onto the actions
 /// scroller by the step system once layout is known.
 pub const ACTION_SHEET_ACTIONS_SECTION_MIN_HEIGHT_DP: f32 = 84.0;
-
-/// Effective actions-section floor for an intrinsic actions height.
-///
-/// `min(84.3, intrinsic)`: the 84 dp minimum plus the 0.3 dp divider
-/// (`cupertino/dialog.dart:1950,2705-2706`). A single short action
-/// therefore keeps its intrinsic height instead of being stretched
-/// to the unconditional 84 dp.
-#[must_use]
-pub fn action_sheet_actions_min_height_dp(intrinsic_height_dp: f32) -> f32 {
-    if !intrinsic_height_dp.is_finite() || intrinsic_height_dp <= 0.0 {
-        return 0.0;
-    }
-    (ACTION_SHEET_ACTIONS_SECTION_MIN_HEIGHT_DP + ACTION_SHEET_DIVIDER_THICKNESS_DP)
-        .min(intrinsic_height_dp)
-}
 
 /// Gap between the screen edge and the action sheet.
 pub const ACTION_SHEET_EDGE_PADDING_DP: f32 = 8.0;
@@ -162,62 +152,6 @@ pub const ACTION_SHEET_BUTTON_MIN_HEIGHT_DP: f32 = 57.17;
 /// Horizontal padding of an action-sheet button.
 pub const ACTION_SHEET_BUTTON_HORIZONTAL_PADDING_DP: f32 = 10.0;
 
-/// Font size of an action-sheet action at a text scale of 1.0.
-///
-/// Flutter's `_buttonFontSize` table (`cupertino/dialog.dart:1542-1559`)
-/// maps the scaled body size to 21 pt at scale 1 (body 17) — see
-/// [`action_sheet_button_font_size`]. Larger scales follow the
-/// piecewise table instead of scaling this constant linearly.
-pub const ACTION_SHEET_ACTION_FONT_SIZE: f32 = 21.0;
-
-/// Base term of the action-sheet button's vertical padding
-/// (`_kActionSheetButtonVerticalPaddingBase`, 1.8;
-/// `cupertino/dialog.dart:113`).
-pub const ACTION_SHEET_BUTTON_VERTICAL_PADDING_BASE_DP: f32 = 1.8;
-
-/// Factor of the scaled button font size in the vertical padding.
-///
-/// `_kActionSheetButtonVerticalPaddingFactor` (0.4,
-/// `cupertino/dialog.dart:112`): the padding is `1.8 + fontSize * 0.4`,
-/// i.e. 10.2 dp at scale 1 (`cupertino/dialog.dart:1583-1585`).
-pub const ACTION_SHEET_BUTTON_VERTICAL_PADDING_FACTOR: f32 = 0.4;
-
-/// Flutter's `_buttonFontSize` table for a scaled body size.
-///
-/// (`cupertino/dialog.dart:1542-1559`): the button font size including
-/// the text-scale effect, piecewise-linear between the observed
-/// native sizes (body 17 -> button 21, 19 -> 23, 21 -> 24, 24 -> 24,
-/// beyond that the body size itself).
-#[must_use]
-pub fn action_sheet_button_font_size(context_body_size: f32) -> f32 {
-    if !context_body_size.is_finite() {
-        return ACTION_SHEET_ACTION_FONT_SIZE;
-    }
-    if context_body_size <= 17.0 {
-        21.0
-    } else if context_body_size <= 19.0 {
-        // lerp(21, 23, (body - 17) / 2)
-        (context_body_size - 17.0).mul_add(1.0, 21.0)
-    } else if context_body_size <= 21.0 {
-        // lerp(23, 24, (body - 19) / 2)
-        (context_body_size - 19.0).mul_add(0.5, 23.0)
-    } else if context_body_size <= 24.0 {
-        24.0
-    } else {
-        context_body_size
-    }
-}
-
-/// The scaled action-sheet button font size for `theme`.
-///
-/// Flutter feeds `_buttonFontSize` the body size scaled from the 17 pt
-/// `large` reference (`cupertino/dialog.dart:1565-1569`), which is the
-/// theme's `scaled_font_size(17.0)`.
-#[must_use]
-pub fn action_sheet_button_font_size_for_theme(theme: &CupertinoThemeData) -> f32 {
-    action_sheet_button_font_size(theme.scaled_font_size(17.0))
-}
-
 /// Font size of action-sheet title and message.
 pub const ACTION_SHEET_CONTENT_FONT_SIZE: f32 = 13.0;
 
@@ -279,6 +213,10 @@ pub struct CupertinoActionSheetText {
     /// Whether this is the title or the message.
     pub role: CupertinoActionSheetTextRole,
 }
+
+/// Marker on an action-sheet action label.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CupertinoActionSheetActionLabel;
 
 /// Marker on the full-screen action-sheet overlay.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -501,7 +439,7 @@ pub struct CupertinoActionSheetDismissed {
 }
 
 /// Marker on one action-sheet action.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
     reason = "public Flutter-parity marker; the four flags track independent action properties (default/destructive/enabled/cancel)"
@@ -519,6 +457,12 @@ pub struct CupertinoActionSheetActionButton {
     pub enabled: bool,
     /// Whether this is the Cancel action.
     pub is_cancel: bool,
+    /// Pressed fill for this action: the opaque cancel colour for
+    /// the Cancel card, or the translucent main-card pressed fill
+    /// solved onto the painted sheet surface (Flutter replaces the
+    /// row background over the bare dimmed backdrop; see
+    /// `solved_pressed_over_surface`).
+    pub pressed_color: CupertinoDynamicColor,
 }
 
 impl ModalActionMarker for CupertinoActionSheetActionButton {
@@ -529,14 +473,7 @@ impl ModalActionMarker for CupertinoActionSheetActionButton {
     const PRESSED_COLOR: CupertinoDynamicColor = ACTION_SHEET_ACTION_PRESSED_COLOR;
 
     fn pressed_color(&self) -> CupertinoDynamicColor {
-        // The Cancel card paints its own pressed colour; main-card
-        // actions paint the translucent action-sheet pressed fill
-        // (`cupertino/dialog.dart:1682,1695`).
-        if self.is_cancel {
-            ACTION_SHEET_CANCEL_PRESSED_COLOR
-        } else {
-            ACTION_SHEET_ACTION_PRESSED_COLOR
-        }
+        self.pressed_color
     }
 }
 
@@ -614,16 +551,17 @@ impl CupertinoActionSheetAction {
         parent: Entity,
         theme: &CupertinoThemeData,
     ) -> Entity {
-        self.spawn_with_role(commands, parent, theme, false)
+        self.spawn_with_role(commands, parent, theme, false, false, BorderRadius::ZERO)
     }
 
-    /// Spawns the action, optionally as the Cancel button.
     fn spawn_with_role(
         &self,
         commands: &mut Commands,
         parent: Entity,
         theme: &CupertinoThemeData,
         is_cancel: bool,
+        inline_preview: bool,
+        border_radius: BorderRadius,
     ) -> Entity {
         // Flutter derives both the button font size and its vertical
         // padding from the *scaled* font size: `_buttonFontSize`
@@ -640,6 +578,7 @@ impl CupertinoActionSheetAction {
         );
         let font_size = scaled_font_size / theme.effective_text_scale();
         let node = || Node {
+            border_radius,
             width: Val::Percent(100.0),
             min_height: Val::Px(ACTION_SHEET_BUTTON_MIN_HEIGHT_DP),
             justify_content: JustifyContent::Center,
@@ -657,8 +596,13 @@ impl CupertinoActionSheetAction {
             is_destructive_action: self.inner.is_destructive_action(),
             enabled: self.inner.is_enabled(),
             is_cancel,
+            pressed_color: if is_cancel {
+                ACTION_SHEET_CANCEL_PRESSED_COLOR
+            } else {
+                super::action_sheet_fonts::solved_sheet_pressed_color(theme, inline_preview)
+            },
         };
-        let (button, _label) = if is_cancel {
+        let (button, label) = if is_cancel {
             spawn_modal_action_button::<CupertinoActionSheetActionButton, CupertinoActionSheetCancel>(
                 commands,
                 parent,
@@ -666,6 +610,7 @@ impl CupertinoActionSheetAction {
                 &self.inner,
                 marker,
                 node(),
+                action_sheet_action_style(),
                 font_size,
             )
         } else {
@@ -676,9 +621,13 @@ impl CupertinoActionSheetAction {
                 &self.inner,
                 marker,
                 node(),
+                action_sheet_action_style(),
                 font_size,
             )
         };
+        commands
+            .entity(label)
+            .insert(CupertinoActionSheetActionLabel);
         button
     }
 }
@@ -1030,6 +979,16 @@ impl CupertinoActionSheet {
         let mut content_scrollview: Option<Entity> = None;
         let mut actions_scrollview: Option<Entity> = None;
 
+        // Translucent sheet fill/content solved against the
+        // dimmed page (see `solved_sheet_colors`).
+        let (solved_sheet_background, solved_content_color) =
+            solved_sheet_colors(theme, self.inline_preview);
+        // Divider model inputs: the painted surface behind the
+        // rules and Flutter's bare dimmed backdrop between the
+        // neighbours (see `divider_paint_color`).
+        let dimmed_backdrop = modal_dimmed_scaffold(theme, self.inline_preview);
+        let surface_backdrop = solved_sheet_background.blend_over(dimmed_backdrop);
+
         if self.has_main_card() {
             let group = commands
                 .spawn((
@@ -1041,8 +1000,8 @@ impl CupertinoActionSheet {
                         overflow: Overflow::clip(),
                         ..Node::default()
                     },
-                    CupertinoBgColor(ACTION_SHEET_BACKGROUND_COLOR),
-                    BackgroundColor(theme.resolved_color(&ACTION_SHEET_BACKGROUND_COLOR)),
+                    CupertinoBgColor(solved_sheet_background),
+                    BackgroundColor(theme.resolved_color(&solved_sheet_background)),
                     // Flutter wraps the main sheet (not the cancel
                     // card) in a 30 dp `BackdropFilter` blur clipped
                     // to 12 dp (`cupertino/dialog.dart:1312-1317`) —
@@ -1099,21 +1058,13 @@ impl CupertinoActionSheet {
                     if let Some(title) = &content_title {
                         // `_kActionSheetContentStyle` (`dialog.dart:74-83`):
                         // 13 pt, no tracking, no line-height multiplier.
-                        let style = CupertinoTextStyle::new(
-                            ACTION_SHEET_CONTENT_FONT_SIZE,
-                            if content_message.is_some() {
-                                FontWeight::SEMIBOLD.0
-                            } else {
-                                FontWeight::NORMAL.0
-                            },
-                            0.0,
-                        );
+                        let style = action_sheet_content_style(content_message.is_some());
                         let _ = spawn_modal_text(
                             commands,
                             content,
                             title,
                             &style,
-                            ACTION_SHEET_CONTENT_TEXT_COLOR,
+                            solved_content_color,
                             &content_theme,
                             CupertinoActionSheetText {
                                 role: CupertinoActionSheetTextRole::Title,
@@ -1121,21 +1072,13 @@ impl CupertinoActionSheet {
                         );
                     }
                     if let Some(message) = &content_message {
-                        let style = CupertinoTextStyle::new(
-                            ACTION_SHEET_CONTENT_FONT_SIZE,
-                            if content_title.is_some() {
-                                FontWeight::NORMAL.0
-                            } else {
-                                FontWeight::SEMIBOLD.0
-                            },
-                            0.0,
-                        );
+                        let style = action_sheet_content_style(content_title.is_none());
                         let _ = spawn_modal_text(
                             commands,
                             content,
                             message,
                             &style,
-                            ACTION_SHEET_CONTENT_TEXT_COLOR,
+                            solved_content_color,
                             &content_theme,
                             CupertinoActionSheetText {
                                 role: CupertinoActionSheetTextRole::Message,
@@ -1152,7 +1095,7 @@ impl CupertinoActionSheet {
                     .insert(CupertinoActionSheetContentScrollView);
                 content_scrollview = Some(content_root);
                 if !self.actions.is_empty() {
-                    let _ = spawn_hairline_sized(
+                    let content_divider = spawn_hairline_sized(
                         commands,
                         group,
                         0.0,
@@ -1162,6 +1105,18 @@ impl CupertinoActionSheet {
                         ACTION_SHEET_DIVIDER_COLOR,
                         theme,
                     );
+                    // Marks the backdrop (the sheet surface) so the
+                    // hairline sync paints this rule's colour by the neighbour-edge model (see `divider_paint_color`)
+                    // colour; it sits outside the actions container,
+                    // so the slide paint never hides it.
+                    commands
+                        .entity(content_divider)
+                        .insert(ModalActionDividerColors {
+                            normal: ACTION_SHEET_DIVIDER_COLOR,
+                            hidden: ACTION_SHEET_BACKGROUND_COLOR,
+                            surface_backdrop,
+                            backdrop: dimmed_backdrop,
+                        });
                 }
             }
 
@@ -1177,6 +1132,7 @@ impl CupertinoActionSheet {
                 // once layout is known. The Cancel card stays outside
                 // the scroller, exactly like Flutter's layout.
                 let scroll_actions = self.actions.clone();
+                let inline_preview = self.inline_preview;
                 let scroll_theme = theme.clone();
                 let mut scroll_view = ScrollView::new(ScrollAxis::Vertical).show_scrollbar(true);
                 scroll_view.style_mut().width = Val::Percent(100.0);
@@ -1216,7 +1172,23 @@ impl CupertinoActionSheet {
                     >(commands, column);
                     let last = scroll_actions.len().saturating_sub(1);
                     for (index, action) in scroll_actions.iter().enumerate() {
-                        let _ = action.spawn(commands, column, &scroll_theme);
+                        // Pressed fill takes the card radius at touched corners.
+                        let border_radius = modal_pressed_radius(
+                            index,
+                            last,
+                            false,
+                            false,
+                            !has_content,
+                            ACTION_SHEET_CORNER_RADIUS_DP,
+                        );
+                        let _ = action.spawn_with_role(
+                            commands,
+                            column,
+                            &scroll_theme,
+                            false,
+                            inline_preview,
+                            border_radius,
+                        );
                         if index != last {
                             let divider = spawn_hairline_sized(
                                 commands,
@@ -1236,6 +1208,8 @@ impl CupertinoActionSheet {
                             commands.entity(divider).insert(ModalActionDividerColors {
                                 normal: ACTION_SHEET_DIVIDER_COLOR,
                                 hidden: ACTION_SHEET_BACKGROUND_COLOR,
+                                surface_backdrop,
+                                backdrop: dimmed_backdrop,
                             });
                         }
                     }
@@ -1291,7 +1265,14 @@ impl CupertinoActionSheet {
                 CupertinoActionSheetCancel,
                 CupertinoActionSheetActionButton,
             >(commands, cancel_card);
-            let _ = cancel.spawn_with_role(commands, cancel_card, theme, true);
+            let _ = cancel.spawn_with_role(
+                commands,
+                cancel_card,
+                theme,
+                true,
+                self.inline_preview,
+                BorderRadius::all(Val::Px(ACTION_SHEET_CANCEL_CORNER_RADIUS_DP)),
+            );
         }
 
         sheet_state.content_scrollview = content_scrollview;
@@ -1397,6 +1378,14 @@ pub fn step_cupertino_action_sheets_system(
     root_tabs: Query<Option<&TabGroup>>,
     mut barriers: Query<&mut BackgroundColor, With<CupertinoActionSheetBarrier>>,
     mut layouts: Query<&mut UiTransform, With<CupertinoActionSheetLayout>>,
+    layout_nodes: Query<&bevy::ui::ComputedNode, With<CupertinoActionSheetLayout>>,
+    root_nodes: Query<
+        &Node,
+        (
+            With<CupertinoActionSheetRoot>,
+            Without<CupertinoActionSheetActionsScrollView>,
+        ),
+    >,
     actions_columns: Query<(Entity, &bevy::ui::ComputedNode), With<CupertinoActionSheetActions>>,
     parents: Query<&ChildOf>,
     scroller_markers: Query<&CupertinoActionSheetActionsScrollView>,
@@ -1431,7 +1420,28 @@ pub fn step_cupertino_action_sheets_system(
             }
         }
         if let Ok(mut transform) = layouts.get_mut(state.layout) {
-            let translation = Val::Percent(state.translate_y_percent());
+            // Flutter translates the whole sheet child (`FractionalTranslation`
+            // over the padded sheet, `route.dart` buildTransitions), whose
+            // height includes the root's `_topPadding` stop; the kit layout
+            // node excludes that padding (it lives on the root), so the
+            // percent travel scales by (height + top padding) / height.
+            let top_padding = root_nodes
+                .get(root)
+                .ok()
+                .and_then(|node| match node.padding.top {
+                    Val::Px(value) => Some(value.max(0.0)),
+                    _ => None,
+                })
+                .unwrap_or(0.0);
+            let layout_height = layout_nodes.get(state.layout).ok().map_or(0.0, |computed| {
+                computed.size().y * computed.inverse_scale_factor.max(0.0)
+            });
+            let percent = if layout_height > 0.0 {
+                state.translate_y_percent() * (layout_height + top_padding) / layout_height
+            } else {
+                state.translate_y_percent()
+            };
+            let translation = Val::Percent(percent);
             if transform.translation.y != translation {
                 transform.translation.y = translation;
             }
@@ -1502,6 +1512,9 @@ pub fn step_cupertino_action_sheets_system(
     reason = "assertions on just-spawned fixture entities and the exact Flutter constant values"
 )]
 mod tests {
+    use super::super::action_sheet_fonts::{
+        ACTION_SHEET_ACTION_FONT_SIZE, action_sheet_button_font_size,
+    };
     use super::*;
     use bevy::app::App;
     use bevy::camera::NormalizedRenderTarget;
@@ -1734,7 +1747,9 @@ mod tests {
         app.update();
         assert_eq!(
             app.world().get::<BackgroundColor>(action).unwrap().0,
-            theme.resolved_color(&ACTION_SHEET_ACTION_PRESSED_COLOR)
+            theme.resolved_color(
+                &super::super::action_sheet_fonts::solved_sheet_pressed_color(&theme, false)
+            )
         );
         app.world_mut().trigger(PointerRelease {
             entity: action,
@@ -2123,8 +2138,8 @@ mod tests {
         assert!(
             hairlines.iter().any(|hairline| {
                 app.world()
-                    .get::<Node>(*hairline)
-                    .is_some_and(|node| node.height == Val::Px(ACTION_SHEET_DIVIDER_THICKNESS_DP))
+                    .get::<crate::components::containment::CupertinoHairline>(*hairline)
+                    .is_some_and(|marker| marker.thickness_dp == ACTION_SHEET_DIVIDER_THICKNESS_DP)
             }),
             "expected a 0.3 dp action-sheet divider"
         );
@@ -2154,7 +2169,9 @@ mod tests {
             let expected = if is_cancel {
                 theme.resolved_color(&ACTION_SHEET_CANCEL_PRESSED_COLOR)
             } else {
-                theme.resolved_color(&ACTION_SHEET_ACTION_PRESSED_COLOR)
+                theme.resolved_color(
+                    &super::super::action_sheet_fonts::solved_sheet_pressed_color(&theme, false),
+                )
             };
             assert_eq!(
                 app.world().get::<BackgroundColor>(button).unwrap().0,
@@ -2444,7 +2461,9 @@ mod tests {
         app.update();
         assert_eq!(
             app.world().get::<BackgroundColor>(enabled).unwrap().0,
-            theme.resolved_color(&ACTION_SHEET_ACTION_PRESSED_COLOR),
+            theme.resolved_color(
+                &super::super::action_sheet_fonts::solved_sheet_pressed_color(&theme, false)
+            ),
             "sliding onto the enabled action presses it"
         );
         app.world_mut().trigger(TestPointerDragEnd {

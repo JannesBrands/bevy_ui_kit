@@ -7,21 +7,22 @@
 #![allow(clippy::module_name_repetitions)]
 
 use super::common::theme;
-use super::helpers::{background, drag_entity, fake_action_layout, pointer_at, press_entity};
+use super::helpers::{
+    adjusted_dialog_divider, adjusted_sheet_divider, background, drag_entity, fake_action_layout,
+    pointer_at, press_entity,
+};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::picking::events::PointerCancel;
 
 use bevy_ui_cupertino::components::containment::{
-    ACTION_SHEET_ACTION_PRESSED_COLOR, ACTION_SHEET_BACKGROUND_COLOR,
-    ACTION_SHEET_CANCEL_PRESSED_COLOR, ACTION_SHEET_DIVIDER_COLOR, CupertinoActionSheet,
+    ACTION_SHEET_BACKGROUND_COLOR, ACTION_SHEET_CANCEL_PRESSED_COLOR, CupertinoActionSheet,
     CupertinoActionSheetAction, CupertinoActionSheetActionButton, CupertinoActionSheetActions,
     CupertinoActionSheetCancel, CupertinoAlertDialog, CupertinoDialogAction,
     CupertinoDialogActionActivated, CupertinoDialogActionButton, CupertinoDialogActions,
     DIALOG_ACTION_PRESSED_COLOR, DIALOG_SURFACE_COLOR,
 };
-use bevy_ui_cupertino::foundations::colors::CupertinoColors;
 
 use super::common::{children_of, containment_test_app, find_descendant_with, hit_data};
 use super::spawn_in_root;
@@ -92,7 +93,7 @@ fn dialog_pointer_cancel_restores_press_and_drag_without_activation() {
     let (container, actions, dividers) = spawn_two_action_dialog(&mut app);
     fake_action_layout(&mut app, &actions, 100.0, 20.0, false);
     let theme = theme(&app);
-    let normal_divider = theme.resolved_color(&CupertinoColors::SEPARATOR);
+    let normal_divider = adjusted_dialog_divider(&theme, true);
     let hidden_divider = theme.resolved_color(&DIALOG_SURFACE_COLOR);
 
     // Direct press then PointerCancel: fill and divider restore, marker
@@ -147,6 +148,10 @@ fn dialog_pointer_cancel_restores_press_and_drag_without_activation() {
 }
 
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one cohesive cancel/restore scenario over both cards"
+)]
 fn action_sheet_pointer_cancel_restores_actions_and_cancel_card() {
     let mut app = containment_test_app();
     app.world_mut().init_resource::<ActivatedLog>();
@@ -186,13 +191,18 @@ fn action_sheet_pointer_cancel_restores_actions_and_cancel_card() {
     assert_eq!(actions.len(), 2);
     assert_eq!(action_dividers.len(), 1);
     let theme = theme(&app);
-    let normal_divider = theme.resolved_color(&ACTION_SHEET_DIVIDER_COLOR);
+    let normal_divider = adjusted_sheet_divider(&theme, true);
     let hidden_divider = theme.resolved_color(&ACTION_SHEET_BACKGROUND_COLOR);
 
     press_entity(&mut app, actions[0], bevy::math::Vec2::new(10.0, 10.0));
     assert_eq!(
         background(&app, actions[0]),
-        theme.resolved_color(&ACTION_SHEET_ACTION_PRESSED_COLOR)
+        theme.resolved_color(
+            &app.world()
+                .get::<CupertinoActionSheetActionButton>(actions[0])
+                .expect("action marker")
+                .pressed_color
+        )
     );
     assert_eq!(background(&app, action_dividers[0]), hidden_divider);
     cancel_entity(&mut app, actions[0], bevy::math::Vec2::new(10.0, 10.0));
@@ -211,7 +221,12 @@ fn action_sheet_pointer_cancel_restores_actions_and_cancel_card() {
     drag_entity(&mut app, column, bevy::math::Vec2::new(50.0, 60.0));
     assert_eq!(
         background(&app, actions[1]),
-        theme.resolved_color(&ACTION_SHEET_ACTION_PRESSED_COLOR)
+        theme.resolved_color(
+            &app.world()
+                .get::<CupertinoActionSheetActionButton>(actions[1])
+                .expect("action marker")
+                .pressed_color
+        )
     );
     assert_eq!(background(&app, action_dividers[0]), hidden_divider);
     cancel_entity(&mut app, column, bevy::math::Vec2::new(50.0, 60.0));

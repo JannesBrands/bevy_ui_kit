@@ -12,10 +12,11 @@ use super::keyboard::{
 };
 use super::text_field_scroll::line_height_dp_for_value;
 use super::{
-    Activate, AlignItems, BackgroundColor, BorderRadius, CARET_WIDTH_DP, ChildOf, Color, Commands,
-    Component, CupertinoBgColor, CupertinoColors, CupertinoNativeTextInput, CupertinoTextColor,
-    CupertinoTextFieldCaret, CupertinoTextFieldClearButton, CupertinoTextFieldState,
-    CupertinoTextFieldValueText, CupertinoTextSelectionAction, CupertinoTextSelectionActionKind,
+    Activate, AlignItems, BackgroundColor, BorderRadius, CARET_HEIGHT_BONUS_DP, CARET_WIDTH_DP,
+    ChildOf, Color, Commands, Component, CupertinoBgColor, CupertinoColors,
+    CupertinoNativeTextInput, CupertinoTextColor, CupertinoTextFieldCaret,
+    CupertinoTextFieldClearButton, CupertinoTextFieldState, CupertinoTextFieldValueText,
+    CupertinoTextSelectionAction, CupertinoTextSelectionActionKind,
     CupertinoTextSelectionFormFactor, CupertinoThemeData, Display, EasingCurve, Entity,
     FlexDirection, InputFocus, JustifyContent, Node, On, Pickable, PositionType, Query, Res,
     ResMut, Rot2, TEXT_FIELD_LINE_HEIGHT_FACTOR, TEXT_SELECTION_TOOLBAR_ANCHOR_GAP_DP,
@@ -863,11 +864,15 @@ pub fn step_text_field_carets_system(
             .and_then(|(_, line)| *line);
         let fallback_height =
             theme.scaled_style_size(&theme.text_theme.text) * TEXT_FIELD_LINE_HEIGHT_FACTOR;
+        // iOS prototype height: explicit or laid-out line height
+        // plus the 2 dp bonus (see the caret-scroll pass, which
+        // owns the same value from its snapshot).
         let expected_height = Val::Px(
             state
                 .cursor_height_dp
                 .unwrap_or_else(|| line_height.unwrap_or(fallback_height))
-                .max(0.0),
+                .max(0.0)
+                .mul_add(1.0, CARET_HEIGHT_BONUS_DP),
         );
         if node.height != expected_height {
             node.height = expected_height;

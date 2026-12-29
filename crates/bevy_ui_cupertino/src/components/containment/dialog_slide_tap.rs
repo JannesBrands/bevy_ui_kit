@@ -12,9 +12,10 @@
 
 use super::dialog::{
     CupertinoDialogActionDivider, CupertinoDialogActions, CupertinoDialogActionsScrollView,
-    DIALOG_DIVIDER_THICKNESS_DP, DIALOG_SURFACE_COLOR,
+    DIALOG_DIVIDER_THICKNESS_DP,
 };
-use super::modal_slide::ModalActionDividerColors;
+use super::dialog_fonts::dialog_divider_colors;
+use super::shared::CupertinoHairline;
 use crate::foundations::colors::CupertinoColors;
 use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
 use bevy::ecs::entity::Entity;
@@ -31,6 +32,7 @@ pub(super) fn spawn_dialog_action_divider(
     commands: &mut Commands,
     parent: Entity,
     vertical: bool,
+    inline_preview: bool,
     theme: &CupertinoThemeData,
 ) -> Entity {
     let node = if vertical {
@@ -52,10 +54,16 @@ pub(super) fn spawn_dialog_action_divider(
     commands
         .spawn((
             CupertinoDialogActionDivider { vertical },
-            ModalActionDividerColors {
-                normal: CupertinoColors::SEPARATOR,
-                hidden: DIALOG_SURFACE_COLOR,
+            // Joins the hairline sync: the 0.3 dp rule is raised to
+            // one physical pixel (Bevy layout rounds sub-pixel
+            // sizes to zero) with its colour painted by the neighbour-edge model.
+            CupertinoHairline {
+                inset_start_dp: 0.0,
+                full_width: false,
+                thickness_dp: DIALOG_DIVIDER_THICKNESS_DP,
+                physical_pixel: false,
             },
+            dialog_divider_colors(theme, inline_preview),
             node,
             CupertinoBgColor(CupertinoColors::SEPARATOR),
             BackgroundColor(theme.resolved_color(&CupertinoColors::SEPARATOR)),

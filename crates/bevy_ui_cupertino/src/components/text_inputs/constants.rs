@@ -6,6 +6,7 @@
 //! [`ios_caret_opacity_at`] helpers.
 
 use super::{Color, CupertinoDynamicColor};
+use bevy::color::Alpha;
 
 // ---------------------------------------------------------------------------
 // Geometry and colour constants
@@ -31,9 +32,10 @@ pub const TEXT_FIELD_MIN_HEIGHT_DP: f32 = 0.0;
 /// Default border width of a text field, in logical pixels.
 ///
 /// Flutter's `_kDefaultRoundedBorderSide` is `width: 0.0`
-/// (`text_field.dart:36-42`): the default field paints no visible border
-/// stroke, only its background and radius (C57). Hosts that want the
-/// hairline set the owner builder's `border_width` to `1.0`.
+/// (`text_field.dart:36-42`), which paints as a hairline of one
+/// physical pixel — the visual sync resolves the authored zero at
+/// the surface node's scale factor. Hosts that want an explicit
+/// stroke set the owner builder's `border_width` above zero.
 pub const TEXT_FIELD_BORDER_WIDTH_DP: f32 = 0.0;
 
 /// Line-height factor used to size `min_lines` surfaces and the default
@@ -145,6 +147,44 @@ pub const TEXT_SELECTION_TOOLBAR_ANCHOR_GAP_DP: f32 = 8.0;
 /// same way, so this constant is the default instance of that derivation
 /// rather than an independent fixed height (C63).
 pub const TEXT_SELECTION_TOOLBAR_BUTTON_HEIGHT_DP: f32 = 54.0;
+
+/// Exact-solves a translucent theme-default colour against a
+/// backdrop dynamic colour, quadrant by quadrant.
+///
+/// The linear blend then lands on Flutter's sRGB blend there
+/// (placeholder and search-field fills/texts over their surfaces).
+#[must_use]
+pub fn solved_exact_on_backdrop(
+    color: &CupertinoDynamicColor,
+    backdrop: &CupertinoDynamicColor,
+) -> CupertinoDynamicColor {
+    color.solved_against_backdrop(backdrop, |fg, bg, _brightness| {
+        if fg.alpha() >= 1.0 {
+            fg
+        } else {
+            bevy_ui_foundation::srgb_exact_color(fg, bg, fg.alpha())
+        }
+    })
+}
+
+/// Alpha-matched solve for an explicit host colour.
+///
+/// The RGB stays as authored and only the alpha is re-derived
+/// against the backdrop so the blend lands on Flutter's sRGB
+/// result there.
+#[must_use]
+pub fn solved_alpha_on_backdrop(
+    color: &CupertinoDynamicColor,
+    backdrop: &CupertinoDynamicColor,
+) -> CupertinoDynamicColor {
+    color.solved_against_backdrop(backdrop, |fg, bg, _brightness| {
+        if fg.alpha() >= 1.0 {
+            fg
+        } else {
+            fg.with_alpha(bevy_ui_foundation::srgb_matched_alpha(fg, bg, fg.alpha()))
+        }
+    })
+}
 
 /// Hairline border of an unfocused text field: `0x33000000` light,
 /// `0x33FFFFFF` dark (`_kDefaultRoundedBorderSide`).
@@ -402,6 +442,11 @@ pub const CARET_WIDTH_DP: f32 = 2.0;
 /// back to this nominal value before the first layout (C58). Kept for
 /// hosts that read the default off the constant.
 pub const CARET_HEIGHT_DP: f32 = 20.0;
+
+/// Extra height of the iOS caret prototype over the preferred line
+/// height, in logical pixels (`_computeCaretPrototype` adds 2 on
+/// iOS/macOS, `rendering/editable.dart:2318`).
+pub const CARET_HEIGHT_BONUS_DP: f32 = 2.0;
 
 /// Fade/size transition of the text selection toolbar in seconds
 /// (`_kToolbarTransitionDuration`, 125 ms).

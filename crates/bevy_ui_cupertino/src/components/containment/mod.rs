@@ -21,7 +21,10 @@
 //! renderer, window, or asset server is required.
 
 mod action_sheet;
+mod action_sheet_fonts;
 mod dialog;
+mod dialog_fonts;
+mod dialog_metrics;
 mod dialog_paint;
 mod dialog_slide_tap;
 mod expansion;
@@ -35,25 +38,29 @@ mod sheet;
 mod sheet_state;
 
 pub use self::action_sheet::{
-    ACTION_SHEET_ACTION_FONT_SIZE, ACTION_SHEET_ACTION_PRESSED_COLOR,
-    ACTION_SHEET_ACTIONS_SECTION_MIN_HEIGHT_DP, ACTION_SHEET_BACKGROUND_COLOR,
-    ACTION_SHEET_BUTTON_HORIZONTAL_PADDING_DP, ACTION_SHEET_BUTTON_MIN_HEIGHT_DP,
-    ACTION_SHEET_BUTTON_VERTICAL_PADDING_BASE_DP, ACTION_SHEET_BUTTON_VERTICAL_PADDING_FACTOR,
-    ACTION_SHEET_CANCEL_COLOR, ACTION_SHEET_CANCEL_CORNER_RADIUS_DP, ACTION_SHEET_CANCEL_GAP_DP,
+    ACTION_SHEET_ACTION_PRESSED_COLOR, ACTION_SHEET_ACTIONS_SECTION_MIN_HEIGHT_DP,
+    ACTION_SHEET_BACKGROUND_COLOR, ACTION_SHEET_BUTTON_HORIZONTAL_PADDING_DP,
+    ACTION_SHEET_BUTTON_MIN_HEIGHT_DP, ACTION_SHEET_CANCEL_COLOR,
+    ACTION_SHEET_CANCEL_CORNER_RADIUS_DP, ACTION_SHEET_CANCEL_GAP_DP,
     ACTION_SHEET_CANCEL_PRESSED_COLOR, ACTION_SHEET_CONTENT_FONT_SIZE,
     ACTION_SHEET_CONTENT_HORIZONTAL_PADDING_DP, ACTION_SHEET_CONTENT_TEXT_COLOR,
     ACTION_SHEET_CONTENT_VERTICAL_PADDING_DP, ACTION_SHEET_CORNER_RADIUS_DP,
     ACTION_SHEET_DIALOG_EDGE_PADDING_DP, ACTION_SHEET_DIVIDER_COLOR,
     ACTION_SHEET_DIVIDER_THICKNESS_DP, ACTION_SHEET_EDGE_PADDING_DP, CupertinoActionSheet,
-    CupertinoActionSheetAction, CupertinoActionSheetActionButton, CupertinoActionSheetActions,
-    CupertinoActionSheetActionsScrollView, CupertinoActionSheetBarrier, CupertinoActionSheetCancel,
-    CupertinoActionSheetCancelGap, CupertinoActionSheetContentScrollView,
-    CupertinoActionSheetDismissed, CupertinoActionSheetGroup, CupertinoActionSheetLayout,
-    CupertinoActionSheetRoot, CupertinoActionSheetState, CupertinoActionSheetText,
-    CupertinoActionSheetTextRole, action_sheet_actions_min_height_dp,
-    action_sheet_button_font_size, action_sheet_button_font_size_for_theme,
+    CupertinoActionSheetAction, CupertinoActionSheetActionButton, CupertinoActionSheetActionLabel,
+    CupertinoActionSheetActions, CupertinoActionSheetActionsScrollView,
+    CupertinoActionSheetBarrier, CupertinoActionSheetCancel, CupertinoActionSheetCancelGap,
+    CupertinoActionSheetContentScrollView, CupertinoActionSheetDismissed,
+    CupertinoActionSheetGroup, CupertinoActionSheetLayout, CupertinoActionSheetRoot,
+    CupertinoActionSheetState, CupertinoActionSheetText, CupertinoActionSheetTextRole,
     action_sheet_short_side_width_dp, action_sheet_top_padding_dp,
     step_cupertino_action_sheets_system, sync_cupertino_action_sheet_geometry_system,
+};
+pub use self::action_sheet_fonts::{
+    ACTION_SHEET_ACTION_FONT_SIZE, ACTION_SHEET_BUTTON_VERTICAL_PADDING_BASE_DP,
+    ACTION_SHEET_BUTTON_VERTICAL_PADDING_FACTOR, action_sheet_actions_min_height_dp,
+    action_sheet_button_font_size, action_sheet_button_font_size_for_theme,
+    sync_cupertino_action_sheet_fonts_system,
 };
 pub use self::dialog::{
     CupertinoAlertDialog, CupertinoAlertDialogBarrier, CupertinoAlertDialogDismissed,
@@ -68,9 +75,11 @@ pub use self::dialog::{
     DIALOG_DIVIDER_THICKNESS_DP, DIALOG_EDGE_PADDING_DP, DIALOG_FONT_REFERENCE_SIZE,
     DIALOG_OVERLAY_VERTICAL_PADDING_DP, DIALOG_SURFACE_COLOR, DIALOG_TITLE_FONT_SIZE,
     DIALOG_TITLE_TO_CONTENT_SPACING_DP, DIALOG_WIDTH_DP, dialog_action_at_position,
-    dialog_action_orientation, dialog_actions_min_height_dp, dialog_is_accessibility_mode,
-    dialog_width_dp, step_cupertino_alert_dialogs_system,
+    dialog_action_orientation, dialog_is_accessibility_mode, dialog_width_dp,
+    step_cupertino_alert_dialogs_system,
 };
+pub use self::dialog_fonts::sync_cupertino_dialog_fonts_system;
+pub use self::dialog_metrics::dialog_actions_min_height_dp;
 pub use self::dialog_paint::paint_cupertino_dialog_springs_system;
 pub use self::expansion::{
     CupertinoExpansionChanged, CupertinoExpansionTile, CupertinoExpansionTileBody,
@@ -120,6 +129,7 @@ pub use self::shared::{
     CUPERTINO_MODAL_BARRIER_COLOR, CupertinoHairline, DIALOG_ENTRY_SCALE, DIALOG_SPRING_DAMPING,
     DIALOG_SPRING_STIFFNESS, LIST_SECTION_DIVIDER_THICKNESS_DP, MODAL_SCRIM_COLOR,
     TRANSPARENT_FILL, fast_ease_in_to_slow_ease_out, hairline_thickness_dp,
+    saturated_modal_backdrop, solved_dialog_surface_color,
     sync_cupertino_hairline_thickness_system,
 };
 pub use self::shared::{DIALOG_CONTENT_LETTER_SPACING_DP, DIALOG_TITLE_LETTER_SPACING_DP};
@@ -208,9 +218,14 @@ impl Plugin for CupertinoContainmentPlugin {
                 step_cupertino_alert_dialogs_system,
                 step_cupertino_action_sheets_system,
                 sync_cupertino_action_sheet_geometry_system,
-                sync_cupertino_hairline_thickness_system,
+                sync_cupertino_hairline_thickness_system
+                    .after(crate::foundations::theme::sync_cupertino_theme_colors_system),
                 // Resolved text colours land before the theme colour
                 // sync so a binding change paints in the same frame.
+                sync_cupertino_dialog_fonts_system
+                    .before(crate::foundations::theme::sync_cupertino_theme_colors_system),
+                sync_cupertino_action_sheet_fonts_system
+                    .before(crate::foundations::theme::sync_cupertino_theme_colors_system),
                 sync_cupertino_list_tile_fonts_system
                     .before(crate::foundations::theme::sync_cupertino_theme_colors_system),
                 sync_cupertino_list_section_fonts_system

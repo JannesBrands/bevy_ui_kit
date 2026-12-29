@@ -10,7 +10,9 @@
 //! (action spec, barrier/dismiss contract, spring state) stays in
 //! `shared.rs`.
 
-use super::shared::{TRANSPARENT_FILL, logical_node_size, theme_color};
+use super::shared::{
+    CupertinoHairline, TRANSPARENT_FILL, divider_paint_color, logical_node_size, theme_color,
+};
 use crate::foundation::PointerSpace;
 use crate::foundations::colors::CupertinoDynamicColor;
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
@@ -24,10 +26,89 @@ use bevy::math::Vec2;
 use bevy::picking::events::{
     PointerCancel, PointerDrag, PointerDragEnd, PointerPress, PointerRelease,
 };
-use bevy::ui::{BackgroundColor, ComputedNode, UiGlobalTransform};
+use bevy::ui::{BackgroundColor, BorderRadius, ComputedNode, CornerRadius, UiGlobalTransform, Val};
 use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{EasingCurve, SpringScalar};
 use std::time::Duration;
+
+const fn non_negative(v: f32) -> f32 {
+    if v > 0.0 { v } else { 0.0 }
+}
+
+pub(super) const fn pressed_corner_radius(
+    top_left: f32,
+    top_right: f32,
+    bottom_right: f32,
+    bottom_left: f32,
+) -> BorderRadius {
+    BorderRadius {
+        top_left: CornerRadius::circular(Val::Px(non_negative(top_left))),
+        top_right: CornerRadius::circular(Val::Px(non_negative(top_right))),
+        bottom_right: CornerRadius::circular(Val::Px(non_negative(bottom_right))),
+        bottom_left: CornerRadius::circular(Val::Px(non_negative(bottom_left))),
+    }
+}
+
+/// Pressed-fill radius of one modal action in a row/stack: the
+/// card clip radius on the corners the fill touches (`first` /
+/// `last` at the ends, top only when `top_edge`), square at
+/// interior corners. `rtl` mirrors a horizontal row.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one flag per layout fact the radius needs"
+)]
+pub(super) const fn modal_pressed_radius(
+    index: usize,
+    last: usize,
+    horizontal: bool,
+    rtl: bool,
+    top_edge: bool,
+    r: f32,
+) -> BorderRadius {
+    let (first, is_last) = (index == 0, index == last);
+    if !horizontal {
+        return match (first, is_last) {
+            (true, true) => pressed_corner_radius(
+                if top_edge { r } else { 0.0 },
+                if top_edge { r } else { 0.0 },
+                r,
+                r,
+            ),
+            (true, false) => {
+                if top_edge {
+                    pressed_corner_radius(r, r, 0.0, 0.0)
+                } else {
+                    BorderRadius::ZERO
+                }
+            }
+            (false, true) => pressed_corner_radius(0.0, 0.0, r, r),
+            (false, false) => BorderRadius::ZERO,
+        };
+    }
+    match (first, is_last) {
+        (true, true) => pressed_corner_radius(
+            if top_edge { r } else { 0.0 },
+            if top_edge { r } else { 0.0 },
+            r,
+            r,
+        ),
+        (true, false) => {
+            if rtl {
+                pressed_corner_radius(0.0, if top_edge { r } else { 0.0 }, r, 0.0)
+            } else {
+                pressed_corner_radius(if top_edge { r } else { 0.0 }, 0.0, 0.0, r)
+            }
+        }
+        (false, true) => {
+            if rtl {
+                pressed_corner_radius(if top_edge { r } else { 0.0 }, 0.0, 0.0, r)
+            } else {
+                pressed_corner_radius(0.0, if top_edge { r } else { 0.0 }, r, 0.0)
+            }
+        }
+        (false, false) => BorderRadius::ZERO,
+    }
+}
 
 /// Marker contract the shared press/release observers need: the
 /// `enabled` gate and the pressed fill colour.
@@ -52,11 +133,18 @@ pub(super) trait ModalActionMarker: Component {
 /// lists: `hidden: pressedIndex == actionIndex - 1 || pressedIndex ==
 /// actionIndex`, `cupertino/dialog.dart:1853-1858,2076-2088`).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub(super) struct ModalActionDividerColors {
+pub struct ModalActionDividerColors {
     /// Idle separator colour.
     pub(super) normal: CupertinoDynamicColor,
     /// Surface colour painted while an adjacent action is pressed.
     pub(super) hidden: CupertinoDynamicColor,
+    /// The painted neighbour surface (flattened opaque dynamic
+    /// colour): what the kit line actually blends over.
+    pub(super) surface_backdrop: CupertinoDynamicColor,
+    /// Flutter's bare backdrop behind the divider strip (the
+    /// dimmed/saturated page between the neighbours' own
+    /// translucent backgrounds).
+    pub(super) backdrop: CupertinoDynamicColor,
 }
 
 /// Advances one fixed-duration leg and reports whether progress
@@ -117,6 +205,8 @@ pub(super) fn on_modal_action_pointer_press<M: ModalActionMarker, C: ModalSlideC
     containers: Query<&Children>,
     mut slide_containers: Query<&mut C>,
     dividers: Query<&ModalActionDividerColors>,
+    hairlines: Query<&CupertinoHairline>,
+    computed_nodes: Query<&ComputedNode>,
     theme: Option<Res<CupertinoThemeData>>,
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
@@ -148,6 +238,8 @@ pub(super) fn on_modal_action_pointer_press<M: ModalActionMarker, C: ModalSlideC
         &containers,
         &actions,
         &dividers,
+        &hairlines,
+        &computed_nodes,
         theme.as_deref(),
         &mut backgrounds,
         &mut bindings,
@@ -173,6 +265,8 @@ fn restore_modal_action_pointer<M: ModalActionMarker, C: ModalSlideContainer>(
     containers: &Query<&Children>,
     slide_containers: &mut Query<&mut C>,
     dividers: &Query<&ModalActionDividerColors>,
+    hairlines: &Query<&CupertinoHairline>,
+    computed_nodes: &Query<&ComputedNode>,
     theme: Option<&CupertinoThemeData>,
     backgrounds: &mut Query<&mut BackgroundColor>,
     bindings: &mut Query<&mut CupertinoBgColor>,
@@ -202,6 +296,8 @@ fn restore_modal_action_pointer<M: ModalActionMarker, C: ModalSlideContainer>(
         containers,
         actions,
         dividers,
+        hairlines,
+        computed_nodes,
         theme,
         backgrounds,
         bindings,
@@ -218,6 +314,8 @@ pub(super) fn on_modal_action_pointer_release<M: ModalActionMarker, C: ModalSlid
     containers: Query<&Children>,
     mut slide_containers: Query<&mut C>,
     dividers: Query<&ModalActionDividerColors>,
+    hairlines: Query<&CupertinoHairline>,
+    computed_nodes: Query<&ComputedNode>,
     theme: Option<Res<CupertinoThemeData>>,
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
@@ -236,6 +334,8 @@ pub(super) fn on_modal_action_pointer_release<M: ModalActionMarker, C: ModalSlid
         &containers,
         &mut slide_containers,
         &dividers,
+        &hairlines,
+        &computed_nodes,
         theme.as_deref(),
         &mut backgrounds,
         &mut bindings,
@@ -253,6 +353,8 @@ pub(super) fn on_modal_action_pointer_cancel<M: ModalActionMarker, C: ModalSlide
     containers: Query<&Children>,
     mut slide_containers: Query<&mut C>,
     dividers: Query<&ModalActionDividerColors>,
+    hairlines: Query<&CupertinoHairline>,
+    computed_nodes: Query<&ComputedNode>,
     theme: Option<Res<CupertinoThemeData>>,
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
@@ -271,6 +373,8 @@ pub(super) fn on_modal_action_pointer_cancel<M: ModalActionMarker, C: ModalSlide
         &containers,
         &mut slide_containers,
         &dividers,
+        &hairlines,
+        &computed_nodes,
         theme.as_deref(),
         &mut backgrounds,
         &mut bindings,
@@ -292,6 +396,8 @@ pub(super) fn on_modal_actions_pointer_cancel<C: ModalSlideContainer, A: ModalAc
     mut slide_containers: Query<&mut C>,
     actions: Query<&A>,
     dividers: Query<&ModalActionDividerColors>,
+    hairlines: Query<&CupertinoHairline>,
+    computed_nodes: Query<&ComputedNode>,
     theme: Option<Res<CupertinoThemeData>>,
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
@@ -304,6 +410,8 @@ pub(super) fn on_modal_actions_pointer_cancel<C: ModalSlideContainer, A: ModalAc
         &containers,
         &mut slide_containers,
         &dividers,
+        &hairlines,
+        &computed_nodes,
         theme.as_deref(),
         &mut backgrounds,
         &mut bindings,
@@ -451,6 +559,8 @@ fn paint_modal_action_dividers<A: ModalActionMarker>(
     containers: &Query<&Children>,
     actions: &Query<&A>,
     dividers: &Query<&ModalActionDividerColors>,
+    hairlines: &Query<&CupertinoHairline>,
+    computed_nodes: &Query<&ComputedNode>,
     theme: Option<&CupertinoThemeData>,
     backgrounds: &mut Query<&mut BackgroundColor>,
     bindings: &mut Query<&mut CupertinoBgColor>,
@@ -476,7 +586,22 @@ fn paint_modal_action_dividers<A: ModalActionMarker>(
             previous_action == Some(pressed) || next_action == Some(pressed)
         });
         let color = if hidden { colors.hidden } else { colors.normal };
-        let resolved = theme_color(theme, &color);
+        // Idle dividers paint at their antialiased coverage (the
+        // 0.3 dp rule raised to one physical pixel), matching the
+        // hairline sync's correction for the frames between paints.
+        let resolved = if hidden {
+            theme_color(theme, &color)
+        } else if let Some(theme) = theme {
+            let thickness_dp = hairlines
+                .get(*child)
+                .map_or(1.0, |hairline| hairline.thickness_dp);
+            let inverse = computed_nodes
+                .get(*child)
+                .map_or(1.0, |computed| computed.inverse_scale_factor);
+            divider_paint_color(theme, colors, thickness_dp, inverse)
+        } else {
+            theme_color(theme, &color)
+        };
         if let Ok(mut background) = backgrounds.get_mut(*child) {
             background.0 = resolved;
         }
@@ -512,6 +637,8 @@ pub(super) fn on_modal_actions_pointer_drag<C: ModalSlideContainer, A: ModalActi
     actions: Query<&A>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     dividers: Query<&ModalActionDividerColors>,
+    hairlines: Query<&CupertinoHairline>,
+    computed_nodes: Query<&ComputedNode>,
     theme: Option<Res<CupertinoThemeData>>,
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
@@ -563,6 +690,8 @@ pub(super) fn on_modal_actions_pointer_drag<C: ModalSlideContainer, A: ModalActi
             &containers,
             &actions,
             &dividers,
+            &hairlines,
+            &computed_nodes,
             theme.as_deref(),
             &mut backgrounds,
             &mut bindings,
@@ -596,6 +725,8 @@ pub(super) fn on_modal_actions_pointer_drag_end<C: ModalSlideContainer, A: Modal
     actions: Query<&A>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     dividers: Query<&ModalActionDividerColors>,
+    hairlines: Query<&CupertinoHairline>,
+    computed_nodes: Query<&ComputedNode>,
     theme: Option<Res<CupertinoThemeData>>,
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
@@ -632,6 +763,8 @@ pub(super) fn on_modal_actions_pointer_drag_end<C: ModalSlideContainer, A: Modal
         &containers,
         &actions,
         &dividers,
+        &hairlines,
+        &computed_nodes,
         theme.as_deref(),
         &mut backgrounds,
         &mut bindings,

@@ -7,7 +7,10 @@
 #![allow(clippy::module_name_repetitions)]
 
 use super::common::theme;
-use super::helpers::{background, drag_entity, fake_action_layout, pointer_at, press_entity};
+use super::helpers::{
+    adjusted_dialog_divider, adjusted_sheet_divider, background, drag_entity, fake_action_layout,
+    pointer_at, press_entity,
+};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
@@ -16,13 +19,11 @@ use bevy::picking::pointer::PointerButton;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 
 use bevy_ui_cupertino::components::containment::{
-    ACTION_SHEET_BACKGROUND_COLOR, ACTION_SHEET_DIVIDER_COLOR, CupertinoActionSheet,
-    CupertinoActionSheetAction, CupertinoActionSheetActionButton, CupertinoActionSheetActions,
-    CupertinoAlertDialog, CupertinoDialogAction, CupertinoDialogActionActivated,
-    CupertinoDialogActionButton, CupertinoDialogActionDivider, CupertinoDialogActions,
-    CupertinoHairline, DIALOG_SURFACE_COLOR,
+    ACTION_SHEET_BACKGROUND_COLOR, CupertinoActionSheet, CupertinoActionSheetAction,
+    CupertinoActionSheetActionButton, CupertinoActionSheetActions, CupertinoAlertDialog,
+    CupertinoDialogAction, CupertinoDialogActionActivated, CupertinoDialogActionButton,
+    CupertinoDialogActionDivider, CupertinoDialogActions, CupertinoHairline, DIALOG_SURFACE_COLOR,
 };
-use bevy_ui_cupertino::foundations::colors::CupertinoColors;
 use bevy_ui_cupertino::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 
 use super::common::{children_of, containment_test_app, find_descendant_with, hit_data};
@@ -133,14 +134,14 @@ fn dialog_press_and_slide_hide_only_adjacent_dividers() {
     );
     assert_eq!(
         background(&app, dividers[2]),
-        theme.resolved_color(&CupertinoColors::SEPARATOR),
+        adjusted_dialog_divider(&theme, true),
         "the non-adjacent divider stays visible"
     );
     release_entity(&mut app, actions[1], bevy::math::Vec2::new(100.0, 60.0));
     for divider in &dividers {
         assert_eq!(
             background(&app, *divider),
-            theme.resolved_color(&CupertinoColors::SEPARATOR)
+            adjusted_dialog_divider(&theme, true)
         );
     }
 
@@ -149,7 +150,7 @@ fn dialog_press_and_slide_hide_only_adjacent_dividers() {
     drag_entity(&mut app, container, bevy::math::Vec2::new(100.0, 100.0));
     assert_eq!(
         background(&app, dividers[0]),
-        theme.resolved_color(&CupertinoColors::SEPARATOR)
+        adjusted_dialog_divider(&theme, true)
     );
     assert_eq!(
         background(&app, dividers[1]),
@@ -169,7 +170,7 @@ fn dialog_press_and_slide_hide_only_adjacent_dividers() {
     for divider in &dividers {
         assert_eq!(
             background(&app, *divider),
-            theme.resolved_color(&CupertinoColors::SEPARATOR)
+            adjusted_dialog_divider(&theme, true)
         );
     }
     for action in &actions {
@@ -239,7 +240,7 @@ fn sliding_tap_end_rehit_tests_and_has_no_remembered_fallback() {
     assert_eq!(background(&app, actions[1]), bevy::color::Color::NONE);
     assert_eq!(
         background(&app, divider),
-        theme.resolved_color(&CupertinoColors::SEPARATOR)
+        adjusted_dialog_divider(&theme, true)
     );
 }
 
@@ -340,7 +341,7 @@ fn action_sheet_press_and_slide_hide_only_adjacent_action_dividers() {
         .find(|entity| !children.contains(entity))
         .expect("content/actions section divider");
     let theme = theme(&app);
-    let normal_divider = theme.resolved_color(&ACTION_SHEET_DIVIDER_COLOR);
+    let adjusted_divider = adjusted_sheet_divider(&theme, true);
     let hidden_divider = theme.resolved_color(&ACTION_SHEET_BACKGROUND_COLOR);
     let content_before = background(&app, content_divider);
 
@@ -348,17 +349,18 @@ fn action_sheet_press_and_slide_hide_only_adjacent_action_dividers() {
     assert_eq!(background(&app, action_dividers[0]), hidden_divider);
     assert_eq!(
         background(&app, action_dividers[1]),
-        normal_divider,
+        adjusted_divider,
         "non-adjacent sheet divider stays visible"
     );
     assert_eq!(
         background(&app, content_divider),
-        content_before,
-        "the content-section divider never hides"
+        adjusted_divider,
+        "the content-section divider never hides (coverage-adjusted idle colour)"
     );
+    let _ = content_before;
     release_entity(&mut app, actions[0], bevy::math::Vec2::new(10.0, 10.0));
-    assert_eq!(background(&app, action_dividers[0]), normal_divider);
-    assert_eq!(background(&app, action_dividers[1]), normal_divider);
+    assert_eq!(background(&app, action_dividers[0]), adjusted_divider);
+    assert_eq!(background(&app, action_dividers[1]), adjusted_divider);
 
     press_entity(&mut app, actions[1], bevy::math::Vec2::new(10.0, 10.0));
     assert_eq!(background(&app, action_dividers[0]), hidden_divider);
@@ -373,7 +375,10 @@ fn action_sheet_press_and_slide_hide_only_adjacent_action_dividers() {
     assert_eq!(
         background(&app, actions[1]),
         theme.resolved_color(
-            &bevy_ui_cupertino::components::containment::ACTION_SHEET_ACTION_PRESSED_COLOR
+            &app.world()
+                .get::<CupertinoActionSheetActionButton>(actions[1])
+                .expect("action marker")
+                .pressed_color
         )
     );
     assert_eq!(background(&app, action_dividers[0]), hidden_divider);
@@ -384,8 +389,8 @@ fn action_sheet_press_and_slide_hide_only_adjacent_action_dividers() {
         app.world().resource::<ActivatedLog>().0.as_slice(),
         [actions[1]]
     );
-    assert_eq!(background(&app, action_dividers[0]), normal_divider);
-    assert_eq!(background(&app, action_dividers[1]), normal_divider);
+    assert_eq!(background(&app, action_dividers[0]), adjusted_divider);
+    assert_eq!(background(&app, action_dividers[1]), adjusted_divider);
     assert_eq!(background(&app, actions[1]), bevy::color::Color::NONE);
 }
 

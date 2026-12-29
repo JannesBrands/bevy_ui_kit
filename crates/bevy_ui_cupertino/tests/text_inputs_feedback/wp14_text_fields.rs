@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use bevy::app::App;
 use bevy::asset::AssetId;
+use bevy::color::Alpha;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::input::keyboard::{Key, KeyCode};
@@ -31,7 +32,8 @@ use bevy_ui_cupertino::components::text_inputs::{
     CupertinoTextFieldState, CupertinoTextFieldSuffixText, CupertinoTextFieldValueText,
     CupertinoTextSelectionActionKind, CupertinoTextSelectionToolbar,
     CupertinoTextSelectionToolbarButton, CupertinoTextSelectionToolbarButtonState,
-    CupertinoTextSelectionToolbarDivider, TEXT_SELECTION_TOOLBAR_PRESSED_COLOR,
+    CupertinoTextSelectionToolbarDivider, TEXT_FIELD_BACKGROUND_COLOR,
+    TEXT_SELECTION_TOOLBAR_PRESSED_COLOR,
 };
 use bevy_ui_cupertino::foundation::TextScaler;
 use bevy_ui_cupertino::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
@@ -87,9 +89,17 @@ fn clear_button_paints_the_f36e_circled_x_in_the_clear_colour() {
         "\u{f36e}",
         "circled-x codepoint from icons.dart:787-791"
     );
+    // The translucent clear glyph is exact-solved against the
+    // field surface at spawn (white), landing on Flutter's sRGB
+    // blend there.
+    let theme = current_theme(&app);
+    let solved_clear = CLEAR_BUTTON_COLOR
+        .solved_against_backdrop(&TEXT_FIELD_BACKGROUND_COLOR, |fg, bg, _brightness| {
+            bevy_ui_cupertino::foundation::srgb_exact_color(fg, bg, fg.alpha())
+        });
     assert_eq!(
         component_of::<TextColor>(&app, icon).0,
-        current_theme(&app).resolved_color(&CLEAR_BUTTON_COLOR)
+        theme.resolved_color(&solved_clear)
     );
 }
 
@@ -619,8 +629,8 @@ fn caret_height_follows_the_laid_out_line_and_cursor_paint_state() {
     tick(&mut app, Duration::ZERO);
     assert_eq!(
         node_of(&app, caret).height,
-        Val::Px(30.0),
-        "caret height derives from the 30 dp laid-out line"
+        Val::Px(32.0),
+        "caret height is the 30 dp laid-out line plus the 2 dp iOS bonus"
     );
 
     app.world_mut()
@@ -631,8 +641,8 @@ fn caret_height_follows_the_laid_out_line_and_cursor_paint_state() {
     tick(&mut app, Duration::ZERO);
     assert_eq!(
         node_of(&app, caret).height,
-        Val::Px(12.0),
-        "explicit height wins"
+        Val::Px(14.0),
+        "explicit height wins, plus the 2 dp iOS bonus"
     );
 
     let mut state = component_of::<CupertinoTextFieldState>(&app, root);

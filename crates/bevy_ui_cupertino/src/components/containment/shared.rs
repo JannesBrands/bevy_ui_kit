@@ -7,13 +7,14 @@
 
 use super::list_section::{CupertinoListSectionTextRole, CupertinoListSectionVariant};
 use super::modal_slide::{
-    ModalActionMarker, ModalSlideContainer, on_modal_action_pointer_cancel,
-    on_modal_action_pointer_press, on_modal_action_pointer_release,
+    ModalActionDividerColors, ModalActionMarker, ModalSlideContainer,
+    on_modal_action_pointer_cancel, on_modal_action_pointer_press, on_modal_action_pointer_release,
 };
 use super::on_containment_action_activated;
 use crate::components::actions::button_semantics;
-use crate::components::shared::spawn_text_styled_with_size_and_color;
+use crate::components::shared::{effective_text_style, spawn_text_styled_with_size_and_color};
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
+use crate::foundations::font_registry::CupertinoFontRegistry;
 use crate::foundations::localization::CupertinoLocalizationLabel;
 use crate::foundations::theme::{CupertinoBgColor, CupertinoTextStyle, CupertinoThemeData};
 use bevy::color::{Alpha, Color};
@@ -21,15 +22,15 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
-use bevy::ecs::system::{Commands, Query};
+use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::{TabGroup, TabIndex};
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
-use bevy::text::{FontWeight, Justify, LetterSpacing, TextColor, TextLayout};
+use bevy::text::{FontWeight, Justify, LetterSpacing, TextColor, TextFont, TextLayout};
 use bevy::time::Time;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, ComputedNode, FlexDirection, InteractionDisabled,
-    Node, Overflow, PositionType, UiRect, Val,
+    AlignItems, BackgroundColor, BorderColor, BorderRadius, ComputedNode, FlexDirection,
+    InteractionDisabled, Node, Overflow, PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::{Button, ModalDialog, ModalDialogBarrier, RequestClose};
 use bevy_ui_foundation::numeric::{non_negative_or, positive_or};
@@ -147,6 +148,173 @@ pub(super) fn solved_against_group_backdrop(
         &CupertinoColors::SECONDARY_SYSTEM_GROUPED_BACKGROUND,
         |fg, bg, _brightness| solved_on_backdrop(fg, bg, exact),
     )
+}
+
+/// The scaffold colour as dimmed by the modal barrier, flattened
+/// to opaque per quadrant: what a presented modal's surface
+/// actually blends over in the kit (Flutter blends over the
+/// barrier-dimmed, backdrop-filtered page). Inline previews have
+/// no barrier, so the plain scaffold stands there.
+pub(super) fn modal_dimmed_scaffold(
+    theme: &CupertinoThemeData,
+    inline_preview: bool,
+) -> CupertinoDynamicColor {
+    if inline_preview {
+        theme.scaffold_background_color
+    } else {
+        CUPERTINO_MODAL_BARRIER_COLOR.blend_over(theme.scaffold_background_color)
+    }
+}
+
+/// Applies the popup-surface saturation matrix for one quadrant
+/// colour: the barrier-dimmed scaffold passed through the
+/// brightness matrix (`_lightSaturationMatrix` /
+/// `_darkSaturationMatrix`, `cupertino/dialog.dart:600-680`,
+/// applied to premultiplied sRGB with the dark matrix's 0.3
+/// additive term). Over the uniform scaffold colour this is
+/// computable exactly (white dims to 204 grey and saturates back
+/// to about 239); over textured pages it assumes the scaffold,
+/// like the other backdrop solves.
+fn saturate_color(color: Color, dark: bool) -> Color {
+    let c = color.to_srgba();
+    let m: [[f32; 3]; 3] = if dark {
+        [
+            [1.39, -0.56, -0.11],
+            [-0.32, 1.14, -0.11],
+            [-0.32, -0.56, 1.59],
+        ]
+    } else {
+        [
+            [1.74, -0.40, -0.17],
+            [-0.26, 1.60, -0.17],
+            [-0.26, -0.40, 1.83],
+        ]
+    };
+    let add = if dark { 0.3 } else { 0.0 };
+    let channel = |row: usize| {
+        m[row][0]
+            .mul_add(
+                c.red,
+                m[row][1].mul_add(c.green, m[row][2].mul_add(c.blue, add)),
+            )
+            .clamp(0.0, 1.0)
+    };
+    Color::srgba(channel(0), channel(1), channel(2), c.alpha)
+}
+
+/// Exact-solves `fg` so its linear blend over `backdrop` lands on
+/// the opaque sRGB `target` (the `srgb_exact_color` algorithm with
+/// an explicit target instead of a nominal-alpha blend).
+/// Re-solves a translucent pressed fill so it lands on Flutter's
+/// result when painted over the kit's surface backdrop.
+///
+/// Flutter *replaces* a pressed row's background: the translucent
+/// pressed colour lies on the bare dimmed backdrop behind the
+/// sheet (sheet pressed 0xCAE0E0E0 over 204 grey lands at 220).
+/// The kit paints the fill over its own painted surface instead
+/// (landing at 228 unsolved), so per quadrant the fill is
+/// exact-solved to the Flutter blend over `backdrop` while
+/// painting over `surface_backdrop`. Opaque fills are unaffected
+/// (their blend is themselves on either backdrop).
+pub(super) fn solved_pressed_over_surface(
+    pressed: &CupertinoDynamicColor,
+    backdrop: &CupertinoDynamicColor,
+    surface_backdrop: &CupertinoDynamicColor,
+) -> CupertinoDynamicColor {
+    use crate::foundations::colors::{CupertinoBrightness, CupertinoUserInterfaceLevel};
+    let quadrant = |brightness: CupertinoBrightness, high_contrast: bool, level| {
+        let fg = pressed.resolve(brightness, high_contrast, level);
+        if fg.alpha() >= 1.0 {
+            return fg;
+        }
+        let behind = backdrop.resolve(brightness, high_contrast, level);
+        let target = bevy_ui_foundation::srgb_blended_color(fg, behind, fg.alpha());
+        exact_color_to(
+            surface_backdrop.resolve(brightness, high_contrast, level),
+            target,
+        )
+    };
+    let (light, dark) = (CupertinoBrightness::Light, CupertinoBrightness::Dark);
+    let (base, elevated) = (
+        CupertinoUserInterfaceLevel::Base,
+        CupertinoUserInterfaceLevel::Elevated,
+    );
+    CupertinoDynamicColor {
+        color: quadrant(light, false, base),
+        dark_color: quadrant(dark, false, base),
+        high_contrast_color: quadrant(light, true, base),
+        dark_high_contrast_color: quadrant(dark, true, base),
+        elevated_color: quadrant(light, false, elevated),
+        dark_elevated_color: quadrant(dark, false, elevated),
+        high_contrast_elevated_color: quadrant(light, true, elevated),
+        dark_high_contrast_elevated_color: quadrant(dark, true, elevated),
+    }
+}
+
+/// Per-corner border radius for a pressed modal action fill: the
+/// card's clip radius on the corners the fill touches, square
+/// elsewhere (interior corners against neighbouring content).
+fn exact_color_to(backdrop: Color, target_srgb: Color) -> Color {
+    let target = target_srgb.to_linear();
+    let bg = backdrop.to_linear();
+    let needed = |t: f32, b: f32| {
+        if t < b {
+            if b > 0.0 { (b - t) / b } else { 0.0 }
+        } else if t > b {
+            if b < 1.0 { (t - b) / (1.0 - b) } else { 0.0 }
+        } else {
+            0.0
+        }
+    };
+    let alpha = needed(target.red, bg.red)
+        .max(needed(target.green, bg.green))
+        .max(needed(target.blue, bg.blue))
+        .clamp(0.0, 1.0);
+    if alpha <= 0.0 {
+        return Color::NONE;
+    }
+    let channel = |t: f32, b: f32| ((1.0 - alpha).mul_add(-b, t) / alpha).clamp(0.0, 1.0);
+    Color::LinearRgba(bevy::color::LinearRgba::new(
+        channel(target.red, bg.red),
+        channel(target.green, bg.green),
+        channel(target.blue, bg.blue),
+        alpha,
+    ))
+}
+
+/// The alert-dialog surface colour solved onto Flutter's fill.
+///
+/// Flutter blends the translucent fill over the
+/// saturation-filtered page (white dims to 204 then saturates to
+/// about 239, landing the fill at 241); the kit has no backdrop
+/// filter, so the fill is exact-solved to that result over the
+/// dimmed scaffold it actually paints over. The uniform-scaffold
+/// assumption matches the other backdrop solves.
+#[must_use]
+pub fn solved_dialog_surface_color(
+    theme: &CupertinoThemeData,
+    inline_preview: bool,
+) -> CupertinoDynamicColor {
+    let dimmed = modal_dimmed_scaffold(theme, inline_preview);
+    super::dialog::DIALOG_SURFACE_COLOR.solved_against_backdrop(&dimmed, |fg, bg, brightness| {
+        let filtered = saturate_color(
+            bg,
+            brightness == crate::foundations::colors::CupertinoBrightness::Dark,
+        );
+        let target = bevy_ui_foundation::srgb_blended_color(fg, filtered, fg.alpha());
+        exact_color_to(bg, target)
+    })
+}
+
+/// Exact-solves a translucent theme-default colour against a
+/// backdrop dynamic colour, quadrant by quadrant.
+pub(super) fn solved_against_backdrop_exact(
+    color: &CupertinoDynamicColor,
+    backdrop: &CupertinoDynamicColor,
+) -> CupertinoDynamicColor {
+    color.solved_against_backdrop(backdrop, |fg, bg, _brightness| {
+        solved_on_backdrop(fg, bg, true)
+    })
 }
 
 /// Solves one quadrant colour against its backdrop: opaque colours
@@ -316,8 +484,10 @@ pub const LIST_SECTION_DIVIDER_THICKNESS_DP: f32 = 1.0;
 /// C-50: at DPR 3 the rule is `0.333…` dp, not floored to `0.5`).
 ///
 /// Only a non-finite or non-positive inverse falls back to `1.0` (no
-/// layout scale known yet). Fixed-dp hairlines (action-sheet dividers)
-/// keep their authored thickness.
+/// layout scale known yet). Fixed-dp hairlines (the 0.3 dp modal
+/// dividers) keep their authored thickness, raised to one physical
+/// pixel when that is thicker: Bevy's layout rounds sub-pixel node
+/// sizes to zero, which would erase the divider entirely.
 #[must_use]
 pub fn hairline_thickness_dp(
     thickness_dp: f32,
@@ -325,29 +495,177 @@ pub fn hairline_thickness_dp(
     inverse_scale_factor: f32,
 ) -> f32 {
     let base = non_negative_or(thickness_dp, 0.0);
-    if !physical_pixel {
-        return base;
-    }
     let inverse = positive_or(inverse_scale_factor, 1.0);
+    if !physical_pixel {
+        // Fixed-dp hairlines (the 0.3 dp modal dividers) keep their
+        // authored thickness, but Bevy's layout rounds sub-pixel
+        // node sizes down to zero, so the laid-out size is at least
+        // one physical pixel; the sync compensates the colour for
+        // the coverage difference (see the sync below).
+        return base.max(inverse);
+    }
     base * inverse
 }
 
-/// Re-derives every physical-pixel hairline's node height.
+/// The barrier-dimmed scaffold after the popup saturation matrix.
 ///
-/// From its laid-out `inverse_scale_factor` (registered by
-/// `CupertinoContainmentPlugin`). Hairlines without a layout pass
-/// yet keep their spawned thickness.
+/// This is the backdrop a dialog divider lies on: the card's
+/// neighbours end at the divider strip and the gap shows the
+/// filtered page (`_lightSaturationMatrix` /
+/// `_darkSaturationMatrix`, `cupertino/dialog.dart:600-680`).
+#[must_use]
+pub fn saturated_modal_backdrop(
+    theme: &CupertinoThemeData,
+    inline_preview: bool,
+) -> CupertinoDynamicColor {
+    let dimmed = modal_dimmed_scaffold(theme, inline_preview);
+    let saturate = |color: Color, dark: bool| saturate_color(color, dark);
+    CupertinoDynamicColor {
+        color: saturate(dimmed.color, false),
+        dark_color: saturate(dimmed.dark_color, true),
+        high_contrast_color: saturate(dimmed.high_contrast_color, false),
+        dark_high_contrast_color: saturate(dimmed.dark_high_contrast_color, true),
+        elevated_color: saturate(dimmed.elevated_color, false),
+        dark_elevated_color: saturate(dimmed.dark_elevated_color, true),
+        high_contrast_elevated_color: saturate(dimmed.high_contrast_elevated_color, false),
+        dark_high_contrast_elevated_color: saturate(dimmed.dark_high_contrast_elevated_color, true),
+    }
+}
+
+/// The idle paint colour of a fixed-dp divider raised to one
+/// physical pixel, modelling Flutter's antialiased strip.
+///
+/// Every neighbour (content, each button) paints its OWN
+/// translucent background, so no common surface lies under the
+/// divider: the strip lies on the bare dimmed/blurred backdrop
+/// `B`, and the neighbours' antialiased edges cover the rest of
+/// the pixel — the upper one before the divider, the lower one
+/// after it. With `c = min(1, thickness × dpr)` and
+/// `e = (1 − c) / 2`, one physical pixel in sRGB is
+/// `p = B; p = lerp(p, S, e·as); p = lerp(p, D, c·ad); p = lerp(p, S, e·as)`
+/// where `S`/`as` is the neighbour surface and `D`/`ad` the
+/// divider colour. At `c = 1` this is the plain divider colour
+/// over `B`. The kit paints one full pixel over its own surface
+/// backdrop, so the returned colour is exact-solved to land on
+/// `p` over that backdrop.
+#[must_use]
+pub(super) fn divider_paint_color(
+    theme: &CupertinoThemeData,
+    colors: &ModalActionDividerColors,
+    thickness_dp: f32,
+    inverse_scale_factor: f32,
+) -> Color {
+    let inverse = positive_or(inverse_scale_factor, 1.0);
+    let dpr = 1.0 / inverse;
+    let divider_c = theme.resolved_color(&colors.normal);
+    let surface_s = theme.resolved_color(&colors.hidden);
+    let backdrop_b = theme.resolved_color(&colors.backdrop);
+    let coverage = (thickness_dp * dpr).clamp(0.0, 1.0);
+    let edge = (1.0 - coverage) / 2.0;
+    let lerp = |from: Color, toward: Color, t: f32| -> Color {
+        let a = from.to_srgba();
+        let b = toward.to_srgba();
+        Color::srgba(
+            (b.red - a.red).mul_add(t, a.red),
+            (b.green - a.green).mul_add(t, a.green),
+            (b.blue - a.blue).mul_add(t, a.blue),
+            1.0,
+        )
+    };
+    let mut pixel = backdrop_b;
+    pixel = lerp(pixel, surface_s, edge * surface_s.alpha());
+    pixel = lerp(pixel, divider_c, coverage * divider_c.alpha());
+    pixel = lerp(pixel, surface_s, edge * surface_s.alpha());
+    let kit_backdrop = theme.resolved_color(&colors.surface_backdrop);
+    exact_color_to(kit_backdrop, pixel)
+}
+
+/// Re-derives every hairline's laid-out thickness from its node's
+/// `inverse_scale_factor` and paints its model colour.
+///
+/// Vertical dialog dividers resolve width instead of height;
+/// the dialog actions container's top rule only repaints its
+/// border colour. Writes land only on a difference, so settled
+/// frames stay quiet.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the sync reads the same hairline/divider queries the slide paint owns"
+)]
 pub fn sync_cupertino_hairline_thickness_system(
-    mut hairlines: Query<(&CupertinoHairline, &ComputedNode, &mut Node)>,
+    theme: Option<Res<CupertinoThemeData>>,
+    mut hairlines: Query<(
+        &CupertinoHairline,
+        &ComputedNode,
+        &mut Node,
+        Option<&super::dialog::CupertinoDialogActionDivider>,
+        Option<&ModalActionDividerColors>,
+        Option<&mut BackgroundColor>,
+        Option<&super::dialog::CupertinoDialogActions>,
+        Option<&mut BorderColor>,
+    )>,
 ) {
-    for (hairline, computed, mut node) in &mut hairlines {
+    for (
+        hairline,
+        computed,
+        mut node,
+        dialog_divider,
+        colors,
+        mut background,
+        dialog_actions,
+        mut border,
+    ) in &mut hairlines
+    {
+        // The dialog actions container's top rule is a border, not a
+        // divider node: only its colour is model-painted.
+        if dialog_actions.is_some() {
+            if let (Some(colors), Some(theme), Some(border)) =
+                (colors, theme.as_deref(), border.as_mut())
+            {
+                let adjusted = divider_paint_color(
+                    theme,
+                    colors,
+                    hairline.thickness_dp,
+                    computed.inverse_scale_factor,
+                );
+                if border.top != adjusted {
+                    border.top = adjusted;
+                }
+            }
+            continue;
+        }
         let expected = Val::Px(hairline_thickness_dp(
             hairline.thickness_dp,
             hairline.physical_pixel,
             computed.inverse_scale_factor,
         ));
-        if node.height != expected {
+        if dialog_divider.is_some_and(|divider| divider.vertical) {
+            if node.width != expected {
+                node.width = expected;
+            }
+        } else if node.height != expected {
             node.height = expected;
+        }
+        if hairline.physical_pixel {
+            continue;
+        }
+        let (Some(colors), Some(theme), Some(background)) =
+            (colors, theme.as_deref(), background.as_mut())
+        else {
+            continue;
+        };
+        let adjusted = divider_paint_color(
+            theme,
+            colors,
+            hairline.thickness_dp,
+            computed.inverse_scale_factor,
+        );
+        // Paint unless the divider is currently hidden for a press
+        // (its colour is the hidden surface colour) or already
+        // carries the adjusted idle colour. This also repairs
+        // stale adjustments computed before the first layout
+        // scale was known and theme-sync clobbers of the binding.
+        if background.0 != adjusted && background.0 != theme.resolved_color(&colors.hidden) {
+            background.0 = adjusted;
         }
     }
 }
@@ -634,10 +952,16 @@ impl ModalSpringState {
     }
 
     /// Barrier colour at the current progress.
+    ///
+    /// Flutter drives the barrier through `ModalRoute.barrierCurve`
+    /// (`Curves.ease`, `widgets/routes.dart:1869,2302-2309`): the
+    /// colour tween's alpha follows `ease(progress)` in both
+    /// directions, ahead of the raw spring value the card fade uses.
     #[must_use]
     pub(super) fn barrier(&self) -> Color {
+        let eased = EasingCurve::Ease.ease(self.progress());
         self.barrier_color
-            .with_alpha(self.barrier_color.alpha() * self.progress())
+            .with_alpha(self.barrier_color.alpha() * eased)
     }
 
     /// Starts the fade-only reverse exit.
@@ -813,6 +1137,7 @@ pub(super) fn spawn_modal_action_button<M: ModalActionMarker, C: ModalSlideConta
     action: &CupertinoModalAction,
     marker: M,
     node: Node,
+    label_style: CupertinoTextStyle,
     font_size: f32,
 ) -> (Entity, Entity) {
     let mut button = commands.spawn((
@@ -849,11 +1174,12 @@ pub(super) fn spawn_modal_action_button<M: ModalActionMarker, C: ModalSlideConta
     } else {
         theme.primary_color
     };
-    // WP-26-5/CUP-F01: the label binds the theme `action` style
-    // (slant/features/variations/font ride it) with the modal
-    // weight override (semibold for the default action) and the
-    // widget colour (destructive red / primary).
-    let mut label_style = theme.text_theme.action.clone();
+    // The label binds the caller's bespoke action style (dialog.dart's
+    // `_kCupertinoDialogActionStyle` / `_kActionSheetActionStyle`:
+    // no letter-spacing term, unlike the theme `action` style's
+    // -0.41) with the modal weight override (semibold for the
+    // default action) and the widget colour (red / primary).
+    let mut label_style = label_style;
     label_style.font_weight = if action.is_default_action() {
         FontWeight::SEMIBOLD.0
     } else {
@@ -884,13 +1210,35 @@ pub(super) fn resolve_modal_barrier_color(
     explicit: Option<Color>,
     inline_preview: bool,
 ) -> Color {
-    explicit.unwrap_or_else(|| {
-        if inline_preview {
-            Color::NONE
-        } else {
-            theme.resolved_color(&CUPERTINO_MODAL_BARRIER_COLOR)
-        }
-    })
+    // The barrier is a translucent black scrim over the page:
+    // Bevy blends it in linear space while Flutter blends in sRGB
+    // (white shows 231 against Flutter's 204), so the default is
+    // solved exactly against the scaffold colour and an explicit
+    // host colour keeps its RGB with only its alpha re-solved.
+    let backdrop = theme.resolved_scaffold_background_color();
+    explicit.map_or_else(
+        || {
+            if inline_preview {
+                Color::NONE
+            } else {
+                theme.resolved_color(&CUPERTINO_MODAL_BARRIER_COLOR.solved_against_backdrop(
+                    &theme.scaffold_background_color,
+                    |fg, bg, _brightness| bevy_ui_foundation::srgb_exact_color(fg, bg, fg.alpha()),
+                ))
+            }
+        },
+        |color| {
+            if inline_preview {
+                color
+            } else {
+                color.with_alpha(bevy_ui_foundation::srgb_matched_alpha(
+                    color,
+                    backdrop,
+                    color.alpha(),
+                ))
+            }
+        },
+    )
 }
 
 /// Spawns the presented-modal scaffold shared by the alert dialog and
@@ -999,6 +1347,25 @@ pub const DIALOG_CONTENT_LETTER_SPACING_DP: f32 = -0.2;
 /// (content) (`cupertino/dialog.dart:41,51`); the action-sheet content
 /// style sets none (`cupertino/dialog.dart:74-82`) and keeps Bevy's
 /// default-font line height.
+/// Binds the registry font for `style`'s family name onto a modal
+/// text node (the spawn-time projection cannot reach the registry
+/// resource), writing only on a difference so idle frames stay
+/// quiet. Size, weight and tracking stay as spawned; the dialog and
+/// action-sheet font syncs call this for their title, message and
+/// action-label texts.
+pub(super) fn bind_registry_font(
+    font: &mut TextFont,
+    style: &CupertinoTextStyle,
+    theme: &CupertinoThemeData,
+    registry: Option<&CupertinoFontRegistry>,
+) {
+    let effective = effective_text_style(style, theme);
+    let expected = effective.font_source_with_registry(registry);
+    if font.font != expected {
+        font.font = expected;
+    }
+}
+
 pub(super) fn spawn_modal_text<M: Component>(
     commands: &mut Commands,
     parent: Entity,
@@ -1030,7 +1397,237 @@ pub(super) fn spawn_modal_text<M: Component>(
 
 #[cfg(test)]
 mod tests {
-    use super::hairline_thickness_dp;
+    use super::super::modal_slide::ModalActionDividerColors;
+    use super::{
+        divider_paint_color, hairline_thickness_dp, modal_dimmed_scaffold, saturated_modal_backdrop,
+    };
+    use crate::foundations::colors::{
+        CupertinoBrightness, CupertinoDynamicColor, alpha_blend_color,
+    };
+    use crate::foundations::theme::CupertinoThemeData;
+    use bevy::color::{Alpha as _, Color};
+
+    /// The neighbour-edge model pixel for `colors` under `theme`
+    /// (the spec `divider_paint_color` implements): backdrop,
+    /// surface edge, divider strip, surface edge.
+    fn model_pixel(
+        theme: &CupertinoThemeData,
+        colors: &ModalActionDividerColors,
+        thickness_dp: f32,
+        inverse_scale_factor: f32,
+    ) -> Color {
+        let coverage = (thickness_dp / inverse_scale_factor).clamp(0.0, 1.0);
+        let edge = (1.0 - coverage) / 2.0;
+        let surface = theme.resolved_color(&colors.hidden);
+        let divider = theme.resolved_color(&colors.normal);
+        let lerp = |from: Color, toward: Color, t: f32| -> Color {
+            let a = from.to_srgba();
+            let b = toward.to_srgba();
+            Color::srgba(
+                (b.red - a.red).mul_add(t, a.red),
+                (b.green - a.green).mul_add(t, a.green),
+                (b.blue - a.blue).mul_add(t, a.blue),
+                1.0,
+            )
+        };
+        let mut pixel = theme.resolved_color(&colors.backdrop);
+        pixel = lerp(pixel, surface, edge * surface.alpha());
+        pixel = lerp(pixel, divider, coverage * divider.alpha());
+        pixel = lerp(pixel, surface, edge * surface.alpha());
+        pixel
+    }
+
+    fn synthetic_colors() -> ModalActionDividerColors {
+        let grey = |v: u8, a: f32| {
+            let c = f32::from(v) / 255.0;
+            Color::srgba(c, c, c, a)
+        };
+        let quad = |l: (u8, f32), d: (u8, f32), hl: (u8, f32), hd: (u8, f32)| {
+            CupertinoDynamicColor::with_brightness_and_contrast(
+                grey(l.0, l.1),
+                grey(d.0, d.1),
+                grey(hl.0, hl.1),
+                grey(hd.0, hd.1),
+            )
+        };
+        ModalActionDividerColors {
+            normal: quad((201, 0.83), (120, 0.83), (180, 0.9), (100, 0.9)),
+            hidden: quad((252, 0.784), (44, 0.75), (255, 0.85), (60, 0.85)),
+            surface_backdrop: quad((242, 1.0), (40, 1.0), (250, 1.0), (55, 1.0)),
+            backdrop: quad((204, 1.0), (30, 1.0), (220, 1.0), (10, 1.0)),
+        }
+    }
+
+    fn assert_model_lands(
+        theme: &CupertinoThemeData,
+        colors: &ModalActionDividerColors,
+        thickness_dp: f32,
+        inverse_scale_factor: f32,
+    ) {
+        let painted = divider_paint_color(theme, colors, thickness_dp, inverse_scale_factor);
+        let kit_backdrop = theme.resolved_color(&colors.surface_backdrop);
+        // Bevy paints in linear space: blend the painted colour's
+        // linear channels over the kit backdrop at its alpha.
+        let pl = painted.to_linear();
+        let bl = kit_backdrop.to_linear();
+        let landed = [
+            pl.red.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.red),
+            pl.green.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.green),
+            pl.blue.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.blue),
+        ];
+        let expected = model_pixel(theme, colors, thickness_dp, inverse_scale_factor).to_linear();
+        let e = [expected.red, expected.green, expected.blue];
+        let l = landed;
+        for (channel, got, want) in [
+            ("red", l[0], e[0]),
+            ("green", l[1], e[1]),
+            ("blue", l[2], e[2]),
+        ] {
+            assert!(
+                (got - want).abs() < 0.01,
+                "{channel}: landed {got} vs model {want} (theme brightness {:?}, hc {}, inverse {})",
+                theme.brightness,
+                theme.high_contrast,
+                inverse_scale_factor
+            );
+        }
+    }
+
+    #[test]
+    fn divider_paint_matches_neighbour_edge_model_across_appearances_and_dpr() {
+        let colors = synthetic_colors();
+        for (brightness, high_contrast) in [
+            (None, false),
+            (Some(CupertinoBrightness::Dark), false),
+            (None, true),
+            (Some(CupertinoBrightness::Dark), true),
+        ] {
+            let theme = CupertinoThemeData {
+                brightness,
+                high_contrast,
+                ..CupertinoThemeData::default()
+            };
+            for inverse in [1.0, 0.5, 1.0 / 3.0] {
+                assert_model_lands(&theme, &colors, 0.3, inverse);
+            }
+        }
+    }
+
+    #[test]
+    fn divider_paint_at_full_coverage_is_plain_divider_over_backdrop() {
+        // c = 1 (no edge terms): the model pixel is exactly the
+        // divider colour blended over the bare backdrop, and the
+        // kit paint lands on it over its own surface backdrop.
+        let colors = synthetic_colors();
+        let theme = CupertinoThemeData::default();
+        assert_model_lands(&theme, &colors, 0.5, 0.5);
+        let backdrop = theme.resolved_color(&colors.backdrop);
+        let divider = theme.resolved_color(&colors.normal);
+        let expected = alpha_blend_color(divider, backdrop).to_linear();
+        let painted = divider_paint_color(&theme, &colors, 0.5, 0.5);
+        let pl = painted.to_linear();
+        let bl = theme.resolved_color(&colors.surface_backdrop).to_linear();
+        let landed = [
+            pl.red.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.red),
+            pl.green.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.green),
+            pl.blue.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.blue),
+        ];
+        assert!(
+            (landed[0] - expected.red).abs() < 0.01,
+            "red {} vs {}",
+            landed[0],
+            expected.red
+        );
+        assert!(
+            (landed[1] - expected.green).abs() < 0.01,
+            "green {} vs {}",
+            landed[1],
+            expected.green
+        );
+        assert!(
+            (landed[2] - expected.blue).abs() < 0.01,
+            "blue {} vs {}",
+            landed[2],
+            expected.blue
+        );
+    }
+
+    #[test]
+    fn solved_pressed_lands_on_the_backdrop_blend_in_every_quadrant() {
+        use super::solved_pressed_over_surface;
+        use crate::foundations::colors::CupertinoUserInterfaceLevel;
+        // Distinct quadrant values so a quadrant mix-up fails loudly.
+        let grey = |v: u8, a: f32| {
+            let c = f32::from(v) / 255.0;
+            Color::srgba(c, c, c, a)
+        };
+        let quad = |l: (u8, f32), d: (u8, f32), hl: (u8, f32), hd: (u8, f32)| {
+            CupertinoDynamicColor::with_brightness_and_contrast(
+                grey(l.0, l.1),
+                grey(d.0, d.1),
+                grey(hl.0, hl.1),
+                grey(hd.0, hd.1),
+            )
+        };
+        let pressed = quad((224, 0.792), (90, 0.8), (210, 0.85), (70, 0.85));
+        let backdrop = quad((204, 1.0), (30, 1.0), (220, 1.0), (10, 1.0));
+        let surface = quad((242, 1.0), (40, 1.0), (250, 1.0), (55, 1.0));
+        let solved = solved_pressed_over_surface(&pressed, &backdrop, &surface);
+        for brightness in [CupertinoBrightness::Light, CupertinoBrightness::Dark] {
+            for high_contrast in [false, true] {
+                for level in [
+                    CupertinoUserInterfaceLevel::Base,
+                    CupertinoUserInterfaceLevel::Elevated,
+                ] {
+                    let fg = pressed.resolve(brightness, high_contrast, level);
+                    let behind = backdrop.resolve(brightness, high_contrast, level);
+                    let target = bevy_ui_foundation::srgb_blended_color(fg, behind, fg.alpha());
+                    let painted = solved.resolve(brightness, high_contrast, level);
+                    let pl = painted.to_linear();
+                    let bl = surface
+                        .resolve(brightness, high_contrast, level)
+                        .to_linear();
+                    let landed = [
+                        pl.red.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.red),
+                        pl.green.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.green),
+                        pl.blue.mul_add(pl.alpha, (1.0 - pl.alpha) * bl.blue),
+                    ];
+                    let want = target.to_linear();
+                    for (got, expected) in landed.iter().zip([want.red, want.green, want.blue]) {
+                        assert!(
+                            (got - expected).abs() < 0.01,
+                            "brightness {brightness:?} hc {high_contrast} level {level:?}: landed {got} vs target {expected}"
+                        );
+                    }
+                }
+            }
+        }
+        // Opaque pressed fills pass through verbatim.
+        let opaque = quad((225, 1.0), (64, 1.0), (225, 1.0), (64, 1.0));
+        let solved_opaque = solved_pressed_over_surface(&opaque, &backdrop, &surface);
+        assert_eq!(solved_opaque.color, opaque.color);
+        assert_eq!(solved_opaque.dark_color, opaque.dark_color);
+    }
+
+    #[test]
+    fn modal_backdrops_follow_the_barrier_and_saturation() {
+        // Light: dimmed white is 204 grey; saturated it rises to
+        // about 239. Dark: dimmed black stays black; saturated it
+        // gains the matrix's 0.3 additive term.
+        let light = CupertinoThemeData::default();
+        let dimmed = light.resolved_color(&modal_dimmed_scaffold(&light, false));
+        let saturated = light.resolved_color(&saturated_modal_backdrop(&light, false));
+        assert!((dimmed.to_srgba().red - 0.8).abs() < 0.01);
+        assert!((saturated.to_srgba().red - 0.936).abs() < 0.01);
+        let dark = CupertinoThemeData {
+            brightness: Some(CupertinoBrightness::Dark),
+            ..CupertinoThemeData::default()
+        };
+        let dimmed_dark = dark.resolved_color(&modal_dimmed_scaffold(&dark, false));
+        let saturated_dark = dark.resolved_color(&saturated_modal_backdrop(&dark, false));
+        assert!(dimmed_dark.to_srgba().red < 0.01);
+        assert!((saturated_dark.to_srgba().red - 0.3).abs() < 0.01);
+    }
 
     #[test]
     fn physical_pixel_hairline_scales_by_inverse_scale_factor() {
@@ -1045,7 +1642,12 @@ mod tests {
         // Degenerate inverses fall back to the authored thickness.
         assert_eq!(hairline_thickness_dp(1.0, true, 0.0), 1.0);
         assert_eq!(hairline_thickness_dp(1.0, true, f32::NAN), 1.0);
-        // Fixed-dp hairlines (action-sheet 0.3 dp) never rescale.
-        assert_eq!(hairline_thickness_dp(0.3, false, 0.5), 0.3);
+        // Fixed-dp hairlines (the 0.3 dp modal dividers) keep their
+        // authored thickness, raised to one physical pixel when
+        // that is thicker (Bevy layout floors sub-pixel sizes to 0).
+        assert_eq!(hairline_thickness_dp(0.3, false, 0.5), 0.5);
+        assert!((hairline_thickness_dp(0.3, false, 1.0 / 3.0) - 1.0 / 3.0).abs() < 1e-6);
+        assert_eq!(hairline_thickness_dp(0.3, false, 1.0), 1.0);
+        assert_eq!(hairline_thickness_dp(2.0, false, 0.5), 2.0);
     }
 }

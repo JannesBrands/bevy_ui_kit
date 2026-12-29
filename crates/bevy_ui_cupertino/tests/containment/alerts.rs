@@ -22,25 +22,27 @@ use bevy::math::Vec2;
 use bevy::picking::backend::HitData;
 use bevy::picking::events::{PointerPress, PointerRelease};
 use bevy::picking::pointer::PointerButton;
-use bevy::text::{FontSize, FontWeight, Justify, TextColor, TextFont, TextLayout};
+use bevy::text::{
+    Font, FontSize, FontSource, FontWeight, Justify, TextColor, TextFont, TextLayout,
+};
 use bevy::ui::{BackgroundColor, FlexDirection, JustifyContent, Node, UiTransform, Val};
 
 use bevy_ui_cupertino::components::containment::{
     ACTION_SHEET_BACKGROUND_COLOR, ACTION_SHEET_CANCEL_COLOR, ACTION_SHEET_CANCEL_CORNER_RADIUS_DP,
     ACTION_SHEET_CANCEL_GAP_DP, ACTION_SHEET_CONTENT_TEXT_COLOR, ACTION_SHEET_CORNER_RADIUS_DP,
     ACTION_SHEET_EDGE_PADDING_DP, CUPERTINO_MODAL_BARRIER_COLOR, CupertinoActionSheet,
-    CupertinoActionSheetAction, CupertinoActionSheetActionButton, CupertinoActionSheetBarrier,
-    CupertinoActionSheetCancel, CupertinoActionSheetCancelGap, CupertinoActionSheetGroup,
-    CupertinoActionSheetRoot, CupertinoActionSheetState, CupertinoActionSheetText,
-    CupertinoActionSheetTextRole, CupertinoAlertDialog, CupertinoAlertDialogRoot,
-    CupertinoAlertDialogState, CupertinoAlertDialogSurface, CupertinoAlertDialogText,
-    CupertinoAlertDialogTextRole, CupertinoDialogAction, CupertinoDialogActionActivated,
-    CupertinoDialogActionButton, CupertinoDialogActionDivider, CupertinoDialogActionLabel,
-    CupertinoDialogActionOrientation, CupertinoDialogActions, CupertinoPopupSurface,
-    CupertinoPopupSurfaceRoot, DIALOG_ACTION_FONT_SIZE, DIALOG_ACTION_MIN_HEIGHT_DP,
-    DIALOG_ACTION_PRESSED_COLOR, DIALOG_CLIP_RADIUS_DP, DIALOG_DIVIDER_THICKNESS_DP,
-    DIALOG_ENTRY_SCALE, DIALOG_SURFACE_COLOR, DIALOG_WIDTH_DP, POPUP_SURFACE_CORNER_RADIUS_DP,
-    POPUP_SURFACE_DEFAULT_BLUR_SIGMA, dialog_action_orientation,
+    CupertinoActionSheetAction, CupertinoActionSheetActionButton, CupertinoActionSheetActionLabel,
+    CupertinoActionSheetBarrier, CupertinoActionSheetCancel, CupertinoActionSheetCancelGap,
+    CupertinoActionSheetGroup, CupertinoActionSheetRoot, CupertinoActionSheetState,
+    CupertinoActionSheetText, CupertinoActionSheetTextRole, CupertinoAlertDialog,
+    CupertinoAlertDialogRoot, CupertinoAlertDialogState, CupertinoAlertDialogSurface,
+    CupertinoAlertDialogText, CupertinoAlertDialogTextRole, CupertinoDialogAction,
+    CupertinoDialogActionActivated, CupertinoDialogActionButton, CupertinoDialogActionDivider,
+    CupertinoDialogActionLabel, CupertinoDialogActionOrientation, CupertinoDialogActions,
+    CupertinoPopupSurface, CupertinoPopupSurfaceRoot, DIALOG_ACTION_FONT_SIZE,
+    DIALOG_ACTION_MIN_HEIGHT_DP, DIALOG_ACTION_PRESSED_COLOR, DIALOG_CLIP_RADIUS_DP,
+    DIALOG_DIVIDER_THICKNESS_DP, DIALOG_ENTRY_SCALE, DIALOG_SURFACE_COLOR, DIALOG_WIDTH_DP,
+    POPUP_SURFACE_CORNER_RADIUS_DP, POPUP_SURFACE_DEFAULT_BLUR_SIGMA, dialog_action_orientation,
 };
 use bevy_ui_cupertino::foundation::UiOpacity;
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
@@ -116,7 +118,12 @@ fn dialog_two_actions_are_horizontal() {
     );
     assert_eq!(
         app.world().get::<BackgroundColor>(surface).unwrap().0,
-        theme(&app).resolved_color(&DIALOG_SURFACE_COLOR)
+        theme(&app).resolved_color(
+            &bevy_ui_cupertino::components::containment::solved_dialog_surface_color(
+                &theme(&app),
+                false
+            )
+        )
     );
     // The presenting route owns the scrim: the barrier starts fully
     // transparent at progress 0 and fades in with the entry spring
@@ -128,14 +135,23 @@ fn dialog_two_actions_are_horizontal() {
             .get::<CupertinoAlertDialogRoot>(overlay)
             .is_some()
     );
+    // The settled barrier is the 0x33 scrim exact-solved against
+    // the white scaffold (Flutter's sRGB blend lands on 204 grey;
+    // the linear solve lands there at alpha 0.3962...).
+    let solved_barrier_alpha = bevy_ui_cupertino::foundation::srgb_exact_color(
+        Color::srgba_u8(0, 0, 0, 0x33),
+        theme(&app).resolved_scaffold_background_color(),
+        f32::from(0x33_u8) / 255.0,
+    )
+    .alpha();
     assert_eq!(
         app.world()
             .get::<BackgroundColor>(overlay)
             .unwrap()
             .0
             .alpha(),
-        0.2,
-        "settled barrier alpha (0x33)"
+        solved_barrier_alpha,
+        "settled barrier alpha (0x33 solved on the scaffold)"
     );
 
     let actions = find_descendant_with::<CupertinoDialogActions>(&app, surface).unwrap();
@@ -463,9 +479,16 @@ fn action_sheet_cancel_is_separated() {
         // (`cupertino/dialog.dart:1688`); the main card clips at 12.
         Val::Px(ACTION_SHEET_CANCEL_CORNER_RADIUS_DP)
     );
+    // The translucent sheet fill is exact-solved against the
+    // barrier-dimmed scaffold at spawn.
+    let dimmed = CUPERTINO_MODAL_BARRIER_COLOR.blend_over(theme.scaffold_background_color);
+    let solved_sheet_background = ACTION_SHEET_BACKGROUND_COLOR
+        .solved_against_backdrop(&dimmed, |fg, bg, _brightness| {
+            bevy_ui_cupertino::foundation::srgb_exact_color(fg, bg, fg.alpha())
+        });
     assert_eq!(
         app.world().get::<BackgroundColor>(group).unwrap().0,
-        theme.resolved_color(&ACTION_SHEET_BACKGROUND_COLOR)
+        theme.resolved_color(&solved_sheet_background)
     );
     assert_eq!(
         app.world().get::<BackgroundColor>(cancel).unwrap().0,
@@ -525,10 +548,17 @@ fn action_sheet_cancel_is_separated() {
             .role
             == CupertinoActionSheetTextRole::Message
     }));
+    // The content colour is exact-solved against the effective
+    // (flattened) sheet background at spawn.
+    let effective_sheet_background = solved_sheet_background.blend_over(dimmed);
+    let solved_content_color = ACTION_SHEET_CONTENT_TEXT_COLOR
+        .solved_against_backdrop(&effective_sheet_background, |fg, bg, _brightness| {
+            bevy_ui_cupertino::foundation::srgb_exact_color(fg, bg, fg.alpha())
+        });
     for entity in &content {
         assert_eq!(
             app.world().get::<TextColor>(*entity).unwrap().0,
-            theme.resolved_color(&ACTION_SHEET_CONTENT_TEXT_COLOR)
+            theme.resolved_color(&solved_content_color)
         );
     }
 
@@ -631,9 +661,16 @@ fn alert_dialog_entry_springs_scale_and_barrier() {
     assert_eq!(state.progress(), 0.0);
     assert_eq!(state.scale(), DIALOG_ENTRY_SCALE);
     assert_eq!(state.barrier().alpha(), 0.0);
+    // The stored barrier colour is the 0x33 scrim exact-solved
+    // against the scaffold so its linear blend over the page lands
+    // on Flutter's sRGB 204 grey.
+    let solved_barrier = CUPERTINO_MODAL_BARRIER_COLOR.solved_against_backdrop(
+        &theme(&app).scaffold_background_color,
+        |fg, bg, _brightness| bevy_ui_cupertino::foundation::srgb_exact_color(fg, bg, fg.alpha()),
+    );
     assert_eq!(
         state.barrier_color,
-        theme(&app).resolved_color(&CUPERTINO_MODAL_BARRIER_COLOR)
+        theme(&app).resolved_color(&solved_barrier)
     );
 
     tick(&mut app, Duration::from_millis(100));
@@ -648,11 +685,40 @@ fn alert_dialog_entry_springs_scale_and_barrier() {
         state.progress()
     );
     assert!(state.scale() > 1.0 && state.scale() < DIALOG_ENTRY_SCALE);
+    // Flutter drives the barrier through `ModalRoute.barrierCurve`
+    // (`Curves.ease`): alpha follows ease(progress), ahead of the
+    // raw spring value the card fade uses.
+    let eased = bevy_ui_cupertino::foundation::EasingCurve::Ease.ease(state.progress());
+    assert!(
+        state
+            .barrier_color
+            .alpha()
+            .mul_add(-eased, state.barrier().alpha())
+            .abs()
+            < 1e-4,
+        "barrier alpha {} vs eased {}",
+        state.barrier().alpha(),
+        state.barrier_color.alpha() * eased
+    );
     assert!(state.barrier().alpha() > 0.0);
     let transform = app.world().get::<UiTransform>(surface).unwrap();
     assert!(transform.scale.x > 1.0 && transform.scale.x < DIALOG_ENTRY_SCALE);
     let opacity = app.world().get::<UiOpacity>(surface).unwrap();
-    assert!(opacity.0 > 0.4 && opacity.0 < 0.85);
+    // The painted opacity is the spring progress solved for the
+    // label ink over the dimmed scaffold (linear-space fade).
+    let dimmed = CUPERTINO_MODAL_BARRIER_COLOR.blend_over(theme(&app).scaffold_background_color);
+    let expected_opacity = bevy_ui_cupertino::foundation::srgb_matched_alpha(
+        Color::BLACK,
+        theme(&app).resolved_color(&dimmed),
+        state.progress(),
+    );
+    assert!(
+        (opacity.0 - expected_opacity).abs() < 1e-4,
+        "solved fade opacity {} vs expected {} at progress {}",
+        opacity.0,
+        expected_opacity,
+        state.progress()
+    );
     assert!(
         app.world()
             .get::<BackgroundColor>(overlay)
@@ -823,4 +889,124 @@ fn action_sheet_inline_preview_has_no_barrier_and_spawns_settled() {
             Justify::Center
         );
     }
+}
+
+/// The dialog font sync binds the registry font onto title and
+/// action-label texts spawned after the registry landed (spawns
+/// cannot reach the resource), then stays write-free on idle
+/// frames.
+#[test]
+fn dialog_texts_bind_registry_font_and_stay_idle() {
+    let mut app = containment_test_app();
+    app.world_mut().init_resource::<bevy::asset::Assets<Font>>();
+    let handle: bevy::asset::Handle<Font> = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<Font>>()
+        .add(Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+        ));
+    app.world_mut().insert_resource(
+        bevy_ui_cupertino::foundations::font_registry::CupertinoFontRegistry::new()
+            .with_system_fonts(handle.clone(), handle.clone()),
+    );
+    // Consume the startup theme change so only the Added gate can
+    // project after the spawn.
+    app.update();
+    app.update();
+    let surface = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoAlertDialog::new()
+            .title("Title")
+            .content("Body")
+            .action(CupertinoDialogAction::new("OK").default_action(true))
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let title = find_descendant_with::<CupertinoAlertDialogText>(&app, surface).expect("title");
+    let label = find_descendant_with::<CupertinoDialogActionLabel>(&app, surface).expect("label");
+    for entity in [title, label] {
+        assert_eq!(
+            app.world().get::<TextFont>(entity).unwrap().font,
+            FontSource::Handle(handle.clone())
+        );
+    }
+    let ticks = |app: &bevy::app::App| {
+        (
+            app.world()
+                .entity(title)
+                .get_change_ticks::<TextFont>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(label)
+                .get_change_ticks::<TextFont>()
+                .unwrap()
+                .changed,
+        )
+    };
+    let settled = ticks(&app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(settled, ticks(&app), "idle frames must not rewrite fonts");
+}
+
+/// The action-sheet font sync binds the registry font onto content
+/// texts and action labels, then stays write-free on idle frames.
+#[test]
+fn action_sheet_texts_bind_registry_font_and_stay_idle() {
+    let mut app = containment_test_app();
+    app.world_mut().init_resource::<bevy::asset::Assets<Font>>();
+    let handle: bevy::asset::Handle<Font> = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<Font>>()
+        .add(Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+        ));
+    app.world_mut().insert_resource(
+        bevy_ui_cupertino::foundations::font_registry::CupertinoFontRegistry::new()
+            .with_system_fonts(handle.clone(), handle.clone()),
+    );
+    // Consume the startup theme change so only the Added gate can
+    // project after the spawn.
+    app.update();
+    app.update();
+    let root = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoActionSheet::new()
+            .title("Title")
+            .message("Body")
+            .action(CupertinoActionSheetAction::new("OK"))
+            .cancel(CupertinoActionSheetAction::new("Cancel"))
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let title = descendants_with::<CupertinoActionSheetText>(&app, root)
+        .into_iter()
+        .next()
+        .expect("sheet title");
+    let label = find_descendant_with::<CupertinoActionSheetActionLabel>(&app, root).expect("label");
+    for entity in [title, label] {
+        assert_eq!(
+            app.world().get::<TextFont>(entity).unwrap().font,
+            FontSource::Handle(handle.clone())
+        );
+    }
+    let ticks = |app: &bevy::app::App| {
+        (
+            app.world()
+                .entity(title)
+                .get_change_ticks::<TextFont>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(label)
+                .get_change_ticks::<TextFont>()
+                .unwrap()
+                .changed,
+        )
+    };
+    let settled = ticks(&app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(settled, ticks(&app), "idle frames must not rewrite fonts");
 }
