@@ -123,9 +123,13 @@ fn apply_app_bar_collapse(
                 && let Ok(mut body_node) = nodes.get_mut(parent.parent())
             {
                 // Negative (stretch) fractions keep the expanded
-                // padding: only the height extrapolates.
+                // padding: only the height extrapolates. The base is
+                // the effective padding for the token's line height
+                // (the flexible-region clamp, as at spawn).
                 let padding_factor = (1.0 - fraction).clamp(0.0, 1.0);
-                let desired_padding = Val::Px(variant.expanded_title_padding_dp() * padding_factor);
+                let base_padding =
+                    variant.effective_expanded_title_padding_dp(token.style().line_height_sp);
+                let desired_padding = Val::Px(base_padding * padding_factor);
                 body_node
                     .reborrow()
                     .map_unchanged(|node| &mut node.padding.bottom)

@@ -7,8 +7,9 @@ use bevy::prelude::*;
 use bevy_ui_material::components::actions::Md3Fab;
 use bevy_ui_material::components::communication::{Md3Snackbar, Md3SnackbarShown};
 use bevy_ui_material::components::navigation::{
-    Md3AppBar, Md3FabLocation, Md3NavigationBar, Md3NavigationDestination, Md3Scaffold,
-    Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3ScaffoldState,
+    APP_BAR_SMALL_TOTAL_HEIGHT_DP, Md3AppBar, Md3FabLocation, Md3NavigationBar,
+    Md3NavigationDestination, Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot,
+    Md3ScaffoldState,
 };
 use bevy_ui_material::core::events::{Activate, Md3Dismissed};
 use bevy_ui_material::{Md3IconId, Md3Theme};
@@ -74,8 +75,11 @@ pub(super) fn spawn_scaffold(cx: &mut SampleContext<'_, '_, '_>) {
                 spawner,
                 theme,
                 |app_bar: &mut ChildSpawnerCommands<'_>| {
+                    // 80 dp so the title+subtitle column fits (the
+                    // stock 56 dp single-row height cannot hold it).
                     let _ = Md3AppBar::new("Workspace")
                         .subtitle("App bar slot")
+                        .toolbar_height_dp(APP_BAR_SMALL_TOTAL_HEIGHT_DP)
                         .spawn(app_bar, theme);
                 },
                 |body: &mut ChildSpawnerCommands<'_>| {
@@ -170,6 +174,7 @@ pub(super) fn spawn_scaffold_messenger(cx: &mut SampleContext<'_, '_, '_>) {
             |app_bar: &mut ChildSpawnerCommands<'_>| {
                 let _ = Md3AppBar::new("Messenger")
                     .subtitle("Scaffold snackbar host")
+                    .toolbar_height_dp(APP_BAR_SMALL_TOTAL_HEIGHT_DP)
                     .spawn(app_bar, theme);
             },
             |body: &mut ChildSpawnerCommands<'_>| {

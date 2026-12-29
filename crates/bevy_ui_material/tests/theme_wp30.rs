@@ -42,7 +42,7 @@ use bevy::math::Vec2;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Font, MinimalPlugins, Node, Window};
 use bevy::text::{FontSize, FontSource, LetterSpacing, LineHeight, TextColor, TextFont};
-use bevy::ui::{InteractionDisabled, ScrollPosition};
+use bevy::ui::{BackgroundColor, InteractionDisabled, ScrollPosition};
 use bevy::window::{CursorIcon, SystemCursorIcon};
 use bevy_ui_foundation::MouseCursor;
 
@@ -644,13 +644,26 @@ fn app_bar_scrolled_under_writer_feeds_state_property_fill_and_elevation() {
             .is_some_and(|state| state.scrolled_under),
         "scrolled state reaches Md3InteractionState::scrolled_under"
     );
+    // The state property resolves its scrolled_under slot as the fill;
+    // at the themed 6 dp elevation the scheme tint composites over it
+    // (Flutter's `Material` surfaceTint fallback), so the snapshot
+    // replaces the binding while scrolled.
+    assert!(
+        app.world().get::<ThemeBackgroundColor>(bar).is_none(),
+        "the tinted snapshot replaces the binding while scrolled"
+    );
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
     assert_eq!(
         app.world()
-            .get::<ThemeBackgroundColor>(bar)
-            .expect("theme fill binding")
+            .get::<BackgroundColor>(bar)
+            .expect("scrolled snapshot fill")
             .0,
-        SemanticToken::SurfaceContainerHigh,
-        "background state property resolves its scrolled_under slot"
+        bevy_ui_material::foundations::elevation::apply_surface_tint(
+            scheme.color(SemanticToken::SurfaceContainerHigh),
+            Some(scheme.surface_tint()),
+            6.0
+        ),
+        "background state property resolves its scrolled_under slot, tinted at 6 dp"
     );
     assert_eq!(
         app.world()

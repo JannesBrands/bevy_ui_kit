@@ -93,15 +93,23 @@ fn wp11_pinned_link_collapses_and_sets_scrolled_under() {
         .get::<Md3AppBarState>()
         .expect("app bar state");
     assert!(state.scrolled, "offset > 0 is scrolled-under");
-    // The tonal scrolled-under fill follows the state
-    // (`surface` -> `surfaceContainer`, `app_bar.dart:934-951`).
-    assert_eq!(
+    // The tonal scrolled-under fill follows the state: at the
+    // default 3 dp rung the scheme tint composites over
+    // `surfaceContainer` as a snapshot (`app_bar.dart:950-955`).
+    assert!(
         app.world()
             .entity(bar)
             .get::<ThemeBackgroundColor>()
-            .expect("fill token")
-            .0,
-        SemanticToken::SurfaceContainer
+            .is_none(),
+        "the tinted snapshot replaces the token binding while scrolled"
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<bevy_ui_material::foundations::elevation::ThemeElevation>()
+            .expect("scrolled elevation")
+            .level,
+        bevy_ui_material::foundations::elevation::ElevationLevel::Level2
     );
 
     set_offset(&mut app, scroll, 0.0);
@@ -309,9 +317,10 @@ fn wp21_for_variant_defaults_match_flutter_named_constructors() {
 
 #[test]
 fn wp21_small_sliver_collapses_to_toolbar_height_then_scrolls_off() {
-    // WP-21-2 (NAV-03): small expanded 64 (M3 height) collapses to
-    // the 56 dp toolbar height (`kToolbarHeight`, `app_bar.dart:1600`),
-    // then an unpinned bar scrolls fully off (fraction 8 = 64/8).
+    // WP-21-2 (NAV-03): the small bar rests at the 56 dp toolbar
+    // height (`kToolbarHeight`, `app_bar.dart:1600,924-925`), so the
+    // linked bar has no collapse range: scrolling moves it straight
+    // off (zero-range fraction = shrink / expanded).
     let mut app = test_app();
     let scroll = spawn_scroll(&mut app);
     let bar = spawn_ui(&mut app, |parent, theme| {
@@ -321,14 +330,14 @@ fn wp21_small_sliver_collapses_to_toolbar_height_then_scrolls_off() {
     });
     app.update();
     let row = toolbar_row(&app, bar);
-    assert_eq!(height(&app, bar), 64.0);
-    assert_eq!(node(&app, row).min_height, Val::Px(64.0));
+    assert_eq!(height(&app, bar), 56.0);
+    assert_eq!(node(&app, row).min_height, Val::Px(56.0));
 
     set_offset(&mut app, scroll, 8.0);
     app.update();
     app.update();
-    assert_eq!(height(&app, bar), 56.0, "collapsed to the toolbar height");
-    assert_eq!(node(&app, row).min_height, Val::Px(56.0));
+    assert_eq!(height(&app, bar), 48.0, "scrolls off directly: 56 - 8");
+    assert_eq!(node(&app, row).min_height, Val::Px(48.0));
 
     set_offset(&mut app, scroll, 64.0);
     app.update();
@@ -340,7 +349,7 @@ fn wp21_small_sliver_collapses_to_toolbar_height_then_scrolls_off() {
         .entity(bar)
         .get::<Md3AppBarCollapse>()
         .expect("collapse");
-    assert_eq!(collapse.fraction, 8.0);
+    assert_eq!(collapse.fraction, 1.0);
 }
 
 #[test]
@@ -489,8 +498,8 @@ fn wp21_static_toolbar_and_bottom_opacity_use_painting_transform() {
     let bar_node = node(&app, bar);
     assert_eq!(
         bar_node.min_height,
-        Val::Px(112.0),
-        "64 toolbar + 48 bottom"
+        Val::Px(104.0),
+        "56 toolbar + 48 bottom"
     );
 }
 

@@ -2596,6 +2596,7 @@ shape = 16
 tone = 3.3
 hue = 0.7
 reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
 [[difference]]
 case = "cupertino_alert_dialog"
 shot = "rest"
@@ -3423,3 +3424,111 @@ shape = 21
 tone = 11.4
 hue = 0.9
 reason = "Same bar text copy composite as the [66, 47, 73, 56] entry (last glyph fragment; bbox and alpha agree as measured there)."
+
+[[difference]]
+case = "app_bar_small"
+shot = "rest"
+area = [285, 42, 323, 65]
+shape = 180
+tone = 180.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_small"
+shot = "hover_action"
+area = [275, 31, 333, 77]
+shape = 180
+tone = 180.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_small"
+shot = "press_100ms"
+area = [275, 31, 333, 77]
+shape = 180
+tone = 180.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_center"
+shot = "rest"
+area = [285, 42, 323, 65]
+shape = 180
+tone = 180.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_center"
+shot = "hover_action"
+area = [275, 31, 333, 77]
+shape = 180
+tone = 180.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_medium"
+shot = "rest"
+area = [301, 46, 323, 66]
+shape = 180
+tone = 180.0
+hue = 2.0
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_medium"
+shot = "hover_action"
+area = [285, 35, 333, 89]
+shape = 180
+tone = 180.0
+hue = 2.3
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_large"
+shot = "rest"
+area = [301, 46, 323, 66]
+shape = 180
+tone = 180.0
+hue = 2.0
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "app_bar_large"
+shot = "hover_action"
+area = [291, 35, 333, 77]
+shape = 180
+tone = 180.0
+hue = 2.0
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 999 dark px, ink x302..321.5); the kit paints the outline heart from Material Symbols (422 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "bottom_app_bar"
+shot = "rest"
+area = [227, 56, 245, 73]
+shape = 169
+tone = 169.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 1003 dark px, ink x226..245.5); the kit paints the outline heart from Material Symbols (426 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "bottom_app_bar"
+shot = "hover_first"
+area = [227, 56, 245, 73]
+shape = 169
+tone = 169.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 1003 dark px, ink x226..245.5); the kit paints the outline heart from Material Symbols (426 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "bottom_app_bar"
+shot = "press_first_100ms"
+area = [227, 56, 245, 73]
+shape = 169
+tone = 169.0
+hue = 2.1
+reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 1003 dark px, ink x226..245.5); the kit paints the outline heart from Material Symbols (426 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."

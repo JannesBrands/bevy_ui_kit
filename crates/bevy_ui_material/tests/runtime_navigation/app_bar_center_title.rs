@@ -347,7 +347,7 @@ fn search_state_reports_stacked_height_and_embedded_field_drops_the_floor() {
     assert_eq!(Md3AppBarVariant::SearchAppBar.stacked_height_dp(), 128.0);
     assert_eq!(
         Md3AppBarState::new(Md3AppBarVariant::Small).height_dp(),
-        64.0
+        56.0
     );
 
     let mut app = test_app();

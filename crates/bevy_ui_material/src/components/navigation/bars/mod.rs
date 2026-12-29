@@ -15,12 +15,14 @@
 //! "scroll-triggered fill" behaviour.
 //!
 //! Like Flutter's `AppBar.scrolledUnderElevation` the scrolled state is
-//! *tonal* by default: Material sets `shadowColor: Colors.transparent`, so
-//! the bar paints no drop shadow unless a host resolves explicit
+//! *tonal* by default: the 3 dp rung composites the scheme surface tint
+//! over the container fill while Material's transparent default shadow
+//! paints nothing, unless a host resolves explicit
 //! `elevation`/`scrolledUnderElevation`/`shadowColor` values (md-nav
 //! WP-26-6/NAV-02), which bind through `ThemeElevation`.
 
 mod app_bar;
+mod app_bar_components;
 mod app_bar_elevation;
 mod app_bar_variant;
 mod auto_leading;

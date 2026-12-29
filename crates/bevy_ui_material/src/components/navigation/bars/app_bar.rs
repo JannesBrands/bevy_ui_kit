@@ -8,14 +8,17 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::text::{FontSize, Justify, LineBreak, TextColor, TextFont, TextLayout};
 use bevy::ui::widget::Text;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
-    UiRect, Val,
+    AlignItems, AlignSelf, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node,
+    Overflow, UiRect, Val,
 };
 use bevy_ui_foundation::numeric::positive_or;
 
+pub use super::app_bar_components::{
+    Md3AppBarBottom, Md3AppBarCollapse, Md3AppBarTitle, Md3AppBarTitleAlignment,
+};
 use super::app_bar_elevation::{
-    Md3AppBarElevationStyle, on_app_bar_state_inserted, resolve_app_bar_elevation,
-    stamp_flexible_space,
+    Md3AppBarElevationStyle, Md3AppBarExplicitFill, on_app_bar_state_inserted,
+    resolve_app_bar_elevation, stamp_flexible_space,
 };
 use super::app_bar_variant::sanitize_bar_opacity;
 pub use super::app_bar_variant::{
@@ -39,135 +42,12 @@ use crate::foundations::elevation::{
     ElevationLevel, ThemeElevation, ThemeShadowColor, apply_surface_tint,
 };
 use crate::foundations::safe_area_sync::{Md3SafeAreaPolicy, sanitize_safe_area_inset};
-use crate::foundations::state_property::{Md3StateProperty, resolve_state_property};
+use crate::foundations::state_property::resolve_state_property;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography, TypeScaleToken};
 use bevy_ui_foundation::{
     CollapseFraction, CollapseLink, TextScaler, UiTextLimits, UiTextOverflow,
 };
-
-/// Explicit container fill stamped at spawn (WP-20-1/F03, WP-30-1/MAT-26).
-///
-/// An explicit widget background (`AppBar.backgroundColor`) wins over the
-/// scrolled-under fill in every state, while a theme
-/// `AppBarThemeData.backgroundColor` state property is resolved against
-/// [`WidgetState.scrolledUnder`](bevy_ui_foundation::WidgetState) on every
-/// scrolled flip (`app_bar.dart:534-535,916-953`).
-///
-/// The state-insert observer and the sliver-link adapter consult this
-/// marker instead of deriving the fill from
-/// [`Md3AppBarState::fill_token`] alone.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(
-    clippy::redundant_pub_crate,
-    reason = "the sliver-link system signature (pub(crate) for plugin registration) carries this type; pub(crate) keeps it out of the public API while satisfying private-interfaces"
-)]
-pub(crate) struct Md3AppBarExplicitFill {
-    /// Direct widget background token (`AppBar.backgroundColor`), constant
-    /// in every state.
-    widget_token: Option<SemanticToken>,
-    /// Theme background state property (`AppBarThemeData.backgroundColor`),
-    /// resolved per scrolled state.
-    theme_property: Option<Md3StateProperty<SemanticToken>>,
-}
-
-impl Md3AppBarExplicitFill {
-    /// Creates the fill source from a widget token and/or theme property.
-    pub(crate) const fn new(
-        widget_token: Option<SemanticToken>,
-        theme_property: Option<Md3StateProperty<SemanticToken>>,
-    ) -> Self {
-        Self {
-            widget_token,
-            theme_property,
-        }
-    }
-
-    /// Resolves the explicit container token for the scrolled state
-    /// (`WidgetState.scrolledUnder`), `None` when neither source yields one.
-    pub(crate) fn resolve(&self, scrolled: bool) -> Option<SemanticToken> {
-        let state = Md3InteractionState {
-            scrolled_under: scrolled,
-            ..Md3InteractionState::new()
-        };
-        self.widget_token.or_else(|| {
-            self.theme_property
-                .as_ref()
-                .and_then(|property| property.resolve(state))
-                .copied()
-        })
-    }
-}
-
-/// Marker on the rendered app-bar title text (WP-5, N-04).
-///
-/// The collapse sync resolves the title through this marker to swap its
-/// type token between the expanded flexible token and `titleLarge`.
-#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Md3AppBarTitle;
-
-/// Host-driven collapse fraction of a flexible app bar (WP-5, N-04).
-///
-/// `fraction` is `0.0` fully expanded and `1.0` fully collapsed to
-/// [`Md3AppBarVariant::collapsed_height_dp`]; hosts derive it from their
-/// scroll offset (`offset / (expanded - collapsed)`) since Bevy has no
-/// sliver contract.
-///
-/// Inserting or mutating this component interpolates the root height,
-/// swaps the title token at the halfway point, and scales the
-/// expanded-title bottom padding. Without it the bar keeps its static
-/// spawned height.
-///
-/// Scroll-coupled bars (WP-11) drive this component from the foundation
-/// collapse link instead (see [`Md3AppBar::sliver_link`]); negative
-/// fractions stretch the bar past its expanded height (the sync clamps
-/// them to `-1.0` and the height formula extrapolates linearly, while the
-/// title token/padding stay at their expanded values).
-///
-/// Fractions above `1.0` (WP-21-2, NAV-03) scroll an unpinned bar off:
-/// the sync extends them until the toolbar portion reaches `0.0`.
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub struct Md3AppBarCollapse {
-    /// Collapse fraction (clamped by the sync; negative values are
-    /// the bounded stretch range, values above `1.0` scroll off).
-    pub fraction: f32,
-}
-
-impl Md3AppBarCollapse {
-    /// Creates a collapse component at `fraction` (`0.0` expanded).
-    #[must_use]
-    pub const fn new(fraction: f32) -> Self {
-        Self { fraction }
-    }
-}
-
-/// Configured height of an app-bar bottom slot (WP-5, F-11).
-///
-/// Attached to the bar root by [`Md3AppBar::bottom`]; the collapse sync
-/// adds it to the interpolated toolbar height.
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub struct Md3AppBarBottom {
-    /// Bottom slot height in density-independent pixels.
-    pub height_dp: f32,
-}
-
-/// Vertical placement of an app-bar title.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Md3AppBarTitleAlignment {
-    /// Title vertically centred in the bar.
-    ///
-    /// This is the crate default and matches the gallery reference bars, which
-    /// pass the title through Flutter's `AppBar.title` inside the toolbar row.
-    #[default]
-    Center,
-    /// Title anchored to the bottom of the bar.
-    ///
-    /// Material's flexible top app bars place their expanded title at the
-    /// bottom and add [`Md3AppBarVariant::expanded_title_padding_dp`] below it
-    /// (`SliverAppBar.medium`/`.large`, `material/app_bar.dart:2572-2625`).
-    Bottom,
-}
 
 /// Fluent builder for a Material Design 3 app bar.
 ///
@@ -183,7 +63,7 @@ pub struct Md3AppBar<A: Bundle = ()> {
     subtitle: Option<String>,
     variant: Md3AppBarVariant,
     scrolled: bool,
-    title_alignment: Md3AppBarTitleAlignment,
+    title_alignment: Option<Md3AppBarTitleAlignment>,
     title_style: Option<TypeScaleToken>,
     leading: Vec<Entity>,
     automatically_imply_leading: bool,
@@ -226,7 +106,10 @@ impl Md3AppBar<()> {
             subtitle: None,
             variant: Md3AppBarVariant::Small,
             scrolled: false,
-            title_alignment: Md3AppBarTitleAlignment::Center,
+            // Unset resolves at spawn: flexible variants anchor the
+            // expanded title at the bottom like `SliverAppBar.medium` /
+            // `.large`, every other variant centres it.
+            title_alignment: None,
             title_style: None,
             leading: Vec::new(),
             // Flutter `AppBar.automaticallyImplyLeading` defaults to true
@@ -290,9 +173,14 @@ impl<A: Bundle> Md3AppBar<A> {
     }
 
     /// Anchors the title to the centre or the bottom of the bar.
+    ///
+    /// Unset, flexible variants resolve to
+    /// [`Md3AppBarTitleAlignment::Bottom`] (Flutter's
+    /// `SliverAppBar.medium`/`.large` expanded title) and single-row
+    /// variants to [`Md3AppBarTitleAlignment::Center`].
     #[must_use]
     pub const fn title_alignment(mut self, alignment: Md3AppBarTitleAlignment) -> Self {
-        self.title_alignment = alignment;
+        self.title_alignment = Some(alignment);
         self
     }
 
@@ -392,10 +280,11 @@ impl<A: Bundle> Md3AppBar<A> {
     /// resting height paints the elevation shadow (subject to
     /// [`Self::shadow_color`]).
     ///
-    /// Unset, the bar keeps the tonal M3 default: level 0 in both states
-    /// with the `surface` → `surfaceContainer` scrolled-under fill swap.
-    /// Flutter's implicit 3 dp scrolled-under rung (`app_bar.dart:2524`)
-    /// stays tonal instead of painting a shadow.
+    /// Unset, the resting state keeps the tonal M3 default (level 0,
+    /// `surface` fill); the scrolled state resolves to Flutter's
+    /// implicit 3 dp scrolled-under rung (`app_bar.dart:950-955`) over
+    /// the `surfaceContainer` fill, tinted by the scheme surface tint
+    /// with the transparent default shadow (no drop shadow).
     #[must_use]
     pub const fn elevation(mut self, elevation: ElevationLevel) -> Self {
         self.elevation = Some(ThemeElevation::new(elevation));
@@ -420,7 +309,7 @@ impl<A: Bundle> Md3AppBar<A> {
     ///
     /// Applied by the state-insert observer (and the sliver-link
     /// adapter) whenever [`Md3AppBarState::scrolled`] flips; unset,
-    /// the scrolled state keeps the resting elevation.
+    /// the scrolled state resolves to the 3 dp M3 default rung.
     #[must_use]
     pub const fn scrolled_under_elevation(mut self, elevation: ElevationLevel) -> Self {
         self.scrolled_under_elevation = Some(ThemeElevation::new(elevation));
@@ -440,10 +329,9 @@ impl<A: Bundle> Md3AppBar<A> {
     /// `app_bar.dart:206`), painted through the root's
     /// [`ThemeShadowColor`] elevation channel.
     ///
-    /// Wins over [`Self::theme_data`]'s shadow colour; unset, the
-    /// elevation runtime falls back to the scheme shadow role (the
-    /// M3 default stays shadowless only because the default
-    /// elevation is level 0).
+    /// Wins over [`Self::theme_data`]'s shadow colour; unset, the M3
+    /// default transparent shadow applies, so elevations paint only
+    /// their surface tint unless a host opts into a real shadow.
     #[must_use]
     pub const fn shadow_color(mut self, color: Color) -> Self {
         self.shadow_color = Some(color);
@@ -454,10 +342,13 @@ impl<A: Bundle> Md3AppBar<A> {
     /// `app_bar.dart:207`), composited over the fill at the
     /// effective elevation's M3 opacity (`apply_surface_tint`).
     ///
-    /// Wins over [`Self::theme_data`]'s tint; with a tint set the
-    /// fill paints as a spawn/observers snapshot (no
-    /// `ThemeBackgroundColor` binding), matching the button/bottom
-    /// sheet precedent. Unset keeps the token fill in both states.
+    /// Wins over [`Self::theme_data`]'s tint; unset, the scheme surface
+    /// tint applies (Flutter's `Material` fallback,
+    /// `app_bar.dart:1235-1240`). While the effective elevation is
+    /// above 0 the tinted fill paints as a spawn/observer snapshot
+    /// (no `ThemeBackgroundColor` binding), matching the
+    /// button/bottom-sheet precedent; at elevation 0 the token fill
+    /// keeps its binding.
     #[must_use]
     pub const fn surface_tint_color(mut self, color: Color) -> Self {
         self.surface_tint_color = Some(color);
@@ -504,7 +395,7 @@ impl<A: Bundle> Md3AppBar<A> {
     /// Overrides the toolbar height in density-independent pixels
     /// (`AppBar.toolbarHeight`, WP-5 N-03).
     ///
-    /// Defaults to the variant height (64 dp small/centre-aligned, the
+    /// Defaults to the variant height (56 dp small/centre-aligned, the
     /// Flutter framework default); gallery-style bars pass
     /// [`APP_BAR_SMALL_TOTAL_HEIGHT_DP`] (80) explicitly. Non-positive
     /// or non-finite values clear the override.
@@ -910,11 +801,19 @@ impl<A: Bundle> Md3AppBar<A> {
                     .copied()
             })
             .unwrap_or(SemanticToken::OnSurface);
-        let icon_theme = icon_theme
+        // Flutter's `_AppBarDefaultsM3` icon themes: leading icons take
+        // `onSurface` (the defaults icon theme recoloured with the
+        // foreground), actions `onSurfaceVariant`; an explicit leading
+        // theme also feeds the actions fallback (`app_bar.dart:962-972`).
+        let leading_icon_theme = icon_theme
             .or(theme_data.icon_theme)
             .or_else(|| theme.primary_icon_theme.and_then(|icon| icon.color))
             .or_else(|| theme.icon_theme.and_then(|icon| icon.color));
-        let actions_icon_theme = actions_icon_theme.or(theme_data.actions_icon_theme);
+        let icon_theme = leading_icon_theme.unwrap_or(SemanticToken::OnSurface);
+        let actions_icon_theme = actions_icon_theme
+            .or(theme_data.actions_icon_theme)
+            .or(leading_icon_theme)
+            .unwrap_or(SemanticToken::OnSurfaceVariant);
         let title_style = title_style.or(theme_data.title_text_style);
         let toolbar_height_dp = toolbar_height_dp.or_else(|| {
             theme_data
@@ -929,14 +828,24 @@ impl<A: Bundle> Md3AppBar<A> {
         let resting_elevation =
             resolve_app_bar_elevation(elevation, theme_data.elevation_dp, theme_data.elevation)
                 .unwrap_or_else(|| Md3AppBarElevationStyle::tonal_default().resting);
+        // Flutter's effective elevation when scrolled under falls back to
+        // `_AppBarDefaultsM3.scrolledUnderElevation` (3 dp) before the
+        // resting elevation (`app_bar.dart:950-955`), and the shadow/tint
+        // defaults are transparent shadow plus the scheme surface tint
+        // (`app_bar.dart:1234-1240`): the scrolled state is a tonal
+        // elevation overlay, not a drop shadow.
         let scrolled_under_elevation = resolve_app_bar_elevation(
             scrolled_under_elevation,
             theme_data.scrolled_under_elevation_dp,
             theme_data.scrolled_under_elevation,
         )
-        .unwrap_or(resting_elevation);
-        let resolved_shadow_color = shadow_color.or(theme_data.shadow_color);
-        let resolved_surface_tint = surface_tint_color.or(theme_data.surface_tint_color);
+        .unwrap_or_else(|| ThemeElevation::new(ElevationLevel::Level2));
+        let resolved_shadow_color = shadow_color
+            .or(theme_data.shadow_color)
+            .or(Some(Color::NONE));
+        let resolved_surface_tint = surface_tint_color
+            .or(theme_data.surface_tint_color)
+            .or_else(|| Some(scheme.surface_tint()));
         let elevation_style = Md3AppBarElevationStyle {
             resting: resting_elevation,
             scrolled_under: scrolled_under_elevation,
@@ -948,6 +857,13 @@ impl<A: Bundle> Md3AppBar<A> {
         // places it in a `SizedBox(height: toolbarHeight)` (the gallery's
         // `bottomAlignedTitle` branch). The centred variants instead keep the
         // vertical padding that calibrates the title/subtitle rows.
+        let title_alignment = title_alignment.unwrap_or_else(|| {
+            if variant.is_flexible() {
+                Md3AppBarTitleAlignment::Bottom
+            } else {
+                Md3AppBarTitleAlignment::Center
+            }
+        });
         let bottom_aligned = title_alignment == Md3AppBarTitleAlignment::Bottom;
         // `.scrolled(true)` has to take effect at spawn time, not only when a
         // later `Md3AppBarState` insert reaches the observer (`bars.rs`
@@ -955,12 +871,13 @@ impl<A: Bundle> Md3AppBar<A> {
         // the scrolled-under elevation from the very first build
         // (`material/app_bar.dart` › `_AppBarState._scrolledUnder`).
         //
-        // M3 AppBars tonal-elevate through the `surfaceContainer` fill and set
-        // `shadowColor: Colors.transparent`; with no explicit
-        // elevation/shadow/tint resolved the crate therefore keeps
-        // `ElevationLevel::Level0` for both states and paints no drop
-        // shadow (`app_bar_defaults_m3.g.dart` › `scrolledUnderElevation`).
-        // Explicit host values (WP-26-6/NAV-02) bind through
+        // M3 AppBars tonal-elevate through the `surfaceContainer` fill
+        // with `shadowColor: Colors.transparent`: with nothing explicit
+        // resolved the resting state stays `ElevationLevel::Level0`
+        // and the scrolled state takes the 3 dp rung whose scheme-tint
+        // overlay darkens the fill without painting a drop shadow
+        // (`app_bar.dart:948-955,1231-1240`). Explicit host values
+        // (WP-26-6/NAV-02) bind through
         // `ThemeElevation::at_dp`/`ThemeShadowColor` instead.
         let initial_elevation = elevation_style.elevation_for(state);
 
@@ -993,7 +910,7 @@ impl<A: Bundle> Md3AppBar<A> {
             16.0
         };
         // WP-5 (N-03): the toolbar height is honest — the variant height
-        // (64 dp for small/centre-aligned) unless the host configured an
+        // (56 dp for small/centre-aligned) unless the host configured an
         // explicit `toolbar_height_dp` (the gallery's 80 dp). Single-row
         // variants pin it as a fixed height like Flutter's toolbar; the
         // flexible stacks keep `min_height` sizing. The search variant
@@ -1021,10 +938,19 @@ impl<A: Bundle> Md3AppBar<A> {
         // fill at the effective elevation and paints as a snapshot
         // (no `ThemeBackgroundColor` binding — the button/bottom-sheet
         // precedent), so the token sync cannot erase the blend.
-        let initial_background = resolved_surface_tint.map_or_else(
-            || scheme.color(fill_token),
-            |tint| apply_surface_tint(scheme.color(fill_token), Some(tint), initial_elevation.dp()),
-        );
+        // The tint composites only above elevation 0 (its opacity is 0
+        // there); at rest the fill keeps its `ThemeBackgroundColor`
+        // binding so theme colour changes still reach the bar.
+        let tint_applies = initial_elevation.dp() > 0.0 && resolved_surface_tint.is_some();
+        let initial_background = if tint_applies {
+            apply_surface_tint(
+                scheme.color(fill_token),
+                resolved_surface_tint,
+                initial_elevation.dp(),
+            )
+        } else {
+            scheme.color(fill_token)
+        };
         // WP-5 (F-11): the root is a column — toolbar row first, then the
         // optional bottom slot — so a tab bar can mount under the toolbar.
         let mut root = parent.spawn((
@@ -1052,7 +978,7 @@ impl<A: Bundle> Md3AppBar<A> {
             initial_elevation,
             action,
         ));
-        if resolved_surface_tint.is_none() {
+        if !tint_applies {
             root.insert(ThemeBackgroundColor::new(fill_token));
         }
         if let Some(shadow) = resolved_shadow_color {
@@ -1085,14 +1011,20 @@ impl<A: Bundle> Md3AppBar<A> {
         }
         let owner = root.id();
 
-        if let Some(token) = icon_theme {
-            let color = scheme.color(token);
-            queue_foreground_role(&mut root.commands(), &leading, token, color);
-        }
-        if let Some(token) = actions_icon_theme {
-            let color = scheme.color(token);
-            queue_foreground_role(&mut root.commands(), &trailing, token, color);
-        }
+        queue_foreground_role(
+            &mut root.commands(),
+            &leading,
+            icon_theme,
+            scheme.color(icon_theme),
+            true,
+        );
+        queue_foreground_role(
+            &mut root.commands(),
+            &trailing,
+            actions_icon_theme,
+            scheme.color(actions_icon_theme),
+            true,
+        );
 
         let leading_slot_width = leading_width_dp.unwrap_or(56.0);
         let show_leading_slot = !leading.is_empty() || leading_width_dp.is_some();
@@ -1144,13 +1076,32 @@ impl<A: Bundle> Md3AppBar<A> {
                 },
             ));
             toolbar_row_entity = Some(row.id());
+            // A bottom-aligned flexible bar holds its leading/trailing
+            // actions in the top toolbar row (64 dp) like Flutter's
+            // `SliverAppBar`, not centred in the full flexible height.
+            let flexible_top_slot = bottom_aligned && variant.is_flexible();
+            let slot_height = if flexible_top_slot {
+                Val::Px(variant.toolbar_height_dp())
+            } else {
+                Val::Auto
+            };
+            let slot_align_self = if flexible_top_slot {
+                AlignSelf::FlexStart
+            } else {
+                AlignSelf::Auto
+            };
             if show_leading_slot {
                 row.with_children(|row_children| {
                     let mut slot = row_children.spawn(Node {
                         width: Val::Px(leading_slot_width),
+                        height: slot_height,
+                        align_self: slot_align_self,
                         flex_shrink: 0.0,
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Center,
+                        // Flutter centres the 48 dp button in the 56 dp
+                        // leading slot (`navigation_toolbar.dart:111-127`).
+                        justify_content: JustifyContent::Center,
                         ..Default::default()
                     });
                     leading_slot_entity = Some(slot.id());
@@ -1173,6 +1124,27 @@ impl<A: Bundle> Md3AppBar<A> {
                 // NAV-03) so the title centres in the full toolbar
                 // width under Flutter's clamp, not in the remaining
                 // space.
+                // A flexible bar's expanded title spans the full bar
+                // width under the toolbar row (Flutter's flexible
+                // space), so with a leading slot above it the body
+                // pulls back over the slot by the slot width (LTR);
+                // the title's own 16 dp inset stays.
+                let body_margin_left = if flexible_top_slot && show_leading_slot && !rtl {
+                    title_spacing_dp - leading_slot_width
+                } else {
+                    title_spacing_dp
+                };
+                let expanded_bottom_padding = if bottom_aligned && !variant.is_centered() {
+                    let token = title_style.unwrap_or_else(|| variant.expanded_title_token());
+                    let mut child_height = token.style().line_height_sp;
+                    if subtitle.is_some() {
+                        child_height +=
+                            body_row_gap + TypeScaleToken::BodyMedium.style().line_height_sp;
+                    }
+                    variant.effective_expanded_title_padding_dp(child_height)
+                } else {
+                    0.0
+                };
                 let body_node = Node {
                     flex_grow: 1.0,
                     // Issue #10: the in-flow title body shrinks below the
@@ -1186,7 +1158,7 @@ impl<A: Bundle> Md3AppBar<A> {
                     } else {
                         Val::Auto
                     },
-                    margin: UiRect::axes(Val::Px(title_spacing_dp), Val::Px(0.0)),
+                    margin: UiRect::axes(Val::Px(body_margin_left), Val::Px(0.0)),
                     flex_direction: FlexDirection::Column,
                     // Every variant stretches the text nodes to the body
                     // width so over-long lines ellipsise at a definite
@@ -1198,11 +1170,7 @@ impl<A: Bundle> Md3AppBar<A> {
                     } else {
                         JustifyContent::Center
                     },
-                    padding: UiRect::bottom(Val::Px(if bottom_aligned && !variant.is_centered() {
-                        variant.expanded_title_padding_dp()
-                    } else {
-                        0.0
-                    })),
+                    padding: UiRect::bottom(Val::Px(expanded_bottom_padding)),
                     row_gap: Val::Px(body_row_gap),
                     overflow: Overflow::clip(),
                     ..Default::default()
@@ -1216,7 +1184,16 @@ impl<A: Bundle> Md3AppBar<A> {
                     Justify::default()
                 };
                 let text_layout = TextLayout::new(justify, LineBreak::NoWrap);
-                let title_style_token = title_style.unwrap_or(TypeScaleToken::TitleLarge);
+                // A bottom-aligned (expanded flexible) title takes the
+                // variant's expanded token; centred titles keep
+                // `titleLarge` (`_AppBarDefaultsM3.titleTextStyle`).
+                let title_style_token = title_style.unwrap_or_else(|| {
+                    if bottom_aligned {
+                        variant.expanded_title_token()
+                    } else {
+                        TypeScaleToken::TitleLarge
+                    }
+                });
                 let mut body_commands = bar.commands();
                 body_commands.entity(body).with_children(|column| {
                     // WP-5 (N-06): the title scale is capped at 1.34
@@ -1296,6 +1273,8 @@ impl<A: Bundle> Md3AppBar<A> {
                 };
                 row.with_children(|row_children| {
                     let mut slot = row_children.spawn(Node {
+                        height: slot_height,
+                        align_self: slot_align_self,
                         flex_shrink: 0.0,
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Center,
@@ -1339,7 +1318,7 @@ impl<A: Bundle> Md3AppBar<A> {
                 width_dp: leading_slot_width,
                 automatically_imply_leading,
                 leading_taken: !leading.is_empty(),
-                icon_theme,
+                icon_theme: Some(icon_theme),
             });
         }
 

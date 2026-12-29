@@ -611,7 +611,7 @@ impl<A: Bundle> Md3Toolbar<A> {
         {
             let token = spec.foreground_token();
             let color = scheme.color(token);
-            queue_foreground_role(&mut root.commands(), &items, token, color);
+            queue_foreground_role(&mut root.commands(), &items, token, color, false);
         }
 
         let docked_fab = fab.filter(|_| {

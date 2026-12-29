@@ -236,13 +236,43 @@ fn app_bar_theme_resolves_and_survives_scrolled_state() {
         TypeScaleToken::BodyLarge
     );
 
-    // The scrolled-under observer must not overwrite the explicit fill.
+    // The scrolled-under observer must not overwrite the explicit fill:
+    // the explicit background still wins, now carrying the 3 dp
+    // scheme-tint overlay Flutter's Material paints over it
+    // (`app_bar.dart:950-955,1235-1240`), so the token binding gives
+    // way to the tinted snapshot.
     app.world_mut()
         .entity_mut(themed)
         .insert(Md3AppBarState::new(Md3AppBarVariant::Small).with_scrolled(true));
     app.world_mut().flush();
     app.update();
-    assert_eq!(bg_token(&app, themed), SemanticToken::Tertiary);
+    assert!(
+        app.world()
+            .entity(themed)
+            .get::<ThemeBackgroundColor>()
+            .is_none(),
+        "scrolled tint snapshot replaces the token binding"
+    );
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let expected = bevy_ui_material::foundations::elevation::apply_surface_tint(
+        scheme.color(SemanticToken::Tertiary),
+        Some(scheme.surface_tint()),
+        3.0,
+    );
+    let actual = app
+        .world()
+        .entity(themed)
+        .get::<BackgroundColor>()
+        .expect("scrolled fill")
+        .0;
+    let (a, e) = (actual.to_srgba(), expected.to_srgba());
+    assert!(
+        (a.red - e.red).abs() < 0.01
+            && (a.green - e.green).abs() < 0.01
+            && (a.blue - e.blue).abs() < 0.01,
+        "explicit fill keeps winning, tinted at 3 dp: {actual:?} against {expected:?}"
+    );
+    assert_eq!(elevation(&app, themed), ElevationLevel::Level2);
 
     let widget = spawn_ui(&mut app, |parent, theme| {
         Md3AppBar::new("Title")

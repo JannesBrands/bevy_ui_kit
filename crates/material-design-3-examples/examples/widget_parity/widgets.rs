@@ -11,14 +11,15 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, PositionType, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Badge, Md3ButtonIcon, Md3Card, Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton,
-    Md3Dialog, Md3DialogAction, Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar,
-    Md3NavigationRail, Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger,
-    Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Switch, Md3TextField,
-    Md3Theme, Md3Tooltip, SemanticToken, ThemeTextColor, TypeScaleToken,
+    Md3AppBar, Md3Badge, Md3BottomAppBar, Md3ButtonIcon, Md3Card, Md3Checkbox, Md3Chip,
+    Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction, Md3ExtendedFab, Md3Fab, Md3IconId,
+    Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3ProgressIndicator, Md3RadioButton,
+    Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider,
+    Md3Snackbar, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip, SemanticToken, ThemeTextColor,
+    TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::navigation::destinations::Md3TabSpec,
-    components::navigation::{Md3NavigationDestination, Md3Tabs},
+    components::navigation::{Md3AppBarVariant, Md3NavigationDestination, Md3Tabs},
     components::selection::Md3RadioGroupState,
     components::text_inputs::{Md3Search, Md3TextFieldVariant},
     core::events::Activate,
@@ -672,6 +673,49 @@ pub(crate) fn spawn_widget(
         "badge_count_overflow" => {
             let button = md_icon_button(commands, root, theme, Md3IconId::Favorite);
             let _ = Md3Badge::count(1000).spawn(commands, button, theme);
+        }
+        // Flutter: AppBar(title: Text('Title'), leading: menu IconButton,
+        // actions: [favorite IconButton]) and the centerTitle variant.
+        // The medium/large cases play SliverAppBar.medium/.large resting
+        // fully expanded at 112/152 dp; the kit variants are the same bars.
+        "app_bar_small" | "app_bar_center" | "app_bar_medium" | "app_bar_large" => {
+            let variant = match case_id {
+                "app_bar_center" => Md3AppBarVariant::CenterAligned,
+                "app_bar_medium" => Md3AppBarVariant::MediumFlexible,
+                "app_bar_large" => Md3AppBarVariant::LargeFlexible,
+                _ => Md3AppBarVariant::Small,
+            };
+            let leading = md_icon_button(commands, root, theme, Md3IconId::Menu);
+            let trailing = md_icon_button(commands, root, theme, Md3IconId::Favorite);
+            commands.entity(root).with_children(|parent| {
+                Md3AppBar::new("Title")
+                    .variant(variant)
+                    .leading(leading)
+                    .trailing(trailing)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: an AppBar over a ListView, dragged until the bar is
+        // scrolled under (the list content below is an empty 400 dp box, so
+        // its scroll offset paints nothing). The kit bar spawns already
+        // scrolled, which is the state the Flutter side reaches after the
+        // drag; the drag steps do not move anything on this side.
+        "app_bar_small_scrolled" => {
+            commands.entity(root).with_children(|parent| {
+                Md3AppBar::new("Title").scrolled(true).spawn(parent, theme);
+            });
+        }
+        // Flutter: BottomAppBar(child: Row(centered, spacing 8, menu /
+        // search / favorite IconButtons)).
+        "bottom_app_bar" => {
+            let menu = md_icon_button(commands, root, theme, Md3IconId::Menu);
+            let search = md_icon_button(commands, root, theme, Md3IconId::Search);
+            let favorite = md_icon_button(commands, root, theme, Md3IconId::Favorite);
+            commands.entity(root).with_children(|parent| {
+                let _ = Md3BottomAppBar::new()
+                    .items([menu, search, favorite])
+                    .spawn(parent, theme);
+            });
         }
         _ => return false,
     }

@@ -328,8 +328,12 @@ fn spawn_top_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
         .label("More")
         .spawn(commands, body, theme);
     commands.entity(body).with_children(|parent| {
+        // The Flutter gallery builds this bar at `toolbarHeight: 80`
+        // so the title+subtitle column fits; the stock 56 dp height
+        // cannot hold it.
         let _bar = Md3AppBar::new("Workspace")
             .subtitle("Navigation app bar")
+            .toolbar_height_dp(80.0)
             .leading(menu)
             .trailing(more)
             .spawn(parent, theme);
@@ -349,6 +353,7 @@ fn spawn_top_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     commands.entity(body).with_children(|parent| {
         let _bar = Md3AppBar::new("Workspace")
             .subtitle("Navigation app bar")
+            .toolbar_height_dp(80.0)
             .scrolled(true)
             .leading(menu)
             .trailing(more)
@@ -362,11 +367,24 @@ fn spawn_top_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
         .tooltip("More")
         .label("More")
         .spawn(commands, body, theme);
+    // The Flutter gallery stages this as a plain `AppBar` at 112 dp
+    // with a centred `titleLarge`, clipped round at the bottom; the
+    // kit bar defaults to the expanded sliver presentation, so opt
+    // back to centred and clip the wrapper like the gallery does.
     commands.entity(body).with_children(|parent| {
-        let _bar = Md3AppBar::new("Workspace")
-            .variant(Md3AppBarVariant::MediumFlexible)
-            .trailing(more)
-            .spawn(parent, theme);
+        parent
+            .spawn(Node {
+                border_radius: BorderRadius::px(0.0, 0.0, 16.0, 16.0),
+                overflow: Overflow::clip(),
+                ..default()
+            })
+            .with_children(|bar_parent| {
+                let _bar = Md3AppBar::new("Workspace")
+                    .variant(Md3AppBarVariant::MediumFlexible)
+                    .title_alignment(Md3AppBarTitleAlignment::Center)
+                    .trailing(more)
+                    .spawn(bar_parent, theme);
+            });
     });
 
     commands.entity(body).with_children(|parent| {
@@ -377,10 +395,19 @@ fn spawn_top_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
         .label("More")
         .spawn(commands, body, theme);
     commands.entity(body).with_children(|parent| {
-        let _bar = Md3AppBar::new("Workspace")
-            .variant(Md3AppBarVariant::LargeFlexible)
-            .trailing(more)
-            .spawn(parent, theme);
+        parent
+            .spawn(Node {
+                border_radius: BorderRadius::px(0.0, 0.0, 28.0, 28.0),
+                overflow: Overflow::clip(),
+                ..default()
+            })
+            .with_children(|bar_parent| {
+                let _bar = Md3AppBar::new("Workspace")
+                    .variant(Md3AppBarVariant::LargeFlexible)
+                    .title_alignment(Md3AppBarTitleAlignment::Center)
+                    .trailing(more)
+                    .spawn(bar_parent, theme);
+            });
     });
 
     commands.entity(body).with_children(|parent| {
@@ -397,6 +424,7 @@ fn spawn_top_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     commands.entity(body).with_children(|parent| {
         let _bar = Md3AppBar::new("Workspace")
             .variant(Md3AppBarVariant::CenterAligned)
+            .toolbar_height_dp(80.0)
             .leading(menu)
             .trailing(more)
             .spawn(parent, theme);
@@ -411,8 +439,10 @@ fn spawn_top_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     });
 
     // M3 flexible bars anchor their expanded title at the bottom and use the
-    // variant's expanded type token (`headlineSmall`, 24 sp, plus the 20 dp
-    // `expandedTitlePadding`). `title_alignment` is the opt-in for that.
+    // variant's expanded type token (`headlineSmall`, 24 sp, plus the
+    // `expandedTitlePadding`). This is the flexible variants' spawn
+    // default; the alignment/token are passed explicitly here to mirror
+    // the Flutter gallery's staging.
     commands.entity(body).with_children(|parent| {
         spawn_caption_child(parent, theme, "Medium – expanded title (bottom)", 11.0);
     });
@@ -421,12 +451,20 @@ fn spawn_top_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
         .label("More")
         .spawn(commands, body, theme);
     commands.entity(body).with_children(|parent| {
-        let _bar = Md3AppBar::new("Workspace")
-            .variant(Md3AppBarVariant::MediumFlexible)
-            .title_alignment(Md3AppBarTitleAlignment::Bottom)
-            .title_style(Md3AppBarVariant::MediumFlexible.expanded_title_token())
-            .trailing(more)
-            .spawn(parent, theme);
+        parent
+            .spawn(Node {
+                border_radius: BorderRadius::px(0.0, 0.0, 16.0, 16.0),
+                overflow: Overflow::clip(),
+                ..default()
+            })
+            .with_children(|bar_parent| {
+                let _bar = Md3AppBar::new("Workspace")
+                    .variant(Md3AppBarVariant::MediumFlexible)
+                    .title_alignment(Md3AppBarTitleAlignment::Bottom)
+                    .title_style(Md3AppBarVariant::MediumFlexible.expanded_title_token())
+                    .trailing(more)
+                    .spawn(bar_parent, theme);
+            });
     });
 
     // Flutter's `BackButton` / `CloseButton` are plain icon buttons with a

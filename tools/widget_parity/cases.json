@@ -4552,6 +4552,192 @@
           "shot": "with_text"
         }
       ]
+    },
+    {
+      "id": "app_bar_small",
+      "size": [
+        360,
+        112
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            312,
+            56
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover_action"
+        },
+        {
+          "down": [
+            312,
+            56
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_100ms"
+        }
+      ]
+    },
+    {
+      "id": "app_bar_center",
+      "size": [
+        360,
+        112
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            312,
+            56
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover_action"
+        }
+      ]
+    },
+    {
+      "id": "app_bar_medium",
+      "size": [
+        360,
+        160
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            312,
+            56
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover_action"
+        }
+      ]
+    },
+    {
+      "id": "app_bar_large",
+      "size": [
+        360,
+        200
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            312,
+            56
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover_action"
+        }
+      ]
+    },
+    {
+      "id": "app_bar_small_scrolled",
+      "size": [
+        360,
+        216
+      ],
+      "steps": [
+        {
+          "touch_down": [
+            180,
+            150
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            120
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "touch_move": [
+            180,
+            90
+          ]
+        },
+        {
+          "touch_up": [
+            180,
+            90
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "scrolled"
+        }
+      ]
+    },
+    {
+      "id": "bottom_app_bar",
+      "size": [
+        360,
+        128
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            124,
+            64
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover_first"
+        },
+        {
+          "down": [
+            124,
+            64
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_first_100ms"
+        }
+      ]
     }
   ]
 }
