@@ -904,6 +904,233 @@ fn slider_overlay_disc_resolves_on_theme_switch_without_idle_writes() {
     );
 }
 
+/// Spawns the sample-shaped range slider (bounds 0..=100, 20/80)
+/// in the real-picking harness.
+fn sample_range_app() -> (App, Entity, Entity, Vec<Entity>) {
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(480.0),
+            height: Val::Px(120.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::range()
+            .bounds(0.0, 100.0)
+            .value(20.0)
+            .range_end(80.0)
+            .length(240.0)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let discs = overlay_discs(&app, slider);
+    assert_eq!(discs.len(), 2, "one disc per thumb (sequence)");
+    (app, window, slider, discs)
+}
+
+fn visible_discs(app: &App, discs: &[Entity]) -> Vec<bool> {
+    discs.iter().map(|d| disc_alpha(app, *d) > 0.01).collect()
+}
+
+/// The reported gesture sequence (hover lower, hover upper, drag
+/// upper left, release, drag lower right, release, pointer away,
+/// track click right of the upper thumb, pointer away) must leave
+/// at most one disc painted at every step: Flutter paints the
+/// hovered/selected thumb's disc plus the focused thumb's disc,
+/// and selection and focus are the same thumb after a click
+/// (`range_slider.dart:1601-1607,1859-1895`).
+#[test]
+fn range_gesture_sequence_keeps_at_most_one_disc() {
+    let (mut app, window, slider, discs) = sample_range_app();
+    let away = bevy::math::Vec2::new(400.0, 100.0);
+    let drag_thumb = |app: &mut App, which: usize, dx: f32, expected: [bool; 2], label: &str| {
+        let centres = sorted_handle_centres(app, slider);
+        let from = centres[which];
+        move_mouse(app, window, from);
+        set_mouse_button(app, window, true);
+        for frac in [0.25_f32, 0.5, 0.75, 1.0] {
+            let p = from.lerp(from + bevy::math::Vec2::new(dx, 0.0), frac);
+            move_mouse(app, window, p);
+        }
+        tick(app, Duration::from_millis(200));
+        assert_eq!(
+            visible_discs(app, &discs),
+            expected.to_vec(),
+            "{label} while dragging"
+        );
+        set_mouse_button(app, window, false);
+        tick(app, Duration::from_millis(200));
+        assert_eq!(
+            visible_discs(app, &discs),
+            expected.to_vec(),
+            "{label} after release (focus disc)"
+        );
+    };
+
+    let centres = sorted_handle_centres(&mut app, slider);
+    move_mouse(&mut app, window, centres[0]);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![true, false],
+        "hover lower shows the start disc only"
+    );
+    let centres = sorted_handle_centres(&mut app, slider);
+    move_mouse(&mut app, window, centres[1]);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![false, true],
+        "hover upper shows the end disc only"
+    );
+    drag_thumb(&mut app, 1, -40.0, [false, true], "drag upper left");
+    drag_thumb(&mut app, 0, 40.0, [true, false], "drag lower right");
+    move_mouse(&mut app, window, away);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![true, false],
+        "pointer away keeps only the focused start disc"
+    );
+
+    // Track click right of the upper thumb: selects and focuses the
+    // end thumb; after release and pointer-away only its disc stays.
+    let (centre, size) = laid_out_centre(&app, slider);
+    let left = centre.x - size.x / 2.0;
+    let tap = bevy::math::Vec2::new(left + 24.0 + 0.95 * (size.x - 48.0), centre.y);
+    move_mouse(&mut app, window, tap);
+    set_mouse_button(&mut app, window, true);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![false, true],
+        "track click pressed shows the end disc only"
+    );
+    set_mouse_button(&mut app, window, false);
+    tick(&mut app, Duration::from_millis(200));
+    move_mouse(&mut app, window, away);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![false, true],
+        "after the track click and pointer-away only the end disc remains"
+    );
+    let focused = app
+        .world()
+        .get_resource::<bevy::input_focus::InputFocus>()
+        .and_then(bevy::input_focus::InputFocus::get);
+    let mut handles = thumb_handles(&app, slider);
+    handles.sort_by(|a, b| {
+        laid_out_centre(&app, *a)
+            .0
+            .x
+            .partial_cmp(&laid_out_centre(&app, *b).0.x)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    assert_eq!(
+        focused,
+        Some(handles[1]),
+        "the track click focuses the selected (end) thumb, not the root"
+    );
+}
+
+/// Even if a press-focus resolution afterwards puts focus back on
+/// the root (the track press target), range focus alone must not
+/// keep the selected thumb's overlay disc alive: Flutter forwards
+/// the overlay only on hover/press for range sliders, so after
+/// release only the focused thumb's disc remains.
+#[test]
+fn range_root_focus_after_track_click_keeps_at_most_one_disc() {
+    let (mut app, window, slider, discs) = sample_range_app();
+    let (centre, size) = laid_out_centre(&app, slider);
+    let left = centre.x - size.x / 2.0;
+    let tap = bevy::math::Vec2::new(left + 24.0 + 0.95 * (size.x - 48.0), centre.y);
+    move_mouse(&mut app, window, tap);
+    set_mouse_button(&mut app, window, true);
+    tick(&mut app, Duration::from_millis(200));
+    set_mouse_button(&mut app, window, false);
+    tick(&mut app, Duration::from_millis(200));
+
+    app.world_mut()
+        .resource_mut::<bevy::input_focus::InputFocus>()
+        .set(slider, bevy::input_focus::FocusCause::Pressed);
+    tick(&mut app, Duration::from_millis(200));
+    move_mouse(&mut app, window, bevy::math::Vec2::new(400.0, 100.0));
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![true, false],
+        "root focus keeps only the start focus disc (no selected-overlay revival)"
+    );
+}
+
+/// Tabbing between the thumbs and blurring (click outside) each
+/// leave at most the focused thumb's disc.
+#[test]
+fn range_tab_and_blur_keep_at_most_one_disc() {
+    use bevy::input_focus::{FocusCause, InputFocus};
+
+    let (mut app, window, slider, discs) = sample_range_app();
+    let mut handles = thumb_handles(&app, slider);
+    handles.sort_by(|a, b| {
+        laid_out_centre(&app, *a)
+            .0
+            .x
+            .partial_cmp(&laid_out_centre(&app, *b).0.x)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let away = bevy::math::Vec2::new(400.0, 100.0);
+
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(handles[1], FocusCause::Navigated);
+    tick(&mut app, Duration::from_millis(50));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![false, true],
+        "tab focus on the end thumb shows its disc only"
+    );
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(slider, FocusCause::Navigated);
+    tick(&mut app, Duration::from_millis(50));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![true, false],
+        "tab focus back on the root shows the start disc only"
+    );
+
+    // Blur with the pointer away: no disc remains.
+    app.world_mut().resource_mut::<InputFocus>().clear();
+    move_mouse(&mut app, window, away);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        visible_discs(&app, &discs),
+        vec![false, false],
+        "blur with the pointer away hides both discs"
+    );
+
+    // Click outside the slider: at most the focused disc may remain.
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(handles[1], FocusCause::Navigated);
+    tick(&mut app, Duration::from_millis(50));
+    move_mouse(&mut app, window, away);
+    set_mouse_button(&mut app, window, true);
+    tick(&mut app, Duration::from_millis(50));
+    set_mouse_button(&mut app, window, false);
+    tick(&mut app, Duration::from_millis(200));
+    let visible = visible_discs(&app, &discs);
+    assert!(
+        visible.iter().filter(|v| **v).count() <= 1,
+        "click outside leaves at most one disc, got {visible:?}"
+    );
+}
+
 /// Painted colour of one overlay disc.
 fn disc_colour_of(app: &App, disc: Entity) -> bevy::color::Color {
     app.world()

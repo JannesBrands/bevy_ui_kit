@@ -430,13 +430,20 @@ pub(crate) fn advance_slider_value_indicators_system(
                 .1
             },
         );
-        let (prev_hovering_start, prev_hovering_end, was_upper_focused, last_upper) = overlay_state
+        let (
+            prev_hovering_start,
+            prev_hovering_end,
+            was_upper_focused,
+            prev_focused_start,
+            last_upper,
+        ) = overlay_state
             .as_deref()
-            .map_or((false, false, false, None), |reaction| {
+            .map_or((false, false, false, false, None), |reaction| {
                 (
                     reaction.hovering_start,
                     reaction.hovering_end,
                     reaction.was_upper_focused,
+                    reaction.was_focused_start,
                     reaction.last_upper,
                 )
             });
@@ -451,6 +458,13 @@ pub(crate) fn advance_slider_value_indicators_system(
         // `:1601-1607`), so this reads `InputFocus` directly.
         let focused_upper = upper_child
             .is_some_and(|upper| focus.as_deref().and_then(InputFocus::get) == Some(upper));
+        // Only range sliders paint a separate full-size focus disc
+        // (`range_slider.dart:1863-1895`); the single slider's focus
+        // merely forwards its one overlay reaction (`slider.dart`
+        // `_updateForFocus`), which `_endInteraction` still reverses.
+        let focused_start =
+            state.kind.is_range() && focus.as_deref().and_then(InputFocus::get) == Some(entity);
+        let focused_start_changed = focused_start != prev_focused_start;
         let (root_centre_dp, root_size_dp) = root_nodes.get(entity).map_or_else(
             |_| {
                 (
@@ -542,8 +556,14 @@ pub(crate) fn advance_slider_value_indicators_system(
             // press edges clear it.
             let engaged = interaction.pressed || interaction.dragged;
             let hover_enter = interaction.hovered && !reaction.was_hovered;
-            let focus_gain = interaction.focused && !reaction.was_focused;
-            let focus_loss = !interaction.focused && reaction.was_focused;
+            // Range sliders have no `_updateForFocus`: focus neither
+            // forwards the overlay reaction nor latches it on loss
+            // (`range_slider.dart` focus setters only repaint the
+            // focus disc). The single slider forwards/reverses on
+            // focus (`slider.dart` `_updateForFocus`).
+            let is_range = state.kind.is_range();
+            let focus_gain = !is_range && interaction.focused && !reaction.was_focused;
+            let focus_loss = !is_range && !interaction.focused && reaction.was_focused;
             let release_edge = reaction.was_engaged && !engaged;
             if release_edge || focus_loss {
                 reaction.overlay_suppressed = true;
@@ -564,14 +584,18 @@ pub(crate) fn advance_slider_value_indicators_system(
             reaction.hovering_start = hovering_start;
             reaction.hovering_end = hovering_end;
             reaction.was_upper_focused = focused_upper;
+            reaction.was_focused_start = focused_start;
             // `_updateForHover` only shows the overlay while a thumb
             // itself is hovered (`range_slider.dart:1421-1432`);
-            // focus forwards it for the single-slider path.
+            // focus forwards it only for the single-slider path —
+            // for range sliders the focused thumb's disc is painted
+            // separately at full size, and forwarding here would
+            // keep the *selected* thumb's disc alive alongside it.
             let desired = f32::from(u8::from(
                 !state.disabled
                     && (engaged
                         || (((interaction.hovered && (hovering_start || hovering_end))
-                            || interaction.focused)
+                            || (!is_range && interaction.focused))
                             && !reaction.overlay_suppressed)),
             ));
             if (reaction.target - desired).abs() > f32::EPSILON {
@@ -615,7 +639,8 @@ pub(crate) fn advance_slider_value_indicators_system(
             || overlay_dirty
             || interaction.dragged
             || thumb_hover_changed
-            || upper_focus_changed;
+            || upper_focus_changed
+            || focused_start_changed;
         // WP-26-2/MAT-31: sliders carrying custom colour properties
         // re-resolve their paints against the living interaction even
         // when no animation run is in flight.
@@ -680,11 +705,6 @@ pub(crate) fn advance_slider_value_indicators_system(
             is_range && !state.generation.is_2024() && style_ref.inactive_track.is_none();
         let start_selected = !is_range || (last_upper == Some(false) && !hovering_end);
         let end_selected = is_range && last_upper == Some(true) && !hovering_start;
-        // Only range sliders paint a separate full-size focus disc
-        // (`range_slider.dart:1863-1895`); the single slider's focus
-        // merely forwards its one overlay reaction (`slider.dart`
-        // `_updateForFocus`), which `_endInteraction` still reverses.
-        let focused_start = is_range && focus.as_deref().and_then(InputFocus::get) == Some(entity);
         let focused_end = focused_upper;
         let upper_percent = slider_percent(inset.position(super::slider_state::display_fraction(
             state.normalized_range_end(),
