@@ -4,7 +4,7 @@
 use bevy::color::Alpha as _;
 
 use super::button_pointer::point_inside_inflated;
-use super::button_solve::{solved_against_scaffold, tinted_background};
+use super::button_solve::{resolve_press_slop_button, solved_against_scaffold, tinted_background};
 use super::{
     AlignItems, BackgroundColor, ChildOf, Commands, Component, ComputedNode, CupertinoBgColor,
     CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoIconColor, CupertinoIconGlyph,
@@ -318,6 +318,10 @@ impl CupertinoButtonVariant {
 /// CupertinoButton::filled("Save").spawn(&mut commands, parent, &theme);
 /// ```
 #[derive(Component, Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Flutter-parity builder flags"
+)]
 pub struct CupertinoButton {
     /// Visual emphasis.
     pub variant: CupertinoButtonVariant,
@@ -359,16 +363,25 @@ pub struct CupertinoButton {
     pub pressed_opacity: Option<f32>,
     /// Tap-move slop in logical pixels.
     ///
-    /// The default is platform-shaped
-    /// ([`CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP`]: 70 dp on
-    /// iOS/Android, 0 = exact bounds on desktop, Flutter's
-    /// `tapMoveSlop()`, `button.dart:301-308`).
+    /// Unless [`Self::press_slop`] was called explicitly
+    /// ([`Self::press_slop_explicit`]), spawn resolves this from the
+    /// theme's effective target platform
+    /// (`cupertino_button_default_press_slop`, 70 dp on mobile,
+    /// 0 = exact bounds on desktop; Flutter's `tapMoveSlop()`,
+    /// `button.dart:301-308`, reads the runtime platform per event).
+    /// The field's pre-spawn value is the compile-time default
+    /// [`CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP`].
     ///
     /// With a positive slop the press survives excursions within the
     /// bounds inflated by this many pixels and re-presses on return;
     /// an explicit [`Self::press_slop`] builder call overrides the
     /// default.
     pub press_slop: f32,
+    /// Whether [`Self::press_slop`] was set explicitly (builder call
+    /// or direct field write followed by [`Self::press_slop`]
+    /// semantics): spawn then keeps the field value instead of
+    /// resolving the platform default from the theme.
+    pub press_slop_explicit: bool,
     /// Whether a long press emits [`CupertinoButtonLongPress`]
     /// (Flutter registers the long-press recognizer only when
     /// `onLongPress` is set).
@@ -413,6 +426,7 @@ impl CupertinoButton {
             alignment: CupertinoButtonAlignment::Center,
             pressed_opacity: Some(CUPERTINO_BUTTON_PRESSED_OPACITY),
             press_slop: CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP,
+            press_slop_explicit: false,
             on_long_press: false,
             disabled_color: CupertinoColors::QUATERNARY_SYSTEM_FILL,
             background: None,
@@ -527,6 +541,7 @@ impl CupertinoButton {
     #[must_use]
     pub const fn press_slop(mut self, press_slop: f32) -> Self {
         self.press_slop = press_slop;
+        self.press_slop_explicit = true;
         self
     }
 
@@ -796,7 +811,7 @@ impl CupertinoButton {
             .or(Some(self.label.as_str()));
         let mut entity = commands.entity(root);
         entity.insert((
-            self.clone(),
+            resolve_press_slop_button(self, theme),
             CupertinoButtonState::default(),
             // At rest the press fade's mirror sits at full opacity; the
             // fade step rewrites this component in place while fading.

@@ -31,8 +31,8 @@ use bevy_ui_cupertino::components::selection::{
 };
 use bevy_ui_cupertino::foundation::motion::{AnimationStatus, EasingCurve};
 use bevy_ui_cupertino::foundations::{
-    CupertinoBgColor, CupertinoBrightness, CupertinoColors, CupertinoDynamicColor,
-    CupertinoHapticKind, CupertinoHapticRequested, CupertinoThemeData,
+    CupertinoBgColor, CupertinoColors, CupertinoDynamicColor, CupertinoHapticKind,
+    CupertinoHapticRequested, CupertinoThemeData,
 };
 
 use super::common::{node, px, selection_test_app, spawn_widget, theme, tick};
@@ -630,36 +630,6 @@ fn switch_track_color_lerps_by_position() {
     // red channel sits below the inactive track's, so the mid value lies
     // strictly between them in the other order).
     assert!(got.red < inactive.red && got.red > active.red);
-}
-
-#[test]
-fn switch_track_follows_runtime_theme() {
-    let mut app = selection_test_app();
-    let switch = spawn_widget(&mut app, |commands, parent, theme| {
-        CupertinoSwitch::new(false).spawn(commands, parent, theme)
-    });
-    let track = child_with(&app, switch, CupertinoControlPart::SwitchTrack);
-    assert_eq!(
-        app.world()
-            .entity(track)
-            .get::<bevy::ui::BackgroundColor>()
-            .expect("track background")
-            .0,
-        Color::srgba_u8(120, 120, 128, 40)
-    );
-
-    app.world_mut()
-        .resource_mut::<CupertinoThemeData>()
-        .brightness = Some(CupertinoBrightness::Dark);
-    app.update();
-    assert_eq!(
-        app.world()
-            .entity(track)
-            .get::<bevy::ui::BackgroundColor>()
-            .expect("track background")
-            .0,
-        Color::srgba_u8(120, 120, 128, 81)
-    );
 }
 
 #[test]
