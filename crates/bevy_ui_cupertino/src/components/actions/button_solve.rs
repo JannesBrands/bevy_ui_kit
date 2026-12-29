@@ -18,12 +18,14 @@ use crate::foundations::theme::CupertinoThemeData;
 ///
 /// The scaffold is the assumed backdrop: a button normally sits on
 /// the page background, so solving against it lands Flutter's sRGB
-/// blend byte-for-byte there (within the least-squares fit) and
-/// degrades smoothly over other backdrops. The foreground RGB is
-/// never altered. Because every appearance quadrant is solved
-/// against its own quadrant's scaffold, a light/dark switch
-/// re-solves through the ordinary binding resolution with no
-/// extra system.
+/// blend there (exactly for the colour+alpha solve, within the
+/// least-squares fit for the alpha-only solve) and degrades
+/// smoothly over other backdrops. The alpha-only callers never
+/// alter the foreground RGB; the exact tinted caller does, which
+/// is why it is reserved for theme-derived colours. Because every
+/// appearance quadrant is solved against its own quadrant's
+/// scaffold, a light/dark switch re-solves through the ordinary
+/// binding resolution with no extra system.
 pub(super) fn solved_against_scaffold(
     color: &CupertinoDynamicColor,
     theme: &CupertinoThemeData,
@@ -58,9 +60,14 @@ pub(super) fn solved_against_scaffold(
 /// `constants.dart:51`), each re-solved against the scaffold colour
 /// (see [`solved_against_scaffold`]) so Bevy's linear blend lands
 /// on Flutter's sRGB blend over the page background.
+///
+/// With `exact` (the theme-derived primary) the colour+alpha
+/// solve lands byte-exactly; an explicit host colour keeps the
+/// alpha-only solve so its RGB stays verbatim.
 pub(super) fn tinted_background(
     primary: &CupertinoDynamicColor,
     theme: &CupertinoThemeData,
+    exact: bool,
 ) -> CupertinoDynamicColor {
     solved_against_scaffold(primary, theme, |fg, bg, brightness| {
         let nominal = match brightness {
@@ -71,7 +78,11 @@ pub(super) fn tinted_background(
                 crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_DARK
             }
         };
-        fg.with_alpha(bevy_ui_foundation::srgb_matched_alpha(fg, bg, nominal))
+        if exact {
+            bevy_ui_foundation::srgb_exact_color(fg, bg, nominal)
+        } else {
+            fg.with_alpha(bevy_ui_foundation::srgb_matched_alpha(fg, bg, nominal))
+        }
     })
 }
 
@@ -82,13 +93,17 @@ pub(super) fn tinted_background(
 /// The fade composites the whole button over the page, so one
 /// representative colour stands for it: the resolved background
 /// when the button has one (its solved alpha `a_s` already encodes
-/// the rest-state tint), else the label foreground. The needed
+/// the rest-state tint), else the label foreground. A
+/// theme-derived tinted fill paints a solved *different* RGB (the
+/// exact solve), so its fade target is the original primary
+/// colour, with `a_s` read from the painted tint. The needed
 /// product alpha for Flutter's `nominal * rest_alpha` blend is
 /// solved against the scaffold and divided by `a_s`, because
 /// `UiOpacity` multiplies the already-solved alpha. Fill pixels
-/// then match Flutter's fade exactly (within the least-squares
-/// fit); label pixels over a contrasting fill follow the same
-/// scalar and stay close. Explicit colours keep their RGB.
+/// then match Flutter's fade (within the least-squares fit for
+/// the alpha product); label pixels over a contrasting fill
+/// follow the same scalar and stay close. Explicit colours keep
+/// their RGB.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "crate-visible helper shared with the fade step in context_menu_runtime"
@@ -103,32 +118,38 @@ pub(crate) fn solved_fade_opacity(
         return nominal;
     }
     let scaffold = theme.resolved_scaffold_background_color();
-    let (fg, rest_alpha) = button.resolved_background(theme).map_or_else(
+    let (fg, rest_alpha, bevy_alpha) = button.resolved_background(theme).map_or_else(
         || {
-            (
-                theme.resolved_color(&button.resolved_foreground(theme)),
-                1.0,
-            )
+            let fg = theme.resolved_color(&button.resolved_foreground(theme));
+            (fg, 1.0, fg.alpha())
         },
         |background| {
             let resolved = theme.resolved_color(&background);
-            let rest_alpha = if !button.disabled && button.variant == CupertinoButtonVariant::Tinted
-            {
-                match theme.resolved_brightness() {
+            let bevy_alpha = resolved.alpha();
+            if !button.disabled && button.variant == CupertinoButtonVariant::Tinted {
+                let rest_alpha = match theme.resolved_brightness() {
                     CupertinoBrightness::Light => {
                         crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT
                     }
                     CupertinoBrightness::Dark => {
                         crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_DARK
                     }
-                }
+                };
+                // A theme-derived tinted fill paints the exact
+                // solve's RGB at its alpha; the fade target is the
+                // original primary blend, so the representative
+                // colour is the primary, not the painted tint.
+                let fg = if button.background.is_none() {
+                    theme.resolved_primary_color()
+                } else {
+                    resolved
+                };
+                (fg, rest_alpha, bevy_alpha)
             } else {
-                resolved.alpha()
-            };
-            (resolved, rest_alpha)
+                (resolved, bevy_alpha, bevy_alpha)
+            }
         },
     );
-    let bevy_alpha = fg.alpha();
     if bevy_alpha <= 0.0 {
         return nominal;
     }

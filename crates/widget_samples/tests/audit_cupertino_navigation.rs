@@ -326,10 +326,16 @@ fn assert_transition_button_disabled(
         .get::<CupertinoBgColor>(button)
         .map(|binding| binding.0);
     if expected_disabled {
+        // The disabled fill's alpha is scaffold-solved in
+        // `resolved_background`, so the binding carries the solved
+        // colour; derive the expectation from the public API under
+        // the same theme instead of the raw disabled colour.
+        let mut disabled_spec = spec.clone();
+        disabled_spec.disabled = true;
         assert_eq!(
             bg,
-            Some(spec.disabled_color),
-            "{context}: {variant} disabled background binding must be the disabled colour"
+            disabled_spec.resolved_background(theme),
+            "{context}: {variant} disabled background binding must be the resolved disabled colour"
         );
     } else if variant == "push" {
         assert_eq!(
@@ -338,9 +344,10 @@ fn assert_transition_button_disabled(
             "{context}: enabled filled push background must be the primary colour"
         );
     } else {
-        assert!(
-            bg.is_some() && bg != Some(spec.disabled_color),
-            "{context}: enabled tinted pop background must not be the disabled colour (got {bg:?})"
+        assert_eq!(
+            bg,
+            spec.resolved_background(theme),
+            "{context}: enabled tinted pop background must be the resolved tinted colour (got {bg:?})"
         );
     }
 

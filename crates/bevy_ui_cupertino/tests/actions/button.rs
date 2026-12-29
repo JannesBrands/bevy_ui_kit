@@ -103,8 +103,8 @@ fn button_variants_spawn_with_expected_geometry_and_colors() {
         theme.primary_color
     );
     // Tinted buttons paint the primary colour at Flutter's 18 %
-    // alpha, re-solved against the scaffold backdrop (RGB kept
-    // verbatim; see the solved-fills test below).
+    // alpha via the exact colour+alpha solve against the scaffold
+    // (see the solved-fills test below).
     let tinted_bg = theme.resolved_color(
         &app.world()
             .get::<CupertinoBgColor>(tinted)
@@ -113,7 +113,12 @@ fn button_variants_spawn_with_expected_geometry_and_colors() {
     );
     assert_close(
         tinted_bg.alpha(),
-        solved_alpha(&theme, theme.resolved_primary_color(), 0.18),
+        bevy_ui_foundation::srgb_exact_color(
+            theme.resolved_primary_color(),
+            theme.resolved_scaffold_background_color(),
+            0.18,
+        )
+        .alpha(),
         1e-5,
         "tinted background alpha (scaffold-solved)",
     );

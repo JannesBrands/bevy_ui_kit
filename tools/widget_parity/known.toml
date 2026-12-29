@@ -1915,47 +1915,47 @@ reason = "Label position now matches (ink bbox y=43.5..55.5 on both sides after 
 [[difference]]
 case = "cupertino_button_tinted"
 shot = "rest"
-area = [24, 24, 102, 72]
-shape = 234
-tone = 109.2
-hue = 117.1
-reason = "Tinted fill is the least-squares sRGB solve limit for saturated blue: measured (215,224,255) in the kit against Flutter (209,231,255) at (30,30)dp (per-channel alphas about 0.36 for red and 0.24 for green at 18% over white; before the solve the kit measured (234,238,255) at the nominal linear alpha). Label position now matches (ink bbox y=43.5..55.5 on both sides after the paragraph-clamp fix in #322); the remaining difference is glyph edge coverage between the two rasterizers at the same position (587 pixels differ by more than 10/255, sampled stems land on the same pixels)."
+area = [58, 47, 81, 56]
+shape = 4
+tone = 35.3
+hue = 34.2
+reason = "Tinted fill now lands byte-exactly via the colour+alpha solve (measured (209,231,255) on both sides at (30,30)dp); the remaining difference is glyph edge coverage at the now-correct label position between the two rasterizers."
 
 [[difference]]
 case = "cupertino_button_tinted"
 shot = "press_50ms"
-area = [23, 23, 102, 73]
-shape = 96
-tone = 50.8
-hue = 47.8
-reason = "Tinted fill is the least-squares sRGB solve limit for saturated blue: measured (215,224,255) in the kit against Flutter (209,231,255) at (30,30)dp (per-channel alphas about 0.36 for red and 0.24 for green at 18% over white; before the solve the kit measured (234,238,255) at the nominal linear alpha). Label position now matches (ink bbox y=43.5..55.5 on both sides after the paragraph-clamp fix in #322); the remaining difference is glyph edge coverage between the two rasterizers at the same position (587 pixels differ by more than 10/255, sampled stems land on the same pixels). Press fade: the settled fade is the least-squares sRGB solve limit for saturated blue - one alpha cannot land both channels (per-channel alphas about 0.69 for red and 0.52 for green at 0.4 over white), measured settled fill (167,188,255) in the kit against Flutter (152,201,255) at (30,30)dp; before the solve it measured (203,215,255)."
+area = [45, 43, 81, 57]
+shape = 42
+tone = 31.8
+hue = 33.3
+reason = "Tinted fill lands byte-exactly at rest (measured (209,231,255) on both sides); the press fade targets the original primary blend and measures (239,246,255) in the kit against Flutter (237,245,255) at (30,30)dp settled - the alpha-product least-squares residual for saturated blue (per-channel alphas about 0.69 red vs 0.52 green at opacity 0.4). Label edge coverage at the correct position accounts for the rest."
 
 [[difference]]
 case = "cupertino_button_tinted"
 shot = "press_100ms"
-area = [23, 23, 102, 73]
-shape = 95
-tone = 50.2
-hue = 47.7
-reason = "Tinted fill is the least-squares sRGB solve limit for saturated blue: measured (215,224,255) in the kit against Flutter (209,231,255) at (30,30)dp (per-channel alphas about 0.36 for red and 0.24 for green at 18% over white; before the solve the kit measured (234,238,255) at the nominal linear alpha). Label position now matches (ink bbox y=43.5..55.5 on both sides after the paragraph-clamp fix in #322); the remaining difference is glyph edge coverage between the two rasterizers at the same position (587 pixels differ by more than 10/255, sampled stems land on the same pixels). Press fade: the settled fade is the least-squares sRGB solve limit for saturated blue - one alpha cannot land both channels (per-channel alphas about 0.69 for red and 0.52 for green at 0.4 over white), measured settled fill (167,188,255) in the kit against Flutter (152,201,255) at (30,30)dp; before the solve it measured (203,215,255)."
+area = [45, 43, 81, 57]
+shape = 42
+tone = 31.4
+hue = 33.1
+reason = "Tinted fill lands byte-exactly at rest (measured (209,231,255) on both sides); the press fade targets the original primary blend and measures (239,246,255) in the kit against Flutter (237,245,255) at (30,30)dp settled - the alpha-product least-squares residual for saturated blue (per-channel alphas about 0.69 red vs 0.52 green at opacity 0.4). Label edge coverage at the correct position accounts for the rest."
 
 [[difference]]
 case = "cupertino_button_tinted"
 shot = "press_settled"
-area = [23, 23, 102, 73]
-shape = 95
-tone = 50.2
-hue = 47.7
-reason = "Tinted fill is the least-squares sRGB solve limit for saturated blue: measured (215,224,255) in the kit against Flutter (209,231,255) at (30,30)dp (per-channel alphas about 0.36 for red and 0.24 for green at 18% over white; before the solve the kit measured (234,238,255) at the nominal linear alpha). Label position now matches (ink bbox y=43.5..55.5 on both sides after the paragraph-clamp fix in #322); the remaining difference is glyph edge coverage between the two rasterizers at the same position (587 pixels differ by more than 10/255, sampled stems land on the same pixels). Press fade: the settled fade is the least-squares sRGB solve limit for saturated blue - one alpha cannot land both channels (per-channel alphas about 0.69 for red and 0.52 for green at 0.4 over white), measured settled fill (167,188,255) in the kit against Flutter (152,201,255) at (30,30)dp; before the solve it measured (203,215,255)."
+area = [45, 43, 81, 57]
+shape = 42
+tone = 31.4
+hue = 33.1
+reason = "Tinted fill lands byte-exactly at rest (measured (209,231,255) on both sides); the press fade targets the original primary blend and measures (239,246,255) in the kit against Flutter (237,245,255) at (30,30)dp settled - the alpha-product least-squares residual for saturated blue (per-channel alphas about 0.69 red vs 0.52 green at opacity 0.4). Label edge coverage at the correct position accounts for the rest."
 
 [[difference]]
 case = "cupertino_button_tinted"
 shot = "released"
-area = [24, 24, 102, 72]
-shape = 234
-tone = 109.2
-hue = 117.1
-reason = "Tinted fill is the least-squares sRGB solve limit for saturated blue: measured (215,224,255) in the kit against Flutter (209,231,255) at (30,30)dp (per-channel alphas about 0.36 for red and 0.24 for green at 18% over white; before the solve the kit measured (234,238,255) at the nominal linear alpha). Label position now matches (ink bbox y=43.5..55.5 on both sides after the paragraph-clamp fix in #322); the remaining difference is glyph edge coverage between the two rasterizers at the same position (587 pixels differ by more than 10/255, sampled stems land on the same pixels)."
+area = [58, 47, 81, 56]
+shape = 4
+tone = 35.3
+hue = 34.2
+reason = "Tinted fill now lands byte-exactly via the colour+alpha solve (measured (209,231,255) on both sides at (30,30)dp); the remaining difference is glyph edge coverage at the now-correct label position between the two rasterizers."
 
 [[difference]]
 case = "cupertino_switch"

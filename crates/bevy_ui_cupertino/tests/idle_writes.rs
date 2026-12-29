@@ -7,8 +7,8 @@
 #[path = "common/mod.rs"]
 mod common;
 use common::{
-    entities, navigation_test_app, pickers_test_app, selection_test_app, spawn_widget,
-    text_inputs_test_app,
+    actions_test_app, entities, navigation_test_app, pickers_test_app, selection_test_app,
+    spawn_widget, text_inputs_test_app,
 };
 
 use bevy::app::{App, Last};
@@ -26,9 +26,11 @@ use bevy_ui_cupertino::components::pickers::{
     CupertinoDatePicker, CupertinoDatePickerMode, CupertinoDateTime,
 };
 use bevy_ui_cupertino::components::text_inputs::CupertinoOverlayVisibilityMode;
+use bevy_ui_cupertino::foundation::UiOpacity;
 use bevy_ui_cupertino::{
-    CupertinoCheckbox, CupertinoRadio, CupertinoSegmentedControl, CupertinoSlider,
-    CupertinoSlidingSegmentedControl, CupertinoSwitch, CupertinoTextField, CupertinoTextFieldState,
+    CupertinoActivityIndicator, CupertinoButton, CupertinoCheckbox, CupertinoRadio,
+    CupertinoSegmentedControl, CupertinoSlider, CupertinoSlidingSegmentedControl, CupertinoSwitch,
+    CupertinoTextField, CupertinoTextFieldState,
 };
 use bevy_ui_foundation::SemanticsProperties;
 
@@ -152,4 +154,28 @@ fn settled_pages_do_not_mark_their_transform() {
     app.world_mut()
         .spawn((Node::default(), UiTransform::default(), transition));
     assert_idle::<UiTransform>(app, "pages");
+}
+
+/// A settled tinted button (scaffold-solved fill, clamped label)
+/// and a settled activity indicator (scaffold-solved ticks) must
+/// not mark their painted components on idle frames: the solves
+/// run at spawn/theme-change/fade-advance only.
+#[test]
+fn idle_tinted_button_and_activity_ticks_mark_nothing() {
+    fn tinted_button_app() -> App {
+        let mut app = actions_test_app();
+        spawn_widget(&mut app, |commands, parent, theme| {
+            CupertinoButton::tinted("Save").spawn(commands, parent, theme)
+        });
+        app
+    }
+    assert_idle::<BackgroundColor>(tinted_button_app(), "tinted button background");
+    assert_idle::<UiOpacity>(tinted_button_app(), "tinted button opacity");
+    assert_idle::<Node>(tinted_button_app(), "tinted button node");
+
+    let mut app = text_inputs_test_app();
+    spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoActivityIndicator::new().spawn(commands, parent, theme)
+    });
+    assert_idle::<BackgroundColor>(app, "activity tick backgrounds");
 }
