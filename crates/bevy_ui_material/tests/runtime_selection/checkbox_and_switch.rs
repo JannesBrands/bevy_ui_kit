@@ -1,8 +1,7 @@
 use super::common::shared::observe_checkbox;
 use super::common::{
     a11y_meta, activate, background_token, border_token, checkbox_state, children_of,
-    current_theme, interaction, pointer, radio_state, root, switch_state, test_app, text_token,
-    tick,
+    current_theme, interaction, pointer, radio_state, root, switch_state, test_app, tick,
 };
 
 use super::{click_pointer, descendants, observe_toggled};
@@ -16,7 +15,7 @@ use std::time::Duration;
 use bevy::picking::events::{PointerDrag, PointerDragEnd};
 use bevy::picking::hover::PickingInteraction;
 use bevy::picking::pointer::PointerButton;
-use bevy::prelude::{Node, Text, Vec2};
+use bevy::prelude::{Node, Vec2};
 
 use bevy::ui::{Checked, InteractionDisabled, Val};
 
@@ -268,8 +267,11 @@ fn checkbox_error_and_disabled_gates() {
         Some(SemanticToken::Error)
     );
     assert_eq!(border_token(&app, indicator), Some(SemanticToken::Error));
-    let glyph = children_of(&app, indicator)[0];
-    assert_eq!(text_token(&app, glyph), Some(SemanticToken::OnError));
+    // The check strokes live on the mark plate (root children:
+    // indicator, plate, disc) and take the onError token.
+    let plate = children_of(&app, error)[1];
+    let stroke = children_of(&app, plate)[0];
+    assert_eq!(background_token(&app, stroke), Some(SemanticToken::OnError));
 
     activate(&mut app, error);
     assert!(checkbox_state(&app, error).error, "the error flag persists");
@@ -283,11 +285,18 @@ fn checkbox_error_and_disabled_gates() {
         "an unchecked error checkbox keeps a transparent fill and only an error outline"
     );
     assert_eq!(border_token(&app, indicator), Some(SemanticToken::Error));
-    // The unchecked box clears the glyph, so the glyph role is no longer
-    // visible; `checkbox_glyph_token` only returns `error` for a filled box
-    // (`toggles.rs:120-131`).
-    assert_eq!(app.world().get::<Text>(glyph).expect("glyph").0, "");
-    assert_eq!(text_token(&app, glyph), Some(SemanticToken::OnPrimary));
+    // The unchecked box clears the check: Flutter resolves the check
+    // colour transparent while unselected
+    // (`checkbox_defaults_m3.g.dart` checkColor), so the strokes
+    // carry no colour or theme binding.
+    assert_eq!(background_token(&app, stroke), None);
+    assert_eq!(
+        app.world()
+            .get::<bevy::ui::BackgroundColor>(stroke)
+            .expect("stroke background")
+            .0,
+        bevy::color::Color::NONE
+    );
     assert!(interaction(&app, error).error);
 
     // Disabled gates every path: semantic `Activate`, native `ValueChange`,
@@ -335,8 +344,11 @@ fn switch_activate_and_native_value_paths() {
             .spawn(&mut commands, parent, &theme)
     };
     app.update();
-    // The painted track is the first child of the padded root box.
+    // The painted track is the first child of the padded root box;
+    // the outline sibling follows it (children: track, outline,
+    // thumb, disc) and carries the border binding.
     let track = children_of(&app, switch)[0];
+    let outline = children_of(&app, switch)[1];
     let toggles = observe_toggled(&mut app, switch);
 
     activate(&mut app, switch);
@@ -348,7 +360,7 @@ fn switch_activate_and_native_value_paths() {
     // M3 switch on: primary track with no outline
     // (`toggles.rs:1313-1331,1471-1516`).
     assert_eq!(background_token(&app, track), Some(SemanticToken::Primary));
-    assert_eq!(border_token(&app, track), None);
+    assert_eq!(border_token(&app, outline), None);
 
     // Native `ValueChange<bool>` uses the payload, unlike the checkbox
     // (`toggles.rs:1574-1606`).
@@ -364,7 +376,7 @@ fn switch_activate_and_native_value_paths() {
         background_token(&app, track),
         Some(SemanticToken::SurfaceContainerHighest)
     );
-    assert_eq!(border_token(&app, track), Some(SemanticToken::Outline));
+    assert_eq!(border_token(&app, outline), Some(SemanticToken::Outline));
 
     // Repeating the current value is not a change and emits nothing
     // (`toggles.rs:1589-1593`).
@@ -541,12 +553,16 @@ fn switch_error_and_disabled_gates() {
     // (`toggles.rs:1313-1326,1398-1402`). The painted track is the first
     // child of the padded root box; the thumb follows it.
     let error_track = children_of(&app, error)[0];
+    let error_outline = children_of(&app, error)[1];
     assert_eq!(
         background_token(&app, error_track),
         Some(SemanticToken::Error)
     );
-    assert_eq!(border_token(&app, error_track), Some(SemanticToken::Error));
-    let thumb = children_of(&app, error)[1];
+    assert_eq!(
+        border_token(&app, error_outline),
+        Some(SemanticToken::Error)
+    );
+    let thumb = children_of(&app, error)[2];
     assert_eq!(background_token(&app, thumb), Some(SemanticToken::Outline));
 
     activate(&mut app, error);
@@ -556,7 +572,10 @@ fn switch_error_and_disabled_gates() {
         background_token(&app, error_track),
         Some(SemanticToken::Error)
     );
-    assert_eq!(border_token(&app, error_track), Some(SemanticToken::Error));
+    assert_eq!(
+        border_token(&app, error_outline),
+        Some(SemanticToken::Error)
+    );
     assert_eq!(
         background_token(&app, thumb),
         Some(SemanticToken::OnPrimary)
@@ -865,9 +884,19 @@ fn switch_outline_width_overrides_the_track_border() {
     };
     app.update();
 
-    // The outline paints on the track child of the padded root box.
-    let default_track = children_of(&app, default)[0];
-    let custom_track = children_of(&app, custom)[0];
+    // The outline paints on its own sibling over the track fill
+    // (children: track, outline, thumb, disc); the fill node takes
+    // no border width.
+    let default_track = children_of(&app, default)[1];
+    let custom_track = children_of(&app, custom)[1];
+    assert_eq!(
+        app.world()
+            .get::<Node>(children_of(&app, default)[0])
+            .expect("default fill")
+            .border,
+        bevy::ui::UiRect::ZERO,
+        "the track fill node takes no border width"
+    );
     assert_eq!(
         app.world()
             .get::<Node>(default_track)

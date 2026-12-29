@@ -10,6 +10,7 @@ use std::time::Duration;
 use super::descendants;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 
+use bevy::app::App;
 use bevy::prelude::Node;
 use bevy::prelude::Text;
 use bevy::ui::{FlexDirection, InlineDirection, Val};
@@ -28,7 +29,7 @@ use bevy_ui_material::foundations::state_property::Md3StateProperty;
 use bevy_ui_material::foundations::theme::LayoutDirection;
 use bevy_ui_material::foundations::visual_density::Md3VisualDensity;
 
-fn node_size(app: &bevy::app::App, entity: bevy::ecs::entity::Entity) -> (f32, f32) {
+fn node_size(app: &App, entity: bevy::ecs::entity::Entity) -> (f32, f32) {
     let node = app.world().get::<Node>(entity).expect("node");
     let Val::Px(w) = node.width else {
         panic!("expected fixed width, got {:?}", node.width);
@@ -195,7 +196,7 @@ fn list_tile_row_meta_follows_control_toggle() {
     );
 }
 #[test]
-fn switch_pressed_thumb_becomes_transitional_rectangle_and_restores_on_release() {
+fn switch_pressed_thumb_grows_to_pressed_circle_after_the_deadline_and_restores_on_release() {
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
@@ -204,59 +205,56 @@ fn switch_pressed_thumb_becomes_transitional_rectangle_and_restores_on_release()
         Md3Switch::new(false).spawn(&mut commands, parent, &theme)
     };
     app.update();
-    // Root children: painted track first, then the thumb.
-    let thumb = children_of(&app, switch)[1];
-    assert_eq!(
-        app.world().get::<Node>(thumb).expect("thumb").width,
-        Val::Px(16.0)
-    );
+    // Root children: painted track, outline sibling, then the thumb.
+    let thumb = children_of(&app, switch)[2];
+    let thumb_width = |app: &App| match app.world().get::<Node>(thumb).expect("thumb").width {
+        Val::Px(width) => width,
+        other => panic!("unexpected width {other:?}"),
+    };
+    let thumb_height = |app: &App| match app.world().get::<Node>(thumb).expect("thumb").height {
+        Val::Px(height) => height,
+        other => panic!("unexpected height {other:?}"),
+    };
+    assert_eq!(thumb_width(&app), 16.0);
 
     app.world_mut()
         .get_mut::<Md3InteractionState>(switch)
         .expect("interaction state")
         .pressed = true;
     app.update();
-    // The press morph runs over the 100 ms radial reaction
-    // (`switch.dart:795`) on `fastOutSlowIn`, so the thumb grows instead of
-    // snapping: at 50 ms the reaction is at `fastOutSlowIn(0.5) = 0.7756`.
+    // Flutter's tap recognizer fires onTapDown only at its 100 ms
+    // press deadline (`kPressTimeout`, `gestures/constants.dart:14`),
+    // so the thumb stays at its resting diameter through the first
+    // 100 ms of the press.
+    assert_eq!(thumb_width(&app), 16.0, "no morph before the deadline");
+    tick(&mut app, Duration::from_millis(100));
     assert_eq!(
-        app.world()
-            .get::<Node>(thumb)
-            .expect("pressing thumb")
-            .width,
-        Val::Px(16.0),
-        "the pressed morph starts from the resting diameter"
+        thumb_width(&app),
+        16.0,
+        "at the deadline frame the reaction has just started"
     );
+    // The reaction then grows the thumb as a *circle* toward the
+    // pressed radius (`pressedThumbRadius` = 14 dp,
+    // `switch_defaults_m3.g.dart:192`; `switch.dart:1608-1609`): at
+    // 50 ms into the 100 ms `fastOutSlowIn` run the eased reaction is
+    // 0.7756 and the radius lerps 8 -> 14 dp, giving a ~25.3 dp
+    // circle. The 34x22 transitional rectangle appears only
+    // mid-travel of the position TweenSequence during a toggle
+    // (`switch.dart:1550-1591`), never as a press morph.
     tick(&mut app, Duration::from_millis(50));
-    let mid = match app
-        .world()
-        .get::<Node>(thumb)
-        .expect("mid-press thumb")
-        .width
-    {
-        Val::Px(width) => width,
-        other => panic!("unexpected width {other:?}"),
-    };
+    let mid = thumb_width(&app);
     assert!(
-        (mid - (16.0 + 18.0 * 0.7756)).abs() < 0.15,
-        "half-way through the reaction the thumb width is ~30 dp, got {mid} dp"
+        (mid - 2.0 * (8.0 + 6.0 * 0.7756)).abs() < 0.15,
+        "half-way through the reaction the thumb is a ~25.3 dp circle, got {mid} dp"
     );
+    assert_eq!(thumb_height(&app), mid, "the pressed growth stays circular");
     tick(&mut app, Duration::from_millis(50));
-    // WP-3/S3: the pressed thumb is Flutter's 34x22 transitional
-    // rectangle (`switch.dart:1570`), simplified to width/height lerp.
     assert_eq!(
-        app.world().get::<Node>(thumb).expect("pressed thumb").width,
-        Val::Px(34.0),
-        "the pressed thumb width grows to 34 dp"
+        thumb_width(&app),
+        28.0,
+        "the pressed thumb is the 28 dp circle"
     );
-    assert_eq!(
-        app.world()
-            .get::<Node>(thumb)
-            .expect("pressed thumb")
-            .height,
-        Val::Px(22.0),
-        "the pressed thumb height grows to 22 dp"
-    );
+    assert_eq!(thumb_height(&app), 28.0);
 
     app.world_mut()
         .get_mut::<Md3InteractionState>(switch)
@@ -264,20 +262,14 @@ fn switch_pressed_thumb_becomes_transitional_rectangle_and_restores_on_release()
         .pressed = false;
     app.update();
     assert_eq!(
-        app.world()
-            .get::<Node>(thumb)
-            .expect("releasing thumb")
-            .width,
-        Val::Px(34.0),
-        "the release morph starts from the pressed width"
+        thumb_width(&app),
+        28.0,
+        "the release morph starts from the pressed diameter"
     );
     tick(&mut app, Duration::from_millis(100));
     assert_eq!(
-        app.world()
-            .get::<Node>(thumb)
-            .expect("released thumb")
-            .width,
-        Val::Px(16.0),
+        thumb_width(&app),
+        16.0,
         "releasing restores the resting diameter"
     );
 }
@@ -327,12 +319,7 @@ fn compact_density_shrinks_toggle_tap_targets() {
     assert_eq!(node_size(&app, switch_shrink), (60.0, 32.0));
 }
 
-fn set_interaction(
-    app: &mut bevy::app::App,
-    entity: bevy::ecs::entity::Entity,
-    hovered: bool,
-    pressed: bool,
-) {
+fn set_interaction(app: &mut App, entity: bevy::ecs::entity::Entity, hovered: bool, pressed: bool) {
     let mut state = app
         .world_mut()
         .get_mut::<Md3InteractionState>(entity)

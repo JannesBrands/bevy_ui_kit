@@ -536,7 +536,9 @@ impl Md3Switch {
                     ..Node::default()
                 },
                 BackgroundColor(track_color),
-                BorderColor::all(outline_color),
+                // No border on the fill node: the outline sibling
+                // carries the border colour (see the spawn below).
+                BorderColor::all(Color::NONE),
                 // Track and thumb never take the hit: picking lands on the
                 // root so the hover mirror follows the pointer over the
                 // thumb/track instead of stopping at these children.
@@ -903,10 +905,11 @@ impl SwitchVisuals<'_, '_> {
             .copied()
             .find(|child| self.track_markers.contains(*child));
         if let Some(track) = track
-            && let Ok((mut node, mut background, _border)) = self.tracks.get_mut(track)
+            && let Ok((mut node, mut background, mut border)) = self.tracks.get_mut(track)
         {
             node.justify_content = JustifyContent::FlexStart;
             node.border = UiRect::all(Val::Px(0.0));
+            *border = BorderColor::all(Color::NONE);
             if disabled {
                 // Disabled defaults (see the spawn path): the direct colours
                 // carry the 12 %/38 % alphas the theme tokens cannot express.

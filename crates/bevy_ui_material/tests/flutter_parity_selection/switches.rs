@@ -113,10 +113,11 @@ fn switch_inactive_thumb_is_sixteen_dp() {
     };
     settle(&mut app);
 
-    // Children order: painted track, then thumb (the thumb stays a direct
-    // root child so the transition system finds it there).
+    // Children order: painted track, outline sibling, then thumb (the
+    // thumb stays a direct root child so the transition system finds
+    // it there).
     let thumb = children_of(&app, entity)
-        .get(1)
+        .get(2)
         .copied()
         .expect("switch thumb");
     assert!((px(node(&app, thumb).width) - 16.0).abs() < 1e-3);
@@ -148,7 +149,7 @@ fn switch_thumb_icons_render_close_and_check() {
     };
     settle(&mut app);
 
-    let off_thumb = children_of(&app, off)[1];
+    let off_thumb = children_of(&app, off)[2];
     assert_eq!(px(node(&app, off_thumb).width), 24.0);
     let off_icon = children_of(&app, off_thumb)[0];
     assert_eq!(
@@ -164,7 +165,7 @@ fn switch_thumb_icons_render_close_and_check() {
         "the inactive icon uses `surfaceContainerHighest`"
     );
 
-    let on_thumb = children_of(&app, on)[1];
+    let on_thumb = children_of(&app, on)[2];
     assert_eq!(px(node(&app, on_thumb).width), 24.0);
     let on_icon = children_of(&app, on_thumb)[0];
     assert_eq!(
@@ -253,7 +254,7 @@ fn switch_root_is_the_padded_tap_box_with_centred_track() {
 
     // The thumb stays a direct root child (the transition system locates it
     // there) and keeps its resting geometry.
-    let thumb_node = node(&app, children[1]);
+    let thumb_node = node(&app, children[2]);
     assert!(
         (px(thumb_node.width) - 16.0).abs() < 1e-3,
         "off thumb width"

@@ -173,8 +173,8 @@ fn switch_thumb_insets_match_flutter_track_radius() {
     };
     app.update();
 
-    let off_thumb = children_of(&app, off)[1];
-    let on_thumb = children_of(&app, on)[1];
+    let off_thumb = children_of(&app, off)[2];
+    let on_thumb = children_of(&app, on)[2];
     assert_eq!(
         app.world()
             .get::<Node>(off_thumb)
@@ -230,13 +230,35 @@ fn switch_selected_track_fills_full_track_without_border() {
         UiRect::ZERO,
         "selected track: transparent outline takes no border width, full-bleed fill"
     );
+    // The 2 dp outline lives on the outline sibling over the fill
+    // (children: track, outline, thumb, disc).
+    let off_outline = children_of(&app, off)[1];
+    let on_outline = children_of(&app, on)[1];
     assert_eq!(
         app.world()
-            .get::<Node>(off_track)
-            .expect("off track")
+            .get::<Node>(off_outline)
+            .expect("off outline")
             .border,
         UiRect::all(Val::Px(2.0)),
         "unselected track keeps the 2 dp outline"
+    );
+    // The selected outline keeps the constant 2 dp stroke width
+    // (`trackOutlineWidth` is 2.0 in both states) with a transparent
+    // colour, so it paints nothing over the full-bleed fill.
+    assert_eq!(
+        app.world()
+            .get::<Node>(on_outline)
+            .expect("on outline")
+            .border,
+        UiRect::all(Val::Px(2.0)),
+        "selected outline keeps the constant 2 dp stroke width"
+    );
+    assert_eq!(
+        app.world()
+            .get::<bevy::ui::BorderColor>(on_outline)
+            .expect("on outline colour"),
+        &bevy::ui::BorderColor::all(bevy::color::Color::NONE),
+        "selected outline colour is transparent"
     );
 }
 

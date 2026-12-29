@@ -187,8 +187,8 @@ fn switch_default_thumb_paint_follows_interaction() {
     };
     app.update();
     app.update();
-    let off_thumb = children_of(&app, off)[1];
-    let on_thumb = children_of(&app, on)[1];
+    let off_thumb = children_of(&app, off)[2];
+    let on_thumb = children_of(&app, on)[2];
     assert_eq!(
         background_token(&app, off_thumb),
         Some(SemanticToken::Outline)
@@ -264,7 +264,7 @@ fn switch_thumb_icon_follows_animated_position() {
     };
     app.update();
     app.update();
-    let thumb = children_of(&app, switch)[1];
+    let thumb = children_of(&app, switch)[2];
     let icon = children_of(&app, thumb)[0];
     let glyph = |app: &App| app.world().get::<Text>(icon).expect("icon glyph").0.clone();
     assert_eq!(glyph(&app), "\u{E5CD}", "resting off shows the close glyph");

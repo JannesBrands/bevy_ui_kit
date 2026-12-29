@@ -13,7 +13,7 @@ use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::foundations::color::SemanticToken;
 use bevy_ui_material::foundations::state_layer::disabled_color;
 
-use bevy_ui_material::foundations::theme::{ThemeBackgroundColor, ThemeTextColor};
+use bevy_ui_material::foundations::theme::ThemeBackgroundColor;
 
 /// Ports `checkbox_test.dart` -> 'has semantic events'.
 #[test]
@@ -137,27 +137,22 @@ fn checkbox_error_check_mark_uses_on_error() {
     };
     settle(&mut app);
 
-    let indicator = children_of(&app, entity)
+    // The check is painted as stroke rectangles on the mark plate
+    // (root children: indicator, plate, disc).
+    let plate = children_of(&app, entity)
+        .get(1)
+        .copied()
+        .expect("checkbox mark plate");
+    let stroke = children_of(&app, plate)
         .first()
         .copied()
-        .expect("checkbox indicator");
-    let glyph = children_of(&app, indicator)
-        .first()
-        .copied()
-        .expect("check glyph");
+        .expect("check stroke");
+    assert_eq!(background(&app, stroke), scheme.on_error);
     assert_eq!(
         app.world()
-            .entity(glyph)
-            .get::<TextColor>()
-            .expect("glyph colour")
-            .0,
-        scheme.on_error
-    );
-    assert_eq!(
-        app.world()
-            .entity(glyph)
-            .get::<ThemeTextColor>()
-            .expect("glyph token")
+            .entity(stroke)
+            .get::<ThemeBackgroundColor>()
+            .expect("stroke token")
             .0,
         SemanticToken::OnError
     );
@@ -214,12 +209,10 @@ fn disabled_selection_controls_use_m3_tokens() {
         "a checked disabled checkbox fills with `onSurface` 38 %"
     );
     assert_eq!(border(&app, checked_indicator), Color::NONE);
-    let checked_glyph = children_of(&app, checked_indicator)[0];
+    let checked_plate = children_of(&app, checked)[1];
+    let checked_stroke = children_of(&app, checked_plate)[0];
     assert_eq!(
-        app.world()
-            .get::<TextColor>(checked_glyph)
-            .expect("glyph colour")
-            .0,
+        background(&app, checked_stroke),
         scheme.surface,
         "the disabled check mark uses `surface`"
     );
@@ -284,12 +277,15 @@ fn disabled_selection_controls_use_m3_tokens() {
     );
     // WP-1/S4: a selected switch paints a transparent outline even when
     // disabled (selected wins over disabled, `switch.dart:2254-2259`).
+    // The outline rides its own sibling over the fill (children:
+    // track, outline, thumb, disc).
+    let outline = children_of(&app, switch)[1];
     assert_eq!(
-        border(&app, track),
+        border(&app, outline),
         Color::NONE,
         "a selected disabled switch outline is transparent"
     );
-    let thumb = children_of(&app, switch)[1];
+    let thumb = children_of(&app, switch)[2];
     assert_eq!(
         background(&app, thumb),
         scheme.surface,
