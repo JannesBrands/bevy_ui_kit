@@ -77,15 +77,15 @@ use bevy::input_focus::InputFocus;
 use crate::foundations::theme::sync_theme_colors_system;
 
 use self::a11y_text_actions::handle_md3_text_action_requests;
-use self::animation::{
-    animate_search_anchor_system, animate_search_view_system, cleanup_search_view_barriers_system,
-    sync_search_bar_disabled_system, sync_search_view_system,
-};
 use self::caret_paint::{blink_text_field_caret_system, sync_headless_field_viewport_system};
 use self::decoration::sync_text_field_decoration_system;
 use self::enabled_sync::sync_text_field_affixes_system;
 use self::enabled_sync::sync_text_field_enabled_system;
 use self::interaction::sync_clear_actions_system;
+use self::search_animation::{
+    animate_search_anchor_system, animate_search_view_system, cleanup_search_view_barriers_system,
+    sync_search_bar_disabled_system, sync_search_view_system,
+};
 use self::visual_sync_ime::{bridge_ime_state_system, drain_bevy_ime_system};
 
 mod a11y_text_actions;
@@ -107,6 +107,7 @@ mod motion;
 mod native_projection;
 mod native_sync;
 mod outlined_sync;
+mod search_animation;
 mod search_bar;
 mod search_bar_constraints;
 mod search_bar_style;

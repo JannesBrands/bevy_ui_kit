@@ -383,7 +383,17 @@ pub fn sync_text_field_visuals_system(
             };
             let (plan_padding, plan_min_height, plan_max_height) = if decoration {
                 shell_style.map_or((UiRect::ZERO, Val::Auto, Val::Auto), |style| {
-                    (style.padding, style.min_height, style.max_height)
+                    // The focused border is wider than the resting
+                    // one; give the growth back from the padding so
+                    // the content inset stays focus-invariant (the
+                    // animation pass compensates mid-tween the same
+                    // way; this plan owns the settled frames).
+                    let padding = super::decoration::border_compensated_padding(
+                        style.padding,
+                        plan_border,
+                        super::decoration::resting_border_widths(border_kind),
+                    );
+                    (padding, style.min_height, style.max_height)
                 })
             } else {
                 (UiRect::ZERO, Val::Auto, Val::Auto)

@@ -521,21 +521,29 @@ impl Md3Search {
         let bar_padding_x = resolved_padding_x_dp
             .unwrap_or_else(|| if self.leading.is_some() { 8.0 } else { 20.0 });
         let bar_elevation = resolved_elevation;
-        // Slot foreground role (WP-9 step 5): leading/trailing trees get
-        // the search content role like app-bar/drawer slots.
+        // Slot foreground roles (WP-9 step 5): Flutter defaults the
+        // leading slot's icon theme to `onSurface` and the trailing
+        // slots' to `onSurfaceVariant` (`search_anchor.dart:1878-1895`);
+        // a custom icon theme in Flutter overrides both, which the
+        // queued token binding preserves here by pointing the glyphs
+        // at the role tokens rather than only snapshot colours.
         {
-            let slot_color = scheme.color(SemanticToken::OnSurfaceVariant);
-            let mut slots: Vec<Entity> = Vec::new();
             if let Some(leading) = self.leading {
-                slots.push(leading);
+                queue_search_slot_foreground(
+                    &mut entity.commands(),
+                    &[leading],
+                    SemanticToken::OnSurface,
+                    scheme.color(SemanticToken::OnSurface),
+                );
             }
-            slots.extend(self.trailing.iter().copied());
-            queue_search_slot_foreground(
-                &mut entity.commands(),
-                &slots,
-                SemanticToken::OnSurfaceVariant,
-                slot_color,
-            );
+            if !self.trailing.is_empty() {
+                queue_search_slot_foreground(
+                    &mut entity.commands(),
+                    &self.trailing,
+                    SemanticToken::OnSurfaceVariant,
+                    scheme.color(SemanticToken::OnSurfaceVariant),
+                );
+            }
         }
         // The anchor bar keeps its own `56 dp` minimum in both view
         // modes (`search_anchor.dart:1911-1912`); the `72 dp`
