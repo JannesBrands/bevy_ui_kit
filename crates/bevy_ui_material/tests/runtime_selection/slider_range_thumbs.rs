@@ -712,3 +712,202 @@ fn range_track_press_upper_at_wide_width_and_ui_scale() {
     );
     set_mouse_button(&mut app, window, false);
 }
+
+/// The overlay disc colour is sRGB-matched: Bevy blends in linear
+/// space, so the nominal alpha must be re-solved against the scheme
+/// surface for the painted bytes to equal Flutter's sRGB blend
+/// (`foundations/state_layer.rs`). Covers the single range disc
+/// (hover, nominal 0.12), the stacked focus+overlay discs (press,
+/// nominal stack), and the single slider's hover nominal (0.08).
+#[test]
+fn slider_overlay_disc_colour_is_srgb_matched() {
+    use bevy::color::Alpha as _;
+    use bevy_ui_material::foundations::color::SemanticToken;
+    use bevy_ui_material::foundations::state_layer::{
+        srgb_blended_color, srgb_matched_color, srgb_matched_color_to,
+    };
+
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(480.0),
+            height: Val::Px(120.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::range()
+            .bounds(0.0, 1.0)
+            .value(0.25)
+            .range_end(0.75)
+            .length(240.0)
+            .spawn(&mut commands, parent, &theme)
+    };
+    let single = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::new()
+            .bounds(0.0, 1.0)
+            .value(0.25)
+            .length(240.0)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let scheme = current_theme(&app).color_scheme();
+    let fg = scheme.color(SemanticToken::Primary);
+    let disc_colour = |app: &App, disc: Entity| {
+        app.world()
+            .get::<bevy::ui::BackgroundColor>(disc)
+            .expect("disc background")
+            .0
+    };
+    let discs = overlay_discs(&app, slider);
+    assert_eq!(discs.len(), 2, "one disc per thumb (srgb)");
+    let centres = sorted_handle_centres(&mut app, slider);
+
+    // Range hover on the end thumb: single disc at nominal 0.12.
+    move_mouse(&mut app, window, centres[1]);
+    tick(&mut app, Duration::from_millis(200));
+    let hover_colour = disc_colour(&app, discs[1]);
+    assert_eq!(
+        hover_colour,
+        srgb_matched_color(fg, scheme.surface, 0.12),
+        "range hover disc is sRGB-matched at nominal 0.12"
+    );
+    assert!(
+        hover_colour.alpha() > 0.12,
+        "solved alpha overshoots the nominal in linear space, got {}",
+        hover_colour.alpha()
+    );
+
+    // Press on the end thumb: focus disc (0.12) stacks under the
+    // overlay disc (0.12 at settled progress); the single node must
+    // land on the double sRGB blend.
+    set_mouse_button(&mut app, window, true);
+    tick(&mut app, Duration::from_millis(200));
+    let inner = srgb_blended_color(fg, scheme.surface, 0.12);
+    let target = srgb_blended_color(fg, inner, 0.12);
+    let stacked_nominal = 1.0 - (1.0 - 0.12) * (1.0 - 0.12);
+    assert_eq!(
+        disc_colour(&app, discs[1]),
+        srgb_matched_color_to(fg, scheme.surface, target, stacked_nominal),
+        "stacked focus+overlay disc matches the double sRGB blend"
+    );
+    set_mouse_button(&mut app, window, false);
+    tick(&mut app, Duration::from_millis(50));
+
+    // Single slider hover: nominal 0.08 by state.
+    let single_discs = overlay_discs(&app, single);
+    assert_eq!(single_discs.len(), 1, "single slider has one disc");
+    let single_centre = settle_centre(&mut app, single);
+    // The single thumb at 0.25 sits 72 dp from the slider's left edge.
+    let (_, single_size) = laid_out_centre(&app, single);
+    let thumb_at = bevy::math::Vec2::new(
+        single_centre.x - single_size.x / 2.0 + 72.0,
+        single_centre.y,
+    );
+    move_mouse(&mut app, window, thumb_at);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        disc_colour(&app, single_discs[0]),
+        srgb_matched_color(fg, scheme.surface, 0.08),
+        "single-slider hover disc is sRGB-matched at the hovered nominal 0.08"
+    );
+}
+
+/// A runtime theme switch re-solves the disc alpha for the new
+/// scheme (pattern from `tests/disabled_theme_switch.rs`) without
+/// repainting on idle frames afterwards.
+#[test]
+fn slider_overlay_disc_resolves_on_theme_switch_without_idle_writes() {
+    use bevy::ecs::change_detection::DetectChanges as _;
+    use bevy_ui_material::foundations::color::SemanticToken;
+    use bevy_ui_material::foundations::state_layer::srgb_matched_color;
+    use bevy_ui_material::foundations::theme::ThemeMode;
+
+    let (mut app, window) = slider_picking_app();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(480.0),
+            height: Val::Px(120.0),
+            ..Default::default()
+        })
+        .id();
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::range()
+            .bounds(0.0, 1.0)
+            .value(0.25)
+            .range_end(0.75)
+            .length(240.0)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let discs = overlay_discs(&app, slider);
+    assert_eq!(discs.len(), 2, "one disc per thumb (theme switch)");
+    let end_disc = discs[1];
+    let centres = sorted_handle_centres(&mut app, slider);
+    move_mouse(&mut app, window, centres[1]);
+    tick(&mut app, Duration::from_millis(200));
+    let light = disc_colour_of(&app, end_disc);
+    let light_scheme = current_theme(&app).color_scheme();
+    assert_eq!(
+        light,
+        srgb_matched_color(
+            light_scheme.color(SemanticToken::Primary),
+            light_scheme.surface,
+            0.12
+        ),
+        "light-theme disc is solved for the light scheme"
+    );
+
+    app.world_mut()
+        .resource_mut::<bevy_ui_material::Md3Theme>()
+        .mode = ThemeMode::Dark;
+    tick(&mut app, Duration::from_millis(50));
+    app.update();
+    let dark_scheme = current_theme(&app).color_scheme();
+    let dark = disc_colour_of(&app, end_disc);
+    assert_eq!(
+        dark,
+        srgb_matched_color(
+            dark_scheme.color(SemanticToken::Primary),
+            dark_scheme.surface,
+            0.12
+        ),
+        "switching to the dark theme re-solves the disc colour"
+    );
+    assert_ne!(
+        dark, light,
+        "the re-solved colour differs from the light solve"
+    );
+
+    // Idle frames after the switch write nothing.
+    let changed_tick = |app: &App| {
+        app.world()
+            .entity(end_disc)
+            .get_ref::<bevy::ui::BackgroundColor>()
+            .expect("disc background")
+            .last_changed()
+    };
+    let settled = changed_tick(&app);
+    app.update();
+    app.update();
+    assert_eq!(
+        changed_tick(&app),
+        settled,
+        "settled disc colour is not rewritten per frame"
+    );
+}
+
+/// Painted colour of one overlay disc.
+fn disc_colour_of(app: &App, disc: Entity) -> bevy::color::Color {
+    app.world()
+        .get::<bevy::ui::BackgroundColor>(disc)
+        .expect("disc background")
+        .0
+}

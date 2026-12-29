@@ -24,7 +24,8 @@ use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::ThemeElevation;
 use crate::foundations::state_layer::{
-    StateLayerTokens, disabled_color_for, srgb_blended_color, srgb_matched_color_to,
+    StateLayerTokens, disabled_color_for, srgb_blended_color, srgb_matched_color,
+    srgb_matched_color_to,
 };
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 use bevy::color::{Alpha, Color, Mix};
@@ -861,21 +862,25 @@ pub(crate) fn advance_slider_value_indicators_system(
                     node.display = display;
                 }
             }
-            if overlay_follow && overlay {
-                // Per-thumb disc (`range_slider.dart:1897-1929`): the
-                // end disc paints when the end thumb is selected or
-                // hovered, the start disc likewise; a keyboard-focused
-                // thumb always paints its disc at full size
-                // (`:1863-1895`, `AlwaysStoppedAnimation(1.0)`).
-                let (disc_percent, disc_visible, disc_focused) = if end_overlay {
-                    (upper_percent, end_selected || hovering_end, focused_end)
-                } else {
-                    (
-                        thumb_percent,
-                        start_selected || hovering_start,
-                        focused_start,
-                    )
-                };
+            // Per-thumb disc (`range_slider.dart:1897-1929`): the
+            // end disc paints when the end thumb is selected or
+            // hovered, the start disc likewise; a keyboard-focused
+            // thumb always paints its disc at full size
+            // (`:1863-1895`, `AlwaysStoppedAnimation(1.0)`).
+            let (disc_percent, disc_visible, disc_focused) = if end_overlay {
+                (upper_percent, end_selected || hovering_end, focused_end)
+            } else {
+                (
+                    thumb_percent,
+                    start_selected || hovering_start,
+                    focused_start,
+                )
+            };
+            // A theme switch re-solves a painted disc's colour; a
+            // resting (invisible) disc keeps its spawn size until it
+            // next paints.
+            let disc_present = disc_focused || (disc_visible && overlay_progress > 0.0);
+            if (overlay_follow || (theme_changed && disc_present)) && overlay {
                 if vertical {
                     if node.bottom != disc_percent {
                         node.bottom = disc_percent;
@@ -920,20 +925,39 @@ pub(crate) fn advance_slider_value_indicators_system(
                     // Range sliders paint the overlay at
                     // `primary.withOpacity(0.12)` in both generations
                     // (`range_slider.dart` M2/M3 defaults); the single
-                    // slider drives 0.10/0.08 by state. A focused
-                    // range thumb paints its focus disc under the
-                    // overlay disc, so the alphas stack.
-                    let base_alpha = if is_range { 0.12 } else { 0.10 };
-                    let alpha = if is_range && disc_focused && disc_visible {
-                        f32::mul_add(
+                    // slider resolves dragged 0.10 / hovered 0.08 /
+                    // focused 0.10 (`slider.dart` M3 defaults). A
+                    // focused range thumb paints its focus disc under
+                    // the overlay disc, so the alphas stack. Bevy
+                    // blends in linear space where Flutter blends in
+                    // sRGB, so the alpha is re-solved against the
+                    // scheme surface (`srgb_matched_*`); the write
+                    // below stays guarded, so idle frames at a
+                    // settled theme never repaint, and a theme switch
+                    // re-solves on the changed frame.
+                    let fg = scheme.color(overlay_token);
+                    let base_alpha = if is_range {
+                        0.12
+                    } else if effective_interaction.dragged {
+                        0.10
+                    } else if effective_interaction.hovered {
+                        0.08
+                    } else {
+                        0.10
+                    };
+                    let color = if is_range && disc_focused && disc_visible {
+                        let a_overlay = base_alpha * overlay_progress.clamp(0.0, 1.0);
+                        let inner = srgb_blended_color(fg, scheme.surface, base_alpha);
+                        let target = srgb_blended_color(fg, inner, a_overlay);
+                        let stacked_nominal = f32::mul_add(
                             1.0 - base_alpha,
                             -f32::mul_add(base_alpha, -overlay_progress.clamp(0.0, 1.0), 1.0),
                             1.0,
-                        )
+                        );
+                        srgb_matched_color_to(fg, scheme.surface, target, stacked_nominal)
                     } else {
-                        base_alpha * progress
+                        srgb_matched_color(fg, scheme.surface, base_alpha * progress)
                     };
-                    let color = scheme.color(overlay_token).with_alpha(alpha);
                     if background.0 != color {
                         background.0 = color;
                     }

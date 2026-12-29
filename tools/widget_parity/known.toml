@@ -1336,42 +1336,6 @@ hue = 46.0
 reason = "On the way back at 150 ms the kit still shows the selected colours (solid primary track, lavender thumb at the right) where Flutter is mid-lerp (grey-lavender track, dark thumb at the left): kit colours follow the clamped flipped easeOutBack progress (transition.rs), which stays near 1 mid-run, against Flutter's separate colour animation. Track fill, thumb inset and disc now match."
 
 [[difference]]
-case = "slider"
-shot = "hover"
-area = [90, 33, 124, 73]
-shape = 12
-tone = 11.1
-hue = 3.0
-reason = "Thumb shadow, disc tint and disc edges around the thumb (merged findings): position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge below the thumb (at (106,64) dp kit (222,217,226) against Flutter (210,204,214)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow; the hover disc tint at its left edge differs by at most 6/255 (at (93,41) dp kit (235,230,239) against Flutter (240,233,245)) and at its right edge by at most 7/255 (at (120,48) dp kit (211,205,215) against Flutter (216,209,222)), and thumb-edge coverage at the top of the thumb differs by up to 37/255 (at (100,39.5) dp kit (191,183,203) against Flutter (158,146,184)). The halo is a plain alpha node blended in linear space where Flutter blends in sRGB."
-
-[[difference]]
-case = "slider"
-shot = "press_100ms"
-area = [83, 25, 129, 73]
-shape = 16
-tone = 14.7
-hue = 4.3
-reason = "Thumb shadow and disc tint around the thumb: position, size and colours of thumb and track are identical (sampled (106,48) dp (101,85,143) both sides, disc tint at (106,30) dp within 5/255); the elevation-6 shadow falls off slightly differently at its far edge (at (106,64) dp kit (222,217,226) against Flutter (207,200,213), at (106,68) dp kit (234,228,238) against (222,214,227)) — the kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation, and the disc tint above the thumb differs by at most 5/255 (at (106,28) dp kit (241,235,245) against Flutter (238,230,244))."
-
-[[difference]]
-case = "slider"
-shot = "drag_100ms"
-area = [141, 25, 187, 73]
-shape = 16
-tone = 14.7
-hue = 4.3
-reason = "Thumb shadow and disc tint around the thumb: position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge (kit elevation-table shadow in foundations/elevation.rs against Flutter drawShadow rasterisation, sampled differences at most 17/255), and the disc tint above the thumb differs by at most 5/255; disc position and size (48 dp at the thumb centre) are identical."
-
-[[difference]]
-case = "slider"
-shot = "drag_200ms"
-area = [199, 25, 245, 73]
-shape = 16
-tone = 14.7
-hue = 4.3
-reason = "Thumb shadow and disc tint around the thumb: position, size and colours of thumb and track are identical; the elevation-6 shadow falls off slightly differently at its far edge (kit elevation-table shadow in foundations/elevation.rs against Flutter drawShadow rasterisation, sampled differences at most 17/255), and the disc tint above the thumb differs by at most 5/255; disc position and size (48 dp at the thumb centre) are identical."
-
-[[difference]]
 case = "slider_disabled"
 shot = "rest"
 area = [52, 46, 96, 56]
@@ -1957,46 +1921,82 @@ hue = 8.0
 reason = "Rasterization: same Show snackbar button as the snackbar_action label entries — button colour matches exactly (101,85,143) at the sampled stem and the label sits at the same place; only this glyph stem's edge coverage differs (full pixels in Flutter, two half pixels in the kit)."
 
 [[difference]]
+case = "slider"
+shot = "hover"
+area = [86, 30, 129, 72]
+shape = 10
+tone = 9.1
+hue = 3.0
+reason = "Thumb shadow and thumb/disc edge coverage around the hovered thumb: the disc tint is sRGB-matched (at (106,28) dp kit (239,233,243) against Flutter (241,234,246)); the elevation-6 shadow falls off differently at its far edge (at (106,64) dp kit (221,215,224) against Flutter (210,204,214)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow — and thumb-edge coverage at the top of the thumb differs (at (100,39.5) dp kit (191,183,203) against Flutter (158,146,184))."
+
+[[difference]]
 case = "range_slider"
 shot = "hover_start"
-area = [82, 24, 130, 72]
-shape = 8
-tone = 8.3
-hue = 4.6
-reason = "Overlay disc tint around the hovered start thumb: disc position, size (48 dp) and thumb/track colours are identical; the disc tint differs by at most 8/255 (at (106,28) dp kit (241,235,245) against Flutter (235,227,241)) — the kit halo is a plain alpha node blended in linear space where Flutter blends in sRGB (same mechanism as the slider/hover entry)."
+area = [92, 41, 119, 63]
+shape = 7
+tone = 4.8
+hue = 3.1
+reason = "Thumb-edge coverage at the top of the hovered start thumb: the disc tint is sRGB-matched (at (106,28) dp kit (235,229,240) against Flutter (235,227,241), at most 2/255); remaining difference is thumb-edge coverage (at (100,39.5) dp kit (185,178,198) against Flutter (155,143,182)) — same rasterisation mechanism as the slider/hover entry."
 
 [[difference]]
 case = "range_slider"
 shot = "hover_end"
-area = [198, 24, 246, 72]
-shape = 8
-tone = 8.3
-hue = 4.6
-reason = "Overlay disc tint around the hovered end thumb: disc position, size (48 dp) and thumb/track colours are identical; the disc tint differs by at most 8/255 (at (222,28) dp kit (241,235,245) against Flutter (235,227,241)) — linear-space alpha blending in the kit against Flutter's sRGB blending (same mechanism as the slider/hover entry)."
+area = [209, 41, 236, 63]
+shape = 7
+tone = 4.8
+hue = 3.1
+reason = "Thumb-edge coverage at the top of the hovered end thumb: the disc tint is sRGB-matched (at (222,28) dp kit (235,229,240) against Flutter (235,227,241), at most 2/255); remaining difference is thumb-edge coverage — same rasterisation mechanism as the slider/hover entry."
 
 [[difference]]
 case = "range_slider"
 shot = "press_end"
-area = [199, 24, 246, 72]
-shape = 20
-tone = 19.3
-hue = 7.2
-reason = "Pressed end-thumb shadow and stacked focus+overlay disc tint: disc position and size (48 dp) and thumb/track colours are identical; the elevation-6 shadow falls off slightly differently below the thumb (at (222,64) dp kit (211,204,216) against Flutter (191,183,200), at most 21/255) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow — and the stacked disc tint differs by at most 11/255 above the thumb (at (222,28) dp kit (228,221,234) against Flutter (219,210,229)) from linear-space alpha blending against Flutter's sRGB blending."
+area = [200, 25, 245, 71]
+shape = 10
+tone = 9.3
+hue = 4.8
+reason = "Pressed end-thumb shadow below the thumb: the stacked focus+overlay disc tint is sRGB-matched (at (222,28) dp kit (217,210,225) against Flutter (219,210,229)); the elevation-6 shadow falls off slightly differently at (222,64) dp (kit (200,194,208) against Flutter (191,183,200)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow, same mechanism as the slider/press_100ms entry."
 
 [[difference]]
 case = "range_slider"
 shot = "drag_end"
-area = [237, 24, 284, 72]
-shape = 20
-tone = 19.3
-hue = 7.2
-reason = "Dragged end-thumb shadow and stacked focus+overlay disc tint: disc position and size (48 dp) at the dragged thumb and thumb/track colours are identical; the elevation-6 shadow falls off slightly differently below the thumb (at (260,64) dp kit (211,204,216) against Flutter (191,183,200), at most 21/255) — kit elevation-table shadow against Flutter drawShadow — and the stacked disc tint differs by at most 11/255 above the thumb (at (260,28) dp kit (228,221,234) against Flutter (219,210,229)) from linear-space alpha blending against Flutter's sRGB blending."
+area = [238, 25, 283, 71]
+shape = 10
+tone = 9.3
+hue = 4.8
+reason = "Dragged end-thumb shadow below the thumb: the stacked focus+overlay disc tint is sRGB-matched (at (260,28) dp kit (217,210,225) against Flutter (219,210,229)); the elevation-6 shadow falls off slightly differently at (260,64) dp (kit (200,194,208) against Flutter (191,183,200)) — kit elevation-table shadow against Flutter drawShadow, same mechanism as the slider/drag_100ms entry."
 
 [[difference]]
 case = "range_slider"
 shot = "released"
-area = [236, 24, 284, 72]
-shape = 8
-tone = 8.3
+area = [247, 41, 274, 63]
+shape = 7
+tone = 4.8
+hue = 3.1
+reason = "Thumb-edge coverage at the top of the focused end thumb after release: the focus disc tint is sRGB-matched (at (260,28) dp kit (235,229,240) against Flutter (235,227,241), at most 2/255); remaining difference is thumb-edge coverage — same rasterisation mechanism as the slider/hover entry."
+
+[[difference]]
+case = "slider"
+shot = "press_100ms"
+area = [83, 27, 129, 72]
+shape = 11
+tone = 9.9
 hue = 4.6
-reason = "Focus disc tint around the released end thumb (the end thumb keeps keyboard focus after the drag, so its full disc remains): disc position, size (48 dp) and thumb/track colours are identical; the disc tint differs by at most 8/255 (at (260,28) dp kit (241,235,245) against Flutter (235,227,241)) — linear-space alpha blending in the kit against Flutter's sRGB blending (same mechanism as the slider/hover entry)."
+reason = "Pressed thumb shadow below the thumb: the disc tint is sRGB-matched (at (106,28) dp kit (236,230,240) against Flutter (238,230,244)); the elevation-6 shadow falls off slightly differently at its far edge (at (106,64) dp kit (218,212,221) against Flutter (207,200,213), at (106,68) dp kit (230,224,233) against (222,214,227)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation."
+
+[[difference]]
+case = "slider"
+shot = "drag_100ms"
+area = [141, 27, 187, 72]
+shape = 11
+tone = 9.9
+hue = 4.6
+reason = "Dragged thumb shadow below the thumb: the disc tint is sRGB-matched (at (164,28) dp kit (236,230,240) against Flutter (238,230,244)); the elevation-6 shadow falls off slightly differently at (164,64) dp (kit (218,212,221) against Flutter (207,200,213)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation."
+
+[[difference]]
+case = "slider"
+shot = "drag_200ms"
+area = [199, 27, 245, 72]
+shape = 11
+tone = 9.9
+hue = 4.6
+reason = "Dragged thumb shadow below the thumb: the disc tint is sRGB-matched (at (222,28) dp kit (236,230,240) against Flutter (238,230,244)); the elevation-6 shadow falls off slightly differently at (222,64) dp (kit (218,212,221) against Flutter (207,200,213)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation."
