@@ -454,21 +454,22 @@ fn wp21_width_factor_visual_bounds_relayout_at_the_docked_edges_in_real_layout()
 
 #[test]
 fn wp21_drawer_scrim_defaults_to_black54() {
-    // NAV-02 constants: drawer/bottom-sheet routes default to
-    // `Colors.black54` (0.54); the M3 scrim token stays at 0.32.
+    // M3 constants: drawer/bottom-sheet defaults are the scrim token
+    // at 32 % nominal (the painted alpha is sRGB-solved, see below).
     // (`to_bits` equality: exact constant values, no float compare.)
-    assert_eq!(NAVIGATION_DRAWER_SCRIM_OPACITY.to_bits(), 0.54f32.to_bits());
+    assert_eq!(NAVIGATION_DRAWER_SCRIM_OPACITY.to_bits(), 0.32f32.to_bits());
     assert_eq!(NAVIGATION_SCRIM_OPACITY.to_bits(), 0.32f32.to_bits());
-    assert_eq!(BOTTOM_SHEET_BARRIER_ALPHA.to_bits(), 0.54f32.to_bits());
+    assert_eq!(BOTTOM_SHEET_BARRIER_ALPHA.to_bits(), 0.32f32.to_bits());
     assert_eq!(MODAL_SCRIM_ALPHA.to_bits(), 0.32f32.to_bits());
     assert_eq!(
         Md3NavigationDrawerScrimStyle::default().alpha.to_bits(),
         NAVIGATION_DRAWER_SCRIM_OPACITY.to_bits(),
-        "the style default is the black54 route default"
+        "the style default is the M3 scrim nominal"
     );
 
-    // Spawned-open modal drawer: the scrim paints black at 0.54
-    // (`drawer.dart:694-698`, progress 1 multiplies nothing away).
+    // Spawned-open modal drawer: the default scrim paints the nominal
+    // 0.32 (`drawer.dart:751-758`) solved over the scheme surface for
+    // Bevy's linear blending, at progress 1.
     let mut app = test_app_with_keyboard();
     let drawer = spawn_ui(&mut app, |parent, theme| {
         Md3NavigationDrawer::new(destinations(3))
@@ -477,14 +478,20 @@ fn wp21_drawer_scrim_defaults_to_black54() {
             .spawn(parent, theme)
     });
     app.update();
+    let scheme = current_theme(&app).color_scheme();
+    let settled = bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+        bevy::color::Color::BLACK,
+        scheme.surface,
+        NAVIGATION_DRAWER_SCRIM_OPACITY,
+    );
     let alpha = scrim_alpha(&mut app, drawer);
     assert!(
-        (alpha - 0.54).abs() < 1e-4,
-        "the default modal drawer scrim is Colors.black54, got {alpha}"
+        (alpha - settled).abs() < 1e-4,
+        "the default modal drawer scrim solves the 0.32 nominal over the surface, got {alpha}, want {settled}"
     );
 
     // Runtime-opened drawer: the scrim spawned by the surface sync
-    // reuses the configured (default black54) style after settling.
+    // reuses the configured (default) style after settling.
     let mut app = test_app_with_keyboard();
     let drawer = spawn_ui(&mut app, |parent, theme| {
         Md3NavigationDrawer::new(destinations(3))
@@ -499,12 +506,12 @@ fn wp21_drawer_scrim_defaults_to_black54() {
     finish_drawer_settle(&mut app);
     let alpha = scrim_alpha(&mut app, drawer);
     assert!(
-        (alpha - 0.54).abs() < 1e-3,
-        "the runtime-spawned scrim settles at black54, got {alpha}"
+        (alpha - settled).abs() < 1e-3,
+        "the runtime-spawned scrim settles at the solved default, got {alpha}"
     );
 
-    // Explicit token opt-in still wins: `.scrim_alpha(0.32)` paints
-    // the M3 scrim token instead of the route default.
+    // An explicit nominal alpha is honoured as the nominal: it paints
+    // the same solved composite when it equals the default.
     let mut app = test_app_with_keyboard();
     let drawer = spawn_ui(&mut app, |parent, theme| {
         Md3NavigationDrawer::new(destinations(3))
@@ -516,7 +523,7 @@ fn wp21_drawer_scrim_defaults_to_black54() {
     app.update();
     let alpha = scrim_alpha(&mut app, drawer);
     assert!(
-        (alpha - 0.32).abs() < 1e-4,
-        "an explicit scrim_alpha(0.32) keeps the M3 token, got {alpha}"
+        (alpha - settled).abs() < 1e-4,
+        "an explicit scrim_alpha(0.32) solves like the default nominal, got {alpha}"
     );
 }

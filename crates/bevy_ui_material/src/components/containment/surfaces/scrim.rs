@@ -9,20 +9,23 @@ use crate::components::containment::insets_to_rect;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::events::{Activate, DismissReason, Md3Dismissed};
 use crate::core::layout::{Md3EdgeInsets, Md3ZLayer};
+use crate::foundations::color::SemanticToken;
+use crate::foundations::state_layer::srgb_matched_alpha;
 use crate::foundations::theme::{LayoutDirection, Md3Theme};
 use bevy::camera::visibility::Visibility;
-use bevy::color::Color;
+use bevy::color::{Alpha, Color};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
+use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
 use bevy::ecs::lifecycle::HookContext;
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query, Res};
+use bevy::ecs::system::{Commands, ParamSet, Query, Res};
 use bevy::ecs::world::DeferredWorld;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerClick, PointerPress};
+use bevy::time::Time;
 use bevy::ui::{
     AlignItems, BackgroundColor, Display, FlexDirection, JustifyContent, Node, PositionType, Val,
     ZIndex,
@@ -30,7 +33,7 @@ use bevy::ui::{
 use bevy::ui_widgets::{ModalDialogBarrier, RequestClose};
 use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
-    AnimatedOpacityState, AnimatedPaddingState, AnimatedPrimitiveCompleted,
+    AnimatedOpacityState, AnimatedPaddingState, AnimatedPrimitiveCompleted, ClipCornerOccluder,
     DisplayFeatureSubScreenNode, EasingCurve, MediaQueryData, MediaQueryDataComponent,
     MotionDriver, SpringScalar, TextDirection, TimedCurve, UiDirectionality, UiOpacity,
 };
@@ -40,25 +43,33 @@ use bevy_ui_foundation::{
 /// Side sheets keep using it as their modal barrier default, as does
 /// the modal navigation rail.
 ///
-/// The Flutter *routes* do not: dialogs, modal drawers, and modal bottom
-/// sheets default their barriers to `Colors.black54` (0.54) instead — see
-/// [`DIALOG_BARRIER_ALPHA`], `NAVIGATION_DRAWER_SCRIM_OPACITY`
-/// (`drawer.dart:694`), and `BOTTOM_SHEET_BARRIER_ALPHA`
-/// (`bottom_sheet.dart:1106`) (md-nav WP-21-1, NAV-02).
+/// The Flutter *show* APIs resolve their M3 defaults to the scrim
+/// token at this same 32 % nominal — see [`DIALOG_BARRIER_ALPHA`],
+/// `NAVIGATION_DRAWER_SCRIM_OPACITY`, and `BOTTOM_SHEET_BARRIER_ALPHA`.
 pub const MODAL_SCRIM_ALPHA: f32 = 0.32;
 
-/// Opacity of the barrier behind a modal dialog.
+/// Nominal opacity of the barrier behind a modal dialog.
 ///
-/// Source: Flutter `DialogRoute` defaults its `barrierColor` to
-/// `Colors.black54` (`dialog.dart:1824`), and the `showDialog` fallback
-/// chain ends at the same colour (`dialog.dart:1654-1658`).
+/// Source: Flutter's `showDialog` fallback chain resolves an unset
+/// barrier colour to the M3 dialog default
+/// `colorScheme.scrim.withOpacity(0.32)` (`dialog.dart:1733-1739`,
+/// `generated/dialog_defaults_m3.g.dart:36`) — the scheme scrim token
+/// (opaque black unless the scheme overrides it) at 32 %, the same
+/// nominal as [`MODAL_SCRIM_ALPHA`]. `Colors.black54` is only the
+/// Material 2 fallback in that chain and the constructor default of a
+/// directly built `DialogRoute` (`dialog.dart:1906`), neither of which
+/// this widget models.
 ///
-/// That is black at 54 % opacity, not the M3 scrim token's 32 %
-/// ([`MODAL_SCRIM_ALPHA`], still the side-sheet/rail token; drawer and
-/// bottom-sheet routes now default to black54 as well, NAV-02).
+/// The nominal is *not* the painted alpha: Bevy composites in linear
+/// space, so the painted alpha is re-solved against the scheme surface
+/// (and re-solved again on a theme switch) — black at a nominal 0.32 over the light
+/// scheme surface (253, 247, 255) paints Flutter's composite
+/// (172, 168, 173) only at a linear alpha of about 0.58, and over the
+/// dark surface (20, 18, 24) at about 0.40.
 ///
-/// Hosts override it per dialog via `Md3Dialog::barrier_color`.
-pub const DIALOG_BARRIER_ALPHA: f32 = 0.54;
+/// Hosts override it per dialog via `Md3Dialog::barrier_color`; an
+/// explicit colour keeps its authored alpha verbatim.
+pub const DIALOG_BARRIER_ALPHA: f32 = 0.32;
 
 /// Duration of the dialog surface/barrier fade in seconds.
 ///
@@ -117,34 +128,310 @@ pub(crate) fn md3_scrim_visibility(visible: bool) -> (AnimatedOpacityState, UiOp
     )
 }
 
-/// Builds the dialog scrim visibility for a freshly spawned dialog.
+/// Builds the dialog scrim fade for a freshly spawned dialog.
 ///
-/// Unlike [`md3_scrim_visibility`] (settled, used by sheets), an initially
-/// open dialog plays Flutter's `DialogRoute` entry fade: the barrier starts
-/// at opacity 0 and fades in over [`DIALOG_FADE_SECS`] with `easeOut`
-/// (`dialog.dart` `transitionDuration`), synchronised with the surface.
-///
-/// Reduced Motion collapses the duration to zero via [`md3_dialog_fade`].
-pub(crate) fn md3_dialog_scrim_entry_visibility(
+/// Unlike the settled sheet visibility ([`md3_scrim_visibility`]), an
+/// initially open dialog plays Flutter's route entry fade: the barrier
+/// factor starts at 0 and rises over [`DIALOG_FADE_SECS`] on the
+/// barrier curve `Curves.ease` (the `barrierCurve` default,
+/// `widgets/routes.dart:1869`), while the surface rides `easeOut`
+/// ([`md3_dialog_fade`]). Reduced Motion collapses the duration to
+/// zero via [`md3_dialog_barrier_fade`].
+pub(crate) fn md3_dialog_scrim_entry_fade(
     visible: bool,
     reduced_motion: bool,
-) -> (AnimatedOpacityState, UiOpacity) {
+    foreground: Color,
+    backdrop: Color,
+    nominal_alpha: f32,
+    explicit: bool,
+) -> Md3ScrimFade {
     if !visible {
-        return md3_scrim_visibility(false);
+        return Md3ScrimFade::settled(foreground, backdrop, nominal_alpha, explicit, 0.0);
     }
-    let (duration_secs, curve) = md3_dialog_fade(reduced_motion);
-    let mut spring = SpringScalar::new(0.0);
-    spring.target = 1.0;
-    (
-        AnimatedOpacityState {
-            opacity: spring,
-            timed: Some(TimedCurve::new(0.0, 1.0, duration_secs, curve)),
-            driver: MotionDriver::default(),
-            emit_on_end: true,
-            timed_pending: false,
-        },
-        UiOpacity(0.0),
-    )
+    let (duration_secs, curve) = md3_dialog_barrier_fade(reduced_motion);
+    Md3ScrimFade {
+        foreground,
+        backdrop,
+        nominal_alpha,
+        explicit,
+        curve: TimedCurve::new(0.0, 1.0, duration_secs, curve),
+        pending_completion: true,
+    }
+}
+
+/// Fade state of a dialog scrim, driven by background alpha instead of
+/// node opacity.
+///
+/// Flutter animates the barrier *colour* (`AnimatedModalBarrier` over
+/// a `ColorTween` from transparent, `widgets/routes.dart:2300-2317`)
+/// and the surface layer (`FadeTransition`, `dialog.dart:1960-1963`)
+/// as independent layers. The kit's scrim is the surface's ancestor,
+/// so fading it through `UiOpacity` would multiply the surface's own
+/// fade a second time (at 50 ms the surface would sit at
+/// `easeOut(1/3)^2 ≈ 0.24` instead of Flutter's `easeOut(1/3) ≈ 0.49`).
+/// This component therefore carries the barrier's eased factor and
+/// [`sync_md3_scrim_fade_system`] writes the matching background
+/// alpha; the scrim node itself never carries a fading `UiOpacity`.
+///
+/// Painted alpha: for the default barrier the nominal alpha is
+/// re-solved at every factor so Bevy's linear blend over the scheme
+/// surface equals Flutter's sRGB blend of the nominal colour at that
+/// factor (see `foundations/state_layer.rs` `srgb_matched_alpha`).
+/// An explicit host colour (`explicit`) keeps its authored alpha
+/// verbatim at every factor, as `Md3Dialog::barrier_color` documents.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Md3ScrimFade {
+    /// Scrim foreground colour (its alpha is replaced per factor).
+    pub(crate) foreground: Color,
+    /// Scheme surface solved against (the assumed backdrop).
+    pub(crate) backdrop: Color,
+    /// Settled nominal alpha in `[0.0, 1.0]`.
+    pub(crate) nominal_alpha: f32,
+    /// Whether the colour is an explicit host override (verbatim alpha).
+    pub(crate) explicit: bool,
+    /// Eased factor clock (`0.0` transparent .. `1.0` settled).
+    pub(crate) curve: TimedCurve,
+    /// Whether a completion report is still owed for this run.
+    pub(crate) pending_completion: bool,
+}
+
+impl Md3ScrimFade {
+    /// Creates a fade settled at `factor` (no motion owed).
+    pub(crate) fn settled(
+        foreground: Color,
+        backdrop: Color,
+        nominal_alpha: f32,
+        explicit: bool,
+        factor: f32,
+    ) -> Self {
+        Self {
+            foreground,
+            backdrop,
+            nominal_alpha,
+            explicit,
+            curve: TimedCurve::settled_at(factor),
+            pending_completion: false,
+        }
+    }
+
+    /// Current eased factor.
+    pub(crate) fn factor(&self) -> f32 {
+        self.curve.value()
+    }
+
+    /// Background colour at the current factor.
+    pub(crate) fn color(&self) -> Color {
+        self.color_at(self.factor())
+    }
+
+    /// Background colour at `factor`: solved against the backdrop for
+    /// the default barrier, verbatim alpha for an explicit colour.
+    pub(crate) fn color_at(&self, factor: f32) -> Color {
+        let nominal = (self.nominal_alpha * factor).clamp(0.0, 1.0);
+        let alpha = if self.explicit {
+            nominal
+        } else {
+            srgb_matched_alpha(self.foreground, self.backdrop, nominal)
+        };
+        self.foreground.with_alpha(alpha)
+    }
+
+    /// Retargets the factor clock from its current value over
+    /// `duration_secs` with `curve` (callers pass the flipped curve
+    /// for an exit run so the shape matches Flutter's barrier reverse
+    /// traversal, which replays the barrier curve over the falling
+    /// controller value instead of mirroring the entry shape).
+    pub(crate) fn retarget(&mut self, target: f32, duration_secs: f32, curve: EasingCurve) {
+        self.curve = TimedCurve::new(self.factor(), target, duration_secs, curve);
+        self.pending_completion = true;
+    }
+}
+
+/// Advances every active [`Md3ScrimFade`] and writes its background
+/// alpha.
+///
+/// The immutable scan runs first: a settled fade that owes no
+/// completion is never touched through `&mut`, so neither the fade
+/// state nor the background colour is marked changed on idle frames
+/// (and the sRGB solve does not run). Completion emits
+/// `AnimatedPrimitiveCompleted` exactly once per run, which the scrim
+/// completion observer turns into the `Display::None` collapse on a
+/// fade-out.
+pub(crate) fn sync_md3_scrim_fade_system(
+    time: Option<Res<Time>>,
+    theme: Option<Res<Md3Theme>>,
+    mut commands: Commands,
+    mut scrims: ParamSet<(
+        Query<(Entity, &Md3ScrimFade)>,
+        Query<(&mut Md3ScrimFade, &mut BackgroundColor)>,
+    )>,
+) {
+    let dt_secs = time.map_or(0.0, |time| time.delta_secs());
+    let reduced_motion = theme.is_some_and(|theme| theme.reduced_motion);
+    let mut active = Vec::new();
+    for (entity, fade) in scrims.p0().iter() {
+        if !fade.curve.completed || fade.pending_completion {
+            active.push(entity);
+        }
+    }
+    for entity in active {
+        let mut query = scrims.p1();
+        let Ok((mut fade, mut background)) = query.get_mut(entity) else {
+            continue;
+        };
+        let _ = fade.curve.step(dt_secs, reduced_motion);
+        let color = fade.color();
+        if background.0 != color {
+            background.0 = color;
+        }
+        if fade.pending_completion && fade.curve.completed {
+            fade.pending_completion = false;
+            commands.trigger(AnimatedPrimitiveCompleted { entity });
+        }
+    }
+}
+
+/// Spawn-time solve state of a modal sheet scrim.
+///
+/// Sheet scrims settle through `UiOpacity`, so they carry no
+/// [`Md3ScrimFade`]; this marker records the nominal/foreground/
+/// backdrop the settled alpha was solved against so
+/// [`sync_md3_scrim_theme_system`] can re-solve it when the theme
+/// changes (the sheet route has no explicit-colour API, so every
+/// sheet scrim is a default solve).
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Md3SheetScrimSolve {
+    /// Settled nominal alpha the background was solved from.
+    pub(crate) nominal_alpha: f32,
+    /// Scrim token colour solved from.
+    pub(crate) foreground: Color,
+    /// Scheme surface solved against.
+    pub(crate) backdrop: Color,
+}
+
+impl Md3SheetScrimSolve {
+    /// Creates the solve record for a freshly spawned sheet scrim.
+    pub(crate) const fn new(nominal_alpha: f32, foreground: Color, backdrop: Color) -> Self {
+        Self {
+            nominal_alpha,
+            foreground,
+            backdrop,
+        }
+    }
+
+    /// Settled background colour for the stored solve inputs.
+    pub(crate) fn settled_color(&self) -> Color {
+        self.foreground.with_alpha(srgb_matched_alpha(
+            self.foreground,
+            self.backdrop,
+            self.nominal_alpha,
+        ))
+    }
+}
+
+/// Re-solves default modal scrims when the scheme changes.
+///
+/// A settled default alpha depends on the scheme surface (about 0.58
+/// solved over the light surface, 0.40 over the dark), so a runtime
+/// light/dark switch must repaint dialog and sheet scrims — and
+/// their derived clip-backdrop occluders — exactly as a fresh spawn
+/// in the new theme would. Explicit host colours (`Md3ScrimFade`
+/// with `explicit`) and host clip backdrops are left verbatim; an
+/// occluder counts as scrim-derived when it still carries the
+/// scrim's previous settled colour.
+///
+/// The immutable scans run first; on frames where the stored
+/// foreground/backdrop already match the current scheme nothing is
+/// touched through `&mut`.
+pub(crate) fn sync_md3_scrim_theme_system(
+    theme: Option<Res<Md3Theme>>,
+    mut scrims: ParamSet<(
+        Query<(Entity, &Md3ScrimFade, &Md3ModalScrim)>,
+        Query<(Entity, &Md3SheetScrimSolve, &Md3ModalScrim)>,
+        Query<(&mut Md3ScrimFade, &mut BackgroundColor)>,
+        Query<(&mut Md3SheetScrimSolve, &mut BackgroundColor)>,
+        Query<&mut ClipCornerOccluder>,
+        Query<&Children>,
+    )>,
+) {
+    let Some(theme) = theme else {
+        return;
+    };
+    let scheme = theme.color_scheme();
+    let foreground = scheme.color(SemanticToken::Scrim);
+    let backdrop = scheme.surface;
+
+    // (surface, previous settled linear colour, new settled colour)
+    let mut restamps: Vec<(Entity, bevy::color::LinearRgba, Color)> = Vec::new();
+    let mut dialog_updates: Vec<(Entity, Color)> = Vec::new();
+    for (scrim, fade, modal) in scrims.p0().iter() {
+        if fade.explicit || (fade.backdrop == backdrop && fade.foreground == foreground) {
+            continue;
+        }
+        let replacement = Md3ScrimFade {
+            foreground,
+            backdrop,
+            ..*fade
+        };
+        restamps.push((
+            modal.target,
+            fade.color_at(1.0).to_linear(),
+            replacement.color_at(1.0),
+        ));
+        dialog_updates.push((scrim, replacement.color()));
+    }
+    let mut sheet_updates: Vec<(Entity, Color)> = Vec::new();
+    for (scrim, solve, modal) in scrims.p1().iter() {
+        if solve.backdrop == backdrop && solve.foreground == foreground {
+            continue;
+        }
+        let replacement = Md3SheetScrimSolve::new(solve.nominal_alpha, foreground, backdrop);
+        restamps.push((
+            modal.target,
+            solve.settled_color().to_linear(),
+            replacement.settled_color(),
+        ));
+        sheet_updates.push((scrim, replacement.settled_color()));
+    }
+    if restamps.is_empty() {
+        return;
+    }
+    for (scrim, color) in dialog_updates {
+        let mut query = scrims.p2();
+        if let Ok((mut fade, mut background)) = query.get_mut(scrim) {
+            fade.foreground = foreground;
+            fade.backdrop = backdrop;
+            if background.0 != color {
+                background.0 = color;
+            }
+        }
+    }
+    for (scrim, color) in sheet_updates {
+        let mut query = scrims.p3();
+        if let Ok((mut solve, mut background)) = query.get_mut(scrim) {
+            solve.foreground = foreground;
+            solve.backdrop = backdrop;
+            if background.0 != color {
+                background.0 = color;
+            }
+        }
+    }
+    for (target, previous, next) in restamps {
+        let children_query = scrims.p5();
+        let Ok(children) = children_query.get(target) else {
+            continue;
+        };
+        let child_entities: Vec<Entity> = children.iter().copied().collect();
+        let next_linear = next.to_linear();
+        for child in child_entities {
+            let mut query = scrims.p4();
+            if let Ok(mut occluder) = query.get_mut(child)
+                && occluder.color == previous
+            {
+                occluder.color = next_linear;
+            }
+        }
+    }
 }
 
 /// Returns the dialog inset-animation duration for a dialog kind.
@@ -186,6 +473,32 @@ pub(crate) const fn md3_dialog_fade(reduced_motion: bool) -> (f32, EasingCurve) 
     }
 }
 
+/// Resolves the dialog *barrier* fade duration/curve.
+///
+/// The barrier does not ride the surface's `easeOut`: Flutter drives
+/// the modal barrier through `CurveTween(curve: barrierCurve)` over
+/// the raw route controller (`widgets/routes.dart:2300-2317`), and
+/// `barrierCurve` defaults to `Curves.ease`
+/// (cubic-bezier `(0.25, 0.1, 0.25, 1)`, `widgets/routes.dart:1869`).
+/// Reduced Motion collapses the duration to zero like the surface.
+pub(crate) const fn md3_dialog_barrier_fade(reduced_motion: bool) -> (f32, EasingCurve) {
+    if reduced_motion {
+        (0.0, EasingCurve::Ease)
+    } else {
+        (DIALOG_FADE_SECS, EasingCurve::Ease)
+    }
+}
+
+/// Cubic-bezier points of the flipped `Curves.easeOut`
+/// (`(0.42, 0, 1, 1)`): a `1 -> 0` timed run on this curve replays
+/// `easeOut(1 - p)`, Flutter's `CurvedAnimation` reverse shape.
+pub(crate) const DIALOG_FADE_REVERSED_POINTS: [f32; 4] = [0.42, 0.0, 1.0, 1.0];
+
+/// Cubic-bezier points of the flipped `Curves.ease`
+/// (`(0.75, 0, 0.75, 0.9)`): the barrier's exit shape (see
+/// [`DIALOG_FADE_REVERSED_POINTS`]).
+pub(crate) const DIALOG_BARRIER_REVERSED_POINTS: [f32; 4] = [0.75, 0.0, 0.75, 0.9];
+
 /// Collapses a modal scrim node once its exit fade completes.
 ///
 /// Registered on every modal scrim this crate spawns. The observer ignores
@@ -195,6 +508,7 @@ pub(crate) fn on_md3_scrim_transition_completed(
     completed: On<AnimatedPrimitiveCompleted>,
     scrims: Query<&Md3ModalScrim>,
     opacities: Query<&AnimatedOpacityState>,
+    fades: Query<&Md3ScrimFade>,
     mut nodes: Query<&mut Node>,
 ) {
     let scrim = completed.entity;
@@ -207,6 +521,8 @@ pub(crate) fn on_md3_scrim_transition_completed(
             .as_ref()
             .is_some_and(|timed| timed.completed && timed.to <= f32::EPSILON)
             && opacity.value() <= 0.001
+    }) || fades.get(scrim).is_ok_and(|fade| {
+        fade.curve.completed && fade.curve.to <= f32::EPSILON && fade.factor() <= 0.001
     });
     if faded_out && let Ok(mut node) = nodes.get_mut(scrim) {
         node.display = Display::None;
@@ -682,6 +998,9 @@ pub(crate) fn sync_md3_route_directionality_system(
 /// through to the scrim (F41).
 ///
 /// [`Md3ModalScrim::target`] is still wired to the surface entity afterwards.
+///
+/// Returns `(surface, scrim)`: dialogs restamp the scrim with their
+/// [`Md3ScrimFade`] right after the spawn, so they need its entity.
 #[must_use]
 #[allow(
     clippy::too_many_arguments,
@@ -700,7 +1019,7 @@ pub(crate) fn spawn_modal_scrim<S, F>(
     direction: LayoutDirection,
     route_layout: Md3RouteLayout,
     spawn_surface: F,
-) -> Entity
+) -> (Entity, Entity)
 where
     S: Md3ModalState,
     F: FnOnce(&mut ChildSpawnerCommands<'_>) -> Entity,
@@ -774,5 +1093,101 @@ where
             });
     });
     overlay.insert(Md3ModalScrim { target: surface });
-    surface
+    let scrim = overlay.id();
+    (surface, scrim)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Md3ModalScrim;
+    use super::Md3ScrimFade;
+    use crate::components::containment::Md3Dialog;
+    use bevy::app::App;
+    use bevy::prelude::MinimalPlugins;
+    use bevy::time::TimeUpdateStrategy;
+    use bevy::ui::{BackgroundColor, Node};
+    use std::time::Duration;
+
+    #[allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        reason = "inline test asserts on the fixture entities it spawned"
+    )]
+    #[test]
+    fn settled_dialog_scrim_fade_stays_idle() {
+        // A settled scrim owes no frames: the fade sync must not
+        // touch `Md3ScrimFade` or its `BackgroundColor` through
+        // `&mut` on idle frames, or every frame wakes their
+        // `Changed<…>` readers for no reason.
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugins(bevy::camera::visibility::VisibilityPlugin);
+        app.insert_resource(bevy::asset::Assets::<bevy::mesh::Mesh>::default());
+        app.insert_resource(bevy::asset::Assets::<
+            bevy::mesh::skinning::SkinnedMeshInverseBindposes,
+        >::default());
+        app.add_plugins(crate::Md3Plugin);
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+
+        let theme = crate::foundations::theme::Md3Theme::default();
+        let root = app.world_mut().spawn(Node::default()).id();
+        let mut dialog = bevy::ecs::entity::Entity::PLACEHOLDER;
+        {
+            let mut commands = app.world_mut().commands();
+            commands.entity(root).with_children(|child| {
+                dialog = Md3Dialog::new().title("Idle").spawn(child, &theme);
+            });
+        }
+        app.world_mut().flush();
+
+        // Settle the 150 ms entry fade and its completion report.
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            200,
+        )));
+        app.update();
+        app.update();
+        let scrim = {
+            let world = app.world_mut();
+            let mut query = world.query::<(bevy::ecs::entity::Entity, &Md3ModalScrim)>();
+            let world = &*world;
+            query
+                .iter(world)
+                .find_map(|(entity, modal)| (modal.target == dialog).then_some(entity))
+                .expect("dialog scrim")
+        };
+        assert!(
+            app.world()
+                .get::<Md3ScrimFade>(scrim)
+                .is_some_and(|fade| fade.curve.completed && !fade.pending_completion),
+            "fixture scrim should be settled before sampling ticks"
+        );
+
+        let ticks = |app: &App| {
+            let entity = app.world().entity(scrim);
+            (
+                entity
+                    .get_change_ticks::<Md3ScrimFade>()
+                    .expect("fade ticks")
+                    .changed
+                    .get(),
+                entity
+                    .get_change_ticks::<BackgroundColor>()
+                    .expect("background ticks")
+                    .changed
+                    .get(),
+            )
+        };
+        let before = ticks(&app);
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            16,
+        )));
+        for _ in 0..4 {
+            app.update();
+        }
+        assert_eq!(
+            ticks(&app),
+            before,
+            "settled scrim writes no fade/background components on idle frames"
+        );
+    }
 }

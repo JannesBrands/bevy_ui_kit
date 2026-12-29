@@ -538,7 +538,17 @@ fn dialog_clip_behavior_cuts_corners_against_the_scrim() {
     assert_eq!(spec_of(&app, plain).overflow, Md3Overflow::Visible);
     assert!(corner_occluders(&app, plain).is_empty());
 
-    let scrim = Color::BLACK.with_alpha(DIALOG_BARRIER_ALPHA).to_linear();
+    let clip_scheme = current_theme(&app).color_scheme();
+    let scrim = clip_scheme
+        .color(SemanticToken::Scrim)
+        .with_alpha(
+            bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+                clip_scheme.color(SemanticToken::Scrim),
+                clip_scheme.surface,
+                DIALOG_BARRIER_ALPHA,
+            ),
+        )
+        .to_linear();
     for behavior in [
         Md3DialogClipBehavior::HardEdge,
         Md3DialogClipBehavior::AntiAlias,

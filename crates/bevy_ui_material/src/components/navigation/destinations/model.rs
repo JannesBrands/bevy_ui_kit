@@ -139,23 +139,23 @@ pub(super) const NAVIGATION_BAR_LABEL_GAP_DP: f32 = 4.0;
 /// Opacity of the M3 scrim token (`ColorScheme.scrim`, 32 %).
 ///
 /// Kept as the named token for surfaces whose barrier is the M3 scrim
-/// itself (the modal navigation rail); the drawer and bottom-sheet
-/// *routes* do not use it — Flutter defaults their barriers to
-/// `Colors.black54` instead (md-nav WP-21-1, NAV-02;
-/// [`NAVIGATION_DRAWER_SCRIM_OPACITY`]).
+/// itself (the modal navigation rail).
 pub const NAVIGATION_SCRIM_OPACITY: f32 = 0.32;
 
-/// Default opacity of a modal drawer scrim: Flutter's `Colors.black54`.
+/// Default nominal opacity of a modal drawer scrim.
 ///
-/// Black at 54 % (`material/drawer.dart:694`:
-/// `widget.scrimColor ?? DrawerTheme.of(context).scrimColor ??
-/// Colors.black54`), multiplied by the reveal progress at runtime
-/// (`drawer.dart:695-698`).
+/// Flutter's M3 drawer default is `ColorScheme.scrim` at 32 %
+/// (`material/drawer.dart:751-756`,
+/// `generated/drawer_defaults_m3.g.dart:20`), multiplied by the
+/// reveal progress at runtime (`drawer.dart:757-758`).
+/// `Colors.black54` is only the Material 2 fallback. The painted
+/// alpha is re-solved against the scheme surface per progress (see
+/// the scrim sync system), so this nominal is not the linear alpha.
 ///
-/// Hosts override it per drawer via `Md3NavigationDrawer::scrim_alpha`; the M3
-/// scrim token ([`NAVIGATION_SCRIM_OPACITY`], 0.32) remains available for
-/// surfaces that want the tonal scrim instead (md-nav WP-21-1, NAV-02).
-pub const NAVIGATION_DRAWER_SCRIM_OPACITY: f32 = 0.54;
+/// Hosts override it per drawer via `Md3NavigationDrawer::scrim_alpha`
+/// or an explicit `Md3NavigationDrawerScrimStyle` colour (kept
+/// verbatim).
+pub const NAVIGATION_DRAWER_SCRIM_OPACITY: f32 = 0.32;
 
 /// Content height of a text-only or icon-only tab (Flutter `_kTabHeight`).
 ///

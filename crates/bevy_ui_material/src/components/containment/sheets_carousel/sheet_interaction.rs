@@ -16,8 +16,8 @@ use super::sheet_state::{
     md3_sheet_transform, sheet_outward_offset,
 };
 use crate::components::containment::surfaces::{
-    Md3ModalScrim, Md3RouteLayout, contain_modal_pointer_click, contain_modal_pointer_press,
-    md3_scrim_visibility, md3_surface_visibility, nearest_modal_scrim,
+    Md3ModalScrim, Md3RouteLayout, Md3SheetScrimSolve, contain_modal_pointer_click,
+    contain_modal_pointer_press, md3_scrim_visibility, md3_surface_visibility, nearest_modal_scrim,
 };
 use crate::components::containment::{
     Md3TraversalEdgeBehavior, Md3TraversalEdgeBehaviorStash, spawn_text,
@@ -29,6 +29,7 @@ use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::{ThemeElevation, ThemeShadowColor, apply_surface_tint};
 use crate::foundations::safe_area_sync::Md3SafeAreaPolicy;
 use crate::foundations::shape::{ShapeSpec, ThemeShape};
+use crate::foundations::state_layer::srgb_matched_alpha;
 use crate::foundations::theme::{LayoutDirection, Md3Theme, ThemeBackgroundColor, ThemeContext};
 use crate::foundations::typography::TypeScaleToken;
 use bevy::camera::visibility::Visibility;
@@ -79,22 +80,42 @@ where
     let scheme = theme.color_scheme();
     // The scrim spawn + observer trio is shared with dialogs through
     // `spawn_modal_scrim::<Md3SheetState>` (see `surfaces/scrim.rs`).
-    crate::components::containment::surfaces::spawn_modal_scrim::<Md3SheetState, _>(
-        parent,
-        visible,
-        md3_scrim_visibility(visible),
-        Md3EdgeInsets::ZERO,
-        JustifyContent::Center,
-        AlignItems::Center,
-        scheme
-            .color(SemanticToken::Scrim)
-            .with_alpha(barrier_alpha.clamp(0.0, 1.0)),
-        label,
-        anchor_point,
-        direction,
-        route_layout,
-        spawn_surface,
-    )
+    // The barrier alpha is re-solved against the scheme surface so
+    // Bevy's linear blend equals Flutter's sRGB blend of the nominal
+    // alpha over that surface (the sheet route has no colour API;
+    // `barrier_alpha` is the nominal itself).
+    let scrim_foreground = scheme.color(SemanticToken::Scrim);
+    let (surface, scrim) =
+        crate::components::containment::surfaces::spawn_modal_scrim::<Md3SheetState, _>(
+            parent,
+            visible,
+            md3_scrim_visibility(visible),
+            Md3EdgeInsets::ZERO,
+            JustifyContent::Center,
+            AlignItems::Center,
+            scrim_foreground.with_alpha(srgb_matched_alpha(
+                scrim_foreground,
+                scheme.surface,
+                barrier_alpha.clamp(0.0, 1.0),
+            )),
+            label,
+            anchor_point,
+            direction,
+            route_layout,
+            spawn_surface,
+        );
+    // Record the spawn-time solve so a runtime theme switch can
+    // re-solve this scrim (and its derived clip backdrop) for the
+    // new scheme surface.
+    parent
+        .commands()
+        .entity(scrim)
+        .insert(Md3SheetScrimSolve::new(
+            barrier_alpha.clamp(0.0, 1.0),
+            scrim_foreground,
+            scheme.surface,
+        ));
+    surface
 }
 
 /// Drag-handle geometry of a sheet surface (orientation-specific part).
@@ -434,9 +455,12 @@ where
     if spec.clip_behavior.clips() {
         let backdrop = spec.clip_backdrop_color.unwrap_or_else(|| {
             if state.mode.is_modal() {
-                scheme
-                    .color(SemanticToken::Scrim)
-                    .with_alpha(options.barrier_alpha.clamp(0.0, 1.0))
+                let foreground = scheme.color(SemanticToken::Scrim);
+                foreground.with_alpha(srgb_matched_alpha(
+                    foreground,
+                    scheme.surface,
+                    options.barrier_alpha.clamp(0.0, 1.0),
+                ))
             } else {
                 scheme.color(SemanticToken::Surface)
             }

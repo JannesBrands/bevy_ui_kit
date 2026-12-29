@@ -19,7 +19,7 @@
 //!   fire from the sheet's drag observers (Flutter's
 //!   `onDragStart`/`onDragEnd`, `bottom_sheet.dart:90-91,275,320`).
 
-use super::common::{current_theme, hit_data, pointer, root, spawn_ui_frame, test_app};
+use super::common::{current_theme, hit_data, pointer, root, scrim_for, spawn_ui_frame, test_app};
 use super::helpers::swipe_sheet;
 use super::subtree;
 
@@ -268,10 +268,14 @@ fn modal_sheet_clip_cuts_against_the_scrim_and_theme_fills_clip() {
     // the widget parameter.
     let mut app = test_app();
     let theme = current_theme(&app);
-    let scrim = theme
-        .color_scheme()
-        .color(SemanticToken::Scrim)
-        .with_alpha(BOTTOM_SHEET_BARRIER_ALPHA);
+    let clip_scheme = theme.color_scheme();
+    let scrim = clip_scheme.color(SemanticToken::Scrim).with_alpha(
+        bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+            clip_scheme.color(SemanticToken::Scrim),
+            clip_scheme.surface,
+            BOTTOM_SHEET_BARRIER_ALPHA,
+        ),
+    );
 
     let modal = spawn_ui_frame(&mut app, |parent, theme| {
         Md3BottomSheet::new()
@@ -319,6 +323,104 @@ fn modal_sheet_clip_cuts_against_the_scrim_and_theme_fills_clip() {
     });
     assert_eq!(node_of(&app, widget_wins).overflow, Overflow::visible());
     assert!(corner_occluders(&app, widget_wins).is_empty());
+}
+
+#[test]
+fn modal_sheet_scrim_and_clip_resolve_on_theme_switch() {
+    // The settled sheet scrim alpha is solved against the scheme
+    // surface, so a light/dark switch re-solves it — and the clip
+    // occluders derived from it — to match a fresh spawn.
+    use bevy::ui::BackgroundColor;
+    use bevy_ui_material::Md3Theme;
+    use bevy_ui_material::foundations::theme::ThemeMode;
+
+    let settled_alpha = |app: &App| {
+        let scheme = current_theme(app).color_scheme();
+        bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+            scheme.color(SemanticToken::Scrim),
+            scheme.surface,
+            BOTTOM_SHEET_BARRIER_ALPHA,
+        )
+    };
+    let occluder_colors = |app: &App, sheet: Entity| {
+        corner_occluders(app, sheet)
+            .iter()
+            .map(|entity| {
+                app.world()
+                    .get::<ClipCornerOccluder>(*entity)
+                    .expect("occluder")
+                    .color
+            })
+            .collect::<Vec<_>>()
+    };
+
+    for from_dark in [false, true] {
+        let mut app = test_app();
+        app.world_mut().resource_mut::<Md3Theme>().mode = if from_dark {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        };
+        let sheet = spawn_ui_frame(&mut app, |parent, theme| {
+            Md3BottomSheet::new()
+                .modal()
+                .clip_behavior(Md3BottomSheetClipBehavior::HardEdge)
+                .title("Modal")
+                .spawn(parent, theme)
+        });
+        app.update();
+        let scrim = scrim_for(&mut app, sheet);
+        let alpha_of = |app: &App| {
+            app.world()
+                .get::<BackgroundColor>(scrim)
+                .expect("sheet scrim colour")
+                .0
+                .alpha()
+        };
+        assert!(
+            (alpha_of(&app) - settled_alpha(&app)).abs() < 1e-4,
+            "spawn solves against the {from_dark} scheme"
+        );
+
+        app.world_mut().resource_mut::<Md3Theme>().mode = if from_dark {
+            ThemeMode::Light
+        } else {
+            ThemeMode::Dark
+        };
+        app.update();
+        app.update();
+        assert!(
+            (alpha_of(&app) - settled_alpha(&app)).abs() < 1e-4,
+            "open sheet re-solves after the switch, got {}, want {}",
+            alpha_of(&app),
+            settled_alpha(&app)
+        );
+
+        let fresh = spawn_ui_frame(&mut app, |parent, theme| {
+            Md3BottomSheet::new()
+                .modal()
+                .clip_behavior(Md3BottomSheetClipBehavior::HardEdge)
+                .title("Fresh")
+                .spawn(parent, theme)
+        });
+        app.update();
+        assert_eq!(
+            occluder_colors(&app, sheet),
+            occluder_colors(&app, fresh),
+            "switched clip backdrop matches a fresh spawn in the new theme"
+        );
+        let fresh_scrim = scrim_for(&mut app, fresh);
+        let fresh_alpha = app
+            .world()
+            .get::<BackgroundColor>(fresh_scrim)
+            .expect("fresh scrim colour")
+            .0
+            .alpha();
+        assert!(
+            (alpha_of(&app) - fresh_alpha).abs() < 1e-4,
+            "switched scrim matches a fresh spawn in the new theme"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

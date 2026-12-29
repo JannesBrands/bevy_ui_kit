@@ -54,6 +54,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::query::{Added, Has, With};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::input_focus::InputFocus;
 use bevy::math::Vec2;
@@ -426,6 +427,19 @@ impl Plugin for Md3ContainmentPlugin {
                 Update,
                 surfaces::sync_md3_route_directionality_system
                     .before(bevy_ui_foundation::resolve_display_feature_sub_screens_system),
+            )
+            // Dialog scrim fades paint through background alpha; the
+            // sync advances their factor clock and stamps the colour
+            // before layout/extraction reads it. The theme sync
+            // re-solves default scrim alphas (dialog and sheet) plus
+            // derived clip backdrops when the scheme changes.
+            .add_systems(
+                Update,
+                (
+                    surfaces::sync_md3_scrim_fade_system,
+                    surfaces::sync_md3_scrim_theme_system
+                        .run_if(resource_exists_and_changed::<Md3Theme>),
+                ),
             )
             .add_systems(
                 Update,

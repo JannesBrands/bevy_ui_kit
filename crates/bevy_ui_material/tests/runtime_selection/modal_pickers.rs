@@ -12,8 +12,9 @@
 //! input presentation — around a 24 dp padded content
 //! (`time_picker.dart:2662-2675,3791`), so the landscape dialog is
 //! 572 dp wide around the 524 dp content (`time_picker.dart:2409`).
-//! The route barrier is `Colors.black54` (`dialog.dart:1824`), and
-//! barrier/Escape dismissal pops with no value (a cancel).
+//! The route barrier is the M3 dialog default (scrim at 32 % nominal,
+//! `dialog.dart:1733-1739`), and barrier/Escape dismissal pops with
+//! no value (a cancel).
 
 use super::common::{
     activate, current_theme, observe_dismissed, press_pointer, px, root, scrim_for, test_app,
@@ -132,7 +133,7 @@ fn spawn_time(app: &mut App, picker_builder: Md3TimePicker) -> Entity {
 /// Asserts the full modal-dialog composition above `picker`: an open
 /// basic dialog surface (`Dialog` + `ModalDialog` + modal `TabGroup`)
 /// under a barrier scrim targeting it. The barrier colour itself is
-/// the dialog's own black54 contract (`DIALOG_BARRIER_ALPHA`, pinned
+/// the dialog's own M3-default nominal (`DIALOG_BARRIER_ALPHA`, pinned
 /// by the containment suite); at the spawn frame the entry fade still
 /// holds the effective opacity at zero under this harness's frozen
 /// clock, so only the black hue is sampled here.
@@ -175,8 +176,8 @@ fn assert_modal_composition(app: &mut App, picker: Entity) -> Entity {
         "barrier hue is black"
     );
     assert!(
-        (DIALOG_BARRIER_ALPHA - 0.54).abs() < 1e-3,
-        "the route barrier default is Colors.black54 (alpha 0.54)"
+        (DIALOG_BARRIER_ALPHA - 0.32).abs() < 1e-3,
+        "the route barrier default nominal is the M3 scrim 0.32 (dialog.dart:1733-1739)"
     );
     assert!(
         ancestors(app, picker).contains(&scrim),

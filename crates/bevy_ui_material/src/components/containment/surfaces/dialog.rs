@@ -5,7 +5,8 @@ use super::dialog_sections::{Md3DialogPaddingOverrides, dialog_padding_scale_fac
 use super::dialog_surface::spawn_dialog_surface;
 use super::dialog_viewport::Md3DialogAlignment;
 use super::scrim::{
-    DIALOG_BARRIER_ALPHA, Md3ModalScrim, md3_dialog_fade, md3_dialog_scrim_entry_visibility,
+    DIALOG_BARRIER_ALPHA, DIALOG_BARRIER_REVERSED_POINTS, Md3ModalScrim, Md3ScrimFade,
+    md3_dialog_barrier_fade, md3_dialog_fade, md3_dialog_scrim_entry_fade, md3_scrim_visibility,
     nearest_modal_scrim,
 };
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
@@ -30,11 +31,11 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::TabGroup;
 use bevy::math::Vec2;
 use bevy::prelude::EntityEvent;
-use bevy::ui::{Display, Node, Overflow};
+use bevy::ui::{BackgroundColor, Display, Node, Overflow};
 use bevy::ui_widgets::{Dialog, ModalDialog, ModalDialogBarrier};
 use bevy_ui_foundation::{
     AnimatedOpacityState, AnimatedPrimitiveCompleted, AnimatedVisibilityState,
-    AnimatedVisibilityTimed, EasingCurve, MainAxisAlignment, OverflowBarAlignment,
+    AnimatedVisibilityTimed, EasingCurve, MainAxisAlignment, OverflowBarAlignment, UiOpacity,
     VerticalDirection,
 };
 
@@ -627,10 +628,13 @@ impl Md3Dialog {
 
     /// Overrides the barrier (scrim) colour.
     ///
-    /// The default is Flutter's `Colors.black54` — black at 54 % opacity
-    /// ([`DIALOG_BARRIER_ALPHA`], `dialog.dart:1824,1654-1658`) — not the
-    /// M3 scrim token at 32 % that modal sheets use. An explicit colour
-    /// here always wins over the default.
+    /// The default is Flutter's M3 `showDialog` barrier:
+    /// `ColorScheme.scrim` at 32 % nominal opacity
+    /// ([`DIALOG_BARRIER_ALPHA`], `dialog.dart:1733-1739`,
+    /// `generated/dialog_defaults_m3.g.dart:36`), re-solved against the
+    /// scheme surface so it composites like Flutter's sRGB blend. An
+    /// explicit colour here always wins over the default and keeps its
+    /// authored alpha verbatim.
     #[must_use]
     pub const fn barrier_color(mut self, color: Color) -> Self {
         self.barrier_color = Some(color);
@@ -1007,12 +1011,35 @@ impl Md3Dialog {
                     DIALOG_INSET_PADDING
                 }
             });
-        // Flutter `DialogRoute`/`showDialog` barrier default is
-        // `Colors.black54` (`dialog.dart:1824,1654-1658`), not the M3
-        // scrim token modal sheets use; an explicit override wins.
-        let scrim_color = barrier_color
-            .or(theme_data.barrier_color)
-            .unwrap_or_else(|| Color::BLACK.with_alpha(DIALOG_BARRIER_ALPHA));
+        // Barrier resolution mirrors `showDialog` (`dialog.dart:1733-1739`):
+        // explicit widget colour > theme colour > M3 default
+        // `ColorScheme.scrim` at 32 % nominal. The default's painted
+        // alpha is solved against the scheme surface (see
+        // `Md3ScrimFade`); an explicit colour is verbatim.
+        let explicit_barrier = barrier_color.or(theme_data.barrier_color);
+        let scheme = theme.color_scheme();
+        let (barrier_foreground, nominal_alpha, explicit) = explicit_barrier.map_or_else(
+            || {
+                (
+                    scheme.color(SemanticToken::Scrim),
+                    DIALOG_BARRIER_ALPHA,
+                    false,
+                )
+            },
+            |color| (color, color.alpha(), true),
+        );
+        let scrim_fade = md3_dialog_scrim_entry_fade(
+            state.open,
+            theme.reduced_motion,
+            barrier_foreground,
+            scheme.surface,
+            nominal_alpha,
+            explicit,
+        );
+        // Settled colour: the default solved against the surface, an
+        // explicit override verbatim. The entry fade restamps it from
+        // factor 0 in the sync system (and once below for frame one).
+        let scrim_color = scrim_fade.color_at(1.0);
         let shadow_color = shadow_color.or(theme_data.shadow_color);
         let background_token = background_token.or_else(|| {
             resolve_state_property(
@@ -1082,10 +1109,10 @@ impl Md3Dialog {
         // `dialog.dart:1964`) reduced to the scrim's flex axes. The scrim
         // spawn + observer trio is shared with modal sheets through
         // `spawn_modal_scrim::<Md3DialogState>` (see `scrim.rs`).
-        let surface = super::scrim::spawn_modal_scrim::<Md3DialogState, _>(
+        let (surface, scrim) = super::scrim::spawn_modal_scrim::<Md3DialogState, _>(
             parent,
             state.open,
-            md3_dialog_scrim_entry_visibility(state.open, theme.reduced_motion),
+            md3_scrim_visibility(state.open),
             inset_padding,
             alignment.justify_content(),
             alignment.align_items(),
@@ -1133,6 +1160,16 @@ impl Md3Dialog {
                 )
             },
         );
+        // The dialog scrim fades by background alpha (`Md3ScrimFade`),
+        // not node opacity: the scrim is the surface's ancestor, so a
+        // fading `UiOpacity` here would multiply the surface fade a
+        // second time. Restamp the shared spawn's settled opacity
+        // components away (the entry factor below paints frame one).
+        parent
+            .commands()
+            .entity(scrim)
+            .remove::<(AnimatedOpacityState, UiOpacity)>()
+            .insert((scrim_fade, BackgroundColor(scrim_fade.color())));
         // SURF-02: stamp the explicit semantics over the surface spawn's
         // content-derived meta (queued after its inserts, so it wins);
         // unset leaves that meta and component set untouched.
@@ -1171,7 +1208,7 @@ pub(super) fn on_md3_dialog_dismissed(
     scrims: Query<&Md3ModalScrim>,
     mut animations: Query<&mut AnimatedVisibilityState>,
     mut timed: Query<&mut AnimatedVisibilityTimed>,
-    mut scrim_opacity: Query<&mut AnimatedOpacityState>,
+    mut scrim_fades: Query<&mut Md3ScrimFade>,
     theme: Option<Res<Md3Theme>>,
 ) {
     let dialog = dismissed.entity;
@@ -1212,8 +1249,15 @@ pub(super) fn on_md3_dialog_dismissed(
     // collapsed here.
     if let Some(scrim) = nearest_modal_scrim(dialog, &parents, &scrims) {
         commands.entity(scrim).remove::<ModalDialogBarrier>();
-        if let Ok(mut opacity) = scrim_opacity.get_mut(scrim) {
-            opacity.set_timed(0.0, duration_secs, curve);
+        // Barrier exit replays `Curves.ease` over the falling route
+        // controller (flipped cubic), not the entry shape mirrored.
+        let (barrier_duration, _) = md3_dialog_barrier_fade(reduced_motion);
+        if let Ok(mut fade) = scrim_fades.get_mut(scrim) {
+            fade.retarget(
+                0.0,
+                barrier_duration,
+                EasingCurve::Cubic(DIALOG_BARRIER_REVERSED_POINTS),
+            );
         }
         if reduced_motion && let Ok(mut node) = nodes.get_mut(scrim) {
             node.display = Display::None;
@@ -1256,7 +1300,7 @@ pub(super) fn on_md3_dialog_opened(
     scrims: Query<&Md3ModalScrim>,
     mut animations: Query<&mut AnimatedVisibilityState>,
     mut timed: Query<&mut AnimatedVisibilityTimed>,
-    mut scrim_opacity: Query<&mut AnimatedOpacityState>,
+    mut scrim_fades: Query<&mut Md3ScrimFade>,
     theme: Option<Res<Md3Theme>>,
 ) {
     let dialog = opened.entity;
@@ -1302,8 +1346,9 @@ pub(super) fn on_md3_dialog_opened(
     }
     if let Some(scrim) = nearest_modal_scrim(dialog, &parents, &scrims) {
         commands.entity(scrim).insert(ModalDialogBarrier);
-        if let Ok(mut opacity) = scrim_opacity.get_mut(scrim) {
-            opacity.set_timed(1.0, duration_secs, curve);
+        let (barrier_duration, barrier_curve) = md3_dialog_barrier_fade(reduced_motion);
+        if let Ok(mut fade) = scrim_fades.get_mut(scrim) {
+            fade.retarget(1.0, barrier_duration, barrier_curve);
         }
         if let Ok(mut node) = nodes.get_mut(scrim) {
             node.display = Display::Flex;

@@ -51,15 +51,17 @@ pub use scrim::{DIALOG_BARRIER_ALPHA, MODAL_SCRIM_ALPHA, Md3DialogInsetPadding, 
     reason = "re-exported at `containment::surfaces` so the sibling surface modules (dialog/scrim) import the scrim helpers through this facade"
 )]
 pub(super) use scrim::{
-    DIALOG_FADE_SECS, DIALOG_INSET_ANIMATION_SECS, DIALOG_INSET_CURVE_POINTS,
-    Md3BarrierPressPending, Md3ModalState, contain_modal_pointer_click,
-    contain_modal_pointer_press, md3_dialog_fade, md3_dialog_inset_duration_secs,
-    md3_dialog_scrim_entry_visibility, md3_scrim_padding, md3_scrim_visibility,
-    md3_surface_visibility, nearest_modal_scrim, on_md3_scrim_transition_completed,
-    record_md3_barrier_press, spawn_modal_scrim, take_md3_barrier_press,
+    DIALOG_BARRIER_REVERSED_POINTS, DIALOG_FADE_REVERSED_POINTS, DIALOG_FADE_SECS,
+    DIALOG_INSET_ANIMATION_SECS, DIALOG_INSET_CURVE_POINTS, Md3BarrierPressPending, Md3ModalState,
+    Md3ScrimFade, Md3SheetScrimSolve, contain_modal_pointer_click, contain_modal_pointer_press,
+    md3_dialog_barrier_fade, md3_dialog_fade, md3_dialog_inset_duration_secs,
+    md3_dialog_scrim_entry_fade, md3_scrim_padding, md3_scrim_visibility, md3_surface_visibility,
+    nearest_modal_scrim, on_md3_scrim_transition_completed, record_md3_barrier_press,
+    spawn_modal_scrim, take_md3_barrier_press,
 };
 pub(crate) use scrim::{
     Md3RouteDisplayFeatureSubScreen, Md3RouteLayout, sync_md3_route_directionality_system,
+    sync_md3_scrim_fade_system, sync_md3_scrim_theme_system,
 };
 pub use simple_dialog::{
     Md3SimpleDialog, Md3SimpleDialogOption, Md3SimpleDialogOptionButton, Md3SimpleDialogSelected,
