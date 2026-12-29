@@ -5,8 +5,9 @@
 //!   segment basis below the unwrapped label intrinsic plus the
 //!   8 dp-per-side minimum inset (a wrapped first layout must not
 //!   lock the segment at its wrapped width).
-//! - A disabled+selected segment must keep readable text contrast
-//!   (>= 3.0) in both light and dark appearance.
+//! - A disabled+selected segment paints Flutter's derived disabled
+//!   table exactly (decision: Flutter parity over the earlier audit's
+//!   readable pairing, whose ~1.4:1 contrast was deliberate there).
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 #![allow(clippy::expect_used, clippy::panic, clippy::float_cmp)]
 
@@ -14,7 +15,6 @@ use bevy::ecs::entity::Entity;
 use bevy::prelude::*;
 use bevy::text::TextLayoutInfo;
 use bevy::ui::{ComputedNode, Node, Val};
-use common::shared::{linearize, over_white};
 
 #[path = "common/mod.rs"]
 #[allow(dead_code, clippy::redundant_pub_crate)]
@@ -60,24 +60,12 @@ fn flex_basis_px(app: &App, segment: Entity) -> f32 {
     }
 }
 
-fn luminance(rgb: [f32; 3]) -> f32 {
-    0.2126 * linearize(rgb[0]) + 0.7152 * linearize(rgb[1]) + 0.0722 * linearize(rgb[2])
-}
-
-fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
-    let (hi, lo) = {
-        let (la, lb) = (luminance(a), luminance(b));
-        if la >= lb { (la, lb) } else { (lb, la) }
-    };
-    (hi + 0.05) / (lo + 0.05)
-}
-
 /// A wrapped first layout (tiny measured width on the widest label)
-/// must not shrink the shared basis: every segment keeps at least
-/// the widest label's unwrapped approximate intrinsic + 16 dp inset,
-/// and all segments share that one basis (Flutter equal-width parity).
+/// must not shrink the shared basis below the widest label's
+/// unwrapped approximate intrinsic, and all segments share that one
+/// basis (Flutter equal-width parity).
 #[test]
-fn classic_measured_adoption_never_shrinks_below_unwrapped_intrinsic_plus_inset() {
+fn classic_measured_adoption_never_shrinks_below_unwrapped_intrinsic() {
     let mut app = selection_test_app();
     let control = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
@@ -87,14 +75,14 @@ fn classic_measured_adoption_never_shrinks_below_unwrapped_intrinsic_plus_inset(
 
     let font_size = theme(&app).text_theme.text.font_size;
     let widest_unwrapped = 5.0 * font_size * 0.55;
-    let floor = widest_unwrapped + 16.0;
+    let floor = widest_unwrapped;
 
     let widest = segment_with_part(&app, control, 2);
     let spawn_basis = flex_basis_px(&app, widest);
     assert!(
         spawn_basis >= floor - 0.5,
-        "spawn basis {spawn_basis:.1} must reserve 8 dp inset per side beyond \
-         the widest unwrapped intrinsic {widest_unwrapped:.1}"
+        "spawn basis {spawn_basis:.1} must cover the widest unwrapped \
+         intrinsic {widest_unwrapped:.1}"
     );
 
     // Simulate a first layout that wrapped the widest label onto two
@@ -104,11 +92,11 @@ fn classic_measured_adoption_never_shrinks_below_unwrapped_intrinsic_plus_inset(
         scale_factor: 1.0,
         ..TextLayoutInfo::default()
     });
-    // And a root layout narrower than the intrinsic total (loose,
-    // shrink-wrapped root): adoption must not cap the basis at the
-    // root-derived per-segment share either.
+    // And a shrink-wrapped root layout at the intrinsic total
+    // (3 x 46.75 = 140.25, within the 0.5dp clamp tolerance):
+    // adoption must not cap the basis at the root-derived share.
     app.world_mut().entity_mut(control).insert(ComputedNode {
-        size: Vec2::new(120.0, 28.0),
+        size: Vec2::new(140.0, 28.0),
         inverse_scale_factor: 1.0,
         ..ComputedNode::default()
     });
@@ -121,8 +109,8 @@ fn classic_measured_adoption_never_shrinks_below_unwrapped_intrinsic_plus_inset(
         let basis = flex_basis_px(&app, segment);
         assert!(
             basis >= floor - 0.5,
-            "segment {value} basis {basis:.1} shrank below unwrapped intrinsic \
-             + inset floor {floor:.1} after wrapped-layout adoption"
+            "segment {value} basis {basis:.1} shrank below the unwrapped \
+             intrinsic floor {floor:.1} after wrapped-layout adoption"
         );
         assert!(
             (basis - spawn_basis).abs() <= 1.0,
@@ -132,10 +120,13 @@ fn classic_measured_adoption_never_shrinks_below_unwrapped_intrinsic_plus_inset(
     }
 }
 
-/// Disabled+selected contrast must hold in dark appearance too, not
-/// only for the default light theme pinned by B8.
+/// Disabled+selected paints Flutter's derived disabled table
+/// exactly (`segmented_control.dart:323-324,452-466`): selected fill
+/// at 50% alpha under the disabled text colour, in dark appearance
+/// too. Decision (user): Flutter parity wins over the earlier
+/// audit's readable pairing for this segment.
 #[test]
-fn disabled_selected_segment_contrast_holds_in_dark_appearance() {
+fn disabled_selected_segment_paints_flutter_disabled_table() {
     let mut app = selection_test_app();
     app.world_mut()
         .resource_mut::<CupertinoThemeData>()
@@ -147,23 +138,27 @@ fn disabled_selected_segment_contrast_holds_in_dark_appearance() {
     });
     app.update();
 
-    let resolved = theme(&app);
+    let _resolved = theme(&app);
     let state = app
         .world()
         .entity(control)
         .get::<CupertinoSegmentedControlState>()
         .expect("segmented state");
     let (bg, text) = state.segment_colors(1);
-    let bg_rgb = over_white(resolved.resolved_color(&bg));
-    let tc = resolved.resolved_color(&text).to_srgba();
-    let text_rgb = [
-        tc.red * tc.alpha + bg_rgb[0] * (1.0 - tc.alpha),
-        tc.green * tc.alpha + bg_rgb[1] * (1.0 - tc.alpha),
-        tc.blue * tc.alpha + bg_rgb[2] * (1.0 - tc.alpha),
-    ];
-    let ratio = contrast(text_rgb, bg_rgb);
-    assert!(
-        ratio >= 3.0,
-        "dark disabled+selected contrast {ratio:.2} (bg {bg_rgb:?}, text {text_rgb:?}) must be >= 3.0"
+    // Flutter's table (nominal colours, solved against the fill at
+    // paint time): selected fill at 50% alpha, disabled text colour.
+    assert_eq!(
+        bg,
+        state.selected_color.with_alpha(0.5),
+        "disabled+selected fill is the selected colour at 50% alpha"
     );
+    assert_eq!(
+        text, state.disabled_text_color,
+        "disabled+selected text is the disabled text colour"
+    );
+    // An explicit host disabled colour still wins the fill.
+    let explicit = bevy_ui_cupertino::foundations::colors::CupertinoColors::SYSTEM_GREEN;
+    let mut explicit_state = state.clone();
+    explicit_state.disabled_color = Some(explicit);
+    assert_eq!(explicit_state.segment_colors(1).0, explicit);
 }

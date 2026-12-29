@@ -8,11 +8,16 @@ use super::shared::{CupertinoControlPart, PartVisuals, resized_width, text_direc
 use super::slider::{CupertinoSliderState, paint_slider};
 use super::sliding_segmented::{
     CupertinoSlidingSegmentedControlState, SLIDING_SEGMENTED_FONT_DP,
-    SLIDING_SEGMENTED_MIN_PADDING_DP, SLIDING_SEGMENTED_PADDING_DP,
-    SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP, SlidingSegmentContentVisuals, paint_sliding_segments,
+    SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT, SLIDING_SEGMENTED_MIN_PADDING_DP,
+    SLIDING_SEGMENTED_PADDING_DP, SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP,
+    SlidingSegmentContentVisuals, SlidingSegmentMeasureProbe, paint_sliding_segments,
 };
-use crate::components::shared::{TextScaleInputs, scaled_size_for_factor};
+use crate::components::shared::{
+    TextScaleInputs, effective_text_style, project_text_font, scaled_size_for_factor,
+    write_font_size_if_changed,
+};
 use crate::foundations::colors::CupertinoThemeScope;
+use crate::foundations::font_registry::CupertinoFontRegistry;
 use crate::foundations::theme::CupertinoThemeData;
 use crate::usize_to_f32;
 use bevy::ecs::change_detection::DetectChanges;
@@ -63,6 +68,10 @@ pub(super) fn sync_cupertino_control_width_system(
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
     segment_parts: Query<&CupertinoControlPart>,
+    clip_children: Query<&Children>,
+    probes: Query<&SlidingSegmentMeasureProbe>,
+    computed_nodes: Query<&ComputedNode>,
+    registry: Option<Res<CupertinoFontRegistry>>,
     text_layouts: Query<&TextLayoutInfo>,
 ) {
     let theme_changed = theme.as_ref().is_some_and(DetectChanges::is_changed);
@@ -99,6 +108,54 @@ pub(super) fn sync_cupertino_control_width_system(
         if height_changed {
             state.laid_out_height = height;
         }
+        // The tight check below compares the adopted layout width
+        // (laid out from the *previous* label widths) against the
+        // intrinsic total, so it reads the pre-refresh widths —
+        // using this frame's just-refreshed widths misreads a
+        // shrink as a parent stretch and locks the old widths in.
+        let pre_refresh_intrinsic_total = {
+            let count = state.values.len().max(1);
+            let separators = usize_to_f32(count - 1) * SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP;
+            let segments = if state.proportional_width {
+                state.label_widths.iter().copied().sum::<f32>()
+            } else {
+                state.label_widths.iter().copied().fold(0.0_f32, f32::max) * usize_to_f32(count)
+            };
+            2.0f32.mul_add(SLIDING_SEGMENTED_PADDING_DP, segments) + separators
+        };
+        // Hidden w600 probes (Flutter's IndexedStack hidden child):
+        // project their fonts on the added/scale-dirty frames only
+        // (the `is_added` read marks nothing), then measure them
+        // below for the intrinsic widths.
+        let mut probe_entities: Vec<(Entity, u32)> = Vec::new();
+        if let Some(theme) = theme.as_deref() {
+            for child in children.iter().copied() {
+                let Ok(probe) = probes.get(child) else {
+                    continue;
+                };
+                probe_entities.push((child, probe.0));
+                let probe_theme = scale_inputs.theme_for(child, theme);
+                let style = effective_text_style(&probe_theme.text_theme.text, &probe_theme);
+                let size = scaled_size_for_factor(
+                    SLIDING_SEGMENTED_FONT_DP,
+                    scale_inputs.factor(child, theme),
+                );
+                if let Ok((_, Some(mut font))) = content.get_mut(child)
+                    && (scale_dirty || font.is_added())
+                {
+                    write_font_size_if_changed(&mut font, size);
+                    project_text_font(
+                        font.reborrow(),
+                        &style,
+                        scale_inputs.bold_text(),
+                        registry.as_deref(),
+                        Some(bevy::text::FontWeight(
+                            SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT,
+                        )),
+                    );
+                }
+            }
+        }
         // CUP-16/17: refresh intrinsic label widths from the effective
         // text scale and any shaped text layout, so TextScale changes
         // grow the intrinsic basis instead of clipping the label.
@@ -116,10 +173,32 @@ pub(super) fn sync_cupertino_control_width_system(
                 let Some(label) = labels.0.get(index).map(String::as_str) else {
                     continue;
                 };
-                let measured = text_layouts.get(child).ok().and_then(text_layout_width);
-                if !scale_dirty && measured.is_none() {
+                let layout_info = text_layouts.get(child).ok();
+                let measured = layout_info.and_then(text_layout_width);
+                // The hidden w600 probe measures the intrinsic width
+                // Flutter lays out from; the painted segment's own
+                // layout is only the fallback when no probe layout
+                // exists yet (headless harnesses without text layout).
+                let probe_layout = probe_entities
+                    .iter()
+                    .find(|(_, probe_value)| *probe_value == *value)
+                    .and_then(|(probe_entity, _)| text_layouts.get(*probe_entity).ok());
+                let probe_measured = probe_layout.and_then(text_layout_width);
+                if !scale_dirty && probe_measured.is_none() && measured.is_none() {
                     continue;
                 }
+                // A single-line layout measures the true unwrapped
+                // intrinsic (the classic segmented precedent); a
+                // wrapped layout stays floored at the approximation.
+                let single_line = layout_info.is_some_and(|layout| {
+                    !layout.glyphs.is_empty()
+                        && layout
+                            .glyphs
+                            .iter()
+                            .map(|glyph| glyph.line_index)
+                            .max()
+                            .is_none_or(|max_line| max_line == 0)
+                });
                 let effective = theme
                     .as_deref()
                     .map_or(SLIDING_SEGMENTED_FONT_DP, |root_theme| {
@@ -128,10 +207,23 @@ pub(super) fn sync_cupertino_control_width_system(
                             scale_inputs.factor(child, root_theme),
                         )
                     });
-                let width = 2.0f32.mul_add(
-                    SLIDING_SEGMENTED_MIN_PADDING_DP,
-                    label_intrinsic_width(label, effective, measured),
-                );
+                let probe_single_line = probe_layout.is_some_and(|layout| {
+                    !layout.glyphs.is_empty()
+                        && layout
+                            .glyphs
+                            .iter()
+                            .map(|glyph| glyph.line_index)
+                            .max()
+                            .is_none_or(|max_line| max_line == 0)
+                });
+                let intrinsic = match probe_measured {
+                    Some(width) if probe_single_line => width,
+                    _ => match measured {
+                        Some(width) if single_line => width,
+                        other => label_intrinsic_width(label, effective, other),
+                    },
+                };
+                let width = 2.0f32.mul_add(SLIDING_SEGMENTED_MIN_PADDING_DP, intrinsic);
                 if let Some(slot) = state.label_widths.get_mut(index)
                     && (*slot - width).abs() > 0.5
                 {
@@ -147,22 +239,60 @@ pub(super) fn sync_cupertino_control_width_system(
         // clamped down by the parent's max width, where the tight and
         // loose formulas agree).
         let tight_changed = if has_resolved_width {
-            let count = state.values.len().max(1);
-            let separators = usize_to_f32(count - 1) * SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP;
-            let segments = if state.proportional_width {
-                state.label_widths.iter().copied().sum::<f32>()
+            let tight = state.width_is_authored || state.width > pre_refresh_intrinsic_total + 0.5;
+            // Clamped loose: the parent's content width is narrower
+            // than the intrinsic total (Flutter clamps segment
+            // widths to `maxWidth / childCount` there). Reading the
+            // parent directly matters because Taffy resolves a
+            // fit-content root past a narrower parent, so the
+            // adopted root width alone never shows the clamp. The
+            // adopted-width check remains as the fallback for
+            // parents without a computed layout (fake-layout tests).
+            let parent_content_width = parents
+                .get(entity)
+                .ok()
+                .and_then(|parent| computed_nodes.get(parent.parent()).ok())
+                .map(|computed| {
+                    // Border-box size minus padding/border (not
+                    // `content_size()`, whose scrollbar reservation
+                    // shrinks as the child overflows).
+                    let content = computed.size().x
+                        - computed.padding.min_inset.x
+                        - computed.padding.max_inset.x
+                        - computed.border.min_inset.x
+                        - computed.border.max_inset.x;
+                    content * computed.inverse_scale_factor
+                })
+                .filter(|width| *width > 0.0);
+            let clamped = !state.width_is_authored
+                && (parent_content_width
+                    .is_some_and(|width| width < pre_refresh_intrinsic_total - 0.5)
+                    || (parent_content_width.is_none()
+                        && state.width < pre_refresh_intrinsic_total - 0.5));
+            // While clamped, the available width derives from the
+            // parent's content box (the constraint Flutter clamps
+            // to), not the adopted root width: the adopted width
+            // loses up to a physical pixel per segment to layout
+            // rounding each frame and would spiral the widths down
+            // (the parent width is constant, a stable fixed point).
+            let clamped_available = if clamped {
+                let count = state.values.len().max(1);
+                let separators = usize_to_f32(count - 1) * SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP;
+                let padding = 2.0 * SLIDING_SEGMENTED_PADDING_DP;
+                parent_content_width
+                    .map(|width| width - padding - separators)
+                    .filter(|available| *available > 0.0)
+                    .unwrap_or(0.0)
             } else {
-                state.label_widths.iter().copied().fold(0.0_f32, f32::max) * usize_to_f32(count)
+                0.0
             };
-            let intrinsic_total =
-                2.0f32.mul_add(SLIDING_SEGMENTED_PADDING_DP, segments) + separators;
-            let tight = state.width_is_authored || state.width > intrinsic_total + 0.5;
-            if state.width_is_tight == tight {
-                false
-            } else {
-                state.width_is_tight = tight;
-                true
-            }
+            let changed = state.width_is_tight != tight
+                || state.width_is_clamped != clamped
+                || (state.clamped_available_width - clamped_available).abs() > 0.5;
+            state.width_is_tight = tight;
+            state.width_is_clamped = clamped;
+            state.clamped_available_width = clamped_available;
+            changed
         } else {
             false
         };
@@ -215,6 +345,7 @@ pub(super) fn sync_cupertino_control_width_system(
                 text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl(),
                 &mut parts,
                 &mut content,
+                &clip_children,
             );
         }
     }

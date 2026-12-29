@@ -9,7 +9,9 @@ use super::segmented_observers::{
     on_classic_segment_activate, on_classic_segment_cancel, on_classic_segment_focused_input,
     on_classic_segment_press, on_classic_segment_release, on_cupertino_segment_group_value_change,
 };
-use super::segmented_paint::paint_classic_segments;
+use super::segmented_paint::{
+    ClassicSegmentBundle, ClassicSegmentLabel, classic_paint_colors, paint_classic_segments,
+};
 pub use super::segmented_shared::CupertinoSegmentedChanged;
 use super::segmented_shared::{
     CupertinoSegmentLabels, apply_segment_focus_or_disabled, collect_segment_items,
@@ -33,12 +35,11 @@ use crate::foundations::theme::{
     CupertinoBgColor, CupertinoBorderColor, CupertinoTextColor, CupertinoThemeData,
 };
 use crate::usize_to_f32;
-use bevy::ecs::bundle::Bundle;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
-use bevy::ecs::query::Has;
+use bevy::ecs::query::{Has, With};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::ecs::world::World;
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -46,12 +47,12 @@ use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{BackgroundColor, BorderColor, Text, TextColor};
 use bevy::text::{
-    FontSize, FontWeight, Justify, LetterSpacing, LineHeight, TextFont, TextLayout, TextLayoutInfo,
+    FontSize, FontWeight, Justify, LetterSpacing, TextFont, TextLayout, TextLayoutInfo,
 };
 use bevy::time::Time;
 use bevy::ui::{
     AlignItems, BorderRadius, Checked, ComputedNode, InteractionDisabled, JustifyContent, Node,
-    Overflow, UiRect, Val,
+    Overflow, PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::RadioButton as UiRadioButton;
 use bevy::ui_widgets::RadioGroup as UiRadioGroup;
@@ -78,27 +79,13 @@ pub const SEGMENTED_CONTROL_BORDER_DP: f32 = 1.0;
 /// child's intrinsic width (`segmented_control.dart:751-767`).
 pub const SEGMENTED_CONTROL_PADDING_DP: f32 = 16.0;
 
-/// Minimum horizontal inset reserved on each side of a classic segment
-/// label, inside the segment's own (border-box) flex basis.
-///
-/// This deviates from the Flutter calculator (`_calculateChildSize`,
-/// `segmented_control.dart:751-767`), which sizes every segment to
-/// exactly the widest child's intrinsic width with no per-segment
-/// allowance. With Bevy's border-box `flex_basis` the text content box is
-/// the basis minus borders, so an exactly-intrinsic basis leaves the label
-/// flush against the separator, and any wider-than-average glyph (or a
-/// first layout measured while wrapped) wraps the label.
-///
-/// The audit therefore reserves 8 dp per side inside the basis
-/// (`audit_shared_cupertino_segmented`). The segment node still carries no
-/// `padding`: it is the basis itself that grows.
-const SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP: f32 = 8.0;
-
 /// Shared segment flex basis (border-box) for a widest unwrapped label
-/// intrinsic: the intrinsic plus the minimum inset on both sides.
+/// intrinsic: exactly the intrinsic width, like Flutter's
+/// `_calculateChildSize` (`segmented_control.dart:751-767`), which sizes
+/// every segment to the widest child's intrinsic width with no
 fn segment_basis_for_intrinsic(intrinsic_width: f32) -> f32 {
     if intrinsic_width.is_finite() && intrinsic_width > 0.0 {
-        SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP.mul_add(2.0, intrinsic_width)
+        intrinsic_width
     } else {
         0.0
     }
@@ -199,51 +186,6 @@ impl CupertinoSegmentFade {
 /// `segmented_control.dart:25`): `(122, 122, 122)` at alpha 115.
 pub const SEGMENTED_CONTROL_DISABLED_TEXT_COLOR: CupertinoDynamicColor =
     CupertinoDynamicColor::new(bevy::color::Color::srgba_u8(122, 122, 122, 115));
-
-/// Readable text colour against every appearance variant of `background`.
-///
-/// Picks near-black for light variants and near-white for dark ones, using
-/// each variant's relative luminance after compositing the background over
-/// white. Both extremes clear the 3:1 audit floor against any background on
-/// their side of the luminance crossover.
-///
-/// The Flutter-style translucent disabled grey over the 50 %-alpha selected
-/// fill measured only 1.4:1 instead (audit B8 /
-/// `audit_shared_cupertino_segmented`).
-fn readable_disabled_text(background: CupertinoDynamicColor) -> CupertinoDynamicColor {
-    /// Picks the disabled text colour that is readable on `bg`.
-    fn pick(bg: bevy::color::Color) -> bevy::color::Color {
-        let s = bg.to_srgba();
-        let lin = |channel: f32| {
-            let c = channel.mul_add(s.alpha, 1.0 - s.alpha);
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        let luminance = 0.0722f32.mul_add(
-            lin(s.blue),
-            0.7152f32.mul_add(lin(s.green), 0.2126 * lin(s.red)),
-        );
-        if luminance > 0.22 {
-            bevy::color::Color::srgba_u8(35, 35, 35, 255)
-        } else {
-            bevy::color::Color::srgba_u8(245, 245, 245, 255)
-        }
-    }
-    CupertinoDynamicColor {
-        color: pick(background.color),
-        dark_color: pick(background.dark_color),
-        high_contrast_color: pick(background.high_contrast_color),
-        dark_high_contrast_color: pick(background.dark_high_contrast_color),
-        elevated_color: pick(background.elevated_color),
-        dark_elevated_color: pick(background.dark_elevated_color),
-        high_contrast_elevated_color: pick(background.high_contrast_elevated_color),
-        dark_high_contrast_elevated_color: pick(background.dark_high_contrast_elevated_color),
-    }
-}
-
 // `CupertinoSegmentLabels` lives in `segmented_shared`.
 
 /// Runtime state of a [`CupertinoSegmentedControl`].
@@ -312,19 +254,24 @@ pub struct CupertinoSegmentedControlState {
     /// segment then takes an equal share of the available width
     /// (`_calculateChildSize`, `segmented_control.dart:751-767`).
     pub width_is_tight: bool,
+    /// Whether the laid-out width resolved *narrower* than the
+    /// intrinsic total (a loose parent clamped the control): every
+    /// segment then takes an equal share of the available width,
+    /// like Flutter's `_calculateChildSize` cap at
+    /// `maxWidth / childCount` under loose constraints.
+    pub width_is_clamped: bool,
     /// Shared segment flex basis (border-box) at the current effective
-    /// text scale: the widest label's unwrapped intrinsic width plus
-    /// the per-side minimum inset (`SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP`;
-    /// CUP-16/17 basis plus the audit inset).
+    /// text scale: the widest label's unwrapped intrinsic width
+    /// (CUP-16/17 basis).
     ///
     /// Post-layout adoption may only raise it from measured layouts (a
     /// wrapped measurement must never shrink it); a text-scale/theme
     /// change recomputes it.
     pub(super) intrinsic_basis: f32,
     /// Whether [`Self::disabled_text_color`] is the spawn default (no
-    /// explicit `disabledTextColor`): only the default pairing gets
-    /// the audit's readable disabled+selected contrast treatment, an
-    /// explicitly authored colour is respected verbatim.
+    /// explicit `disabledTextColor`): the default colour takes the
+    /// exact solve at paint time, an explicitly authored colour the
+    /// matched-alpha solve so its RGB stays verbatim.
     pub(super) disabled_text_color_from_default: bool,
     /// Whether [`Self::selected_color`] was derived from the theme
     /// primary colour at spawn (no explicit `selectedColor`): the
@@ -340,6 +287,10 @@ pub struct CupertinoSegmentedControlState {
     /// Whether [`Self::pressed_color`] was derived from the theme
     /// primary colour at spawn (no explicit `pressedColor`).
     pub(super) pressed_color_from_primary: bool,
+    /// Theme scaffold colour the translucent fills/text are solved
+    /// against at paint time (the assumed backdrop); refreshed on
+    /// theme changes so a scaffold edit re-solves the paint.
+    pub(super) scaffold_color: CupertinoDynamicColor,
 }
 
 impl CupertinoSegmentedControlState {
@@ -380,19 +331,11 @@ impl CupertinoSegmentedControlState {
             if let Some(color) = self.disabled_color {
                 return (color, self.disabled_text_color);
             }
-            if selected && self.disabled_text_color_from_default {
-                // Audit deviation from Flutter's derived disabled
-                // table (selected fill at 50 % under the translucent
-                // disabled grey, 1.4:1): the selected segment keeps
-                // its selection readable through a neutral fill (the
-                // unselected colour) and per-variant near-extreme
-                // text, while unselected disabled segments keep the
-                // muted Flutter pairing.
-                return (
-                    self.unselected_color,
-                    readable_disabled_text(self.unselected_color),
-                );
-            }
+            // Flutter's derived disabled table exactly (decision:
+            // parity over the earlier audit's readable pairing keep):
+            // selected at 50 % alpha, unselected at the unselected
+            // colour, both under the disabled text colour (solved
+            // against the fill at paint time).
             let background = if selected {
                 self.selected_color.with_alpha(0.5)
             } else {
@@ -414,10 +357,28 @@ impl CupertinoSegmentedControlState {
         let previous = self.selected_index;
         let mut fades = Vec::with_capacity(self.values.len());
         for position in 0..self.values.len() {
-            let (from_bg, from_text) = self.segment_fades.get(position).map_or_else(
+            let (current_bg, from_text) = self.segment_fades.get(position).map_or_else(
                 || self.segment_colors_for(position, previous == Some(position)),
                 |fade| (fade.background(), fade.text_color()),
             );
+            // Flutter's newly selected segment fades from the pressed
+            // colour, not its unselected fill: `didUpdateWidget`
+            // assigns `_forwardBackgroundColorTween` (pressed →
+            // selected) and forwards from 0
+            // (`segmented_control.dart:343,386-397`), so the fill
+            // starts at 20 % primary alpha at the tap. The
+            // deselecting segment's reverse tween (selected →
+            // unselected) already matches a from-current fade.
+            let from_bg = if next == Some(position)
+                && self
+                    .values
+                    .get(position)
+                    .is_some_and(|value| !self.is_segment_disabled(*value))
+            {
+                self.pressed_color
+            } else {
+                current_bg
+            };
             let (to_bg, to_text) = self.segment_colors_for(position, next == Some(position));
             fades.push(CupertinoSegmentFade {
                 from_background: from_bg,
@@ -479,39 +440,6 @@ impl CupertinoSegmentedControlState {
 }
 
 // `paint_classic_segments` lives in `segmented_paint` (WP-10 split).
-
-/// Spawn bundle of one classic segment.
-///
-/// A named `Bundle` lifts the 15-component tuple-bundle limit that
-/// previously forced a separate `TabIndex` insert after spawning the
-/// segment tuple.
-#[derive(Bundle)]
-struct ClassicSegmentBundle {
-    part: CupertinoControlPart,
-    text: Text,
-    font: TextFont,
-    letter_spacing: LetterSpacing,
-    layout: TextLayout,
-    line_height: LineHeight,
-    text_color: TextColor,
-    text_binding: CupertinoTextColor,
-    background: BackgroundColor,
-    background_binding: CupertinoBgColor,
-    border: BorderColor,
-    // Separator colour binding: the foundation theme sync re-resolves
-    // the segment's `BorderColor` from this binding on a theme flip,
-    // so the separator (the one painted border side) never goes stale
-    // (WP-10/C24). The zero-width sides are invisible, so repainting
-    // all four sides with the one separator colour is harmless.
-    border_binding: CupertinoBorderColor,
-    radio_button: UiRadioButton,
-    picking_interaction: PickingInteraction,
-    pickable: Pickable,
-    accessibility: SemanticsProperties,
-    node: Node,
-    child_of: ChildOf,
-}
-
 /// Builder for a classic bordered `iOS` segmented control.
 ///
 /// Items are `(value, label)` pairs rendered in insertion order. Exactly one
@@ -663,9 +591,9 @@ impl CupertinoSegmentedControl {
         let pressed_color = self
             .pressed_color
             .unwrap_or_else(|| primary.with_alpha(0.2));
-        // Widest label intrinsic at the current text scale plus the
-        // per-side minimum inset: the shared segment flex basis under
-        // loose constraints (CUP-16/17 basis + audit inset).
+        // Widest label intrinsic at the current text scale: the
+        // shared segment flex basis under loose constraints
+        // (CUP-16/17 basis).
         let spawn_font_size = theme.scaled_font_size(theme.text_theme.text.font_size);
         let spawn_intrinsic_basis = segment_basis_for_intrinsic(
             self.items
@@ -692,12 +620,14 @@ impl CupertinoSegmentedControl {
             width: 0.0,
             segment_widths: vec![0.0; self.items.len()],
             width_is_tight: false,
+            width_is_clamped: false,
             intrinsic_basis: spawn_intrinsic_basis,
             disabled_text_color_from_default: self.disabled_text_color.is_none(),
             selected_color_from_primary: self.selected_color.is_none(),
             unselected_color_from_contrasting: self.unselected_color.is_none(),
             border_color_from_primary: self.border_color.is_none(),
             pressed_color_from_primary: self.pressed_color.is_none(),
+            scaffold_color: theme.scaffold_background_color,
         };
         let mut state = state;
         let segment_fades = (0..state.values.len())
@@ -713,9 +643,16 @@ impl CupertinoSegmentedControl {
             .map(|value| !state.is_segment_disabled(*value))
             .collect();
         let tab_stop = segment_tab_stop_index(&enabled_flags, state.selected_index);
+        // Spawn paints the solved colours directly (see
+        // `classic_paint_colors`); the step system's paint would
+        // only reach them on a later triggering frame.
         let spawn_segment_colors: Vec<(CupertinoDynamicColor, CupertinoDynamicColor)> =
             (0..state.values.len())
-                .map(|index| state.segment_colors(index))
+                .map(|index| {
+                    let (bg, text) = state.segment_colors(index);
+                    let selected = state.selected_index == Some(index);
+                    classic_paint_colors(&state, state.values[index], selected, &bg, &text)
+                })
                 .collect();
 
         let root = commands
@@ -734,7 +671,7 @@ impl CupertinoSegmentedControl {
                 Node {
                     // Intrinsic width (auto): segments carry `flex_grow: 0`
                     // with the widest label's intrinsic width plus the
-                    // audit inset as their shared flex basis (CUP-16),
+                    // as their shared flex basis (CUP-16),
                     // so the control shrink-wraps to the widest child
                     // times the count like Flutter; only a tight
                     // (parent-stretched) root changes the step system's
@@ -755,7 +692,11 @@ impl CupertinoSegmentedControl {
                     // Flutter wraps the control in `_kHorizontalItemPadding`
                     // (16 dp) and centers the intrinsic box inside it.
                     margin: UiRect::horizontal(Val::Px(self.padding)),
-                    border: UiRect::all(Val::Px(SEGMENTED_CONTROL_BORDER_DP)),
+                    // The outer frame is the root outline below
+                    // (centred on the box edge, following the 3dp
+                    // radius), so no border consumes layout width
+                    // and the total stays the Flutter box width
+                    // (segmented_control.dart:836-851).
                     border_radius: BorderRadius::all(Val::Px(SEGMENTED_CONTROL_RADIUS_DP)),
                     overflow: Overflow::clip(),
                     ..Node::default()
@@ -773,7 +714,6 @@ impl CupertinoSegmentedControl {
             commands.entity(root).insert(InteractionDisabled);
         }
 
-        let last = self.items.len().saturating_sub(1);
         // Flutter's `_calculateChildSize` gives every segment the widest
         // label's intrinsic width (`segmented_control.dart:751-767`),
         // shrink-wrapping under loose constraints. Spawn the shared
@@ -789,9 +729,7 @@ impl CupertinoSegmentedControl {
                 // Flutter sizes every segment to the widest child's
                 // intrinsic width; `flex_grow: 0` with that shared basis
                 // keeps the control at its intrinsic width instead of
-                // stretching into a loose parent (CUP-16). The basis
-                // carries the audit minimum inset on both sides (see
-                // `SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP`), and
+                // stretching into a loose parent (CUP-16).
                 // `flex_shrink: 0` keeps a constrained row from
                 // squeezing segments below it and wrapping their
                 // labels — the step system re-asserts both.
@@ -802,67 +740,19 @@ impl CupertinoSegmentedControl {
                 align_items: AlignItems::Center,
                 // No per-segment `padding` (CUP-07): `_kHorizontalItemPadding`
                 // pads the whole control (the root margin above); the
-                // per-label inset lives inside the border-box basis
-                // instead, and the centred label sits inside it.
+                // centred label sits inside the border-box basis.
                 ..Node::default()
             };
-            if index != last {
-                // The separator sits on the end side of each segment,
-                // which RowReverse flips to the physical left in RTL.
-                node.border = if theme.direction.is_rtl() {
-                    UiRect::left(Val::Px(SEGMENTED_CONTROL_BORDER_DP))
-                } else {
-                    UiRect::right(Val::Px(SEGMENTED_CONTROL_BORDER_DP))
-                };
-            }
+            // Side strokes ride on the segment outline below (centred
+            // on each edge, consuming no layout width), so the node
+            // border stays zero on the sides. `min_width: 0` still
+            // lets a tight narrow parent shrink the basis below the
+            // label so it wraps like Flutter's child Text.
+            node.min_width = Val::Px(0.0);
             let segment_enabled = !self.disabled && !self.disabled_segments.contains(value);
             let segment = commands
                 .spawn(ClassicSegmentBundle {
                     part: CupertinoControlPart::Segment(*value),
-                    text: Text::new(label.clone()),
-                    font: TextFont {
-                        // Ambient text style (re-audit C-28): Flutter
-                        // copies the `DefaultTextStyle` size/weight
-                        // (`segmented_control.dart:473-474`), which
-                        // `CupertinoApp` installs from
-                        // `textTheme.textStyle` — the theme `text`
-                        // style (17 pt regular by default), not a
-                        // hard-coded 14 pt. WP-26-5/CUP-F01: the
-                        // style's font handle, slant, features, and
-                        // variations ride along.
-                        font: theme.text_theme.text.font_source(),
-                        font_size: FontSize::Px(theme.text_theme.text.font_size),
-                        weight: FontWeight(theme.text_theme.text.font_weight),
-                        style: theme.text_theme.text.font_style.unwrap_or_default(),
-                        font_features: theme
-                            .text_theme
-                            .text
-                            .font_features
-                            .clone()
-                            .unwrap_or_default(),
-                        font_variations: theme.text_theme.text.resolved_font_variations(),
-                        ..TextFont::default()
-                    },
-                    // Flutter copies the ambient `DefaultTextStyle`
-                    // (colour aside, `cupertino/segmented_control.dart:473-474`);
-                    // `CupertinoApp` installs `textTheme.textStyle`
-                    // there (`cupertino/app.dart:597`), so the bound
-                    // tracking is the theme `text` style's (-0.41,
-                    // `cupertino/text_theme.dart:23`). Bevy has no
-                    // ambient text style, so the theme style is read
-                    // directly.
-                    letter_spacing: LetterSpacing::Px(theme.text_theme.text.letter_spacing),
-                    layout: TextLayout::justify(Justify::Center),
-                    // A line box as tall as the segment centres the label
-                    // vertically; text content ignores the parent's
-                    // `align_items`.
-                    line_height: LineHeight::Px(
-                        2.0f32
-                            .mul_add(-SEGMENTED_CONTROL_BORDER_DP, self.height)
-                            .max(0.0),
-                    ),
-                    text_color: TextColor(theme.resolved_color(&text_color)),
-                    text_binding: CupertinoTextColor(text_color),
                     background: BackgroundColor(theme.resolved_color(&background)),
                     background_binding: CupertinoBgColor(background),
                     // The separator colour is bound (like the segment
@@ -881,6 +771,52 @@ impl CupertinoSegmentedControl {
                     child_of: ChildOf(root),
                 })
                 .id();
+            // Centred label child at its natural line height (Flutter's
+            // `Center` + child Text, `segmented_control.dart:483`): the
+            // container's alignment centres the natural line box, so
+            // baselines match Flutter's paragraph centring at any size.
+            commands.spawn((
+                ClassicSegmentLabel,
+                Text::new(label.clone()),
+                TextFont {
+                    // Ambient text style (re-audit C-28): Flutter
+                    // copies the `DefaultTextStyle` size/weight
+                    // (`segmented_control.dart:473-474`), which
+                    // `CupertinoApp` installs from
+                    // `textTheme.textStyle` — the theme `text`
+                    // style (17 pt regular by default), not a
+                    // hard-coded 14 pt. WP-26-5/CUP-F01: the
+                    // style's font handle, slant, features, and
+                    // variations ride along.
+                    font: theme.text_theme.text.font_source(),
+                    font_size: FontSize::Px(theme.text_theme.text.font_size),
+                    weight: FontWeight(theme.text_theme.text.font_weight),
+                    style: theme.text_theme.text.font_style.unwrap_or_default(),
+                    font_features: theme
+                        .text_theme
+                        .text
+                        .font_features
+                        .clone()
+                        .unwrap_or_default(),
+                    font_variations: theme.text_theme.text.resolved_font_variations(),
+                    ..TextFont::default()
+                },
+                // Flutter copies the ambient `DefaultTextStyle`
+                // (colour aside, `cupertino/segmented_control.dart:473-474`);
+                // `CupertinoApp` installs `textTheme.textStyle`
+                // there (`cupertino/app.dart:597`), so the bound
+                // tracking is the theme `text` style's (-0.41,
+                // `cupertino/text_theme.dart:23`). Bevy has no
+                // ambient text style, so the theme style is read
+                // directly.
+                LetterSpacing::Px(theme.text_theme.text.letter_spacing),
+                TextLayout::justify(Justify::Center),
+                TextColor(theme.resolved_color(&text_color)),
+                CupertinoTextColor(text_color),
+                Pickable::IGNORE,
+                Node::default(),
+                ChildOf(segment),
+            ));
             // Bevy `Checked` projection of the spawn selection (the
             // step system keeps it in sync with programmatic writes).
             if selected {
@@ -903,6 +839,68 @@ impl CupertinoSegmentedControl {
                 .observe(on_classic_segment_activate)
                 .observe(on_classic_segment_focused_input);
         }
+
+        // Separator lines at the segment boundaries (Flutter's
+        // centred segment-rect strokes): spawned after every
+        // segment so they paint above the fills, centred on each
+        // boundary, full height; the step layout pass repositions
+        // them as the basis adopts.
+        for index in 1..self.items.len() {
+            commands.spawn((
+                CupertinoControlPart::SegmentSeparator,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(
+                        usize_to_f32(index)
+                            .mul_add(intrinsic_basis, -0.5 * SEGMENTED_CONTROL_BORDER_DP),
+                    ),
+                    top: Val::Px(0.0),
+                    bottom: Val::Px(0.0),
+                    width: Val::Px(SEGMENTED_CONTROL_BORDER_DP),
+                    ..Node::default()
+                },
+                BackgroundColor(theme.resolved_color(&border_color)),
+                CupertinoBgColor(border_color),
+                Pickable::IGNORE,
+                ChildOf(root),
+            ));
+        }
+
+        // Outer frame as an inset overlay border (Flutter strokes
+        // each segment rect centred on its edge,
+        // `segmented_control.dart:836-851`): an absolute border-only
+        // node following the 3dp radius, so the frame is rounded
+        // without consuming layout width and segment content boxes
+        // stay the full intrinsic basis.
+        commands.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                right: Val::Px(0.0),
+                top: Val::Px(0.0),
+                bottom: Val::Px(0.0),
+                border: UiRect::all(Val::Px(SEGMENTED_CONTROL_BORDER_DP)),
+                border_radius: BorderRadius::all(Val::Px(SEGMENTED_CONTROL_RADIUS_DP)),
+                ..Node::default()
+            },
+            BorderColor::all(theme.resolved_color(&border_color)),
+            CupertinoBorderColor(border_color),
+            // Above the corner occluders (foundation ZIndex 1000):
+            // the frame stroke itself is never cut by them.
+            bevy::ui::ZIndex(1001),
+            Pickable::IGNORE,
+            ChildOf(root),
+        ));
+
+        // Corner occluders cut the segment fills along the 3dp
+        // frame arc; the backdrop is the scaffold colour the
+        // control sits on.
+        bevy_ui_foundation::spawn_shape_clip_occluders(
+            commands,
+            root,
+            [SEGMENTED_CONTROL_RADIUS_DP; 4],
+            theme.resolved_scaffold_background_color(),
+        );
 
         // Bevy `RadioGroup` proposals (clicks, focused Space/Enter,
         // group-focused arrows/Home/End) land here and are applied by
@@ -960,10 +958,12 @@ pub(super) fn step_cupertino_classic_segment_system(
         Has<InteractionDisabled>,
         Option<&UiOpacity>,
         Option<&ComputedNode>,
-        Option<&TextLayoutInfo>,
     )>,
+    segment_children: Query<&Children>,
+    label_marker: Query<(), With<ClassicSegmentLabel>>,
+    mut occluders: Query<&mut bevy_ui_foundation::ClipCornerOccluder>,
+    label_layouts: Query<&TextLayoutInfo>,
     mut fonts: Query<&mut TextFont>,
-    mut line_heights: Query<&mut LineHeight>,
     mut spacings: Query<&mut LetterSpacing>,
     registry: Option<Res<CupertinoFontRegistry>>,
     mut scale_inputs: TextScaleInputs<'_, '_>,
@@ -992,11 +992,7 @@ pub(super) fn step_cupertino_classic_segment_system(
     ) in &mut controls
     {
         // WP-26-5/CUP-F02: direction resolves through the nearest
-        // scope governing this control (the separator side and the
-        // row flip below), not only the global theme.
-        let rtl = theme
-            .as_deref()
-            .is_some_and(|root_theme| scale_inputs.direction_for(root, root_theme).is_rtl());
+        // scope governing this control for the row flip below.
         // Runtime disabled flips mirror onto the root surface (and
         // repaint) in both directions.
         // Disabled colours paint explicitly per segment, so the root
@@ -1010,7 +1006,14 @@ pub(super) fn step_cupertino_classic_segment_system(
             false,
         );
         if surface_changed {
-            paint_classic_segments(children, &state, &mut parts);
+            paint_classic_segments(
+                children,
+                &state,
+                &mut parts,
+                &label_marker,
+                &segment_children,
+                &mut commands,
+            );
         }
         // Primary-colour refresh: spawn-derived colours copied the
         // theme primary *value*, so re-derive the flagged ones (and
@@ -1041,6 +1044,10 @@ pub(super) fn step_cupertino_classic_segment_system(
             if pressed_changed {
                 state.pressed_color = pressed_color;
             }
+            let scaffold_changed = state.scaffold_color != theme.scaffold_background_color;
+            if scaffold_changed {
+                state.scaffold_color = theme.scaffold_background_color;
+            }
             if colors_changed {
                 let fades: Vec<CupertinoSegmentFade> = (0..state.values.len())
                     .map(|index| {
@@ -1049,7 +1056,6 @@ pub(super) fn step_cupertino_classic_segment_system(
                     })
                     .collect();
                 state.segment_fades = fades;
-                paint_classic_segments(children, &state, &mut parts);
                 commands.entity(root).insert((
                     CupertinoBgColor(state.unselected_color),
                     BackgroundColor(theme.resolved_color(&state.unselected_color)),
@@ -1057,6 +1063,36 @@ pub(super) fn step_cupertino_classic_segment_system(
                     BorderColor::all(theme.resolved_color(&state.border_color)),
                 ));
             }
+            if scaffold_changed {
+                // Corner occluders paint the scaffold outside the
+                // frame arc; recolour them with the scaffold.
+                let backdrop = theme.resolved_scaffold_background_color().to_linear();
+                for child in children.iter().copied() {
+                    if let Ok(mut occluder) = occluders.get_mut(child) {
+                        occluder.color = backdrop;
+                    }
+                }
+            }
+            if colors_changed || scaffold_changed {
+                paint_classic_segments(
+                    children,
+                    &state,
+                    &mut parts,
+                    &label_marker,
+                    &segment_children,
+                    &mut commands,
+                );
+            }
+        }
+        // Occluder radii are physical pixels: rescale once the
+        // layout's inverse scale factor is known (read-only at rest).
+        if let Some(computed) = root_computed {
+            super::segmented_shared::scale_corner_occluders(
+                &mut occluders,
+                children,
+                SEGMENTED_CONTROL_RADIUS_DP,
+                computed.inverse_scale_factor,
+            );
         }
         if let Some((dt, _global_reduced_motion)) = step {
             // WP-26-5/CUP-F02: the step honours the nearest scope
@@ -1064,7 +1100,14 @@ pub(super) fn step_cupertino_classic_segment_system(
             let reduced_motion =
                 scale_inputs.reduced_motion_for(root, theme.as_deref(), motion.as_deref());
             if state.advance(dt, reduced_motion) {
-                paint_classic_segments(children, &state, &mut parts);
+                paint_classic_segments(
+                    children,
+                    &state,
+                    &mut parts,
+                    &label_marker,
+                    &segment_children,
+                    &mut commands,
+                );
             }
         }
         // Post-layout width adoption (WP-10/C24): the root width and
@@ -1081,7 +1124,7 @@ pub(super) fn step_cupertino_classic_segment_system(
         }
         let mut widest_segment_width = 0.0_f32;
         for child in children.iter().copied() {
-            let Ok((_, part, _, _, _, _, _, computed, _)) = segments.get(child) else {
+            let Ok((_, part, _, _, _, _, _, computed)) = segments.get(child) else {
                 continue;
             };
             let CupertinoControlPart::Segment(value) = *part else {
@@ -1125,9 +1168,9 @@ pub(super) fn step_cupertino_classic_segment_system(
             .map(|candidate| !state.is_segment_disabled(*candidate))
             .collect();
         let tab_stop = segment_tab_stop_index(enabled_flags.as_slice(), state.selected_index);
-        let last_index = state.values.len().saturating_sub(1);
         let mut checked_mismatches: Vec<(Entity, bool)> = Vec::new();
         let mut measured_intrinsic_basis = 0.0_f32;
+        let mut any_label_wrapped = false;
         for child in children.iter().copied() {
             let Ok((
                 entity,
@@ -1138,7 +1181,6 @@ pub(super) fn step_cupertino_classic_segment_system(
                 segment_has_interaction_disabled,
                 segment_opacity,
                 _segment_computed,
-                text_layout,
             )) = segments.get_mut(child)
             else {
                 continue;
@@ -1148,6 +1190,18 @@ pub(super) fn step_cupertino_classic_segment_system(
             };
             let segment_disabled = state.is_segment_disabled(value);
             let index = index_of_segment_value(&state.values, value);
+            // The label child carries the text state (font, layout,
+            // colour binding); the segment container carries the rest.
+            let label_entity = segment_children
+                .get(entity)
+                .ok()
+                .and_then(|label_children| {
+                    label_children
+                        .iter()
+                        .copied()
+                        .find(|candidate| label_marker.contains(*candidate))
+                });
+            let text_layout = label_entity.and_then(|label| label_layouts.get(label).ok());
             sync_segment_focus_surface(
                 &mut commands,
                 entity,
@@ -1195,17 +1249,45 @@ pub(super) fn step_cupertino_classic_segment_system(
                     scale_inputs.factor(entity, root_theme),
                 );
                 let measured = text_layout.and_then(text_layout_width);
-                // `label_intrinsic_width` already floors a wrapped
-                // measurement at the full-label approximation; the
-                // basis candidate adds the per-side audit inset.
-                measured_intrinsic_basis = measured_intrinsic_basis.max(
-                    segment_basis_for_intrinsic(label_intrinsic_width(label, effective, measured)),
-                );
+                // A single-line layout measures the label's true
+                // unwrapped intrinsic width (Flutter's `_calculateChildSize`
+                // input); a wrapped layout only reports its widest
+                // line, so it stays floored at the full-label
+                // approximation and blocks shrink adoption below.
+                let single_line = text_layout.is_some_and(|layout| {
+                    !layout.glyphs.is_empty()
+                        && layout
+                            .glyphs
+                            .iter()
+                            .map(|glyph| glyph.line_index)
+                            .max()
+                            .is_none_or(|max_line| max_line == 0)
+                });
+                if !single_line && text_layout.is_some() {
+                    any_label_wrapped = true;
+                }
+                let candidate = match measured {
+                    Some(width) if single_line => width,
+                    other => label_intrinsic_width(label, effective, other),
+                };
+                measured_intrinsic_basis =
+                    measured_intrinsic_basis.max(segment_basis_for_intrinsic(candidate));
             }
-            if let Some(size) = segment_font_size
-                && let Ok(mut font) = fonts.get_mut(entity)
+            // Font projection runs on scale changes and on the
+            // frame a segment's `TextFont` was added (so a registry
+            // font replaces the spawn-time default source on the
+            // first pass, like the button label sync); the
+            // `is_added` check reads without marking a change, so
+            // idle frames write nothing.
+            let font_added = label_entity
+                .is_some_and(|label| fonts.get_mut(label).is_ok_and(|font| font.is_added()));
+            if (segment_font_size.is_some() || font_added)
+                && let Some(label_entity) = label_entity
+                && let Ok(mut font) = fonts.get_mut(label_entity)
             {
-                crate::components::shared::write_font_size_if_changed(&mut font, size);
+                if let Some(size) = segment_font_size {
+                    crate::components::shared::write_font_size_if_changed(&mut font, size);
+                }
                 if let Some(style) = &text_style {
                     project_text_font(
                         font.reborrow(),
@@ -1216,8 +1298,10 @@ pub(super) fn step_cupertino_classic_segment_system(
                     );
                 }
             }
-            if let (Some(style), Ok(mut spacing)) = (&text_style, spacings.get_mut(entity))
-                && scale_dirty
+            if scale_dirty
+                && let Some(style) = &text_style
+                && let Some(label_entity) = label_entity
+                && let Ok(mut spacing) = spacings.get_mut(label_entity)
             {
                 let tracking = LetterSpacing::Px(effective_letter_spacing(
                     style,
@@ -1227,21 +1311,11 @@ pub(super) fn step_cupertino_classic_segment_system(
                     *spacing = tracking;
                 }
             }
-            if let Some(size) = segment_font_size
-                && let Ok(mut line_height) = line_heights.get_mut(entity)
-            {
-                // The line box grows with scaled label text so a
-                // taller intrinsic height can grow the control
-                // (min-height row) instead of clipping (C-28).
-                let target = LineHeight::Px(
-                    2.0f32
-                        .mul_add(-SEGMENTED_CONTROL_BORDER_DP, state.height)
-                        .max(size),
-                );
-                if *line_height != target {
-                    *line_height = target;
-                }
-            }
+            // No forced line height: the label child keeps its
+            // natural line box (centred by the container), which
+            // grows with scaled text so a taller intrinsic height
+            // can grow the control (min-height row) instead of
+            // clipping (C-28).
             if let Some(accessibility) = accessibility.as_mut() {
                 let label = index
                     .and_then(|index| labels.and_then(|labels| labels.0.get(index)))
@@ -1255,15 +1329,24 @@ pub(super) fn step_cupertino_classic_segment_system(
             }
         }
         apply_radio_checked_projection(&mut commands, checked_mismatches);
+        // The tight check below compares the adopted layout width
+        // (laid out from the *previous* basis) against the intrinsic
+        // total, so it must read the basis as of that layout — using
+        // this frame's just-adopted basis misreads a shrink as a
+        // parent stretch and locks the old wider basis in place.
+        let basis_at_layout = state.intrinsic_basis;
         if measured_intrinsic_basis > 0.0 {
             // Adoption from a laid-out measurement may only grow the
-            // basis: a measurement taken while the label was wrapped
-            // at a too-narrow width must never shrink it back onto
-            // that wrapped width (the F05/F08/F16 lock-in). A
-            // text-scale/theme change legitimately recomputes the
-            // basis at the new scale (up or down), floored by the
-            // unwrapped approximation inside the candidate itself.
-            let next_basis = if scale_dirty {
+            // basis while any label was measured wrapped: a wrapped
+            // measurement must never shrink the basis back onto that
+            // wrapped width (the F05/F08/F16 lock-in). When every
+            // label measured on one line, the measured widths are
+            // the true unwrapped intrinsics and may also shrink the
+            // spawn approximation down to them. A text-scale/theme
+            // change legitimately recomputes the basis at the new
+            // scale (up or down), floored by the unwrapped
+            // approximation inside the candidate itself.
+            let next_basis = if scale_dirty || !any_label_wrapped {
                 measured_intrinsic_basis
             } else {
                 measured_intrinsic_basis.max(state.intrinsic_basis)
@@ -1278,7 +1361,7 @@ pub(super) fn step_cupertino_classic_segment_system(
         // basis (`_calculateChildSize`, `segmented_control.dart:751-767`):
         // a tight/stretched parent divides the available width equally
         // (including upscaling), while a loose control shrink-wraps to
-        // its widest label intrinsic basis (widest label plus inset).
+        // its widest label intrinsic basis.
         let intrinsic_basis = if state.intrinsic_basis > 0.0 {
             state.intrinsic_basis
         } else if labels.is_none() {
@@ -1288,14 +1371,25 @@ pub(super) fn step_cupertino_classic_segment_system(
         };
         let segment_count = usize_to_f32(state.values.len().max(1));
         let has_layout_width = state.width > 0.0;
-        let intrinsic_total =
-            2.0f32.mul_add(SEGMENTED_CONTROL_BORDER_DP, intrinsic_basis * segment_count);
+        // Tightness reads the basis as of the layout that produced
+        // `state.width` (see `basis_at_layout` above); a zero basis
+        // (no layout yet) falls back to the current intrinsic basis.
+        let layout_basis = if basis_at_layout > 0.0 {
+            basis_at_layout
+        } else {
+            intrinsic_basis
+        };
+        let intrinsic_total = layout_basis * segment_count;
         let tight = has_layout_width && state.width > intrinsic_total + 0.5;
         state.width_is_tight = tight;
-        let available = 2.0f32
-            .mul_add(-SEGMENTED_CONTROL_BORDER_DP, state.width)
-            .max(0.0)
-            / segment_count;
+        // Clamped loose: the resolved width is narrower than the
+        // intrinsic total the segments were laid out from, so a
+        // parent max-width clamped the shrink-wrapped root (a
+        // shrink-wrapped root resolves at the intrinsic total and
+        // never reads as clamped).
+        let clamped = has_layout_width && state.width < intrinsic_total - 0.5;
+        state.width_is_clamped = clamped;
+        let available = state.width.max(0.0) / segment_count;
         // Loose roots keep the intrinsic basis uncapped: the root's
         // computed width under loose constraints is the *result* of
         // the segments' bases, not an incoming max-width constraint,
@@ -1305,30 +1399,38 @@ pub(super) fn step_cupertino_classic_segment_system(
         // — wider than the intrinsic total — divides its width
         // equally, as Flutter's `_calculateChildSize` does under
         // tight constraints.
-        let adopted_basis = if tight { available } else { intrinsic_basis };
+        let adopted_basis = if tight || clamped {
+            available
+        } else {
+            intrinsic_basis
+        };
+        let mut separator_count = 0_usize;
         for child in children.iter().copied() {
             let Ok((part, node, ..)) = parts.get_mut(child) else {
                 continue;
             };
+            if *part == CupertinoControlPart::SegmentSeparator {
+                // Separator lines sit centred on the segment
+                // boundaries (Flutter's shared segment-rect stroke).
+                separator_count += 1;
+                if let Some(mut node) = node {
+                    let left = usize_to_f32(separator_count)
+                        .mul_add(adopted_basis, -0.5 * SEGMENTED_CONTROL_BORDER_DP);
+                    if node.left != Val::Px(left) {
+                        node.left = Val::Px(left);
+                    }
+                }
+                continue;
+            }
             let CupertinoControlPart::Segment(value) = *part else {
                 continue;
             };
-            let Some(index) = index_of_segment_value(&state.values, value) else {
+            if index_of_segment_value(&state.values, value).is_none() {
                 continue;
-            };
+            }
             let Some(mut node) = node else {
                 continue;
             };
-            let want_border = if index == last_index {
-                UiRect::default()
-            } else if rtl {
-                UiRect::left(Val::Px(SEGMENTED_CONTROL_BORDER_DP))
-            } else {
-                UiRect::right(Val::Px(SEGMENTED_CONTROL_BORDER_DP))
-            };
-            if node.border != want_border {
-                node.border = want_border;
-            }
             if adopted_basis > 0.0
                 && !matches!(node.flex_basis, Val::Px(width) if (width - adopted_basis).abs() <= 0.5)
             {

@@ -161,12 +161,12 @@ fn b7_disabled_slider_active_track_differs_from_enabled() {
     );
 }
 
-/// B8 (Medium): selected+disabled segment text must stay readable
-/// (contrast >= 3.0 against its own fill over the white card). The
-/// current 50%-alpha primary fill under 45%-alpha grey text measures
-/// far below that.
+/// B8 (Medium, decided): selected+disabled segment paints Flutter's
+/// derived disabled table exactly (50%-alpha primary fill under the
+/// translucent disabled grey, contrast ~1.4) — Flutter parity wins
+/// over the earlier readable pairing (user decision).
 #[test]
-fn b8_disabled_selected_segment_text_has_readable_contrast() {
+fn b8_disabled_selected_segment_paints_flutter_disabled_table() {
     let mut app = selection_test_app();
     let control = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoSegmentedControl::new([(0_u32, "Auto"), (1, "Light"), (2, "Dark")], Some(1))
@@ -181,20 +181,16 @@ fn b8_disabled_selected_segment_text_has_readable_contrast() {
         .get::<CupertinoSegmentedControlState>()
         .expect("segmented state");
     let (bg, text) = state.segment_colors(1);
-    let bg_rgb = over_white(resolved.resolved_color(&bg));
-    // Composite the (possibly translucent) text over the effective fill.
-    let text_color = resolved.resolved_color(&text);
-    let tc = text_color.to_srgba();
-    let text_rgb = [
-        tc.red * tc.alpha + bg_rgb[0] * (1.0 - tc.alpha),
-        tc.green * tc.alpha + bg_rgb[1] * (1.0 - tc.alpha),
-        tc.blue * tc.alpha + bg_rgb[2] * (1.0 - tc.alpha),
-    ];
-    let ratio = contrast(text_rgb, bg_rgb);
-    assert!(
-        ratio >= 3.0,
-        "selected+disabled segment contrast is {ratio:.2} (bg {bg_rgb:?}, text {text_rgb:?}), must be >= 3.0"
+    assert_eq!(
+        bg,
+        state.selected_color.with_alpha(0.5),
+        "disabled+selected fill is the selected colour at 50% alpha (Flutter's table)"
     );
+    assert_eq!(
+        text, state.disabled_text_color,
+        "disabled+selected text is the disabled text colour (Flutter's table)"
+    );
+    let _ = resolved;
 }
 
 /// Whether any entity in the world carries the chevron-down icon glyph.

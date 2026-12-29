@@ -17,8 +17,9 @@ use std::time::Duration;
 
 use accesskit::{Role, Toggled};
 use bevy::app::App;
-use bevy::color::Color;
+use bevy::color::{Alpha as _, Color};
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::Children;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -532,13 +533,33 @@ fn classic_separator_border_color_follows_theme_flip() {
             .spawn(commands, parent, theme)
     });
     let segment = child_with(&app, control, CupertinoControlPart::Segment(0));
+    // Side strokes are outlines now (centred on each edge, no layout
+    // width consumed); the outline colour follows the border binding.
+    // The outer frame is the overlay border; separators share its colour.
     let right_border = |app: &App| {
+        // The overlay frame node is the root child with a 1dp border
+        // on every side (occluders and separators have none).
+        let overlay = app
+            .world()
+            .entity(control)
+            .get::<Children>()
+            .expect("root children")
+            .iter()
+            .copied()
+            .find(|child| {
+                app.world()
+                    .entity(*child)
+                    .get::<Node>()
+                    .is_some_and(|node| node.border == UiRect::all(Val::Px(1.0)))
+            })
+            .expect("overlay node");
         app.world()
-            .entity(segment)
+            .entity(overlay)
             .get::<BorderColor>()
-            .expect("segment border")
-            .right
+            .expect("overlay border")
+            .top
     };
+    let _ = segment;
     assert_eq!(right_border(&app), Color::srgba_u8(255, 0, 0, 255));
 
     app.world_mut()
@@ -563,9 +584,20 @@ fn classic_runtime_rtl_flip_updates_row_and_separator_side() {
     });
     let first = child_with(&app, control, CupertinoControlPart::Segment(0));
     let last = child_with(&app, control, CupertinoControlPart::Segment(2));
+    // Side strokes are outlines on every segment (centred on each
+    // edge, symmetric under RTL), so segment borders stay zero and
+    // the row direction alone carries the flip.
     assert_eq!(node(&app, control).flex_direction, FlexDirection::Row);
-    assert_eq!(node(&app, first).border, UiRect::right(Val::Px(1.0)));
+    assert_eq!(node(&app, first).border, UiRect::default());
     assert_eq!(node(&app, last).border, UiRect::default());
+    assert!(
+        app.world()
+            .entity(control)
+            .get::<Children>()
+            .expect("root children")
+            .last()
+            .is_some_and(|overlay| app.world().entity(*overlay).get::<BorderColor>().is_some())
+    );
 
     app.world_mut()
         .resource_mut::<CupertinoThemeData>()
@@ -576,7 +608,7 @@ fn classic_runtime_rtl_flip_updates_row_and_separator_side() {
         node(&app, control).flex_direction,
         FlexDirection::RowReverse
     );
-    assert_eq!(node(&app, first).border, UiRect::left(Val::Px(1.0)));
+    assert_eq!(node(&app, first).border, UiRect::default());
     assert_eq!(node(&app, last).border, UiRect::default());
 
     app.world_mut()
@@ -585,7 +617,7 @@ fn classic_runtime_rtl_flip_updates_row_and_separator_side() {
     app.update();
     app.update();
     assert_eq!(node(&app, control).flex_direction, FlexDirection::Row);
-    assert_eq!(node(&app, first).border, UiRect::right(Val::Px(1.0)));
+    assert_eq!(node(&app, first).border, UiRect::default());
 }
 
 #[test]
@@ -620,9 +652,9 @@ fn classic_widths_are_adopted_from_computed_layout() {
     assert_eq!(state.segment_widths, vec![80.0, 100.0, 120.0]);
     // CUP-16: Flutter `_calculateChildSize` caps the widest intrinsic
     // width at the available per-segment share (`maxWidth / childCount`,
-    // `segmented_control.dart:751-767`); the root's 1 dp borders leave
-    // 298 dp of content for three segments.
-    let capped_basis = 2.0f32.mul_add(-1.0, 300.0) / 3.0;
+    // `segmented_control.dart:751-767`); the side borders ride inside
+    // the segment bases, so all 300 dp divide across three segments.
+    let capped_basis = 300.0 / 3.0;
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));
         let basis = node(&app, segment).flex_basis;
@@ -653,7 +685,7 @@ fn classic_min_height_and_ambient_font_size() {
     let segment = child_with(&app, control, CupertinoControlPart::Segment(0));
     let font = app
         .world()
-        .entity(segment)
+        .entity(super::segment_label(&app, segment))
         .get::<bevy::text::TextFont>()
         .expect("segment font");
     assert_eq!(font.font_size, bevy::text::FontSize::Px(20.0));
@@ -684,9 +716,10 @@ fn classic_segment_font_holds_under_no_scaling_until_removed() {
     app.world_mut().flush();
     app.update();
     let segment = child_with(&app, control, CupertinoControlPart::Segment(0));
+    let label = super::segment_label(&app, segment);
     let font_of = |app: &App| {
         app.world()
-            .entity(segment)
+            .entity(label)
             .get::<bevy::text::TextFont>()
             .expect("segment font")
             .font_size
@@ -809,13 +842,29 @@ fn sliding_pressed_content_fades_and_momentary_content_scales() {
     );
     assert_eq!(state.content_opacity_at(0), 1.0);
     let segment20 = child_with(&app, control, CupertinoControlPart::SlidingSegment(20));
+    // The fade bakes into the solved text colour alpha (Flutter's
+    // sRGB AnimatedOpacity blend over the track composite), so the
+    // node `UiOpacity` stays 1 and the binding alpha sits above the
+    // nominal opacity for dark text on the light track.
     assert_eq!(
         app.world()
             .entity(segment20)
             .get::<UiOpacity>()
             .expect("content opacity")
             .0,
-        mid_opacity
+        1.0
+    );
+    let binding_alpha = app
+        .world()
+        .entity(segment20)
+        .get::<bevy_ui_cupertino::foundations::theme::CupertinoTextColor>()
+        .expect("text binding")
+        .0
+        .color
+        .alpha();
+    assert!(
+        binding_alpha > mid_opacity && binding_alpha < 1.0,
+        "solved text alpha {binding_alpha} vs nominal {mid_opacity}"
     );
 
     release_at(&mut app, control, 80.0);

@@ -44,7 +44,7 @@ use crate::components::shared::{
 use crate::foundation::UiMotionConfig;
 use crate::foundations::colors::CupertinoThemeScope;
 use crate::foundations::font_registry::CupertinoFontRegistry;
-use crate::foundations::theme::CupertinoThemeData;
+use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -61,6 +61,7 @@ use bevy::picking::events::{
     PointerCancel, PointerDrag, PointerDragEnd, PointerPress, PointerRelease,
 };
 use bevy::picking::pointer::PointerButton;
+use bevy::prelude::BackgroundColor;
 use bevy::text::{LetterSpacing, LineHeight};
 use bevy::time::Time;
 use bevy::ui::{Checked, ComputedNode, InteractionDisabled, Node, UiGlobalTransform};
@@ -134,6 +135,7 @@ fn apply_sliding_segment_selection(
     )>,
     parts: &mut Query<PartVisuals<'_>>,
     content: &mut Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: &Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     commands: &mut Commands,
 ) -> bool {
@@ -174,7 +176,7 @@ fn apply_sliding_segment_selection(
     if !state.select_value(value) {
         return false;
     }
-    paint_sliding_segments(children, &state, rtl, parts, content);
+    paint_sliding_segments(children, &state, rtl, parts, content, clip_children);
     // Exclusive `Checked` projection (Bevy `RadioButton` state).
     apply_sliding_checked_projection(commands, children, segments_q, state.selected_value());
     sync_segment_accessibility_children(
@@ -229,6 +231,7 @@ pub(super) fn on_sliding_segment_group_value_change(
     )>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     mut commands: Commands,
 ) {
@@ -241,6 +244,7 @@ pub(super) fn on_sliding_segment_group_value_change(
         &mut controls,
         &mut parts,
         &mut content,
+        &clip_children,
         segment_a11y,
         &mut commands,
     );
@@ -274,6 +278,7 @@ pub(super) fn on_sliding_segment_activate(
     )>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     mut commands: Commands,
 ) {
@@ -290,6 +295,7 @@ pub(super) fn on_sliding_segment_activate(
         &mut controls,
         &mut parts,
         &mut content,
+        &clip_children,
         segment_a11y,
         &mut commands,
     );
@@ -337,6 +343,7 @@ pub(super) fn on_sliding_segment_drag(
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
     space: PointerSpace,
 ) {
     if drag.button != PointerButton::Primary {
@@ -391,7 +398,14 @@ pub(super) fn on_sliding_segment_drag(
         };
         state.pressed_index = if too_far { None } else { Some(index) };
     }
-    paint_sliding_segments(children, &state, rtl, &mut parts, &mut content);
+    paint_sliding_segments(
+        children,
+        &state,
+        rtl,
+        &mut parts,
+        &mut content,
+        &clip_children,
+    );
 }
 
 /// Initializes the press/drag flags for a press (or a press-less drag)
@@ -450,6 +464,7 @@ pub(super) fn on_sliding_segment_press(
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
     space: PointerSpace,
 ) {
     if press.button != PointerButton::Primary {
@@ -465,7 +480,14 @@ pub(super) fn on_sliding_segment_press(
     let x = pointer_local_x(space.to_dp(press.pointer.position), computed, transform);
     let rtl = text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl();
     begin_sliding_press(&mut state, x, rtl);
-    paint_sliding_segments(children, &state, rtl, &mut parts, &mut content);
+    paint_sliding_segments(
+        children,
+        &state,
+        rtl,
+        &mut parts,
+        &mut content,
+        &clip_children,
+    );
 }
 
 /// Clears the press/drag flags (release/cancel/drag-end shared
@@ -523,6 +545,7 @@ fn finish_sliding_press(
     )>,
     parts: &mut Query<PartVisuals<'_>>,
     content: &mut Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: &Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     commands: &mut Commands,
 ) {
@@ -550,12 +573,12 @@ fn finish_sliding_press(
     clear_sliding_press(&mut state);
     if started_disabled {
         state.retarget_thumb();
-        paint_sliding_segments(children, &state, rtl, parts, content);
+        paint_sliding_segments(children, &state, rtl, parts, content, clip_children);
         return;
     }
     let Some(index) = commit_index else {
         state.retarget_thumb();
-        paint_sliding_segments(children, &state, rtl, parts, content);
+        paint_sliding_segments(children, &state, rtl, parts, content, clip_children);
         return;
     };
     let Some(&value) = state.values.get(index) else {
@@ -563,7 +586,7 @@ fn finish_sliding_press(
     };
     if state.is_segment_disabled(value) {
         state.retarget_thumb();
-        paint_sliding_segments(children, &state, rtl, parts, content);
+        paint_sliding_segments(children, &state, rtl, parts, content, clip_children);
         return;
     }
     if state.is_momentary {
@@ -576,11 +599,11 @@ fn finish_sliding_press(
         // (re-audit C-03). A drag-end finish clears it instead —
         // no click follows an outside release (F-16).
         state.momentary_press_emitted = keep_momentary_token;
-        paint_sliding_segments(children, &state, rtl, parts, content);
+        paint_sliding_segments(children, &state, rtl, parts, content, clip_children);
         return;
     }
     let selected_changed = state.select_index(index);
-    paint_sliding_segments(children, &state, rtl, parts, content);
+    paint_sliding_segments(children, &state, rtl, parts, content, clip_children);
     if selected_changed {
         apply_sliding_checked_projection(commands, children, segments_q, state.selected_value());
         sync_segment_accessibility_children(
@@ -620,6 +643,7 @@ pub(super) fn on_sliding_segment_release(
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     mut commands: Commands,
 ) {
@@ -635,6 +659,7 @@ pub(super) fn on_sliding_segment_release(
         &mut controls,
         &mut parts,
         &mut content,
+        &clip_children,
         segment_a11y,
         &mut commands,
     );
@@ -661,6 +686,7 @@ pub(super) fn on_sliding_segment_drag_end(
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
     segment_a11y: Query<(&CupertinoControlPart, Option<&mut SemanticsProperties>)>,
     mut commands: Commands,
 ) {
@@ -676,6 +702,7 @@ pub(super) fn on_sliding_segment_drag_end(
         &mut controls,
         &mut parts,
         &mut content,
+        &clip_children,
         segment_a11y,
         &mut commands,
     );
@@ -690,6 +717,7 @@ pub(super) fn on_sliding_segment_cancel(
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
 ) {
     let entity = sliding_root_for(cancel.entity, controls.contains(cancel.entity), &parents);
     let Ok((mut state, children)) = controls.get_mut(entity) else {
@@ -709,6 +737,7 @@ pub(super) fn on_sliding_segment_cancel(
         text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl(),
         &mut parts,
         &mut content,
+        &clip_children,
     );
 }
 
@@ -831,9 +860,12 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
         Option<&CupertinoSegmentLabels>,
         &Children,
         Has<InteractionDisabled>,
+        Option<&ComputedNode>,
     )>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    clip_children: Query<&Children>,
+    mut occluders: Query<&mut bevy_ui_foundation::ClipCornerOccluder>,
     // No `UiOpacity` read here: the content query above writes it
     // (pressed fade) in the same system, and the focus-surface sync
     // passes `dim = false`, which makes the opacity read a no-op.
@@ -857,7 +889,9 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
     // the bound base size whenever a scale input changed (idle
     // frames write nothing); the factor resolves per segment.
     let scale_dirty = scale_inputs.dirty(theme_changed, effective_theme_factor(theme.as_deref()));
-    for (root, mut state, labels, children, has_interaction_disabled) in &mut controls {
+    for (root, mut state, labels, children, has_interaction_disabled, root_computed) in
+        &mut controls
+    {
         // Momentary dedup token lifetime (F-16): `PointerDragEnd` and
         // cancel clear it at the press end; this idle pass bounds
         // the still-tap case (no movement, hence no drag end and no
@@ -871,16 +905,18 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
         // WP-26-5/CUP-F02: enabled content colour and direction
         // resolve through the nearest scope governing this control
         // (WP-10/C22 colour refresh, scoped).
-        let (rtl, theme_content_color) = theme.as_deref().map_or((false, None), |root_theme| {
-            let scoped_theme = scale_inputs.theme_for(root, root_theme);
-            (
-                scale_inputs.direction_for(root, root_theme).is_rtl(),
-                Some(style_binding_color(&effective_text_style(
-                    &scoped_theme.text_theme.text,
-                    &scoped_theme,
-                ))),
-            )
-        });
+        let (rtl, theme_content_color, theme_scaffold) =
+            theme.as_deref().map_or((false, None, None), |root_theme| {
+                let scoped_theme = scale_inputs.theme_for(root, root_theme);
+                (
+                    scale_inputs.direction_for(root, root_theme).is_rtl(),
+                    Some(style_binding_color(&effective_text_style(
+                        &scoped_theme.text_theme.text,
+                        &scoped_theme,
+                    ))),
+                    Some(scoped_theme.scaffold_background_color),
+                )
+            });
         // Disabled labels paint explicitly; root tracks only the gate.
         let surface_changed = sync_disabled_surface(
             &mut commands,
@@ -891,20 +927,102 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
             false,
         );
         if surface_changed {
-            paint_sliding_segments(children, &state, rtl, &mut parts, &mut content);
+            paint_sliding_segments(
+                children,
+                &state,
+                rtl,
+                &mut parts,
+                &mut content,
+                &clip_children,
+            );
+        }
+        // Occluder radii are physical pixels: rescale once the
+        // layout's inverse scale factor is known (read-only at rest).
+        if let Some(computed) = root_computed {
+            super::super::segmented_shared::scale_corner_occluders(
+                &mut occluders,
+                children,
+                super::SLIDING_SEGMENTED_RADIUS_DP,
+                computed.inverse_scale_factor,
+            );
         }
         if let Some(color) = theme_content_color
             && state.content_color != color
         {
             state.content_color = color;
-            paint_sliding_segments(children, &state, rtl, &mut parts, &mut content);
+            paint_sliding_segments(
+                children,
+                &state,
+                rtl,
+                &mut parts,
+                &mut content,
+                &clip_children,
+            );
+        }
+        // Scaffold refresh: the solved track/separator/disabled
+        // paints derive from the scaffold colour, so a change
+        // re-solves the root track binding and repaints.
+        if let Some(scaffold) = theme_scaffold
+            && state.scaffold_color != scaffold
+        {
+            state.scaffold_color = scaffold;
+            if let Some(background) = state.background_color
+                && let Some(theme) = theme.as_deref()
+            {
+                let solved = if background
+                    == crate::foundations::colors::CupertinoColors::TERTIARY_SYSTEM_FILL
+                {
+                    super::super::segmented_shared::exact_against_backdrop_dynamic(
+                        &scaffold,
+                        &background,
+                        1.0,
+                    )
+                } else {
+                    super::super::segmented_shared::solved_against_backdrop_dynamic(
+                        &scaffold,
+                        &background,
+                        1.0,
+                    )
+                };
+                commands.entity(root).insert((
+                    BackgroundColor(theme.resolved_color(&solved)),
+                    CupertinoBgColor(solved),
+                ));
+            }
+            // Corner occluders paint the scaffold outside the track
+            // arc; recolour them with the scaffold.
+            let backdrop = theme
+                .as_deref()
+                .map(|theme| theme.resolved_color(&state.scaffold_color).to_linear());
+            if let Some(backdrop) = backdrop {
+                for child in children.iter().copied() {
+                    if let Ok(mut occluder) = occluders.get_mut(child) {
+                        occluder.color = backdrop;
+                    }
+                }
+            }
+            paint_sliding_segments(
+                children,
+                &state,
+                rtl,
+                &mut parts,
+                &mut content,
+                &clip_children,
+            );
         }
         if let Some((dt, _global_reduced_motion)) = step {
             // WP-26-5/CUP-F02: scoped reduced motion for this control.
             let reduced_motion =
                 scale_inputs.reduced_motion_for(root, theme.as_deref(), motion.as_deref());
             if state.advance(dt, reduced_motion) {
-                paint_sliding_segments(children, &state, rtl, &mut parts, &mut content);
+                paint_sliding_segments(
+                    children,
+                    &state,
+                    rtl,
+                    &mut parts,
+                    &mut content,
+                    &clip_children,
+                );
             }
         }
         // Runtime RTL flip (WP-10/C24): re-derive the row direction
@@ -965,7 +1083,18 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
             if want_checked != has_checked {
                 checked_mismatches.push((entity, want_checked));
             }
-            if scale_dirty && let Some(theme) = theme.as_deref() {
+            // Font projection also runs on the frame a segment's
+            // `TextFont` was added (so a registry font replaces the
+            // spawn-time default source on the first pass, the
+            // classic segmented precedent); the `is_added` check
+            // reads without marking a change, so idle frames write
+            // nothing.
+            let font_added = content
+                .get_mut(entity)
+                .is_ok_and(|(_, font)| font.is_some_and(|font| font.is_added()));
+            if (scale_dirty || font_added)
+                && let Some(theme) = theme.as_deref()
+            {
                 let size = scaled_size_for_factor(
                     SLIDING_SEGMENTED_FONT_DP,
                     scale_inputs.factor(entity, theme),

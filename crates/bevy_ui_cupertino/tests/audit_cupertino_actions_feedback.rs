@@ -188,12 +188,16 @@ fn segmented_measurements(
             .expect("segment ComputedNode")
             .size
             .x;
+        let label = children_of(app, segment)
+            .first()
+            .copied()
+            .expect("segment label child");
         let segment_font = app
             .world()
-            .get::<TextFont>(segment)
+            .get::<TextFont>(label)
             .expect("segment TextFont is the label font")
             .clone();
-        let segment_spacing = app.world().get::<LetterSpacing>(segment).cloned();
+        let segment_spacing = app.world().get::<LetterSpacing>(label).cloned();
         let label = items[index].1;
         let measured = {
             let mut commands = app.world_mut().commands();

@@ -7,6 +7,10 @@ use super::super::shared::{
     CupertinoControlPart, PartVisuals, pointer_local_x, selection_semantics_properties,
     text_direction_scoped,
 };
+use super::paint::{
+    slider_active_paint_color, slider_thumb_paint_color, slider_thumb_shadow_paint,
+    slider_track_paint_color,
+};
 use super::rtl::mirror_value;
 use super::{
     CupertinoSlider, CupertinoSliderChangeEnded, CupertinoSliderChangeStarted,
@@ -16,10 +20,8 @@ use super::{
 };
 use crate::foundation::{PointerSpace, SemanticsDecrement, SemanticsIncrement, SemanticsSetValue};
 use crate::foundations::colors::CupertinoThemeScope;
-use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
-use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
@@ -29,7 +31,6 @@ use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::FocusedInput;
 use bevy::input_focus::tab_navigation::TabIndex;
-use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{
     PointerCancel, PointerDrag, PointerDragStart, PointerPress, PointerRelease,
@@ -39,14 +40,13 @@ use bevy::picking::pointer::PointerButton;
 use bevy::prelude::BackgroundColor;
 use bevy::time::Time;
 use bevy::ui::{
-    AlignItems, BorderRadius, BoxShadow, ComputedNode, InteractionDisabled, Node, PositionType,
+    AlignItems, BorderRadius, ComputedNode, InteractionDisabled, Node, PositionType,
     UiGlobalTransform, UiRect, Val,
 };
 use bevy::ui_widgets::{
     Button, Slider, SliderOrientation, SliderRange, SliderStep, SliderThumb, SliderValue,
     TrackClick, ValueChange,
 };
-use bevy_ui_foundation::flutter_box_shadow;
 use bevy_ui_foundation::{ControlledSync, KeyboardScrollExempt};
 
 /// Spawns the slider subtree and returns the root entity.
@@ -72,6 +72,8 @@ pub(super) fn spawn_slider(
     state.active_color = slider.active_color.unwrap_or(theme.primary_color);
     state.active_color_from_theme = slider.active_color.is_none();
     state.thumb_color = slider.thumb_color;
+    state.scaffold_color = theme.scaffold_background_color;
+    state.resolved_scaffold = theme.resolved_scaffold_background_color();
     state.width = slider.width.unwrap_or(SLIDER_DEFAULT_WIDTH_DP);
     state.set_value(slider.value);
     // Bevy behavior state: `SliderValue` starts at the native mirror
@@ -148,10 +150,10 @@ pub(super) fn spawn_slider(
             ChildOf(parent),
         ))
         .id();
-    // Audit B7 deviation: a disabled slider's active track paints
-    // dimmed (see `slider_active_paint_color`) so the state reads
-    // from the track itself, unlike Flutter, which paints a disabled
-    // slider exactly like an enabled one. No root opacity is applied.
+    // A disabled slider paints the whole widget at 0.5 opacity in
+    // Flutter (`_kDisabledOpacity`, `slider.dart:20-21,296-299`):
+    // every part's nominal alpha is halved and re-solved against
+    // the scaffold at paint time (see `slider_paint_factor`).
 
     // Inner track entity: Bevy slider behavior + focus target. Its size
     // is the travel rectangle Cupertino used (`width - 2 * padding`), so
@@ -211,8 +213,8 @@ pub(super) fn spawn_slider(
             border_radius: BorderRadius::all(Val::Px(SLIDER_TRACK_HEIGHT_DP * 0.5)),
             ..Node::default()
         },
-        BackgroundColor(theme.resolved_color(&CupertinoColors::SYSTEM_FILL)),
-        CupertinoBgColor(CupertinoColors::SYSTEM_FILL),
+        BackgroundColor(theme.resolved_color(&slider_track_paint_color(&state))),
+        CupertinoBgColor(slider_track_paint_color(&state)),
         Pickable::IGNORE,
         ChildOf(inner),
     ));
@@ -247,13 +249,10 @@ pub(super) fn spawn_slider(
             border_radius: BorderRadius::all(Val::Px(SLIDER_THUMB_DIAMETER_DP * 0.5)),
             ..Node::default()
         },
-        BackgroundColor(theme.resolved_color(&state.thumb_color)),
-        CupertinoBgColor(state.thumb_color),
-        BoxShadow(vec![
-            flutter_box_shadow(Color::srgba_u8(0, 0, 0, 38), Vec2::new(0.0, 3.0), 8.0, 0.0),
-            flutter_box_shadow(Color::srgba_u8(0, 0, 0, 41), Vec2::new(0.0, 1.0), 1.0, 0.0),
-            flutter_box_shadow(Color::srgba_u8(0, 0, 0, 26), Vec2::new(0.0, 3.0), 1.0, 0.0),
-        ]),
+        BackgroundColor(theme.resolved_color(&slider_thumb_paint_color(&state))),
+        CupertinoBgColor(slider_thumb_paint_color(&state)),
+        slider_thumb_shadow_paint(&state).0,
+        slider_thumb_shadow_paint(&state).1,
         Pickable::IGNORE,
         ChildOf(inner),
     ));
@@ -287,19 +286,6 @@ pub(super) fn spawn_slider(
         .observe(on_cupertino_slider_focused_input);
     root
 }
-
-/// Paint colour of the active track (audit B7): a disabled slider
-/// paints its active track at half alpha so it is visibly distinct
-/// from the enabled track at the same value; enabled sliders paint
-/// the configured `active_color` unchanged.
-fn slider_active_paint_color(state: &CupertinoSliderState) -> CupertinoDynamicColor {
-    if state.disabled {
-        state.active_color.scaled_alpha(0.5)
-    } else {
-        state.active_color
-    }
-}
-
 /// Paints the slider track, active track, and thumb.
 ///
 /// `children` are the *inner track entity's* children (the visuals live
@@ -335,6 +321,9 @@ pub(in crate::components::selection) fn paint_slider(
                     node.left = Val::Px(0.0);
                     node.width = Val::Px(state.track_length());
                 }
+                if let Some(mut binding) = binding {
+                    binding.0 = slider_track_paint_color(state);
+                }
             }
             CupertinoControlPart::SliderActiveTrack => {
                 if let Some(mut node) = node {
@@ -350,7 +339,7 @@ pub(in crate::components::selection) fn paint_slider(
                     node.left = Val::Px(thumb_left);
                 }
                 if let Some(mut binding) = binding {
-                    binding.0 = state.thumb_color;
+                    binding.0 = slider_thumb_paint_color(state);
                 }
             }
             _ => {}

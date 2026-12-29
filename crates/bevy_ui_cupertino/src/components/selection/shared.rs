@@ -451,10 +451,18 @@ pub enum CupertinoControlPart {
     SliderThumb,
     /// A classic segmented-control item carrying its application value.
     Segment(u32),
+    /// A classic segmented-control separator line between segments
+    /// (the centred stroke the segment rects share at their edges).
+    SegmentSeparator,
     /// A sliding segmented-control item carrying its application value.
     SlidingSegment(u32),
     /// The sliding segmented-control thumb.
     SlidingThumb,
+    /// The sliding segmented-control thumb clip node: Flutter clips
+    /// the canvas to the rounded track before painting the thumb
+    /// (`sliding_segmented_control.dart:978-988`), so the thumb
+    /// shadow never falls outside the track.
+    SlidingThumbClip,
     /// A sliding segmented-control separator between segments.
     SlidingSeparator,
     /// The menu trigger button.

@@ -200,11 +200,13 @@ fn slider_colors_follow_builder_and_theme_primary() {
 }
 
 #[test]
-fn slider_disabled_paints_without_dimming() {
-    // Audit B7 deviation: Flutter paints a disabled slider exactly
-    // like an enabled one, but the disabled active track now paints
-    // dimmed (half alpha) so the state reads from the track itself.
-    // Still no root `UiOpacity` dimming, and the thumb is unchanged.
+fn slider_disabled_paints_at_solved_half_opacity() {
+    // Flutter wraps a disabled slider in `Opacity(0.5)`
+    // (`slider.dart:20-21,296-299`): every part's nominal alpha
+    // halves, re-solved against the scaffold at paint time. The
+    // white thumb on the white scaffold stays opaque white (its
+    // opacity-layer composite over the page is still white); there
+    // is no root `UiOpacity`.
     let mut app = selection_test_app();
     let slider = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoSlider::new(25.0)
@@ -229,10 +231,19 @@ fn slider_disabled_paints_without_dimming() {
         .entity(active)
         .get::<BackgroundColor>()
         .expect("active background");
-    assert_eq!(
-        background.0,
-        CupertinoColors::ACTIVE_BLUE.color.with_alpha(0.5),
-        "disabled active track is dimmed to half alpha"
+    let expected = bevy_ui_cupertino::foundation::srgb_exact_color(
+        CupertinoColors::ACTIVE_BLUE.color,
+        bevy::color::Color::WHITE,
+        0.5,
+    );
+    let (actual_lin, expected_lin) = (background.0.to_linear(), expected.to_linear());
+    assert!(
+        (background.0.alpha() - expected.alpha()).abs() < 1e-4
+            && (actual_lin.red - expected_lin.red).abs() < 1e-3
+            && (actual_lin.green - expected_lin.green).abs() < 1e-3
+            && (actual_lin.blue - expected_lin.blue).abs() < 1e-3,
+        "disabled active track paints at the exact-solved half alpha: {:?} vs {expected:?}",
+        background.0
     );
 }
 
@@ -266,8 +277,13 @@ fn slider_repaints_active_track_when_disabled_changes_at_runtime() {
     app.update();
     assert_eq!(
         active_alpha(&app),
-        CupertinoColors::ACTIVE_BLUE.color.alpha() * 0.5,
-        "disabling at runtime dims the active track"
+        bevy_ui_cupertino::foundation::srgb_exact_color(
+            CupertinoColors::ACTIVE_BLUE.color,
+            bevy::color::Color::WHITE,
+            0.5,
+        )
+        .alpha(),
+        "disabling at runtime dims the active track to the scaffold-solved half alpha"
     );
     app.world_mut()
         .get_mut::<CupertinoSliderState>(slider)
