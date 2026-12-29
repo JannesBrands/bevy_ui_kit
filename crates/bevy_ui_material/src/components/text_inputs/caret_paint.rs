@@ -75,6 +75,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+use bevy::color::Alpha as _;
 use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -96,7 +97,7 @@ use bevy::clipboard::ClipboardError;
 use crate::core::events::Md3TextChanged;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
-use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 use crate::foundations::typography::TypeScaleToken;
 use crate::usize_to_f32;
 
@@ -242,6 +243,7 @@ pub(super) fn blink_text_field_caret_system(
             &mut Node,
             &mut BackgroundColor,
             Option<&mut ThemeBackgroundColor>,
+            Option<&ThemeColorAlpha>,
         ),
         Without<Md3TextFieldSelectionBlock>,
     >,
@@ -476,7 +478,17 @@ pub(super) fn blink_text_field_caret_system(
             && let Some(metrics) = TextLayoutMetrics::from_computed_text_block(block, text)
         {
             let scale = positive_or(layout.scale_factor, 1.0);
-            metrics_cache.insert(*owner, (metrics.aligned_to(layout), scale));
+            let aligned = metrics.aligned_to(layout);
+            // A shaped-but-empty block (zero width for non-empty
+            // text) carries no layout: the native buffer inside the
+            // search view header is painted by the text-input plugin
+            // without a UI text-layout pass, so its block stays
+            // unshaped while expanded. Keep such owners on the
+            // measured fallback instead of pinning the caret to the
+            // viewport origin via empty metrics.
+            if text.is_empty() || aligned.width() > 0.0 {
+                metrics_cache.insert(*owner, (aligned, scale));
+            }
         }
     }
     let layout_for = |owner: Entity| {
@@ -693,57 +705,72 @@ pub(super) fn blink_text_field_caret_system(
     };
     // Where the caret or a selection handle goes for a grapheme of the
     // displayed text.
-    let insertion_point =
-        |owner: Entity, snapshot: &CaretSnapshot, grapheme: usize, affinity: TextAffinity| {
-            let viewport = viewport_for(owner);
-            let line = metrics_cache.get(&owner).and_then(|(metrics, scale)| {
-                let position = metrics.caret_position(grapheme, affinity)?;
-                // An empty line has no alignment.
-                let x = if rtl && snapshot.display_total_graphemes == 0 {
-                    viewport.size.x
-                } else {
-                    position.x / scale
-                };
-                Some((
-                    x - viewport.offset.x,
-                    position.y / scale - viewport.offset.y,
-                    position.height / scale,
-                ))
-            });
-            let glyph_x = || {
-                prefix_offset_px(snapshot, font_size, 0.5)
-                    + measure_grapheme_x(
-                        layout_for(owner),
-                        grapheme,
-                        snapshot.display_total_graphemes,
-                        font_size,
-                    )
+    let insertion_point = |owner: Entity,
+                           snapshot: &CaretSnapshot,
+                           grapheme: usize,
+                           affinity: TextAffinity| {
+        let viewport = viewport_for(owner);
+        let line = metrics_cache.get(&owner).and_then(|(metrics, scale)| {
+            let position = metrics.caret_position(grapheme, affinity)?;
+            // An empty line has no alignment.
+            let x = if rtl && snapshot.display_total_graphemes == 0 {
+                viewport.size.x
+            } else {
+                position.x / scale
             };
-            let mirrored = viewport.mirrored(rtl, line.is_some());
-            let x = match line {
-                _ if mirrored => glyph_x(),
-                Some((x, ..)) => {
-                    viewport.origin.map_or_else(
-                        || prefix_offset_px(snapshot, font_size, 1.0),
-                        |origin| origin.x,
-                    ) + x
-                }
-                None => glyph_x() - viewport.offset.x,
-            };
-            InsertionPoint {
-                x,
-                top: line.map(|(_, y, _)| viewport.origin.map_or(0.0, |origin| origin.y) + y),
-                height: line.map(|(_, _, height)| height),
-                mirrored,
-                in_view: line.is_none_or(|(x, y, height)| {
-                    (mirrored || in_extent(x, viewport.size.x))
-                        && in_extent(height.mul_add(0.5, y), viewport.size.y)
-                }),
-            }
+            Some((
+                x - viewport.offset.x,
+                position.y / scale - viewport.offset.y,
+                position.height / scale,
+            ))
+        });
+        let glyph_x = || {
+            prefix_offset_px(snapshot, font_size, 0.5)
+                + measure_grapheme_x(
+                    layout_for(owner),
+                    grapheme,
+                    snapshot.display_total_graphemes,
+                    font_size,
+                )
         };
+        let mirrored = viewport.mirrored(rtl, line.is_some());
+        let x = match line {
+            _ if mirrored => glyph_x(),
+            Some((x, ..)) => {
+                viewport.origin.map_or_else(
+                    || prefix_offset_px(snapshot, font_size, 1.0),
+                    |origin| origin.x,
+                ) + x
+            }
+            // The measured fallback is in scroll-content
+            // coordinates; the caret node insets from the
+            // scroll view's parent (bar container, content row,
+            // or search header), so add the viewport origin like
+            // the metrics branch. Headless owners without layout
+            // have no origin and keep the bare fallback.
+            None => viewport.origin.map_or(0.0, |origin| origin.x) + glyph_x() - viewport.offset.x,
+        };
+        InsertionPoint {
+            x,
+            top: line.map(|(_, y, _)| viewport.origin.map_or(0.0, |origin| origin.y) + y),
+            height: line.map(|(_, _, height)| height),
+            mirrored,
+            in_view: line.is_none_or(|(x, y, height)| {
+                (mirrored || in_extent(x, viewport.size.x))
+                    && in_extent(height.mul_add(0.5, y), viewport.size.y)
+            }),
+        }
+    };
 
-    for (caret_entity, mut caret, mut visibility, mut node, mut background, mut theme_background) in
-        &mut carets
+    for (
+        caret_entity,
+        mut caret,
+        mut visibility,
+        mut node,
+        mut background,
+        mut theme_background,
+        caret_alpha,
+    ) in &mut carets
     {
         let Some(snapshot) = snapshots.get(&caret.owner) else {
             continue;
@@ -805,8 +832,17 @@ pub(super) fn blink_text_field_caret_system(
         // MAT-12: repaint the caret colour live when the error
         // state flips (error role by default, explicit colours
         // unbound), keeping the scheme binding in step.
-        if background.0 != snapshot.caret_color {
-            background.0 = snapshot.caret_color;
+        // A `ThemeColorAlpha` on the caret (the search editor
+        // carries one while it lives in the view header, driven by
+        // the view fade) multiplies in here, since this paint owns
+        // the colour and would otherwise overwrite the fade solid.
+        let caret_color = caret_alpha.map_or(snapshot.caret_color, |alpha| {
+            snapshot
+                .caret_color
+                .with_alpha(snapshot.caret_color.alpha() * alpha.0.clamp(0.0, 1.0))
+        });
+        if background.0 != caret_color {
+            background.0 = caret_color;
         }
         if let Some(token) = snapshot.caret_token {
             match theme_background.as_mut() {

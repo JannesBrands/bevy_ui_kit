@@ -265,11 +265,15 @@ fn search_filters_and_groups_suggestions_and_results() {
 }
 
 #[test]
-fn search_view_expands_on_focus_and_collapses_on_blur() {
+fn search_focus_does_not_expand_but_blur_collapses() {
     let mut search = Md3SearchState::new();
     assert!(!search.expanded);
 
-    assert!(search.set_focused(true));
+    // Focus alone never opens (Flutter opens on tap/typing only).
+    assert!(!search.set_focused(true));
+    assert!(!search.expanded);
+
+    assert!(search.apply_expanded(true));
     assert!(search.expanded);
     assert!(!search.set_focused(true));
 
@@ -411,9 +415,11 @@ fn explicit_search_expansion_survives_focus_loss() {
     assert!(!pinned.expand_pinned);
 
     let mut auto = Md3Search::new().build();
-    assert!(auto.set_focused(true));
+    assert!(!auto.set_focused(true), "focus alone does not open");
+    assert!(!auto.expanded);
+    assert!(auto.apply_expanded(true));
     assert!(auto.expanded);
     assert!(auto.set_focused(false));
-    assert!(!auto.expanded, "an unpinned view follows focus");
+    assert!(!auto.expanded, "an unpinned view collapses on blur");
     assert!(!auto.expand_pinned);
 }

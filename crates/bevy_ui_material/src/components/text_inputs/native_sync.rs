@@ -677,6 +677,11 @@ pub(super) fn pull_native_search_text(
     let native_text = editable.value().to_string();
     let sanitized = sanitize_native_buffer(&native_text, state.max_chars, false);
     if let Some(changed) = state.set_query(owner, sanitized) {
+        // Native typing opens the view, like the headless keyboard path
+        // (Flutter `onChanged` → `openView`).
+        if state.focused {
+            state.apply_expanded(true);
+        }
         commands.trigger(changed);
     }
 }

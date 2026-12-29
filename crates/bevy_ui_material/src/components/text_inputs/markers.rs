@@ -247,8 +247,28 @@ pub struct Md3SearchSuggestionButton {
 /// query, the suggestion/result lists, or the selected entry change. The panel
 /// mirrors Flutter's `SearchView` route (`search_anchor.dart`), which is built
 /// from state rather than once at spawn time.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Md3SearchViewPanel {
+    /// Owning `Md3Search` entity (the panel may live under the
+    /// viewport host in full-screen mode, so lookups key on this).
+    pub owner: Entity,
+}
+
+/// Spawn-resolved panel shadow elevation, restored when the open/
+/// close transition completes (the animation drops the live
+/// [`ThemeElevation`](crate::foundations::elevation::ThemeElevation)
+/// to level 0 while the surface is translucent, like Flutter's
+/// route `FadeTransition` grouping the shadow with the surface).
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(super) struct Md3SearchViewPanelElevation(
+    pub(crate) crate::foundations::elevation::ThemeElevation,
+);
+
+/// Header row of the search view panel: the first panel child, ahead
+/// of the divider slot (Flutter's `_ViewContent` header `SearchBar`,
+/// `search_anchor.dart:1258-1296`).
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Md3SearchViewPanel;
+pub struct Md3SearchViewHeader;
 
 /// Marks the transparent route-level barrier that owns the search view's
 /// outside-tap dismissal (WP-28-1/F-19-Rest, WP-29-1/F-47/F-48).
@@ -305,8 +325,13 @@ pub struct Md3SearchViewIcon;
 /// The anchor bar fades over 150 ms when the view opens or closes
 /// (`search_anchor.dart`); `animate_search_anchor_system` drives its
 /// `ThemeColorAlpha` from `Md3SearchAnchorMotion`.
-#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Md3SearchBarContainer;
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
+pub struct Md3SearchBarContainer {
+    /// Spawn-resolved shadow elevation, restored when the anchor
+    /// fade completes (the fade drops it to level 0 mid-transition,
+    /// like Flutter's `Opacity` group fading the shadow too).
+    pub elevation: crate::foundations::elevation::ThemeElevation,
+}
 
 /// State overlay colour carried on the search-bar container
 /// (`SearchBar.overlayColor`, `search_anchor.dart:1426`; md-nav
@@ -636,6 +661,7 @@ pub(super) fn spawn_value_scroll_view(
     owner: Entity,
     multiline: bool,
     max_height: Option<f32>,
+    margin_left: Val,
 ) -> Entity {
     let mut view = if multiline {
         ScrollView::vertical()
@@ -650,6 +676,7 @@ pub(super) fn spawn_value_scroll_view(
     view.style_mut().flex_grow = 1.0;
     view.style_mut().flex_shrink = 1.0;
     view.style_mut().min_width = Val::Px(0.0);
+    view.style_mut().margin.left = margin_left;
     view.style_mut().pickable_ignore = true;
     if multiline {
         view.style_mut().min_height = Val::Px(0.0);

@@ -12,8 +12,9 @@ use bevy::ui::{BorderRadius, UiRect, Val};
 use bevy_ui_material::components::navigation::{Md3AppBar, Md3AppBarSearchField, Md3AppBarVariant};
 use bevy_ui_material::components::text_inputs::{
     Md3Search, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchClearButton, Md3SearchItem,
-    Md3SearchQueryText, Md3SearchState, Md3SearchStyle, Md3SearchViewDivider, Md3SearchViewPanel,
-    Md3TextFieldValueScrollView, search_view_min_width_dp, search_view_resolved_max_width_dp,
+    Md3SearchQueryText, Md3SearchState, Md3SearchStyle, Md3SearchViewDivider, Md3SearchViewHeader,
+    Md3SearchViewPanel, Md3TextFieldValueScrollView, search_view_min_width_dp,
+    search_view_resolved_max_width_dp,
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
@@ -328,17 +329,36 @@ fn wp21_search_view_full_screen_geometry_and_divider() {
     settle(&mut app);
     let bar = bar_container(&app, search);
     assert_eq!(node(&app, bar).min_height, Val::Px(56.0));
-    let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("panel");
+    // Full-screen panels live under the viewport host, so the panel
+    // is found by its owner marker rather than by descent.
+    let panel = {
+        let mut query = app.world_mut().query::<(Entity, &Md3SearchViewPanel)>();
+        query
+            .iter(app.world())
+            .find(|(_, marker)| marker.owner == search)
+            .map(|(entity, _)| entity)
+            .expect("panel")
+    };
     let panel_node = node(&app, panel);
     assert_eq!(panel_node.border_radius, BorderRadius::all(Val::Px(0.0)));
     assert_eq!(panel_node.padding, UiRect::ZERO);
-    assert_eq!(panel_node.min_width, Val::Px(360.0));
-    assert_eq!(panel_node.min_height, Val::Px(240.0));
-    let divider = find_marked::<Md3SearchViewDivider>(&app, search).expect("divider");
+    // Full-screen widths clamp the 360 dp view minimum to the
+    // viewport (`min(minWidth, _viewRect.width)`) and the height is
+    // the route rect itself, so neither dp floor applies there.
+    assert_eq!(panel_node.min_width, Val::Percent(100.0));
+    assert_eq!(panel_node.min_height, Val::Px(0.0));
+    let divider = find_marked::<Md3SearchViewDivider>(&app, panel).expect("divider");
+    let panel_children = children_of(&app, panel);
+    assert!(
+        app.world()
+            .get::<Md3SearchViewHeader>(panel_children[0])
+            .is_some(),
+        "the header row is the panel's first child"
+    );
     assert_eq!(
-        children_of(&app, panel).first(),
+        panel_children.get(1),
         Some(&divider),
-        "the divider is the panel's first slot"
+        "the divider follows the header"
     );
     assert_eq!(node(&app, divider).height, Val::Px(1.0));
 

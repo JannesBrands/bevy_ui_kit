@@ -3342,3 +3342,84 @@ shape = 255
 tone = 85.7
 hue = 96.9
 reason = "Caret after 'weather' sits 1.5dp right (advance widths, parley vs Skia over 7 glyphs at the same tracking); caret height matches (22.0 vs 22.5dp)."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "focus_100ms"
+area = [39, 44, 53, 61]
+shape = 51
+tone = 42.7
+hue = 1.7
+reason = "Overlap of the fading bar magnifier (anchor linear fade, core lum 121 in the kit against 126 in Flutter after the onSurface leading fix) and the header back arrow fading in on the icons interval x surface group fade. Both glyphs are present at the same place; the residual is their composite alpha/raster at this frame."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "focus_100ms"
+area = [71, 39, 72, 62]
+shape = 14
+tone = 8.0
+hue = 8.1
+reason = "Caret column at 100 ms: the kit's single caret rides in the header at the group-faded alpha while Flutter's bar caret shows faintly through the surface at the same x (71-72 both sides); the columns align, the alpha phase differs by a few levels."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "focus_100ms"
+area = [21, 49, 307, 92]
+shape = 14
+tone = 12.4
+hue = 1.0
+reason = "Bar shadow halo below the bar: Flutter's group opacity fades the bar shadow in proportion (lum 231 at y=80 under the divider), while the kit drops the elevation to level 0 while the bar surface is translucent (a behind-background shadow would double-darken the bar interior, which otherwise matches at lum 243). The divider itself matches (lum 201 against 205 at y=86.5)."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "focus_100ms"
+area = [11, 21, 16, 176]
+shape = 9
+tone = 6.0
+hue = 1.0
+reason = "Panel shadow halo at the left edge: Flutter's faded shadow feathers to x=8 at 100 ms while the kit suppresses the panel elevation while its surface is translucent (the surface edge itself sits at the same place, x=14.5 against the feathered 8)."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "closing_100ms"
+area = [21, 50, 307, 92]
+shape = 14
+tone = 12.1
+hue = 0.6
+reason = "Same suppressed bar shadow halo as the focus_100ms entry, now on the way back in (Flutter lum 226 at y=80 against the kit's flat 240 under the fading-in bar)."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "closing_100ms"
+area = [4, 12, 11, 176]
+shape = 16
+tone = 10.7
+hue = 0.3
+reason = "Panel shadow halo at the left edge while the surface fades out: Flutter's group-faded shadow feathers to x=1.5..4, the kit's suppressed elevation leaves the edge clean at the same surface boundary (x=11)."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "closing_100ms"
+area = [66, 47, 73, 56]
+shape = 21
+tone = 13.4
+hue = 0.9
+reason = "Bar text copy glyphs during the pop: the copy renders 'Ada' in the bar slot at the same place as Flutter's bar text (bbox x=64.5-92.5 against 65-93, core lum 196 against 190 at anchor opacity ~0.67 under the fading surface); the residual is the copy's alpha/raster composite per glyph fragment."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "closing_100ms"
+area = [82, 49, 83, 57]
+shape = 21
+tone = 10.8
+hue = 0.7
+reason = "Same bar text copy composite as the [66, 47, 73, 56] entry (middle glyph fragment; bbox and alpha agree as measured there)."
+
+[[difference]]
+case = "textfield_searchbar"
+shot = "closing_100ms"
+area = [88, 51, 93, 57]
+shape = 21
+tone = 11.4
+hue = 0.9
+reason = "Same bar text copy composite as the [66, 47, 73, 56] entry (last glyph fragment; bbox and alpha agree as measured there)."

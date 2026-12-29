@@ -8,16 +8,19 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{Changed, Has, Or, With, Without};
 use bevy::ecs::system::{Commands, Local, Query, Res};
 use bevy::ecs::world::World;
+use bevy::math::Vec2;
 use bevy::text::{FontSize, TextColor, TextFont};
 use bevy::time::Time;
 use bevy::ui::widget::Text;
-use bevy::ui::{BackgroundColor, BorderColor, Node, UiTransform, Val2};
+use bevy::ui::{
+    BackgroundColor, BorderColor, ComputedNode, Node, UiGlobalTransform, UiTransform, Val, Val2,
+};
 
 use crate::core::a11y::Md3A11yMeta;
 use crate::core::events::{Md3SearchViewClosed, Md3SearchViewOpened};
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
-use crate::foundations::elevation::ThemeElevation;
+use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::motion::{DurationToken, MotionTokens};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 
@@ -27,8 +30,8 @@ use crate::foundations::state_layer::{
 
 use super::markers::{
     Md3SearchBarContainer, Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton,
-    Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeading, Md3SearchViewIcon,
-    Md3SearchViewPanel,
+    Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeader, Md3SearchViewHeading,
+    Md3SearchViewIcon, Md3SearchViewPanel, Md3SearchViewPanelElevation,
 };
 use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion};
 use super::search_bar::{
@@ -37,7 +40,10 @@ use super::search_bar::{
     spawn_search_view_divider, spawn_search_view_heading, spawn_search_view_panel,
     spawn_search_view_row,
 };
-use super::search_panel::{search_view_background_token, search_view_panel_elevation};
+use super::search_panel::{
+    Md3SearchViewEditorHome, restore_search_editor_home, search_view_background_token,
+    search_view_panel_elevation,
+};
 use super::search_state::Md3SearchState;
 use super::visual_sync::visit_descendants;
 
@@ -147,16 +153,20 @@ pub(super) fn sync_search_view_system(
     children: Query<&Children>,
     mut panels: Query<
         (
+            Entity,
+            &Md3SearchViewPanel,
             &mut Md3SearchViewRendered,
             &mut Md3SearchViewMotion,
             &mut BackgroundColor,
             Option<&mut ThemeBackgroundColor>,
             &mut Node,
             Option<&mut ThemeElevation>,
+            Option<&mut Md3SearchViewPanelElevation>,
         ),
         (With<Md3SearchViewPanel>, Without<Md3SearchSuggestionButton>),
     >,
     dividers: Query<(), With<Md3SearchViewDivider>>,
+    headers: Query<(), With<Md3SearchViewHeader>>,
     mut rows: Query<
         (
             &mut Md3SearchSuggestionButton,
@@ -179,25 +189,16 @@ pub(super) fn sync_search_view_system(
     let mut theme_cache: Option<Md3Theme> = None;
 
     for (entity, state) in &searches {
-        // WP-28-1/F-19-Rest: the panel lives under the transparent
-        // barrier portal child of the search root; also accept a direct
-        // panel child for legacy trees.
-        let panel = children.get(entity).ok().and_then(|list| {
-            list.iter().copied().find_map(|child| {
-                if panels.contains(child) {
-                    Some(child)
-                } else {
-                    children
-                        .get(child)
-                        .ok()
-                        .and_then(|nested| nested.iter().copied().find(|row| panels.contains(*row)))
-                }
-            })
+        // The panel is found by its owner marker: full-screen panels
+        // live under the viewport host, docked ones under the search
+        // root (WP-28-1/F-19-Rest portal shape).
+        let panel = panels.iter().find_map(|(panel_entity, marker, ..)| {
+            (marker.owner == entity).then_some(panel_entity)
         });
 
         if !state.expanded {
             if let Some(panel) = panel
-                && let Ok((_, mut motion, _, _, _, _)) = panels.get_mut(panel)
+                && let Ok((_, _, _, mut motion, _, _, _, _, _)) = panels.get_mut(panel)
                 && !motion.is_closing()
             {
                 // Flutter pops the view route; `animate_search_view_system`
@@ -211,12 +212,15 @@ pub(super) fn sync_search_view_system(
         let content = Md3SearchViewContent::of(state);
         if let Some(panel) = panel {
             let Ok((
+                _entity,
+                _marker,
                 mut rendered,
                 mut motion,
                 mut panel_bg,
                 panel_token,
                 mut panel_node,
                 panel_elevation,
+                stored_elevation,
             )) = panels.get_mut(panel)
             else {
                 continue;
@@ -265,6 +269,11 @@ pub(super) fn sync_search_view_system(
                     .insert(ThemeBackgroundColor::new(view_token));
             }
             let expected_elevation = search_view_panel_elevation(state, theme);
+            if let Some(mut stored) = stored_elevation
+                && stored.0 != expected_elevation
+            {
+                stored.0 = expected_elevation;
+            }
             match panel_elevation {
                 Some(mut elevation) if *elevation != expected_elevation => {
                     *elevation = expected_elevation;
@@ -280,10 +289,21 @@ pub(super) fn sync_search_view_system(
             *panel_node = search_view_panel_node(state, theme);
 
             let slots = search_view_slots(state);
-            let current_children: Vec<Entity> = children
+            let all_children: Vec<Entity> = children
                 .get(panel)
                 .ok()
                 .map_or_else(Vec::new, |kids| kids.iter().copied().collect());
+            // The header row precedes the slots and is not part of the
+            // recycling plan: slot indices address the filtered list.
+            let header = all_children
+                .iter()
+                .copied()
+                .find(|child| headers.contains(*child));
+            let current_children: Vec<Entity> = all_children
+                .iter()
+                .copied()
+                .filter(|child| Some(*child) != header)
+                .collect();
             let mut retained: Vec<Option<Entity>> = vec![None; slots.len()];
             let mut despawns: Vec<Entity> = Vec::new();
             let mut to_spawn: Vec<usize> = Vec::new();
@@ -468,8 +488,11 @@ pub(super) fn sync_search_view_system(
             for (slot_index, spawned_entity) in &spawned {
                 retained[*slot_index] = Some(*spawned_entity);
             }
-            let desired: Vec<Entity> = retained.into_iter().flatten().collect();
-            let mut projected: Vec<Entity> = current_children
+            let desired: Vec<Entity> = header
+                .into_iter()
+                .chain(retained.into_iter().flatten())
+                .collect();
+            let mut projected: Vec<Entity> = all_children
                 .iter()
                 .copied()
                 .filter(|child| !despawns.contains(child))
@@ -509,10 +532,16 @@ pub(super) fn sync_search_view_system(
 /// fade intervals for the surface, divider, icons, and list
 /// (`search_anchor.dart:38-48`).
 ///
-/// The panel scales/translates out of the bar, and its themed colours fade
-/// through [`ThemeColorAlpha`], so a theme switch keeps the running transition
-/// coherent. A closing panel is despawned once its progress reaches zero.
-/// Reduced Motion snaps to the target in one step.
+/// Full-screen panels ride the tweened rect's top-left at viewport
+/// size; docked panels translate out of the bar. Themed colours fade
+/// through [`ThemeColorAlpha`], so a theme switch keeps the running
+/// transition coherent. A closing panel is despawned once its
+/// progress reaches zero. Reduced Motion snaps to the target in one
+/// step.
+#[allow(
+    clippy::too_many_lines,
+    reason = "cohesive transition step: fades, rect ride, elevation suppression, editor restore"
+)]
 pub(super) fn animate_search_view_system(
     mut commands: Commands,
     theme: Option<Res<Md3Theme>>,
@@ -524,9 +553,14 @@ pub(super) fn animate_search_view_system(
     mut panels: Query<
         (
             Entity,
+            &Md3SearchViewPanel,
             &mut Md3SearchViewMotion,
             &mut ThemeColorAlpha,
             &mut UiTransform,
+            Option<&Md3SearchViewEditorHome>,
+            Option<&mut ThemeElevation>,
+            Option<&Md3SearchViewPanelElevation>,
+            &mut Node,
         ),
         With<Md3SearchViewPanel>,
     >,
@@ -539,6 +573,10 @@ pub(super) fn animate_search_view_system(
         ),
         Without<Md3SearchViewPanel>,
     >,
+    computed: Query<&ComputedNode>,
+    globals: Query<&UiGlobalTransform>,
+    containers: Query<(), With<Md3SearchBarContainer>>,
+    searches: Query<&Md3SearchState>,
 ) {
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let delta_secs = time.as_deref().map_or(0.0, Time::delta_secs);
@@ -547,14 +585,21 @@ pub(super) fn animate_search_view_system(
     // headless host does not keep an invisible panel forever.
     let snap = reduced_motion || time.is_none();
 
-    for (entity, mut motion, mut alpha, mut transform) in &mut panels {
-        let panel_parent = parents.get(entity).ok().map(ChildOf::parent);
-        // The panel stays a child of the search root (WP-29-1/F-47 mounts
-        // the route barrier at the viewport/route root instead); accept a
-        // barrier parent as a legacy shape while resolving the owner.
-        let owner = panel_parent
-            .and_then(|parent| barriers.get(parent).ok().map(|(_, barrier)| barrier.owner))
-            .or(panel_parent);
+    for (
+        entity,
+        marker,
+        mut motion,
+        mut alpha,
+        mut transform,
+        editor_home,
+        mut elevation,
+        stored_elevation,
+        mut panel_node,
+    ) in &mut panels
+    {
+        // The marker names the owner directly (full-screen panels live
+        // under the viewport host, docked ones under the search root).
+        let owner = Some(marker.owner);
         let closing = motion.is_closing();
         // A settled open panel never advances; skipping the call
         // keeps its motion component change-free on idle frames.
@@ -578,6 +623,14 @@ pub(super) fn animate_search_view_system(
                     }
                 }
             }
+            // Return the editor subtree to the bar before the panel
+            // (and its header row) despawns under it.
+            if let Some(home) = editor_home {
+                let home = home.clone();
+                commands.queue(move |world: &mut World| {
+                    restore_search_editor_home(world, &home);
+                });
+            }
             commands.entity(entity).despawn();
             continue;
         }
@@ -589,14 +642,129 @@ pub(super) fn animate_search_view_system(
         if alpha.0.to_bits() != view_alpha.0.to_bits() {
             *alpha = view_alpha;
         }
-        let translation = Val2::px(0.0, (1.0 - motion.rect_progress()) * -8.0);
-        if transform.translation != translation {
-            transform.translation = translation;
+        // Flutter's route `FadeTransition` groups the shadow with
+        // the surface (`search_anchor.dart:935-937`), so the halo
+        // fades in proportion and never darkens the surface
+        // interior. Bevy paints the shadow behind the translucent
+        // background instead, which would double-darken the
+        // interior mid-fade; drop to level 0 while the surface is
+        // translucent and restore the spawn elevation at opacity 1
+        // (the halo strips are the only loss, as in the group fade).
+        if let (Some(elevation), Some(stored)) = (elevation.as_mut(), stored_elevation) {
+            let desired = if motion.view_opacity() < 1.0 {
+                ThemeElevation::new(ElevationLevel::Level0)
+            } else {
+                stored.0
+            };
+            if **elevation != desired {
+                **elevation = desired;
+            }
+        }
+        // Full-screen panels follow Flutter's `_rectTween`
+        // (`search_anchor.dart:877,1223-1248`): the surface always
+        // lays out at viewport size, translated to the tweened
+        // rect's top-left (the rect only carries the position for a
+        // full-screen view; its size is the screen). The header row
+        // therefore rides at the rect's top edge at full width.
+        // Docked panels keep the small rise on the spawn node.
+        let owner_state = owner.and_then(|owner| searches.get(owner).ok());
+        let full_screen = owner_state.is_some_and(|state| {
+            state.resolved_full_screen(theme.as_deref().and_then(|t| t.preferred_touch_profile))
+        });
+        let rect = full_screen.then(|| -> Option<Vec2> {
+            let panel_parent = parents.get(entity).ok().map(ChildOf::parent)?;
+            // `ComputedNode` sizes and `UiGlobalTransform` centres are
+            // physical pixels; `Val::Px` node values are logical, so
+            // scale by each node's inverse scale factor first.
+            let host_computed = computed.get(panel_parent).ok()?;
+            let host_inv = host_computed.inverse_scale_factor;
+            if host_inv <= 0.0 || !host_inv.is_finite() {
+                return None;
+            }
+            let host_size = host_computed.size() * host_inv;
+            let host_center = globals.get(panel_parent).ok()?.translation * host_inv;
+            let host_tl = host_center - host_size * 0.5;
+            let bar = children
+                .get(owner?)
+                .ok()?
+                .iter()
+                .copied()
+                .find(|child| containers.contains(*child))?;
+            let bar_computed = computed.get(bar).ok()?;
+            let bar_inv = bar_computed.inverse_scale_factor;
+            if bar_inv <= 0.0 || !bar_inv.is_finite() {
+                return None;
+            }
+            let bar_size = bar_computed.size() * bar_inv;
+            let bar_center = globals.get(bar).ok()?.translation * bar_inv;
+            let bar_tl = bar_center - bar_size * 0.5 - host_tl;
+            if host_size.x <= 0.0 || host_size.y <= 0.0 || bar_size.x <= 0.0 || bar_size.y <= 0.0 {
+                return None;
+            }
+            let e = motion.rect_progress();
+            Some(bar_tl.lerp(Vec2::ZERO, e))
+        });
+        if let Some(Some(top_left)) = rect {
+            let width = Val::Percent(100.0);
+            let height = Val::Percent(100.0);
+            let left = Val::Px(top_left.x);
+            let top = Val::Px(top_left.y);
+            if panel_node.width != width {
+                panel_node.width = width;
+            }
+            if panel_node.height != height {
+                panel_node.height = height;
+            }
+            if panel_node.left != left {
+                panel_node.left = left;
+            }
+            if panel_node.top != top {
+                panel_node.top = top;
+            }
+            if panel_node.min_height != Val::Px(0.0) {
+                panel_node.min_height = Val::Px(0.0);
+            }
+            if transform.translation != Val2::ZERO {
+                transform.translation = Val2::ZERO;
+            }
+            if transform.scale != Vec2::ONE {
+                transform.scale = Vec2::ONE;
+            }
+        } else {
+            let translation = Val2::px(0.0, (1.0 - motion.rect_progress()) * -8.0);
+            if transform.translation != translation {
+                transform.translation = translation;
+            }
+            if transform.scale != Vec2::ONE {
+                transform.scale = Vec2::ONE;
+            }
+            // A panel that stopped being full-screen (or whose
+            // rect layout never landed) returns to the spawn
+            // node recipe, exactly like a recycle rewrite.
+            if let Some(state) = owner_state {
+                let default_theme = Md3Theme::default();
+                let theme_ref = theme.as_deref().unwrap_or(&default_theme);
+                let recipe = search_view_panel_node(state, theme_ref);
+                if panel_node.width != recipe.width
+                    || panel_node.height != recipe.height
+                    || panel_node.left != recipe.left
+                    || panel_node.top != recipe.top
+                    || panel_node.min_height != recipe.min_height
+                {
+                    *panel_node = recipe;
+                }
+            }
         }
 
-        let list_alpha = motion.list_opacity();
-        let heading_alpha = motion.divider_opacity();
-        let icon_alpha = motion.icons_opacity();
+        // Flutter wraps the whole view content in the surface
+        // `FadeTransition` (`search_anchor.dart:935-937`), so every
+        // element fade compounds with the surface opacity; Bevy has
+        // no group opacity, so multiply here.
+        let group_alpha = motion.view_opacity();
+        let list_alpha = motion.list_opacity() * group_alpha;
+        let heading_alpha = motion.divider_opacity() * group_alpha;
+        let icon_alpha = motion.icons_opacity() * group_alpha;
+        let bar_icon_alpha = motion.icons_opacity();
         visit_descendants(entity, &children, &mut descendant_stack, |child| {
             let Ok((mut alpha, heading, icon, divider)) = alphas.get_mut(child) else {
                 return;
@@ -625,7 +793,7 @@ pub(super) fn animate_search_view_system(
                 if !icon {
                     return;
                 }
-                let next = ThemeColorAlpha::new(icon_alpha);
+                let next = ThemeColorAlpha::new(bar_icon_alpha);
                 if alpha.0.to_bits() != next.0.to_bits() {
                     *alpha = next;
                 }
@@ -655,7 +823,7 @@ pub(super) fn cleanup_search_view_barriers_system(
 ///
 /// The bar container ([`Md3SearchBarContainer`]) receives the
 /// [`Md3SearchAnchorMotion::opacity`] through its [`ThemeColorAlpha`] over
-/// 150 ms on `fastOutSlowIn` (flipped in reverse).
+/// 150 ms linear (`AnimatedOpacity`, `search_anchor.dart:682-686`).
 ///
 /// Reduced Motion snaps the fade to its target in one step. A statically
 /// spawned expanded search keeps its bar visible (settled builder state)
@@ -664,7 +832,14 @@ pub(super) fn animate_search_anchor_system(
     theme: Option<Res<Md3Theme>>,
     time: Option<Res<Time>>,
     children: Query<&Children>,
-    mut bars: Query<&mut ThemeColorAlpha, With<Md3SearchBarContainer>>,
+    mut bars: Query<
+        (
+            &mut ThemeColorAlpha,
+            &Md3SearchBarContainer,
+            Option<&mut ThemeElevation>,
+        ),
+        With<Md3SearchBarContainer>,
+    >,
     mut searches: Query<(Entity, &Md3SearchState, &mut Md3SearchAnchorMotion)>,
 ) {
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
@@ -678,10 +853,25 @@ pub(super) fn animate_search_anchor_system(
             continue;
         };
         for child in kids.iter().copied() {
-            if let Ok(mut alpha) = bars.get_mut(child)
-                && alpha.0.to_bits() != opacity.0.to_bits()
-            {
-                *alpha = opacity;
+            if let Ok((mut alpha, marker, mut elevation)) = bars.get_mut(child) {
+                if alpha.0.to_bits() != opacity.0.to_bits() {
+                    *alpha = opacity;
+                }
+                // Flutter's `Opacity` group fades the shadow with the
+                // bar; the elevation sync ignores the container alpha,
+                // and a shadow behind the translucent bar would
+                // double-darken its interior, so drop to level 0
+                // while faded and restore the spawn value at opacity 1.
+                if let Some(elevation) = elevation.as_mut() {
+                    let desired = if opacity.0 < 1.0 {
+                        ThemeElevation::new(ElevationLevel::Level0)
+                    } else {
+                        marker.elevation
+                    };
+                    if **elevation != desired {
+                        **elevation = desired;
+                    }
+                }
             }
         }
     }

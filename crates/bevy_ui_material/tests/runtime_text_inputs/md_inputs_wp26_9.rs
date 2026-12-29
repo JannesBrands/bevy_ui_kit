@@ -14,7 +14,7 @@ use bevy::ui::{GlobalZIndex, Node, PositionType};
 use bevy_ui_foundation::OverlayPortal;
 
 use bevy_ui_material::components::text_inputs::{
-    Md3Search, Md3SearchItem, Md3SearchState, Md3SearchViewPanel,
+    Md3Search, Md3SearchItem, Md3SearchState, Md3SearchSuggestionButton, Md3SearchViewPanel,
 };
 use bevy_ui_material::core::events::{Md3SearchViewClosed, Md3SearchViewOpened};
 
@@ -169,14 +169,27 @@ fn search_host_suggestions_builder_drives_panel_order() {
     );
 
     let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("panel");
+    // Only suggestion-row texts count (the header row ahead of the
+    // rows carries its own glyphs and query text).
     let mut texts: Vec<String> = Vec::new();
-    let mut stack: Vec<Entity> = children_of(&app, panel);
+    let mut stack: Vec<(Entity, bool)> = children_of(&app, panel)
+        .into_iter()
+        .map(|entity| (entity, false))
+        .collect();
     stack.reverse();
-    while let Some(entity) = stack.pop() {
-        if let Some(text) = app.world().get::<Text>(entity) {
+    while let Some((entity, in_row)) = stack.pop() {
+        let in_row = in_row
+            || app
+                .world()
+                .get::<Md3SearchSuggestionButton>(entity)
+                .is_some();
+        if in_row && let Some(text) = app.world().get::<Text>(entity) {
             texts.push(text.0.clone());
         }
-        let mut kids = children_of(&app, entity);
+        let mut kids: Vec<(Entity, bool)> = children_of(&app, entity)
+            .into_iter()
+            .map(|kid| (kid, in_row))
+            .collect();
         kids.reverse();
         stack.extend(kids);
     }

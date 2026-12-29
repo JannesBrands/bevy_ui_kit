@@ -553,7 +553,9 @@ impl Md3Search {
         let bar_min_height_dp = SEARCH_VIEW_BAR_HEIGHT_DP;
         entity.with_children(|child| {
             let mut bar = child.spawn((
-                Md3SearchBarContainer,
+                Md3SearchBarContainer {
+                    elevation: bar_elevation,
+                },
                 ThemeColorAlpha::new(1.0),
                 bar_elevation,
                 // WP-28-1/F-19-Rest: the open search route's transparent
@@ -645,12 +647,25 @@ impl Md3Search {
                 // (`editable_text.dart:5651-5687`).
                 let scroll_view = {
                     let mut bar_commands = bar_child.commands();
+                    // Flutter insets the text field by the bar padding
+                    // a second time inside the `Expanded` row slot
+                    // (`search_anchor.dart:1927-1929`), on top of the
+                    // container padding above. The no-leading 20 dp
+                    // container padding already bundles both insets in
+                    // this crate, so the inner margin mirrors the
+                    // container padding only beside a leading slot.
+                    let inner_margin = if self.leading.is_some() {
+                        Val::Px(bar_padding_x)
+                    } else {
+                        Val::Px(0.0)
+                    };
                     super::markers::spawn_value_scroll_view(
                         &mut bar_commands,
                         bar_id,
                         owner,
                         false,
                         None,
+                        inner_margin,
                     )
                 };
                 {
@@ -668,6 +683,11 @@ impl Md3Search {
                     let mut query_commands = bar_child.commands();
                     let mut query_text = query_commands.spawn((
                         Md3SearchQueryText,
+                        // Driven by the search-view fade while the
+                        // editor lives in the view header (Flutter's
+                        // group `FadeTransition` over `_ViewContent`);
+                        // 1.0 in the bar.
+                        ThemeColorAlpha::new(1.0),
                         Md3NativeTextInput::new(owner, native_query.clone()),
                         Text::new(display),
                         TextFont {
@@ -706,6 +726,7 @@ impl Md3Search {
                 let mut placeholder_commands = bar_child.commands();
                 let mut placeholder_entity = placeholder_commands.spawn((
                     Md3SearchPlaceholderText,
+                    ThemeColorAlpha::new(1.0),
                     // Decorative hint text: never take the hit from the
                     // search field (same pattern as text-field hints).
                     Pickable::IGNORE,
