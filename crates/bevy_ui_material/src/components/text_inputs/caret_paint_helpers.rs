@@ -3,7 +3,6 @@
 //! limit; found-text-input WP-29-1/TXT-09/TXT-29).
 
 use super::super::markers::{MD3_TEXT_SELECTION_POOL_SIZE, Md3TextFieldSelectionBlock};
-use super::super::motion::body_large_letter_spacing;
 use super::CaretSnapshot;
 use super::measure_grapheme_x;
 use crate::usize_to_f32;
@@ -352,21 +351,11 @@ pub(super) fn selection_rect_for(
         } else {
             rects[block.index]
         };
-        // A selection ending at the text end excludes the trailing
-        // letter spacing the shaped advances carry after the last
-        // glyph (see `measure_grapheme_x`): only the rect holding
-        // the text end shrinks, by one spacing unit.
-        let ends_at_text_end = end >= snapshot.display_total_graphemes
-            && end > 0
-            && (block.index + 1 == rects.len()
-                || (block.index + 1 == MD3_TEXT_SELECTION_POOL_SIZE
-                    && rects.len() > MD3_TEXT_SELECTION_POOL_SIZE));
-        let rect_width = if ends_at_text_end {
-            (rect.width / scale - body_large_letter_spacing(font_size)).max(0.0)
-        } else {
-            rect.width / scale
-        };
-        let (x, width) = clip_span(rect.x / scale - offset.x, rect_width, viewport.size.x);
+        let (x, width) = clip_span(
+            rect.x / scale - offset.x,
+            rect.width / scale,
+            viewport.size.x,
+        );
         let (y, height) = clip_span(
             rect.y / scale - offset.y,
             rect.height / scale,

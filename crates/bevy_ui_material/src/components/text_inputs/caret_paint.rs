@@ -106,7 +106,6 @@ use super::markers::{
     Md3NativeTextInput, Md3TextFieldCaret, Md3TextFieldPrefixSlot, Md3TextFieldScrollHold,
     Md3TextFieldSelectionBlock, Md3TextFieldValueScrollView,
 };
-use super::motion::body_large_letter_spacing;
 use super::search_state::Md3SearchState;
 use super::text_state::Md3TextFieldState;
 
@@ -721,16 +720,6 @@ pub(super) fn blink_text_field_caret_system(
                     )
             };
             let mirrored = viewport.mirrored(rtl, line.is_some());
-            // At the text end the metrics caret x carries the
-            // trailing letter spacing the shaped advances add after
-            // the last glyph; Flutter's caret excludes it (the
-            // fallback path subtracts it in `measure_grapheme_x`).
-            let trailing_spacing =
-                if !rtl && grapheme > 0 && grapheme >= snapshot.display_total_graphemes {
-                    body_large_letter_spacing(font_size)
-                } else {
-                    0.0
-                };
             let x = match line {
                 _ if mirrored => glyph_x(),
                 Some((x, ..)) => {
@@ -738,7 +727,6 @@ pub(super) fn blink_text_field_caret_system(
                         || prefix_offset_px(snapshot, font_size, 1.0),
                         |origin| origin.x,
                     ) + x
-                        - trailing_spacing
                 }
                 None => glyph_x() - viewport.offset.x,
             };
@@ -1011,17 +999,7 @@ pub(super) fn measure_grapheme_x(
             1.0
         };
         if grapheme_idx >= total_graphemes {
-            // The shaped line width carries the text's letter
-            // spacing after the last glyph too (the shaper adds it
-            // to every cluster advance); Flutter's caret at the
-            // text end excludes that trailing spacing — measured
-            // 0.5 dp at `bodyLarge` against the recorded reference.
-            let trailing = if total_graphemes > 0 {
-                body_large_letter_spacing(font_size_dp)
-            } else {
-                0.0
-            };
-            return (layout.size.x / scale - trailing).max(0.0);
+            return layout.size.x / scale;
         }
         let glyph_count = layout.glyphs.len();
         // `proportional_glyph_ordinal` guards `glyph_count < 2`
@@ -1222,14 +1200,16 @@ mod tests {
     }
 
     #[test]
-    fn end_of_text_x_excludes_trailing_letter_spacing() {
+    fn end_of_text_x_is_the_shaped_line_end() {
         use bevy::asset::AssetId;
         use bevy::math::{Rect, Vec2};
         use bevy::text::{GlyphAtlasInfo, PositionedGlyph, TextLayoutInfo};
 
         // Shaped width 20 (physical, scale 1) for two graphemes at
-        // `bodyLarge`: the end-of-text caret excludes the 0.5 dp
-        // letter spacing the shaper adds after the last glyph.
+        // `bodyLarge`: the end-of-text caret sits at the shaped
+        // line end, trailing letter spacing included (Flutter's
+        // caret at the text end measures the same way against the
+        // recorded references, e.g. filled 'Ada' cols 143 both sides).
         let layout = TextLayoutInfo {
             size: Vec2::new(20.0, 16.0),
             glyphs: vec![
@@ -1260,11 +1240,10 @@ mod tests {
         };
         let x = measure_grapheme_x(Some(&layout), 2, 2, 16.0);
         assert!(
-            (x - 19.5).abs() < f32::EPSILON,
-            "end-of-text x {x} excludes the trailing 0.5 dp spacing"
+            (x - 20.0).abs() < f32::EPSILON,
+            "end-of-text x {x} is the shaped line end"
         );
-        // An empty text has no trailing spacing to exclude and
-        // falls back to x 0.
+        // An empty text falls back to x 0.
         let empty = measure_grapheme_x(Some(&layout), 0, 0, 16.0);
         assert_eq!(empty, 0.0);
     }
