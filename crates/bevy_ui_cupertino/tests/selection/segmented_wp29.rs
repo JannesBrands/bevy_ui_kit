@@ -626,3 +626,195 @@ fn sliding_same_segment_drag_moves_preserve_spring_velocity() {
         "target follows the new highlight segment",
     );
 }
+
+// ── Segment label weights on the real spawn path ─────────────────────
+
+#[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one spawn-path scenario: spawn, theme change, selection lerp, and idle stability"
+)]
+fn sliding_and_classic_label_weights_survive_spawn_and_theme_change() {
+    // Flutter paints the sliding highlighted label at w600 and the
+    // others at w500 from the first frame (the hidden probe child
+    // always at w600, `sliding_segmented_control.dart:205-232`), and
+    // the classic labels at the ambient text weight (the inherited
+    // `DefaultTextStyle`, w400 by default). Both must survive the
+    // first frames and a theme change (which re-projects fonts).
+    use super::common::tick;
+    use bevy::app::App;
+    use std::time::Duration;
+    let mut app = test_app_with_ui();
+    let font = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+        .add(bevy::text::Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+        ));
+    let mut theme = app.world().resource::<CupertinoThemeData>().clone();
+    theme.text_theme.text.font_family = Some(font);
+    app.insert_resource(theme);
+    let sliding = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSlidingSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
+            .spawn(commands, parent, theme)
+    });
+    let classic = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
+            .spawn(commands, parent, theme)
+    });
+    for _ in 0..6 {
+        app.update();
+    }
+    let sliding_weight = |app: &App, value: u32| -> u16 {
+        let entity = child_with(app, sliding, CupertinoControlPart::SlidingSegment(value));
+        app.world()
+            .entity(entity)
+            .get::<TextFont>()
+            .expect("sliding segment font")
+            .weight
+            .0
+    };
+    let classic_weight = |app: &App, value: u32| -> u16 {
+        let segment = child_with(app, classic, CupertinoControlPart::Segment(value));
+        let label = super::segment_label(app, segment);
+        app.world()
+            .entity(label)
+            .get::<TextFont>()
+            .expect("classic label font")
+            .weight
+            .0
+    };
+    let probe_weights = |app: &mut App| -> Vec<u16> {
+        let mut query = app.world_mut().query_filtered::<
+            bevy::ecs::entity::Entity,
+            bevy::ecs::query::With<SlidingSegmentMeasureProbe>,
+        >();
+        let mut by_value: Vec<(u32, u16)> = query
+            .iter(app.world())
+            .map(|entity| {
+                let probe = app
+                    .world()
+                    .entity(entity)
+                    .get::<SlidingSegmentMeasureProbe>()
+                    .expect("probe");
+                let weight = app
+                    .world()
+                    .entity(entity)
+                    .get::<TextFont>()
+                    .expect("probe font")
+                    .weight
+                    .0;
+                (probe.0, weight)
+            })
+            .collect();
+        by_value.sort_by_key(|(value, _)| *value);
+        by_value.into_iter().map(|(_, weight)| weight).collect()
+    };
+    assert_eq!(
+        (
+            sliding_weight(&app, 0),
+            sliding_weight(&app, 1),
+            sliding_weight(&app, 2)
+        ),
+        (600, 500, 500),
+        "selected sliding label at w600, the rest at w500 after the first frames"
+    );
+    assert_eq!(
+        probe_weights(&mut app),
+        vec![600, 600, 600],
+        "hidden probes stay at w600"
+    );
+    assert_eq!(
+        (
+            classic_weight(&app, 0),
+            classic_weight(&app, 1),
+            classic_weight(&app, 2)
+        ),
+        (400, 400, 400),
+        "classic labels carry the ambient w400"
+    );
+
+    // Theme change: the ambient text weight moves to w500 and the
+    // scale changes, so every font projection re-runs. Sliding
+    // weights are state-owned and must not move; classic follows
+    // the ambient style like Flutter's inherited DefaultTextStyle.
+    let mut theme = app.world().resource::<CupertinoThemeData>().clone();
+    theme.text_theme.text.font_weight = 500;
+    theme.text_scale = 1.25;
+    app.insert_resource(theme);
+    for _ in 0..6 {
+        app.update();
+    }
+    assert_eq!(
+        (
+            sliding_weight(&app, 0),
+            sliding_weight(&app, 1),
+            sliding_weight(&app, 2)
+        ),
+        (600, 500, 500),
+        "sliding weights survive the theme-change projection"
+    );
+    assert_eq!(
+        probe_weights(&mut app),
+        vec![600, 600, 600],
+        "probe weights survive the theme-change projection"
+    );
+    assert_eq!(
+        (
+            classic_weight(&app, 0),
+            classic_weight(&app, 1),
+            classic_weight(&app, 2)
+        ),
+        (500, 500, 500),
+        "classic labels follow the new ambient weight"
+    );
+
+    // Selection change: Flutter lerps the weight over 200 ms
+    // (`AnimatedDefaultTextStyle`); at 100 ms the newly selected
+    // label is between w500 and w600 and the deselected one is
+    // already lighter, then both settle.
+    app.world_mut()
+        .entity_mut(sliding)
+        .get_mut::<CupertinoSlidingSegmentedControlState>()
+        .expect("sliding state")
+        .select_index(1);
+    tick(&mut app, Duration::from_millis(100));
+    let mid_new = sliding_weight(&app, 1);
+    let mid_old = sliding_weight(&app, 0);
+    assert!(
+        (540..600).contains(&mid_new),
+        "newly selected weight at 100 ms is mid-lerp, got {mid_new}"
+    );
+    assert!(
+        (500..560).contains(&mid_old),
+        "deselected weight at 100 ms is already lighter, got {mid_old}"
+    );
+    assert_eq!(
+        sliding_weight(&app, 2),
+        500,
+        "unhighlighted segment stays w500"
+    );
+    tick(&mut app, Duration::from_millis(150));
+    assert_eq!(
+        (
+            sliding_weight(&app, 0),
+            sliding_weight(&app, 1),
+            sliding_weight(&app, 2)
+        ),
+        (500, 600, 500),
+        "weights settle after the 200 ms lerp"
+    );
+    // Idle at rest: no further writes (weights stable over frames).
+    for _ in 0..10 {
+        app.update();
+    }
+    assert_eq!(
+        (
+            sliding_weight(&app, 0),
+            sliding_weight(&app, 1),
+            sliding_weight(&app, 2)
+        ),
+        (500, 600, 500),
+        "settled weights are stable at rest"
+    );
+}
