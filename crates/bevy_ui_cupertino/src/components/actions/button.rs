@@ -1,7 +1,10 @@
 //! `CupertinoButton`: the button component, its size and variant
 //! styles, press-fade state, and pointer and focus observers.
 
+use bevy::color::Alpha as _;
+
 use super::button_pointer::point_inside_inflated;
+use super::button_solve::{solved_against_scaffold, tinted_background};
 use super::{
     AlignItems, BackgroundColor, ChildOf, Commands, Component, ComputedNode, CupertinoBgColor,
     CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoIconColor, CupertinoIconGlyph,
@@ -676,11 +679,25 @@ impl CupertinoButton {
     /// colour at 18 % (light) / 26 % (dark) alpha; filled buttons use the
     /// primary colour itself. Disabled contained buttons fall back to
     /// [`Self::disabled_color`].
+    ///
+    /// The tinted and disabled fills are translucent: their alphas
+    /// are re-solved against the theme's scaffold colour (the
+    /// assumed backdrop) so Bevy's linear blend lands on Flutter's
+    /// sRGB blend over the page background. Foreground RGB is kept
+    /// verbatim, so an explicit host colour keeps its hue; only its
+    /// coverage changes. Solving per appearance quadrant re-solves
+    /// on a light/dark switch through ordinary binding resolution.
     #[must_use]
     pub fn resolved_background(&self, theme: &CupertinoThemeData) -> Option<CupertinoDynamicColor> {
         if self.disabled {
             return if self.variant.is_contained() || self.background.is_some() {
-                Some(self.disabled_color)
+                Some(solved_against_scaffold(
+                    &self.disabled_color,
+                    theme,
+                    |fg, bg, _| {
+                        fg.with_alpha(bevy_ui_foundation::srgb_matched_alpha(fg, bg, fg.alpha()))
+                    },
+                ))
             } else {
                 None
             };
@@ -697,7 +714,7 @@ impl CupertinoButton {
         // explicit colour's own alpha.
         match base {
             Some(color) if self.variant == CupertinoButtonVariant::Tinted => {
-                Some(tinted_background(color))
+                Some(tinted_background(&color, theme))
             }
             other => other,
         }
@@ -845,7 +862,15 @@ impl CupertinoButton {
                         ..TextFont::default()
                     },
                     LetterSpacing::Px(letter_spacing),
-                    Node::default(),
+                    // Flutter clamps the label paragraph to the
+                    // height the button offers and paints from its
+                    // top (`button.dart:595-605` Align + constrained
+                    // paragraph); the 100% cap stops flex centring
+                    // from shifting the overflowing line box up.
+                    Node {
+                        max_height: Val::Percent(100.0),
+                        ..Node::default()
+                    },
                     Pickable::IGNORE,
                     ChildOf(root),
                 ))
@@ -967,16 +992,6 @@ fn spawn_leading_icon(
             CupertinoIconColor(icon_binding),
             TextColor(theme.resolved_color(&icon_binding)),
         ));
-}
-
-/// Returns the tinted background for `primary`: 18 % alpha in light mode and
-/// 26 % in dark mode (`kCupertinoButtonTintedOpacityLight/Dark`,
-/// `constants.dart:51`).
-fn tinted_background(primary: CupertinoDynamicColor) -> CupertinoDynamicColor {
-    primary.with_brightness_alpha(
-        crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT,
-        crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_DARK,
-    )
 }
 
 /// Foundation semantics preset for a button-like entity (WP-15,

@@ -57,6 +57,21 @@ use super::common::{
 };
 use super::{Captured, EPS, capture_events};
 
+/// The painted alpha of a default-colour tick at `nominal_alpha`:
+/// the tick colour re-solved against the theme scaffold backdrop.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "shared with the sibling activity_solve test module in this test crate"
+)]
+pub(super) fn solved_default_tick_alpha(theme: &CupertinoThemeData, nominal_alpha: f32) -> f32 {
+    let fg = theme.resolved_color(&ACTIVITY_INDICATOR_TICK_COLOR);
+    bevy_ui_foundation::srgb_matched_alpha(
+        fg,
+        theme.resolved_scaffold_background_color(),
+        nominal_alpha,
+    )
+}
+
 /// Collects `(index, colour)` for every tick of one activity indicator.
 fn tick_colors(app: &mut App, owner: Entity) -> Vec<(usize, Color)> {
     let mut query = app
@@ -141,8 +156,12 @@ fn determinate_progress_reveals_ticks() {
         .filter(|(_, color)| color.alpha() > 0.0)
         .collect();
     assert_eq!(visible.len(), 4);
+    // Visible ticks paint at the partial alpha re-solved against
+    // the scaffold backdrop (see `solved_tick_color`).
+    let theme = app.world().resource::<CupertinoThemeData>().clone();
+    let expected_partial = solved_default_tick_alpha(&theme, 147.0 / 255.0);
     for (_, color) in visible {
-        assert!((color.alpha() - 147.0 / 255.0).abs() < EPS);
+        assert!((color.alpha() - expected_partial).abs() < EPS);
     }
 
     // The spinning pattern rotates with the state's rotation.
@@ -183,12 +202,16 @@ fn activity_indicator_spawns_with_initial_tick_alphas() {
     assert_eq!(state.rotation, 0.0);
     let colors = tick_colors(&mut app, indicator);
     assert_eq!(colors.len(), 8);
+    let spawn_theme = app.world().resource::<CupertinoThemeData>().clone();
     for (index, color) in &colors {
-        let expected = state.tick_alpha(*index);
-        assert!(expected > 0.0, "fully revealed tick {index} alpha");
+        let expected = solved_default_tick_alpha(&spawn_theme, state.tick_alpha(*index));
+        assert!(
+            state.tick_alpha(*index) > 0.0,
+            "fully revealed tick {index} alpha"
+        );
         assert!(
             (color.alpha() - expected).abs() < 0.002,
-            "tick {index}: spawned alpha {} != tick_alpha {expected}",
+            "tick {index}: spawned alpha {} != solved tick_alpha {expected}",
             color.alpha()
         );
     }
@@ -200,10 +223,10 @@ fn activity_indicator_spawns_with_initial_tick_alphas() {
     });
     let partial_state = component_of::<CupertinoActivityIndicatorState>(&app, partial);
     for (index, color) in tick_colors(&mut app, partial) {
-        let expected = partial_state.tick_alpha(index);
+        let expected = solved_default_tick_alpha(&spawn_theme, partial_state.tick_alpha(index));
         assert!(
             (color.alpha() - expected).abs() < 0.002,
-            "partial tick {index}: spawned alpha {} != tick_alpha {expected}",
+            "partial tick {index}: spawned alpha {} != solved tick_alpha {expected}",
             color.alpha()
         );
     }

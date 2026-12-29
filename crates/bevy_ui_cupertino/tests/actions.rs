@@ -48,6 +48,8 @@ mod button_focus;
 mod button_live_scale;
 #[path = "actions/button_pointer_scale.rs"]
 mod button_pointer_scale;
+#[path = "actions/button_solve.rs"]
+mod button_solve;
 #[path = "actions/button_wp27.rs"]
 mod button_wp27;
 #[path = "actions/context_menu.rs"]

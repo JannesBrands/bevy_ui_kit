@@ -439,10 +439,27 @@ pub fn step_cupertino_button_fades_system(
             continue;
         }
         if state.advance(delta, rm) {
+            // The state machine holds Flutter's sRGB opacity; the
+            // rendered UiOpacity is re-solved against the scaffold
+            // backdrop (see `solved_fade_opacity`) so the linear
+            // blend lands on Flutter's FadeTransition result.
+            let rendered_opacity = match (theme_ref, button) {
+                (Some(theme), Some(button)) => {
+                    let scoped_snapshot = scoped_theme(entity, theme, &scopes, &parents);
+                    super::button_solve::solved_fade_opacity(
+                        button,
+                        &scoped_snapshot,
+                        state.opacity,
+                    )
+                }
+                _ => state.opacity,
+            };
             if let Some(mut opacity) = opacity {
-                opacity.0 = state.opacity;
+                opacity.0 = rendered_opacity;
             } else {
-                commands.entity(entity).try_insert(UiOpacity(state.opacity));
+                commands
+                    .entity(entity)
+                    .try_insert(UiOpacity(rendered_opacity));
             }
         }
         // Primary-colour refresh: the button's background/foreground
