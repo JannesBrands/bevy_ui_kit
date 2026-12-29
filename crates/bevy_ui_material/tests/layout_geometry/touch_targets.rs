@@ -331,7 +331,7 @@ fn navigation_destinations_and_tabs_keep_the_minimum_target() {
     }
 
     assert_eq!(
-        node(&app, collapsed_rail).width,
+        node(&app, collapsed_rail).min_width,
         Val::Px(NAVIGATION_RAIL_COLLAPSED_WIDTH_DP)
     );
     let collapsed_items = navigation_item_descendants(&app, collapsed_rail);
@@ -353,7 +353,7 @@ fn navigation_destinations_and_tabs_keep_the_minimum_target() {
     }
 
     assert_eq!(
-        node(&app, expanded_rail).width,
+        node(&app, expanded_rail).min_width,
         Val::Px(NAVIGATION_RAIL_EXPANDED_WIDTH_DP)
     );
     const { assert!(NAVIGATION_RAIL_EXPANDED_WIDTH_DP >= MIN_TOUCH_TARGET_DP) };

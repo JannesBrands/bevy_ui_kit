@@ -31,7 +31,9 @@ use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::foundations::elevation::ThemeElevation;
-use bevy_ui_material::foundations::state_layer::disabled_color_for;
+use bevy_ui_material::foundations::state_layer::{
+    disabled_color_for, srgb_blended_color, srgb_matched_color_to,
+};
 
 use bevy_ui_material::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor,
@@ -337,9 +339,11 @@ fn navigation_item_hover_paints_the_state_layer_and_disabled_suppresses_it() {
     assert!(hovered.hovered);
     assert!(!hovered.pressed);
 
-    // WP-3 (N-21): the 8 % `onSurface` hover layer paints the indicator
-    // pill, not the whole item (Flutter restricts the highlight to the
-    // indicator rect, `navigation_bar.dart:638-645`).
+    // WP-3 (N-21): the hover layer paints the indicator pill's overlay
+    // node, not the whole item (Flutter restricts the highlight to the
+    // indicator rect, `navigation_bar.dart:638-645`). The bar hover is
+    // `ThemeData.hoverColor` — black at 4 % in light
+    // (`theme_data.dart:562`) — over `secondaryContainer`.
     let pill = indicator_of(&app, item).expect("hovered item pill");
     let scheme = app.world().resource::<Md3Theme>().color_scheme();
     let hovered_background = app
@@ -348,14 +352,29 @@ fn navigation_item_hover_paints_the_state_layer_and_disabled_suppresses_it() {
         .get::<BackgroundColor>()
         .expect("hovered pill background")
         .0;
-    assert_ne!(
-        hovered_background,
-        Color::NONE,
-        "hover must repaint the pill"
-    );
-    assert_ne!(
+    assert_eq!(
         hovered_background, scheme.secondary_container,
-        "hover blends the state layer over the selected pill"
+        "the pill fill stays at the indicator colour under the overlay"
+    );
+    let backdrop = scheme.secondary_container;
+    let expected = srgb_matched_color_to(
+        Color::BLACK,
+        backdrop,
+        srgb_blended_color(Color::BLACK, backdrop, 0.04),
+        0.04,
+    );
+    let overlay_background = children_of(&app, pill)
+        .into_iter()
+        .find_map(|child| {
+            app.world()
+                .entity(child)
+                .get::<BackgroundColor>()
+                .map(|bg| bg.0)
+        })
+        .expect("hovered pill overlay node");
+    assert_eq!(
+        overlay_background, expected,
+        "hover overlay lands on Flutter's sRGB blend over the pill"
     );
     assert_eq!(
         app.world()

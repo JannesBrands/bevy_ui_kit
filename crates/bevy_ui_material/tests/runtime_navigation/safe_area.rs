@@ -124,7 +124,7 @@ fn safe_area_insets_grow_bars_and_pad_content() {
     // 8 dp top spacer, `navigation_rail.dart:561`), so the start inset
     // lands on a zero base.
     let node = node_component(&app, rail);
-    assert_eq!(px(node.width), 80.0, "rail width is not extended");
+    assert_eq!(px(node.min_width), 80.0, "rail min width is not extended");
     assert_eq!(px(node.padding.left), 12.0, "0 dp base + 12 dp start");
     assert_eq!(px(node.padding.right), 0.0);
 
@@ -198,7 +198,7 @@ fn zero_insets_leave_the_spawn_geometry_unchanged() {
         "rail root has no inline base padding"
     );
     assert_eq!(px(node.padding.top), 8.0, "Flutter's 8 dp top spacer");
-    assert_eq!(px(node.width), 80.0);
+    assert_eq!(px(node.min_width), 80.0);
 
     let node = node_component(&app, header);
     assert_eq!(px(node.height), 161.0);

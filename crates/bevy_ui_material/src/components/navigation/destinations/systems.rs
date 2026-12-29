@@ -16,7 +16,9 @@ use super::model::{
     NAVIGATION_RAIL_COLLAPSED_LABEL_DESTINATION_HEIGHT_DP, NAVIGATION_RAIL_DESTINATION_HEIGHT_DP,
     NAVIGATION_SCRIM_OPACITY,
 };
-use super::spawn::{Md3TabVariant, spawn_scrim_commands};
+use super::spawn::{
+    Md3DestinationOverlayKind, Md3DestinationOverlayStyle, Md3TabVariant, spawn_scrim_commands,
+};
 use super::tabs::Md3TabItem;
 use super::visuals::{apply_bar_group_shift, apply_destination_pill_visual, bar_group_shift_dp};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRingPolicy, Md3KeyboardDismissed};
@@ -211,9 +213,15 @@ pub(crate) fn sync_navigation_surface_state_system(
                     style.min_width_dp,
                 )
             };
+            // The width rides `min_width`: the root itself is
+            // cross-axis-stretched (`align_self` at spawn), so a bounded
+            // loose parent widens the rail past the minimum and centres
+            // the group, while a row parent (unbounded main axis) leaves
+            // it at this width — Flutter's `Flexible`+`Align` sizing
+            // (`navigation_rail.dart:593-595`).
             let width = Val::Px(width_dp);
-            if node.width != width {
-                node.width = width;
+            if node.min_width != width {
+                node.min_width = width;
             }
             // WP-10 (N-14): item geometry lerps by the curved progress
             // instead of snapping at progress > 0; only the discrete
@@ -935,6 +943,7 @@ pub(crate) fn sync_navigation_item_state_layer_system(
             Has<Md3TabIndicatorFill>,
             Option<&Node>,
             Option<&Md3DestinationSelectionAnimation>,
+            Option<&Md3DestinationOverlayStyle>,
         ),
         Or<(
             With<Md3NavigationItem>,
@@ -959,10 +968,10 @@ pub(crate) fn sync_navigation_item_state_layer_system(
     // WP-3 (N-21): bar and collapsed-rail items paint their state layer on
     // the indicator pill, not the whole item (Flutter restricts the
     // splash/highlight to the indicator rect, `navigation_bar.dart:638-645`).
-    // Pass 1 records each such item's alpha and restores its own surface;
-    // pass 2 below blends the overlay onto its pill child. Column items
-    // are exactly the bar/collapsed-rail layouts; drawer and expanded-rail
-    // rows keep the item-level blend.
+    // Pass 1 records each such item's overlay and restores its own surface;
+    // pass 2 paints it on the pill (legacy blend for items without an
+    // overlay style, the overlay node for bar/rail items). Drawer rows
+    // keep the item-level blend.
     let mut pill_alphas: std::collections::HashMap<Entity, f32> = std::collections::HashMap::new();
     for (
         entity,
@@ -979,6 +988,7 @@ pub(crate) fn sync_navigation_item_state_layer_system(
         is_tab_indicator,
         node,
         selection_anim,
+        overlay_style,
     ) in &mut items
     {
         let is_pill_only = is_indicator && navigation_item.is_none() && tab.is_none();
@@ -1048,6 +1058,20 @@ pub(crate) fn sync_navigation_item_state_layer_system(
             continue;
         }
         let base = token.map_or(Color::NONE, |token| scheme.color(token.0));
+        // Bar and rail destinations paint their Flutter overlay on the
+        // pill's overlay node
+        // (`sync_navigation_destination_overlay_system`): the item
+        // surface itself keeps its base colour, expanded rail rows
+        // included (Flutter's rail highlight rect is the 56x32
+        // indicator rect, `navigation_rail.dart:1037-1055`).
+        if let Some(kind) = overlay_style.map(|style| style.kind)
+            && kind != Md3DestinationOverlayKind::Drawer
+        {
+            if background.0 != base {
+                background.0 = base;
+            }
+            continue;
+        }
         let redirect_to_pill =
             node.is_some_and(|node| node.flex_direction == FlexDirection::Column);
         if redirect_to_pill {
@@ -1092,6 +1116,7 @@ pub(crate) fn sync_navigation_item_state_layer_system(
             _selected,
             is_indicator,
             is_tab_indicator,
+            _,
             _,
             _,
         ) in &mut items

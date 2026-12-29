@@ -27,6 +27,7 @@ use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::safe_area_sync::Md3SafeAreaPolicy;
 use crate::foundations::state_layer::{disabled_color, disabled_color_for, srgb_matched_alpha};
+use crate::foundations::state_property::Md3StateProperty;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 use bevy::color::{Alpha, Color};
@@ -47,6 +48,45 @@ use bevy::ui::{
 };
 use bevy::ui_widgets::{Button as UiButton, Dialog, ModalDialog, ModalDialogBarrier};
 use bevy_ui_foundation::TextScaler;
+
+/// Which surface owns one rendered destination, for its state overlay.
+///
+/// Flutter resolves the bar and rail destination overlays differently
+/// (`_IndicatorInkWell` in `navigation_bar.dart:645-666` falls back to the
+/// theme hover/focus colours, while the rail passes explicit
+/// `primary`-based splash/hover colours, `navigation_rail.dart:968-996`),
+/// so the state-layer sync reads the kind off the item.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Md3DestinationOverlayKind {
+    /// Navigation-bar destination.
+    Bar,
+    /// Collapsed or expanded navigation-rail destination.
+    Rail,
+    /// Navigation-drawer destination (keeps the M3 state layer).
+    Drawer,
+}
+
+/// Per-item overlay configuration carried from spawn to the state-layer
+/// sync: the owning surface kind and, for the bar, the resolved
+/// `NavigationBarThemeData.overlayColor` property.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Md3DestinationOverlayStyle {
+    /// Owning surface kind.
+    pub(super) kind: Md3DestinationOverlayKind,
+    /// Bar destination overlay property (`overlayColor`), if any.
+    pub(super) overlay_color: Option<Md3StateProperty<Color>>,
+}
+
+/// Marker of the state-overlay node painted over one indicator pill.
+///
+/// The node is the pill's first child, sized to the full (unscaled)
+/// indicator rect and centred on the pill, so the hover/focus/press
+/// overlay covers the scaled pill and the ring around it exactly like
+/// Flutter's `InkResponse` highlight rect (`getRectCallback`,
+/// `navigation_bar.dart:658-665`, `navigation_rail.dart:1037-1055`),
+/// while the icon above it stays untinted.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Md3DestinationOverlay;
 
 /// Layout used by a rendered destination item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -228,6 +268,33 @@ fn spawn_icon_with_badge_overlay(
         spawn_destination_content(container, destination, selected, token, color, theme);
         spawn_badge_overlay(container, destination, theme);
     });
+}
+
+/// Spawns the state-overlay node over one indicator pill (see
+/// [`Md3DestinationOverlay`]): absolute, full indicator size, centred on
+/// the pill's centre, so it covers the pill at every animation scale
+/// (the pill node itself shrinks while its selection animates).
+fn spawn_destination_overlay(
+    parent: &mut ChildSpawnerCommands<'_>,
+    width_dp: f32,
+    height_dp: f32,
+    corner_radius_dp: f32,
+) {
+    parent.spawn((
+        Md3DestinationOverlay,
+        Pickable::IGNORE,
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Px(width_dp),
+            height: Val::Px(height_dp),
+            left: Val::Percent(50.0),
+            top: Val::Px(0.0),
+            margin: UiRect::left(Val::Px(-width_dp / 2.0)),
+            border_radius: BorderRadius::all(Val::Px(corner_radius_dp)),
+            ..Default::default()
+        },
+        BackgroundColor(Color::NONE),
+    ));
 }
 
 /// Spawns one destination item and installs its selection observer.
@@ -432,6 +499,16 @@ pub(super) fn spawn_destination_item(
     if let Some(animation) = selection_animation {
         item.insert(animation);
     }
+    item.insert(Md3DestinationOverlayStyle {
+        kind: match layout {
+            Md3DestinationLayout::Bar => Md3DestinationOverlayKind::Bar,
+            Md3DestinationLayout::RailCollapsed | Md3DestinationLayout::RailExpanded => {
+                Md3DestinationOverlayKind::Rail
+            }
+            Md3DestinationLayout::Drawer => Md3DestinationOverlayKind::Drawer,
+        },
+        overlay_color: options.overlay_color,
+    });
     if disabled {
         item.insert((InteractionDisabled, Md3Disabled));
     }
@@ -574,6 +651,12 @@ pub(super) fn spawn_destination_item(
                     // host entity where the glyph would sit, inside the
                     // same pill.
                     indicator.with_children(|pill| {
+                        spawn_destination_overlay(
+                            pill,
+                            indicator_width,
+                            indicator_height,
+                            indicator_radius_dp(options.indicator_shape, indicator_height / 2.0),
+                        );
                         spawn_destination_content(
                             pill,
                             destination,
@@ -641,6 +724,12 @@ pub(super) fn spawn_destination_item(
                         indicator.insert(Md3Selected);
                     }
                     indicator.with_children(|pill| {
+                        spawn_destination_overlay(
+                            pill,
+                            indicator_width,
+                            indicator_height,
+                            indicator_radius_dp(options.indicator_shape, 16.0),
+                        );
                         spawn_destination_content(
                             pill,
                             destination,

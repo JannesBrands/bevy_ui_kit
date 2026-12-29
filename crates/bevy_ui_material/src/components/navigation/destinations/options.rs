@@ -6,7 +6,9 @@ use super::model::{
 };
 use crate::foundations::color::SemanticToken;
 use crate::foundations::shape::ShapeSpec;
+use crate::foundations::state_property::Md3StateProperty;
 use crate::foundations::typography::TypeScaleToken;
+use bevy::color::Color;
 
 /// Optional presentation shared by every destination of one surface.
 #[derive(Debug, Clone, Copy)]
@@ -55,6 +57,11 @@ pub(super) struct Md3DestinationOptions {
     /// Destination label top padding in dp (bar `labelPadding`,
     /// WP-31/NAV-01).
     pub(super) label_padding_dp: Option<f32>,
+    /// Destination state overlay (`NavigationBar.overlayColor` /
+    /// `NavigationBarThemeData.overlayColor`, bar only): resolved per
+    /// interaction state by the state-layer sync ahead of the theme
+    /// hover/focus defaults (`ink_well.dart:1422-1432`).
+    pub(super) overlay_color: Option<Md3StateProperty<Color>>,
 }
 
 impl Md3DestinationOptions {
@@ -85,6 +92,7 @@ impl Md3DestinationOptions {
             indicator_height_dp: None,
             tile_height_dp: None,
             label_padding_dp: None,
+            overlay_color: None,
         }
     }
 
@@ -179,6 +187,7 @@ impl Md3DestinationOptions {
             indicator_height_dp: None,
             tile_height_dp: None,
             label_padding_dp: None,
+            overlay_color: None,
         }
     }
 
@@ -204,6 +213,17 @@ impl Md3DestinationOptions {
             indicator_height_dp: None,
             tile_height_dp: None,
             label_padding_dp: None,
+            overlay_color: None,
         }
+    }
+
+    /// Sets the destination state overlay property (bar only,
+    /// `NavigationBarThemeData.overlayColor`).
+    pub(super) const fn with_overlay_color(
+        mut self,
+        overlay_color: Option<Md3StateProperty<Color>>,
+    ) -> Self {
+        self.overlay_color = overlay_color;
+        self
     }
 }

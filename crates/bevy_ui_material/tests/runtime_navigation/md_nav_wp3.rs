@@ -21,6 +21,7 @@ use bevy_ui_material::components::navigation::{
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
+use bevy_ui_material::foundations::state_layer::{srgb_blended_color, srgb_matched_color_to};
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
 
 fn elevation(app: &bevy::app::App, entity: Entity) -> ElevationLevel {
@@ -243,11 +244,29 @@ fn wp3_state_layer_paints_the_pill_not_the_bar_item() {
         .get::<BackgroundColor>()
         .expect("pill background")
         .0;
-    assert_ne!(
+    assert_eq!(
         pill_bg, scheme.secondary_container,
-        "hover blends the state layer onto the pill"
+        "the pill fill itself stays at the indicator colour"
     );
-    assert_ne!(pill_bg, Color::NONE);
+    // Flutter's bar hover is `ThemeData.hoverColor` (black at 4 %,
+    // `theme_data.dart:562`) painted over the pill: the overlay node
+    // carries that colour re-solved to the sRGB blend result.
+    let backdrop = scheme.secondary_container;
+    let expected = srgb_matched_color_to(
+        Color::BLACK,
+        backdrop,
+        srgb_blended_color(Color::BLACK, backdrop, 0.04),
+        0.04,
+    );
+    let overlay_bg = subtree(&app, pill)
+        .into_iter()
+        .filter(|entity| *entity != pill)
+        .find_map(|entity| app.world().get::<BackgroundColor>(entity).map(|bg| bg.0))
+        .expect("pill overlay node");
+    assert_eq!(
+        overlay_bg, expected,
+        "hover overlay lands on Flutter's sRGB blend over the pill"
+    );
 }
 
 #[test]

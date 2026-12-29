@@ -180,6 +180,11 @@ impl Plugin for Md3NavigationPlugin {
                 destinations::sync_navigation_item_state_layer_system
                     .after(sync_theme_colors_system)
                     .after(destinations::sync_navigation_surface_state_system),
+                // Bar/rail pill overlays paint on their own overlay
+                // nodes, after the item state-layer sync restored the
+                // item surfaces.
+                destinations::sync_navigation_destination_overlay_system
+                    .after(destinations::sync_navigation_item_state_layer_system),
                 // AppBar collapse (WP-5): interpolate root height/title
                 // token from the host-driven fraction. Runs after the
                 // safe-area fold, which re-derives root geometry from

@@ -1,5 +1,6 @@
 use super::common::{
-    activate, children_of, current_theme, settle, spawn_ui, test_app_with_keyboard, tick,
+    activate, children_of, current_theme, settle, spawn_ui, test_app_with_keyboard,
+    test_app_with_ui, tick,
 };
 
 use super::{
@@ -19,7 +20,10 @@ use bevy::picking::Pickable;
 use bevy::prelude::Node;
 use bevy::prelude::Text;
 
-use bevy::ui::{BackgroundColor, BorderRadius, Display, FlexDirection, PositionType, UiRect, Val};
+use bevy::ui::{
+    AlignItems, BackgroundColor, BorderRadius, ComputedNode, Display, FlexDirection, PositionType,
+    UiGlobalTransform, UiRect, Val,
+};
 
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
@@ -30,6 +34,7 @@ use bevy_ui_material::components::navigation::{
 use bevy_ui_material::core::events::DismissReason;
 
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
+use bevy_ui_material::foundations::state_layer::{srgb_blended_color, srgb_matched_color_to};
 use bevy_ui_material::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 
 /// Advances past the 200 ms rail expansion / destination controllers.
@@ -59,9 +64,9 @@ fn navigation_rail_selects_and_keeps_the_collapsed_pill_in_sync() {
             .entity(rail)
             .get::<Node>()
             .expect("rail node")
-            .width,
+            .min_width,
         Val::Px(80.0),
-        "collapsed rail is 80 dp (`NAVIGATION_RAIL_COLLAPSED_WIDTH_DP`)"
+        "collapsed rail min width is 80 dp (`NAVIGATION_RAIL_COLLAPSED_WIDTH_DP`)"
     );
 
     let items = navigation_items(&mut app);
@@ -121,6 +126,149 @@ fn navigation_rail_selects_and_keeps_the_collapsed_pill_in_sync() {
 
     activate(&mut app, items[2].0);
     assert_eq!(selections.lock().expect("selection log").len(), 1);
+}
+
+/// Spawns a collapsed rail in a fixed host with the given main axis and
+/// returns `(rail, first destination)`.
+fn spawn_rail_in_host(app: &mut App, flex_direction: FlexDirection) -> (Entity, Entity) {
+    let theme = current_theme(app);
+    let mut ids = (Entity::PLACEHOLDER, Entity::PLACEHOLDER);
+    {
+        let mut commands = app.world_mut().commands();
+        let host = commands
+            .spawn(Node {
+                width: Val::Px(176.0),
+                height: Val::Px(312.0),
+                flex_direction,
+                ..Default::default()
+            })
+            .id();
+        commands.entity(host).with_children(|parent| {
+            let rail = Md3NavigationRail::new(destinations(3))
+                .selected_index(0)
+                .spawn(parent, &theme);
+            ids.0 = rail;
+            ids.1 = Entity::PLACEHOLDER;
+        });
+    }
+    app.world_mut().flush();
+    app.update();
+    app.update();
+    let items = navigation_items(app);
+    ids.1 = items[0].0;
+    ids
+}
+
+fn computed_width(app: &App, entity: Entity) -> f32 {
+    app.world()
+        .entity(entity)
+        .get::<ComputedNode>()
+        .expect("computed node")
+        .size()
+        .x
+}
+
+fn centre_x(app: &App, entity: Entity) -> f32 {
+    app.world()
+        .entity(entity)
+        .get::<UiGlobalTransform>()
+        .expect("global transform")
+        .translation
+        .x
+}
+
+#[test]
+fn rail_fills_a_loose_column_width_and_centres_its_group() {
+    // Flutter under loose bounded constraints (the parity harness
+    // offers 128 dp): the rail column expands to the maximum width and
+    // the `Align(0, groupAlignment)` slot centres the 80 dp destination
+    // group in it (`navigation_rail.dart:593-595`).
+    let mut app = test_app_with_ui();
+    let (rail, first) = spawn_rail_in_host(&mut app, FlexDirection::Column);
+    assert!(
+        (computed_width(&app, rail) - 176.0).abs() < 0.6,
+        "rail takes the loose width, got {}",
+        computed_width(&app, rail)
+    );
+    // Half the 176 dp host width = group centre 88.
+    assert!(
+        (centre_x(&app, first) - 88.0).abs() < 0.6,
+        "destination group centres in the loose width, got {}",
+        centre_x(&app, first)
+    );
+}
+
+#[test]
+fn rail_shrink_wraps_in_a_row_layout() {
+    // In a normal row the main-axis constraint is unbounded, so the
+    // Flutter rail column shrink-wraps to its `minWidth`
+    // (`navigation_rail.dart:593-595` under an unbounded cross/main
+    // constraint from `Row`): the group stays at the rail's left edge.
+    let mut app = test_app_with_ui();
+    let (rail, first) = spawn_rail_in_host(&mut app, FlexDirection::Row);
+    assert!(
+        (computed_width(&app, rail) - 80.0).abs() < 0.6,
+        "rail shrink-wraps to minWidth in a row, got {}",
+        computed_width(&app, rail)
+    );
+    // Half the 80 dp rail = centre 40.
+    assert!(
+        (centre_x(&app, first) - 40.0).abs() < 0.6,
+        "destination group stays at the rail width centre, got {}",
+        centre_x(&app, first)
+    );
+}
+
+#[test]
+fn rail_hover_overlay_is_primary_over_the_pill_like_flutter() {
+    // Flutter rail hover: `primary` at 4 %
+    // (`navigation_rail.dart:973-975`) over `secondaryContainer`,
+    // painted on the indicator rect.
+    let mut app = test_app_with_keyboard();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let rail = spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationRail::new(destinations(3))
+            .selected_index(0)
+            .spawn(parent, theme)
+    });
+    app.update();
+    let _ = rail;
+    let items = navigation_items(&mut app);
+    let item = items[0].0;
+    let pill = indicator_of(&app, item).expect("selected pill");
+    app.world_mut()
+        .entity_mut(item)
+        .insert(bevy::picking::hover::PickingInteraction::Hovered);
+    app.update();
+    app.update();
+
+    let backdrop = scheme.secondary_container;
+    let foreground = scheme.primary;
+    let expected = srgb_matched_color_to(
+        foreground,
+        backdrop,
+        srgb_blended_color(foreground, backdrop, 0.04),
+        0.04,
+    );
+    let overlay = children_of(&app, pill)
+        .into_iter()
+        .find_map(|child| {
+            app.world()
+                .entity(child)
+                .get::<BackgroundColor>()
+                .map(|bg| bg.0)
+        })
+        .expect("rail pill overlay node");
+    assert_eq!(overlay, expected, "rail hover overlay tint");
+    assert_eq!(
+        app.world()
+            .entity(pill)
+            .get::<BackgroundColor>()
+            .expect("pill background")
+            .0,
+        backdrop,
+        "the pill fill itself stays at the indicator colour"
+    );
 }
 
 #[test]
@@ -203,9 +351,9 @@ fn expanded_rail_reveals_labels_and_its_modal_scrim_dismisses() {
             .entity(expanded)
             .get::<Node>()
             .expect("expanded rail node")
-            .width,
+            .min_width,
         Val::Px(256.0),
-        "expanded rail is 256 dp (`NAVIGATION_RAIL_EXPANDED_WIDTH_DP`)"
+        "expanded rail min width is 256 dp (`NAVIGATION_RAIL_EXPANDED_WIDTH_DP`)"
     );
     let items = navigation_items(&mut app);
     // Expanded items carry the indicator pill *and* the label
@@ -335,7 +483,7 @@ fn navigation_rail_runtime_state_replacement_updates_width_visibility_and_scrim(
             .entity(rail)
             .get::<Node>()
             .expect("rail node")
-            .width,
+            .min_width,
         Val::Px(80.0)
     );
 
@@ -350,7 +498,7 @@ fn navigation_rail_runtime_state_replacement_updates_width_visibility_and_scrim(
             .entity(rail)
             .get::<Node>()
             .expect("rail node")
-            .width,
+            .min_width,
         Val::Px(80.0),
         "the expansion does not snap on a frozen frame"
     );
@@ -360,7 +508,7 @@ fn navigation_rail_runtime_state_replacement_updates_width_visibility_and_scrim(
             .entity(rail)
             .get::<Node>()
             .expect("rail node")
-            .width,
+            .min_width,
         Val::Px(256.0),
         "rail_expanded resizes the rail at runtime"
     );
@@ -370,7 +518,7 @@ fn navigation_rail_runtime_state_replacement_updates_width_visibility_and_scrim(
             .get::<Node>()
             .expect("rail node")
             .align_items,
-        bevy::ui::AlignItems::Center,
+        AlignItems::Center,
         "the root cross axis stays centred expanded (Flutter `Column`, \
          `navigation_rail.dart:559-571`): leading/trailing slots centre \
          in the rail width instead of gluing to the start edge"
@@ -407,7 +555,7 @@ fn navigation_rail_runtime_state_replacement_updates_width_visibility_and_scrim(
             .entity(modal)
             .get::<Node>()
             .expect("collapsed modal rail node")
-            .width,
+            .min_width,
         Val::Px(80.0)
     );
     assert_eq!(
@@ -540,7 +688,7 @@ fn rail_runtime_expansion_reveals_spawned_labels_and_back() {
             .entity(rail)
             .get::<Node>()
             .expect("expanded rail node")
-            .width,
+            .min_width,
         Val::Px(256.0)
     );
     let item_node = app
@@ -569,7 +717,7 @@ fn rail_runtime_expansion_reveals_spawned_labels_and_back() {
             .entity(rail)
             .get::<Node>()
             .expect("collapsed rail node")
-            .width,
+            .min_width,
         Val::Px(80.0)
     );
     assert_eq!(
@@ -633,14 +781,14 @@ fn expanded_rail_fades_labels_in_with_the_width_animation() {
         .entity(rail)
         .get::<Node>()
         .expect("expanding rail node")
-        .width;
+        .min_width;
     let Val::Px(width_dp) = rail_width else {
-        panic!("rail width is in pixels");
+        panic!("rail min width is in pixels");
     };
     // 80 + (256 − 80)·easeInOut(0.1) ≈ 83.5 dp.
     assert!(
         (width_dp - 83.5).abs() < 0.5,
-        "the rail width follows Curves.easeInOut, got {width_dp}"
+        "the rail min width follows Curves.easeInOut, got {width_dp}"
     );
 
     tick(&mut app, Duration::from_millis(100));
@@ -681,7 +829,7 @@ fn navigation_rail_label_type_and_indicator_toggle_follow_flutter() {
             .entity(rail)
             .get::<Node>()
             .expect("rail node")
-            .width,
+            .min_width,
         Val::Px(96.0)
     );
     assert_eq!(
@@ -728,7 +876,7 @@ fn navigation_rail_label_type_and_indicator_toggle_follow_flutter() {
             .entity(rail)
             .get::<Node>()
             .expect("expanded rail node")
-            .width,
+            .min_width,
         Val::Px(280.0)
     );
     assert_eq!(display(&app, items[0].0), Display::Flex);
