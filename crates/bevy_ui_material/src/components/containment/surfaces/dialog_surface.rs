@@ -16,7 +16,8 @@ use super::dialog_sections::{
 };
 use super::dialog_viewport::Md3DialogViewportPolicy;
 use super::scrim::{
-    DIALOG_FADE_SECS, Md3DialogInsetPadding, md3_dialog_fade, md3_surface_visibility,
+    DIALOG_FADE_REVERSED_POINTS, DIALOG_FADE_SECS, Md3DialogInsetPadding, md3_dialog_fade,
+    md3_surface_visibility,
 };
 use crate::components::containment::shape_to_border_radius;
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
@@ -256,7 +257,11 @@ where
             curve: Some(entry_timed),
             tracked_visible: Some(state.open),
             reverse_duration_secs: Some(DIALOG_FADE_SECS),
-            switch_out_curve: Some(EasingCurve::EaseOut),
+            // Exit shape: Flutter's `CurvedAnimation(reverseCurve:
+            // Curves.easeOut)` replays `easeOut(1 - p)` over the
+            // falling controller, which a `1 -> 0` run on the flipped
+            // cubic reproduces exactly.
+            switch_out_curve: Some(EasingCurve::Cubic(DIALOG_FADE_REVERSED_POINTS)),
             ..AnimatedVisibilityTimed::default()
         },
         UiOpacity(entry_timed.value()),

@@ -105,9 +105,16 @@ fn dialog_opens_closes_and_emits_programmatic_dismissal() {
     assert_eq!(visibility_of(&app, dialog), Visibility::Visible);
     assert_eq!(display_of(&app, scrim), Display::Flex);
     let scrim_alpha_before = background_alpha(&app, scrim);
-    // Flutter `DialogRoute` barrier default is `Colors.black54`
-    // (`dialog.dart:1824`), settled at 0.54 alpha after the entry fade.
-    assert!((scrim_alpha_before - DIALOG_BARRIER_ALPHA).abs() < f32::EPSILON);
+    // Settled barrier alpha is the sRGB-matched solve of the M3
+    // nominal (scrim at 32 %, `dialog.dart:1733-1739`) over the scheme
+    // surface, not the nominal itself.
+    let scheme = current_theme(&app).color_scheme();
+    let expected_scrim_alpha = bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+        scheme.color(SemanticToken::Scrim),
+        scheme.surface,
+        DIALOG_BARRIER_ALPHA,
+    );
+    assert!((scrim_alpha_before - expected_scrim_alpha).abs() < f32::EPSILON);
 
     // Closing through the state machine: `Md3DialogState::dismiss` sets
     // `open = false` and emits `Md3Dismissed`. The shared dismissal observer
@@ -537,8 +544,9 @@ fn dialog_applies_flutter_inset_padding_and_min_width() {
 
 #[test]
 fn dialog_mid_fade_inset_animation_and_reduced_motion_snap() {
-    // Flutter `DialogRoute`: 150 ms `Curves.easeOut` both ways for surface
-    // and barrier (`dialog.dart:1852-1865`), plus `AnimatedPadding` over
+    // Flutter `DialogRoute`: 150 ms both ways — `Curves.easeOut` for the
+    // surface (`dialog.dart:1946-1947`), `Curves.ease` for the barrier
+    // (`widgets/routes.dart:1869`) — plus `AnimatedPadding` over
     // 100 ms with `Curves.decelerate` for inset changes (`dialog.dart:306`).
     let mut app = test_app_with_step(Duration::from_millis(25));
     let dialog = spawn_ui_frame(&mut app, |parent, theme| {
@@ -571,10 +579,18 @@ fn dialog_mid_fade_inset_animation_and_reduced_motion_snap() {
         (0.0..1.0).contains(&mid_opacity),
         "mid-fade (75 ms) surface opacity is strictly inside (0, 1), got {mid_opacity}"
     );
-    let mid_scrim = ui_opacity(&app, scrim);
+    // The barrier fades through its background alpha (the scrim is the
+    // surface's ancestor, so node opacity would double-fade the
+    // surface): mid-exit it sits strictly below the settled solve.
+    let settled_scrim_alpha = bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+        bevy::color::Color::BLACK,
+        current_theme(&app).color_scheme().surface,
+        DIALOG_BARRIER_ALPHA,
+    );
+    let mid_scrim = background_alpha(&app, scrim);
     assert!(
-        (0.0..1.0).contains(&mid_scrim),
-        "the barrier fades on the same clock, got {mid_scrim}"
+        mid_scrim > 0.0 && mid_scrim < settled_scrim_alpha,
+        "the barrier fades on the same clock, got {mid_scrim} against settled {settled_scrim_alpha}"
     );
     assert_eq!(display_of(&app, dialog), Display::Flex);
     assert!(advance_until_hidden(&mut app, dialog, 20));

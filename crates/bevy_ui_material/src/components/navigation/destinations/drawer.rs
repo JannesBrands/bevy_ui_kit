@@ -302,12 +302,12 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
         self
     }
 
-    /// Sets the modal scrim alpha.
+    /// Sets the modal scrim alpha (nominal, re-solved against the
+    /// scheme surface at paint time).
     ///
-    /// The default is 0.54, Flutter's `Colors.black54`
-    /// (`drawer.dart:694`; md-nav WP-21-1, NAV-02). Pass
-    /// `NAVIGATION_SCRIM_OPACITY` (0.32) explicitly for the M3 scrim
-    /// token instead. Non-finite values fall back to the 0.54 default.
+    /// The default is 0.32, Flutter's M3 scrim nominal
+    /// (`drawer.dart:751-756`). Non-finite values fall back to that
+    /// default.
     #[must_use]
     pub const fn scrim_alpha(mut self, alpha: f32) -> Self {
         self.scrim_alpha = fraction_or(alpha, super::model::NAVIGATION_DRAWER_SCRIM_OPACITY);

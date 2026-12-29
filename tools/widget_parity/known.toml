@@ -952,19 +952,10 @@ reason = "Indeterminate arc tail at 1500ms of virtual time: same primary colour 
 case = "alert_dialog"
 shot = "opening_50ms"
 area = [0, 0, 360, 360]
-shape = 86
-tone = 66.0
-hue = 20.0
-reason = "Opening fade lag: at 50ms Flutter's 150ms easeOut route fade is most of the way while the kit entry fade has barely started (surfaces/dialog_surface.rs entry fade from md3_dialog_fade, surfaces/scrim.rs), although both declare 150ms easeOut. Measured at 50ms: surface centre (x170..190, y170..190) darkest pixel (118,115,121) in Flutter against (202,196,204) in the kit; barrier corner (x10..30, y10..30) (206,201,208) against (221,216,223). By 150ms both sides are settled with identical surface geometry."
-
-[[difference]]
-case = "alert_dialog"
-shot = "opening_150ms"
-area = [0, 0, 360, 360]
-shape = 8
-tone = 8.0
-hue = 1.0
-reason = "Barrier tone: the kit scrim composite measures (179,175,181) at the canvas corners against Flutter's (172,168,173) for black54 over the surface; the dialog surface geometry is identical on both sides (measured bbox x40..320, y86..274) and the button behind the barrier is dimmed the same. The kit barrier colour/alpha (surfaces/scrim.rs) composites slightly lighter."
+shape = 62
+tone = 38.6
+hue = 16.0
+reason = "Mid-fade glyph tone: at 50ms the barrier corner is identical on both sides (206,201,208) and the surface fill matches within 1 level (kit (221,216,223) against Flutter (220,215,222)), but dark glyph cores paint paler in the kit — surface centre (x170..190, y170..190) darkest pixel (165,161,166) against Flutter's (118,115,121). The surface fade rides foundation UiOpacity, which composites in linear space, while Flutter's FadeTransition layer blends in sRGB; at partial opacity that lifts dark ink over the dimmed backdrop. Settled shots match, so only the fade window differs."
 
 [[difference]]
 case = "alert_dialog"
@@ -983,15 +974,6 @@ shape = 116
 tone = 21.9
 hue = 19.9
 reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
-
-[[difference]]
-case = "alert_dialog"
-shot = "open"
-area = [0, 0, 360, 360]
-shape = 8
-tone = 8.0
-hue = 1.0
-reason = "Barrier tone: the kit scrim composite measures (179,175,181) at the canvas corners against Flutter's (172,168,173) for black54 over the surface; the dialog surface geometry is identical on both sides (measured bbox x40..320, y86..274) and the button behind the barrier is dimmed the same. The kit barrier colour/alpha (surfaces/scrim.rs) composites slightly lighter."
 
 [[difference]]
 case = "alert_dialog"

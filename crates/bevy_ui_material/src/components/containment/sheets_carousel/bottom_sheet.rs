@@ -39,18 +39,21 @@ const BOTTOM_SHEET_MAX_WIDTH_DP: f32 = 640.0;
 /// by the modal route.
 pub const BOTTOM_SHEET_MODAL_MAX_HEIGHT_RATIO: f32 = 9.0 / 16.0;
 
-/// Default opacity of a modal bottom sheet's barrier: `Colors.black54`.
+/// Default nominal opacity of a modal bottom sheet's barrier.
 ///
-/// Flutter's route default is black at 54 %
-/// (`material/bottom_sheet.dart:1106`:
-/// `barrierColor => modalBarrierColor ?? Colors.black54`), not the
-/// M3 scrim token's 32 %
-/// ([`crate::components::containment::surfaces::MODAL_SCRIM_ALPHA`],
-/// still the side-sheet default).
+/// Flutter's `showModalBottomSheet` fallback resolves an unset
+/// barrier colour to the M3 default `colorScheme.scrim` at 32 %
+/// (`material/bottom_sheet.dart:1371-1376`,
+/// `generated/bottom_sheet_defaults_m3.g.dart:34`) — the same nominal
+/// as [`crate::components::containment::surfaces::MODAL_SCRIM_ALPHA`].
+/// `Colors.black54` is only the Material 2 fallback and the route
+/// getter's own default (`bottom_sheet.dart:1123`).
 ///
-/// Hosts override it per sheet via [`Md3BottomSheet::barrier_alpha`]
-/// (md-nav WP-21-1, NAV-02).
-pub const BOTTOM_SHEET_BARRIER_ALPHA: f32 = 0.54;
+/// The painted alpha is re-solved against the scheme surface at
+/// spawn, so Bevy's linear blend equals Flutter's sRGB blend.
+///
+/// Hosts override it per sheet via [`Md3BottomSheet::barrier_alpha`].
+pub const BOTTOM_SHEET_BARRIER_ALPHA: f32 = 0.32;
 
 /// Width of the bottom-sheet drag handle.
 pub const BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP: f32 = 32.0;

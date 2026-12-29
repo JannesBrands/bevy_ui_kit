@@ -4,7 +4,7 @@
 //! identity (re-audit F04).
 
 use super::common::{
-    children_of, has_text, scrim_for, spawn_ui_frame, test_app, test_app_with_step,
+    children_of, current_theme, has_text, scrim_for, spawn_ui_frame, test_app, test_app_with_step,
 };
 use super::{background_alpha, dismiss_log, observe_dismissed, settle_frames, subtree};
 
@@ -17,9 +17,10 @@ use bevy::prelude::Node;
 use bevy::ui::{UiRect, Val};
 
 use bevy_ui_material::Md3Theme;
+use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::containment::{
-    Md3Dialog, Md3DialogAction, Md3DialogActionActivated, Md3DialogState, Md3SimpleDialog,
-    Md3SimpleDialogOption, Md3SimpleDialogOptionButton, Md3SimpleDialogSelected,
+    DIALOG_BARRIER_ALPHA, Md3Dialog, Md3DialogAction, Md3DialogActionActivated, Md3DialogState,
+    Md3SimpleDialog, Md3SimpleDialogOption, Md3SimpleDialogOptionButton, Md3SimpleDialogSelected,
     scaled_dialog_horizontal_padding_dp,
 };
 use bevy_ui_material::core::events::{Activate, DismissReason};
@@ -27,7 +28,7 @@ use bevy_ui_material::core::events::{Activate, DismissReason};
 #[test]
 fn dialog_barrier_color_override_and_scaled_horizontal_padding() {
     // F07: the builder can override the barrier colour (default is
-    // Flutter's `Colors.black54` at 0.54, `dialog.dart:1824` — an override
+    // the M3 scrim nominal 0.32, `dialog.dart:1733-1739` — an override
     // such as 0.25 must win over it); F13: horizontal padding follows
     // Flutter's `_scalePadding` (24 dp at scale 1, 8 dp at scale 2+,
     // `dialog.dart`).
@@ -618,5 +619,80 @@ fn simple_dialog_theme_data_reaches_the_scrim() {
     assert!(
         (alpha - 0.25).abs() < 1e-3,
         "theme barrier colour wins over the black54 default, got {alpha}"
+    );
+}
+/// A settled default dialog scrim re-solves its alpha when the theme
+/// flips light/dark (the solve is scheme-dependent: ~0.58 light,
+/// ~0.40 dark), matching a fresh spawn in the new theme; an explicit
+/// barrier colour stays verbatim across the switch.
+#[test]
+fn dialog_scrim_alpha_resolves_on_theme_switch() {
+    use bevy_ui_material::foundations::theme::ThemeMode;
+
+    let solved = |app: &bevy::app::App| {
+        let scheme = current_theme(app).color_scheme();
+        bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+            scheme.color(SemanticToken::Scrim),
+            scheme.surface,
+            DIALOG_BARRIER_ALPHA,
+        )
+    };
+    for from_dark in [false, true] {
+        let mut app = test_app_with_step(Duration::from_millis(16));
+        app.world_mut().resource_mut::<Md3Theme>().mode = if from_dark {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        };
+        let dialog = spawn_ui_frame(&mut app, |parent, theme| {
+            Md3Dialog::new().title("Switch").spawn(parent, theme)
+        });
+        settle_frames(&mut app, 14);
+        let scrim = scrim_for(&mut app, dialog);
+        assert!(
+            (background_alpha(&app, scrim) - solved(&app)).abs() < 1e-4,
+            "spawn solves against the {from_dark} scheme"
+        );
+
+        app.world_mut().resource_mut::<Md3Theme>().mode = if from_dark {
+            ThemeMode::Light
+        } else {
+            ThemeMode::Dark
+        };
+        settle_frames(&mut app, 4);
+        let switched_alpha = background_alpha(&app, scrim);
+        assert!(
+            (switched_alpha - solved(&app)).abs() < 1e-4,
+            "open dialog re-solves after the switch, got {switched_alpha}, want {}",
+            solved(&app)
+        );
+
+        let fresh = spawn_ui_frame(&mut app, |parent, theme| {
+            Md3Dialog::new().title("Fresh").spawn(parent, theme)
+        });
+        settle_frames(&mut app, 14);
+        let fresh_scrim = scrim_for(&mut app, fresh);
+        let fresh_alpha = background_alpha(&app, fresh_scrim);
+        assert!(
+            (switched_alpha - fresh_alpha).abs() < 1e-4,
+            "switched dialog matches a fresh spawn in the new theme"
+        );
+    }
+
+    // Explicit barrier colour: verbatim in both themes.
+    let mut app = test_app_with_step(Duration::from_millis(16));
+    let dialog = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3Dialog::new()
+            .title("Explicit")
+            .barrier_color(bevy::color::Color::BLACK.with_alpha(0.25))
+            .spawn(parent, theme)
+    });
+    settle_frames(&mut app, 14);
+    let scrim = scrim_for(&mut app, dialog);
+    app.world_mut().resource_mut::<Md3Theme>().mode = ThemeMode::Dark;
+    settle_frames(&mut app, 4);
+    assert!(
+        (background_alpha(&app, scrim) - 0.25).abs() < 1e-4,
+        "explicit barrier colour is not re-solved on theme switch"
     );
 }

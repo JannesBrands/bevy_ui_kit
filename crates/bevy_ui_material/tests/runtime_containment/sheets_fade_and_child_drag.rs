@@ -54,15 +54,28 @@ fn containment_scrims_fade_and_reduced_motion_snaps_them() {
             background_alpha(&app, sheet_scrim),
         ));
     }
-    // Dialogs settle on Flutter's `Colors.black54` (0.54,
-    // `dialog.dart:1824`); modal bottom sheets now settle on the same
-    // black54 route default (`bottom_sheet.dart:1106`, md-nav WP-21-1,
-    // NAV-02) instead of the M3 scrim token (0.32, still the side-sheet
-    // token).
+    // Both scrims settle on the M3 default nominal (scrim at 32 %,
+    // `dialog.dart:1733-1739`; `bottom_sheet.dart:1371-1376`) re-solved
+    // over the scheme surface for Bevy's linear blending.
+    let scheme = app
+        .world()
+        .get_resource::<Md3Theme>()
+        .expect("theme")
+        .color_scheme();
+    let settled_dialog = bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+        scheme.color(bevy_ui_material::SemanticToken::Scrim),
+        scheme.surface,
+        DIALOG_BARRIER_ALPHA,
+    );
+    let settled_sheet = bevy_ui_material::foundations::state_layer::srgb_matched_alpha(
+        scheme.color(bevy_ui_material::SemanticToken::Scrim),
+        scheme.surface,
+        BOTTOM_SHEET_BARRIER_ALPHA,
+    );
     assert!(
         samples.iter().all(|(dialog_alpha, sheet_alpha)| {
-            (*dialog_alpha - DIALOG_BARRIER_ALPHA).abs() < f32::EPSILON
-                && (*sheet_alpha - BOTTOM_SHEET_BARRIER_ALPHA).abs() < f32::EPSILON
+            (*dialog_alpha - settled_dialog).abs() < f32::EPSILON
+                && (*sheet_alpha - settled_sheet).abs() < f32::EPSILON
         }),
         "an idle scrim does not animate"
     );
@@ -91,7 +104,7 @@ fn containment_scrims_fade_and_reduced_motion_snaps_them() {
     for _ in 0..40 {
         app.update();
         let alpha = background_alpha(&app, dialog_scrim);
-        if alpha > 0.0 && alpha < DIALOG_BARRIER_ALPHA - f32::EPSILON {
+        if alpha > 0.0 && alpha < settled_dialog - f32::EPSILON {
             saw_fade = true;
         }
         if display_of(&app, dialog) == Display::None

@@ -15,7 +15,7 @@ use bevy::ui::{
     UiRect, Val, ZIndex,
 };
 
-use bevy_ui_foundation::EasingCurve;
+use bevy_ui_foundation::{EasingCurve, UiOpacity};
 
 use bevy_ui_material::components::containment::{
     BOTTOM_SHEET_BARRIER_ALPHA, DIALOG_BARRIER_ALPHA, DIALOG_BASIC_MAX_WIDTH_DP,
@@ -28,6 +28,7 @@ use bevy_ui_material::core::events::{Activate, Md3Dismissed};
 
 use bevy_ui_material::core::layout::{Md3LayoutSpec, Md3ZLayer};
 
+use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
 use bevy_ui_material::{Md3Theme, SemanticToken, ThemeContext, ThemeElevation, ThemeShape};
 
 /// Number of nested-list scroll events recorded by the dismissal observer.
@@ -102,13 +103,13 @@ fn dialog_basic_defaults_match_flutter() {
     assert_eq!(a11y.label.as_deref(), Some("Title"));
 }
 
-/// Ports Flutter's `DialogRoute` barrier default: `Colors.black54`
-/// (`dialog.dart:1824`, `showDialog` fallback `dialog.dart:1654-1658`) —
-/// black at 54 % opacity, *not* the M3 scrim token's 32 %
-/// (`MODAL_SCRIM_ALPHA`, still the side-sheet token; the drawer and
-/// bottom-sheet routes now default to black54 as well, NAV-02).
+/// Ports Flutter's `showDialog` M3 barrier default: `ColorScheme.scrim`
+/// at 32 % nominal (`dialog.dart:1733-1739`,
+/// `generated/dialog_defaults_m3.g.dart:36`). Bevy blends linearly, so
+/// the painted alpha is the sRGB-matched solve over the scheme surface
+/// (about 0.58 over the light default surface), not the nominal.
 #[test]
-fn dialog_scrim_blocks_input_at_black54() {
+fn dialog_scrim_blocks_input_at_scrim_default() {
     let mut app = test_app();
     let theme = Md3Theme::default();
     let mut dialog = Entity::PLACEHOLDER;
@@ -137,16 +138,26 @@ fn dialog_scrim_blocks_input_at_black54() {
         .world()
         .get::<BackgroundColor>(scrim)
         .expect("scrim color");
-    assert_eq!(color.0, Color::BLACK.with_alpha(DIALOG_BARRIER_ALPHA));
-    assert!(close_enough(color.0.alpha(), 0.54, 1e-3));
-    assert!(close_enough(DIALOG_BARRIER_ALPHA, 0.54, 1e-3));
+    let scheme = theme.color_scheme();
+    let expected_alpha = srgb_matched_alpha(
+        scheme.color(SemanticToken::Scrim),
+        scheme.surface,
+        DIALOG_BARRIER_ALPHA,
+    );
+    assert_eq!(
+        color.0,
+        scheme
+            .color(SemanticToken::Scrim)
+            .with_alpha(expected_alpha)
+    );
+    assert!(close_enough(DIALOG_BARRIER_ALPHA, 0.32, 1e-3));
     assert!(
         close_enough(MODAL_SCRIM_ALPHA, 0.32, 1e-3),
         "the M3 scrim token stays at 32 % (side-sheet/rail token, NAV-02)"
     );
     assert!(
-        close_enough(BOTTOM_SHEET_BARRIER_ALPHA, 0.54, 1e-3),
-        "the bottom-sheet route barrier defaults to Colors.black54 (bottom_sheet.dart:1106, NAV-02)"
+        close_enough(BOTTOM_SHEET_BARRIER_ALPHA, 0.32, 1e-3),
+        "the bottom-sheet M3 barrier defaults to scrim at 32 % (bottom_sheet.dart:1371-1376, generated/bottom_sheet_defaults_m3.g.dart:34)"
     );
 
     let pickable = app.world().get::<Pickable>(scrim).expect("scrim pickable");
@@ -163,8 +174,8 @@ fn dialog_scrim_blocks_input_at_black54() {
     );
 }
 
-/// An explicit `.barrier_color(...)` always wins over the `black54`
-/// default (`dialog.dart:1654-1658`: `barrierColor ?? … ?? Colors.black54`).
+/// An explicit `.barrier_color(...)` always wins over the M3 default
+/// and keeps its authored alpha verbatim (`dialog.dart:1733-1739`).
 #[test]
 fn dialog_barrier_color_override_wins_over_default() {
     let mut app = test_app();
@@ -187,12 +198,19 @@ fn dialog_barrier_color_override_wins_over_default() {
     app.update();
 
     let plain_scrim = scrim_for(&mut app, plain);
+    let scheme = theme.color_scheme();
     assert_eq!(
         app.world()
             .get::<BackgroundColor>(plain_scrim)
             .expect("plain scrim color")
             .0,
-        Color::BLACK.with_alpha(DIALOG_BARRIER_ALPHA)
+        scheme
+            .color(SemanticToken::Scrim)
+            .with_alpha(srgb_matched_alpha(
+                scheme.color(SemanticToken::Scrim),
+                scheme.surface,
+                DIALOG_BARRIER_ALPHA,
+            ))
     );
     let overridden_scrim = scrim_for(&mut app, overridden);
     assert_eq!(
@@ -201,7 +219,62 @@ fn dialog_barrier_color_override_wins_over_default() {
             .expect("overridden scrim color")
             .0,
         override_color,
-        "the explicit barrier colour replaces the black54 default"
+        "the explicit barrier colour replaces the M3 default verbatim"
+    );
+}
+
+/// At 50 ms into the 150 ms entry the surface sits at
+/// `Curves.easeOut(1/3)` and the barrier at its solved alpha for
+/// `Curves.ease(1/3)` of the nominal — Flutter's two independent
+/// clocks (`dialog.dart:1946-1947`, `widgets/routes.dart:1869`).
+/// The scrim must not fade through ancestor node opacity: that would
+/// square the surface factor (`0.49² ≈ 0.24` here).
+#[test]
+fn dialog_entry_fade_at_50ms_matches_flutter_clocks() {
+    let mut app = test_app();
+    let theme = Md3Theme::default();
+    let mut dialog = Entity::PLACEHOLDER;
+    let _root = spawn_tree(&mut app, |parent| {
+        dialog = Md3Dialog::new().spawn(parent, &theme);
+    });
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        10,
+    )));
+    for _ in 0..5 {
+        app.update();
+    }
+
+    let surface_opacity = app
+        .world()
+        .get::<UiOpacity>(dialog)
+        .expect("surface opacity")
+        .0;
+    let expected_surface = EasingCurve::EaseOut.ease(50.0 / 150.0);
+    assert!(
+        (surface_opacity - expected_surface).abs() < 0.03,
+        "surface opacity at 50 ms is easeOut(1/3)={expected_surface}, got {surface_opacity}"
+    );
+
+    let scrim = scrim_for(&mut app, dialog);
+    let scheme = theme.color_scheme();
+    let expected_barrier = srgb_matched_alpha(
+        scheme.color(SemanticToken::Scrim),
+        scheme.surface,
+        DIALOG_BARRIER_ALPHA * EasingCurve::Ease.ease(50.0 / 150.0),
+    );
+    let barrier_alpha = app
+        .world()
+        .get::<BackgroundColor>(scrim)
+        .expect("scrim colour")
+        .0
+        .alpha();
+    assert!(
+        (barrier_alpha - expected_barrier).abs() < 0.03,
+        "barrier alpha at 50 ms solves ease(1/3) of the nominal ({expected_barrier}), got {barrier_alpha}"
+    );
+    assert!(
+        app.world().get::<UiOpacity>(scrim).is_none(),
+        "the dialog scrim carries no fading node opacity (it is the surface's ancestor)"
     );
 }
 
