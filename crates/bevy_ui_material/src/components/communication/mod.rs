@@ -58,7 +58,7 @@ use bevy::math::Vec2;
 use bevy::picking::hover::{Hovered, PickingInteraction};
 use bevy::prelude::Visibility;
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, BorderColor, Node, UiRect, UiSystems, Val};
+use bevy::ui::{BackgroundColor, BorderColor, Node, UiRect, UiSystems, UiTransform, Val};
 use bevy_ui_foundation::UiOpacity;
 use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_foundation::input::{
@@ -70,9 +70,10 @@ use crate::core::interaction::Md3InteractionState;
 use crate::foundations::theme::{Md3Theme, ThemeBorderColor};
 
 use indicators::{
-    Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode, Md3ProgressRingNode,
-    Md3ProgressRuntimeRegistered, Md3ProgressTrackSegmentNode, Md3ProgressTrackTick,
-    animate_indeterminate_rings_system, circular_arc_border_with_stroke, circular_arc_tick_visible,
+    CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode,
+    Md3ProgressRingNode, Md3ProgressRuntimeRegistered, Md3ProgressTrackSegmentNode,
+    Md3ProgressTrackTick, animate_indeterminate_rings_system, apply_arc_tick_geometry,
+    arc_cap_extension_radians, arc_tick_geometry_for_interval, circular_arc_border_with_stroke,
     linear_track_segment_insets, mirror_progress_segment, progress_fill_segment,
     sync_circular_wave_dots_system, sync_loading_paint_system, sync_progress_wave_nodes_system,
 };
@@ -95,8 +96,9 @@ pub use feedback::{
     Md3SnackbarDismissDirection, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarShown,
     Md3SnackbarTrailingRow, Md3SnackbarTransition, Md3Tooltip, Md3TooltipAction, Md3TooltipContent,
     Md3TooltipFeedbackRequested, Md3TooltipState, Md3TooltipSurface, Md3TooltipTriggerMode,
-    Md3TooltipTriggered, Md3TooltipVisibility, SNACKBAR_ACTION_MIN_WIDTH_DP, SNACKBAR_CLOSE_GLYPH,
-    SNACKBAR_CORNER_RADIUS_DP, SNACKBAR_FADE_IN_CURVE, SNACKBAR_FIXED_HORIZONTAL_PADDING_DP,
+    Md3TooltipTriggered, Md3TooltipVisibility, SNACKBAR_ACTION_MIN_WIDTH_DP,
+    SNACKBAR_ACTION_PAINTED_HEIGHT_DP, SNACKBAR_CLOSE_GLYPH, SNACKBAR_CORNER_RADIUS_DP,
+    SNACKBAR_FADE_IN_CURVE, SNACKBAR_FIXED_HORIZONTAL_PADDING_DP,
     SNACKBAR_FLOATING_HORIZONTAL_PADDING_DP, SNACKBAR_FLOATING_INSET_DP, SNACKBAR_HEIGHT_CURVE,
     SNACKBAR_TRANSITION_DURATION_SECS, SNACKBAR_VERTICAL_PADDING_DP, TOOLTIP_BACKGROUND_ALPHA,
     TOOLTIP_DARK_BACKGROUND, TOOLTIP_DESKTOP_FONT_SIZE_SP, TOOLTIP_DESKTOP_HORIZONTAL_PADDING_DP,
@@ -541,10 +543,28 @@ fn sync_progress_ring_nodes_system(
         With<Md3ProgressRingNode>,
     >,
     states: Query<&Md3ProgressState>,
-    mut ticks: Query<(&ChildOf, &Md3ProgressArcTick, &mut Visibility)>,
+    mut ticks: Query<
+        (
+            &ChildOf,
+            &Md3ProgressArcTick,
+            &mut Visibility,
+            &mut Node,
+            &mut UiTransform,
+        ),
+        bevy::ecs::query::Without<Md3ProgressRingNode>,
+    >,
     mut track_ticks: Query<
-        (&ChildOf, &Md3ProgressTrackTick, &mut Visibility),
-        bevy::ecs::query::Without<Md3ProgressArcTick>,
+        (
+            &ChildOf,
+            &Md3ProgressTrackTick,
+            &mut Visibility,
+            &mut Node,
+            &mut UiTransform,
+        ),
+        (
+            bevy::ecs::query::Without<Md3ProgressArcTick>,
+            bevy::ecs::query::Without<Md3ProgressRingNode>,
+        ),
     >,
     mut metas: Query<&mut Md3A11yMeta>,
 ) {
@@ -586,46 +606,12 @@ fn sync_progress_ring_nodes_system(
                 *border_color = next;
             }
         }
-        // Accessibility role/range follow the mode like the linear fill
-        // painter's (explicit semantics value keeps its string, the role
-        // still follows determinate↔indeterminate transitions).
         if let Ok(mut meta) = metas.get_mut(entity) {
-            let role = if state.is_indeterminate() {
-                Md3A11yRole::LoadingSpinner
-            } else {
-                Md3A11yRole::ProgressBar
-            };
-            if meta.role != role {
-                meta.role = role;
-            }
-            if state.semantics_value.is_none() {
-                if let Some(value) = state.value() {
-                    let numeric = f64::from(value * 100.0).round();
-                    if meta.numeric_value != Some(numeric) {
-                        meta.numeric_value = Some(numeric);
-                    }
-                    if meta.numeric_min != Some(0.0) {
-                        meta.numeric_min = Some(0.0);
-                    }
-                    if meta.numeric_max != Some(100.0) {
-                        meta.numeric_max = Some(100.0);
-                    }
-                } else {
-                    if meta.numeric_value.is_some() {
-                        meta.numeric_value = None;
-                    }
-                    if meta.numeric_min.is_some() {
-                        meta.numeric_min = None;
-                    }
-                    if meta.numeric_max.is_some() {
-                        meta.numeric_max = None;
-                    }
-                }
-            }
+            sync_ring_a11y_meta(&mut meta, state);
         }
     }
 
-    for (child, tick, mut visibility) in &mut ticks {
+    for (child, tick, mut visibility, mut node, mut transform) in &mut ticks {
         let Ok(state) = states.get(child.parent()) else {
             continue;
         };
@@ -635,34 +621,124 @@ fn sync_progress_ring_nodes_system(
             // whole arc on every frame the painter has not run yet.
             continue;
         }
-        // The post-2023 track gap shortens the determinate arc at its end.
-        let next = if circular_arc_tick_visible(tick.index, state.circular_visible_fraction()) {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-        if *visibility != next {
-            *visibility = next;
-        }
+        // Trim each tick to the exact painted interval: the post-2023 track
+        // gap shortens the arc at its end (`circular_visible_fraction`), the
+        // 2023 style's butt cap starts exactly at the top, and the post-2023
+        // round cap extends by half the stroke (painted flat; see
+        // `arc_cap_extension_radians`). Interior ticks keep their full cell.
+        let radius = state.effective_centreline_radius_dp();
+        let stroke = state.effective_stroke_width_dp();
+        let cap = arc_cap_extension_radians(radius, stroke, !state.year2023);
+        let end = state
+            .circular_visible_fraction()
+            .map_or(0.0, |fraction| fraction * std::f32::consts::TAU);
+        let visible = apply_ring_tick_interval(
+            state,
+            tick.index,
+            -cap,
+            end + cap,
+            &mut node,
+            &mut transform,
+        );
+        set_tick_visibility(&mut visibility, visible);
     }
 
-    for (child, tick, mut visibility) in &mut track_ticks {
+    for (child, tick, mut visibility, mut node, mut transform) in &mut track_ticks {
         let Ok(state) = states.get(child.parent()) else {
             continue;
         };
         // The inactive track paints only past the value (the gap span
-        // between the shortened arc end and the value stays unpainted);
-        // indeterminate rings never paint a track.
-        let next = if state.circular_track_active()
-            && !circular_arc_tick_visible(tick.index, state.value())
-        {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-        if *visibility != next {
-            *visibility = next;
-        }
+        // between the shortened arc end and the value stays unpainted),
+        // trimmed to start exactly at the value angle; indeterminate rings
+        // never paint a track.
+        let start = state
+            .value()
+            .map_or(0.0, |value| value * std::f32::consts::TAU);
+        let visible = state.circular_track_active()
+            && apply_ring_tick_interval(
+                state,
+                tick.index,
+                start,
+                std::f32::consts::TAU,
+                &mut node,
+                &mut transform,
+            );
+        set_tick_visibility(&mut visibility, visible);
+    }
+}
+
+/// Trims one ring tick to `[interval_start, interval_end]` and reports
+/// whether the tick's cell intersects the interval.
+fn apply_ring_tick_interval(
+    state: &Md3ProgressState,
+    index: usize,
+    interval_start: f32,
+    interval_end: f32,
+    node: &mut Node,
+    transform: &mut UiTransform,
+) -> bool {
+    let centre = Vec2::splat(
+        state
+            .effective_size_dp()
+            .mul_add(0.5, state.effective_circular_track_padding_dp()),
+    );
+    let geometry = arc_tick_geometry_for_interval(
+        index,
+        CIRCULAR_PROGRESS_SEGMENTS,
+        interval_start,
+        interval_end,
+        centre,
+        state.effective_centreline_radius_dp(),
+        state.effective_stroke_width_dp(),
+    );
+    let visible = geometry.is_some();
+    if let Some(geometry) = &geometry {
+        apply_arc_tick_geometry(node, transform, geometry);
+    }
+    visible
+}
+
+/// Syncs one ring's accessibility role/range with its mode, like the
+/// linear fill painter's (an explicit semantics value keeps its string;
+/// the role still follows determinate↔indeterminate transitions).
+fn sync_ring_a11y_meta(meta: &mut Md3A11yMeta, state: &Md3ProgressState) {
+    let role = if state.is_indeterminate() {
+        Md3A11yRole::LoadingSpinner
+    } else {
+        Md3A11yRole::ProgressBar
+    };
+    if meta.role != role {
+        meta.role = role;
+    }
+    if state.semantics_value.is_some() {
+        return;
+    }
+    let range = state.value().map(|value| f64::from(value * 100.0).round());
+    if meta.numeric_value != range {
+        meta.numeric_value = range;
+    }
+    let (min, max) = if range.is_some() {
+        (Some(0.0), Some(100.0))
+    } else {
+        (None, None)
+    };
+    if meta.numeric_min != min {
+        meta.numeric_min = min;
+    }
+    if meta.numeric_max != max {
+        meta.numeric_max = max;
+    }
+}
+
+/// Writes a tick's visibility flag only when it changes.
+fn set_tick_visibility(visibility: &mut Visibility, visible: bool) {
+    let next = if visible {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    if *visibility != next {
+        *visibility = next;
     }
 }
 

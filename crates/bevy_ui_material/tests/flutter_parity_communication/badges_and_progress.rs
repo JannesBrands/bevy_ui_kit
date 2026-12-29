@@ -562,8 +562,11 @@ fn linear_progress_runtime_painter_mirrors_in_rtl() {
 /// The post-2023 circular track gap shortens the painted arc at its end
 /// (`progress_indicator.dart:732-741`): at 50 % with the default 4 dp gap on
 /// the 18 dp centreline radius (40 dp box, inside-aligned 4 dp stroke,
-/// `progress_indicator.dart:1596-1602,719-721`), one primary tick drops
-/// (24 -> 23 of 48) and the inactive track paints behind the rest.
+/// `progress_indicator.dart:1596-1602,719-721`), the gap-shortened span
+/// covers 23 whole cells, and the post-2023 round caps add one partial tick
+/// at each end (the start cap reaches into the last cell before the top,
+/// the end cap reaches past the shortened end), so 25 primary ticks paint
+/// and the inactive track paints behind the rest.
 #[test]
 fn circular_progress_track_gap_shortens_the_arc() {
     let state = Md3ProgressIndicator::circular()
@@ -594,7 +597,10 @@ fn circular_progress_track_gap_shortens_the_arc() {
                     .is_some_and(|v| *v == bevy::prelude::Visibility::Inherited)
         })
         .count();
-    assert_eq!(primary, 23);
+    assert_eq!(
+        primary, 25,
+        "23 gap-shortened cells plus both round-cap ticks"
+    );
     let track = children_of(&app, gapped)
         .into_iter()
         .filter(|child| {
@@ -875,13 +881,17 @@ fn circular_progress_post2023_padded_ring_with_track() {
         .find(|child| background_token(&app, *child) == Some(SemanticToken::Primary))
         .expect("first primary tick");
     let tick_node = node(&app, tick);
-    let centre_x = match tick_node.left {
-        Val::Px(left) => left + 2.5,
-        other => panic!("tick left is not pixels: {other:?}"),
+    // The tick box centres on its geometry centre before rotation, so the
+    // centreline point is left/top plus half the actual tick width/height
+    // (the post-2023 round-cap extension trims the first tick, so its
+    // width is no longer the old fixed 5 dp pill width).
+    let centre_x = match (tick_node.left, tick_node.width) {
+        (Val::Px(left), Val::Px(width)) => left + width * 0.5,
+        other => panic!("tick left/width are not pixels: {other:?}"),
     };
-    let centre_y = match tick_node.top {
-        Val::Px(top) => top + 2.0,
-        other => panic!("tick top is not pixels: {other:?}"),
+    let centre_y = match (tick_node.top, tick_node.height) {
+        (Val::Px(top), Val::Px(height)) => top + height * 0.5,
+        other => panic!("tick top/height are not pixels: {other:?}"),
     };
     let radius = (centre_x - 24.0).hypot(centre_y - 24.0);
     assert!(

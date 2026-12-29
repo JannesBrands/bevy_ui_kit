@@ -733,33 +733,6 @@ hue = 4.7
 reason = "Press ripple at 100ms: Flutter's splash centred on the press point has spread flat across the tile, while the kit ripple (Md3RippleState on the tile in lists/item.rs) paints a broad gradient strongest toward the right at the same virtual time. Tile geometry itself matches."
 
 [[difference]]
-case = "progress_circular"
-shot = "rest"
-area = [38, 21, 43, 27]
-shape = 162
-tone = 76.0
-hue = 50.0
-reason = "Arc start of the determinate ring: same primary colour (101,85,143) on both sides and identical whole-ring ink bbox (x30.5..61.5, y24..61.5 measured), but Flutter draws one continuous arc stroke from the top while the kit ring is assembled from discrete arc tick segments (indicators/progress_nodes.rs Md3ProgressArcTick), so the topmost tick end differs (16 dark px in Flutter against 46 in the kit inside the entry area)."
-
-[[difference]]
-case = "progress_circular_indeterminate"
-shot = "rest"
-area = [51, 55, 55, 59]
-shape = 162
-tone = 35.7
-hue = 32.1
-reason = "Indeterminate arc tail at 1000ms of virtual time: same primary colour (101,85,143) on both sides; the kit arc ends a few degrees short of Flutter's (measured arc ink bbox kit x52.5..61.5, y37..56 against Flutter x51..61.5, y36.5..57.5), so the kit head/tail sweep (circular_indeterminate_arc in indicators/progress_state.rs, painted in progress_painters.rs) drifts from Flutter's 1333ms sweep in progress_indicator.dart at the same deterministic clock time."
-
-[[difference]]
-case = "progress_circular_indeterminate"
-shot = "at_1500ms"
-area = [27, 25, 33, 31]
-shape = 162
-tone = 113.9
-hue = 50.0
-reason = "Indeterminate arc tail at 1500ms of virtual time: same primary colour (101,85,143) on both sides; the kit arc again ends short of Flutter's (measured kit x22..29, y28.5..48.5 against Flutter x22..32, y26..48.5), same sweep drift as the 1000ms entry."
-
-[[difference]]
 case = "alert_dialog"
 shot = "opening_50ms"
 area = [0, 0, 360, 360]
@@ -848,15 +821,6 @@ shape = 140
 tone = 10.3
 hue = 0.8
 reason = "Rasterization of the supporting-text line over the matching hover fill: same onSurfaceVariant colour (darkest (73,69,78) both sides), ink bbox x80.5..208.5 in Flutter against x80.5..208 in the kit (y66..79 against 67..79.5), and kit ink 886 against 1013 (-13%)."
-
-[[difference]]
-case = "snackbar_action"
-shot = "hover_action"
-area = [263, 99, 349, 141]
-shape = 16
-tone = 18.3
-hue = 5.9
-reason = "Undo hover oval missing in the kit at the case pointer (300,100): the bar itself now sits bottom-flush on both sides (y96..144, Undo text ink identical at x289..323, y115..124) and Flutter paints its hover oval over the painted 40dp action box (measured x264..347, y100..139) while the kit paints none. The pointer is 4dp below the bar top, inside Flutter's 48dp padded tap target but on the top margin edge of the kit action button, whose hit box is its 40dp painted box plus a 4dp margin that does not pick (snackbar.rs spawn of the action button, min_height 40 with 4dp top/bottom margin)."
 
 [[difference]]
 case = "checkbox"

@@ -55,7 +55,10 @@ pub(crate) use progress::circular_arc_border_with_stroke;
     unused_imports,
     reason = "crate-internal re-export consumed through the indicators facade by the sibling indicator modules"
 )]
-pub(crate) use progress_nodes::{ArcTickGeometry, arc_tick_geometry_at_centre, spawn_arc_tick};
+pub(crate) use progress_nodes::{
+    ArcTickGeometry, apply_arc_tick_geometry, arc_cap_extension_radians,
+    arc_tick_geometry_at_centre, arc_tick_geometry_for_interval, arc_tick_width_dp, spawn_arc_tick,
+};
 #[allow(
     unused_imports,
     reason = "crate-internal re-export consumed through the indicators facade by the sibling indicator modules"

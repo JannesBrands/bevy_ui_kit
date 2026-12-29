@@ -16,15 +16,16 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::World;
 use bevy::prelude::Visibility;
-use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect, UiSystems, Val};
+use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect, UiSystems, UiTransform, Val};
 use bevy_ui_foundation::numeric::{fraction_or, positive_or};
 
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, ThemeBackgroundColor, resolve_scheme};
 
 use super::loading::sync_loading_paint_system;
 use super::progress_nodes::{
-    Md3ProgressArcTick, Md3ProgressCircularWaveDot, Md3ProgressRingNode, Md3ProgressWaveDot,
-    circular_arc_tick_visible_arc, circular_reduced_motion_arc,
+    CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressCircularWaveDot,
+    Md3ProgressRingNode, Md3ProgressWaveDot, apply_arc_tick_geometry, arc_cap_extension_radians,
+    arc_tick_geometry_for_interval, circular_reduced_motion_arc,
 };
 use super::progress_state::Md3ProgressState;
 use super::wave::{circular_wave_radius_dp, linear_wave_y_dp};
@@ -288,17 +289,25 @@ pub(crate) fn sync_circular_wave_dots_system(
 /// border quarters and paints [`Md3ProgressArcTick`] children instead. The
 /// start/sweep pair comes from [`Md3ProgressState::circular_indeterminate_arc`];
 /// under Reduced Motion the ring shows the static left-open reference arc of
-/// [`circular_reduced_motion_arc`].
+/// [`circular_reduced_motion_arc`]. Every tick is trimmed to its intersection
+/// with the cap-extended interval ([`arc_cap_extension_radians`]: Flutter's
+/// indeterminate square cap, `progress_indicator.dart:754-757`), so head and
+/// tail land on the exact angles instead of snapping to tick centres.
 pub(crate) fn animate_indeterminate_rings_system(
     theme: Option<Res<Md3Theme>>,
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     mut rings: Query<(&Md3ProgressState, &mut Node), With<Md3ProgressRingNode>>,
-    mut ticks: Query<(
-        &ChildOf,
-        &Md3ProgressArcTick,
-        &mut Visibility,
-        &mut BackgroundColor,
-    )>,
+    mut ticks: Query<
+        (
+            &ChildOf,
+            &Md3ProgressArcTick,
+            &mut Visibility,
+            &mut BackgroundColor,
+            &mut Node,
+            &mut UiTransform,
+        ),
+        bevy::ecs::query::Without<Md3ProgressRingNode>,
+    >,
     states: Query<&Md3ProgressState>,
 ) {
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
@@ -315,7 +324,7 @@ pub(crate) fn animate_indeterminate_rings_system(
         }
     }
 
-    for (child, tick, mut visibility, mut background) in &mut ticks {
+    for (child, tick, mut visibility, mut background, mut node, mut transform) in &mut ticks {
         let Ok(state) = states.get(child.parent()) else {
             continue;
         };
@@ -328,13 +337,33 @@ pub(crate) fn animate_indeterminate_rings_system(
         } else {
             state.circular_indeterminate_arc()
         };
-        let next_visibility = if circular_arc_tick_visible_arc(tick.index, start, sweep) {
+        let radius = state.effective_centreline_radius_dp();
+        let stroke = state.effective_stroke_width_dp();
+        let cap = arc_cap_extension_radians(radius, stroke, true);
+        let centre = bevy::math::Vec2::splat(
+            state
+                .effective_size_dp()
+                .mul_add(0.5, state.effective_circular_track_padding_dp()),
+        );
+        let geometry = arc_tick_geometry_for_interval(
+            tick.index,
+            CIRCULAR_PROGRESS_SEGMENTS,
+            start - cap,
+            start + sweep + cap,
+            centre,
+            radius,
+            stroke,
+        );
+        let next_visibility = if geometry.is_some() {
             Visibility::Inherited
         } else {
             Visibility::Hidden
         };
         if *visibility != next_visibility {
             *visibility = next_visibility;
+        }
+        if let Some(geometry) = &geometry {
+            apply_arc_tick_geometry(&mut node, &mut transform, geometry);
         }
         if let Some(theme) = theme.as_ref() {
             let scheme = scheme_cell
