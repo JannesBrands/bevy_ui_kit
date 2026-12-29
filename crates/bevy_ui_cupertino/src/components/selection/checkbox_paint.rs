@@ -7,7 +7,7 @@ use super::checkbox::{
     CHECKBOX_DISABLED_CHECK_COLOR, CHECKBOX_SIZE_DP, CHECKBOX_STROKE_DP, CupertinoCheckboxState,
 };
 use super::shared::{CupertinoControlPart, PartVisuals, blend_over_dynamic};
-use crate::foundations::colors::CupertinoDynamicColor;
+use crate::foundations::colors::{CupertinoDynamicColor, alpha_blend_color};
 use bevy::color::Color;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::Query;
@@ -96,7 +96,62 @@ pub(super) fn checkbox_paint(
     } else {
         state.check_color
     };
+    // Solve the mark opaque against fill-over-surface: Flutter
+    // strokes one path, so a translucent mark (the disabled check)
+    // has one even tone, while the kit's two leg capsules overlap
+    // at the joint and would double-blend darker there (measured:
+    // legs (224,224,224) against a (197,197,197) joint and Flutter's
+    // uniform (191,191,191) for the disabled checked box). The
+    // opaque result paints identically over the assumed scaffold.
+    let glyph = glyph_over_fill(glyph, fill, state.surface_color);
     (fill, border, border_width, glyph)
+}
+
+/// Returns `glyph` alpha-blended over `fill` over `surface` per
+/// appearance variant, as an opaque colour (the blend's own alpha
+/// accumulation ends at 1.0 over the opaque surface composite).
+fn glyph_over_fill(
+    glyph: CupertinoDynamicColor,
+    fill: CupertinoDynamicColor,
+    surface: CupertinoDynamicColor,
+) -> CupertinoDynamicColor {
+    let solve = |fg: Color, fill: Color, surface: Color| {
+        alpha_blend_color(fg, alpha_blend_color(fill, surface))
+    };
+    CupertinoDynamicColor {
+        color: solve(glyph.color, fill.color, surface.color),
+        dark_color: solve(glyph.dark_color, fill.dark_color, surface.dark_color),
+        high_contrast_color: solve(
+            glyph.high_contrast_color,
+            fill.high_contrast_color,
+            surface.high_contrast_color,
+        ),
+        dark_high_contrast_color: solve(
+            glyph.dark_high_contrast_color,
+            fill.dark_high_contrast_color,
+            surface.dark_high_contrast_color,
+        ),
+        elevated_color: solve(
+            glyph.elevated_color,
+            fill.elevated_color,
+            surface.elevated_color,
+        ),
+        dark_elevated_color: solve(
+            glyph.dark_elevated_color,
+            fill.dark_elevated_color,
+            surface.dark_elevated_color,
+        ),
+        high_contrast_elevated_color: solve(
+            glyph.high_contrast_elevated_color,
+            fill.high_contrast_elevated_color,
+            surface.high_contrast_elevated_color,
+        ),
+        dark_high_contrast_elevated_color: solve(
+            glyph.dark_high_contrast_elevated_color,
+            fill.dark_high_contrast_elevated_color,
+            surface.dark_high_contrast_elevated_color,
+        ),
+    }
 }
 
 /// Paints a checkbox indicator and glyph from its state.

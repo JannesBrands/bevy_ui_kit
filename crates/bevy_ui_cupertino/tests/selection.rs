@@ -47,6 +47,8 @@ mod focus_halo_geometry;
 #[path = "selection/helpers.rs"]
 #[allow(clippy::redundant_pub_crate)]
 mod helpers;
+#[path = "selection/idle.rs"]
+mod idle;
 #[path = "selection/menu_anchor.rs"]
 mod menu_anchor;
 #[path = "selection/radio.rs"]

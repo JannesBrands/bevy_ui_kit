@@ -39,6 +39,10 @@ final Map<String, WidgetBuilder> cupertinoCases = <String, WidgetBuilder>{
           ),
     );
   },
+  'cupertino_checkbox_disabled_checked': (_) => const CupertinoCheckbox(
+        value: true,
+        onChanged: null,
+      ),
   'cupertino_radio': (_) {
     int? selected;
     return StatefulBuilder(

@@ -393,14 +393,16 @@ pub(in crate::components::selection) fn step_cupertino_radio_system(
     let theme_ref = theme.as_deref();
     let motion_ref = motion.as_deref();
     // The pressed overlay keys on the theme's raw brightness field
-    // (Flutter), so a runtime brightness pin/unpin repaints it here.
-    if let Some(theme) = theme_ref {
-        let expected = super::super::shared::pressed_overlay_color(theme.brightness);
-        for (_entity, mut state, children) in &mut radios {
-            if state.pressed_overlay_color != expected {
-                state.pressed_overlay_color = expected;
-                paint_radio(children, &state, &mut parts);
-            }
+    // (Flutter); resolve it per entity from the nearest theme scope
+    // (else the global theme) so a scoped subtree keeps its own
+    // overlay across runtime theme changes.
+    for (entity, mut state, children) in &mut radios {
+        let fields =
+            super::super::shared::scoped_theme_fields(entity, theme_ref, &scopes, &parents);
+        let expected = super::super::shared::pressed_overlay_color(fields.brightness);
+        if state.pressed_overlay_color != expected {
+            state.pressed_overlay_color = expected;
+            paint_radio(children, &state, &mut parts);
         }
     }
     advance_and_paint(

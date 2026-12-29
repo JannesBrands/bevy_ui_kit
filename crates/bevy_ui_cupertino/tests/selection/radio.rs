@@ -74,6 +74,52 @@ fn radio_pressed_overlay_is_immediate_and_white_by_default() {
 }
 
 #[test]
+fn radio_pressed_overlay_resolves_the_scoped_theme_brightness() {
+    // The overlay keys on the governing theme's raw brightness
+    // (Flutter `CupertinoTheme.of`): a radio scoped to an
+    // explicit-light theme paints the black overlay even though the
+    // global theme leaves brightness unset (white overlay).
+    let mut app = selection_test_app();
+    let radio = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoRadio::new(0)
+            .selected(true)
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let ring = child_with(&app, radio, CupertinoControlPart::RadioRing);
+    let scope_theme = bevy_ui_cupertino::CupertinoThemeData::default()
+        .with_brightness(bevy_ui_cupertino::foundations::CupertinoBrightness::Light);
+    let scope = app
+        .world_mut()
+        .spawn(bevy_ui_cupertino::foundations::colors::CupertinoThemeScope::new(scope_theme))
+        .id();
+    app.world_mut().entity_mut(radio).insert(ChildOf(scope));
+    app.update();
+
+    press(&mut app, radio, 8.0);
+    tick(&mut app, Duration::from_millis(10));
+    let fill = app
+        .world()
+        .get::<CupertinoBgColor>(ring)
+        .expect("ring fill binding")
+        .0
+        .color
+        .to_srgba();
+    // Black at 15 % over active blue (0,122,255) -> (0, 104, 217).
+    assert!(fill.red < 0.01, "black overlay red {}", fill.red);
+    assert!(
+        (fill.green - 104.0 / 255.0).abs() < 0.02,
+        "black overlay green {}",
+        fill.green
+    );
+    assert!(
+        (fill.blue - 217.0 / 255.0).abs() < 0.02,
+        "black overlay blue {}",
+        fill.blue
+    );
+}
+
+#[test]
 fn radio_selects_once_and_emits_value() {
     let mut app = selection_test_app();
     let radio = spawn_widget(&mut app, |commands, parent, theme| {

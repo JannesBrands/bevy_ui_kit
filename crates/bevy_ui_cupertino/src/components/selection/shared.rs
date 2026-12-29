@@ -3,8 +3,12 @@
 use crate::foundation::UiMotionConfig;
 use crate::foundation::UiOpacity;
 use crate::foundation::motion::{EasingCurve, TimedCurve};
-use crate::foundations::colors::{CupertinoBrightness, CupertinoDynamicColor, CupertinoThemeScope};
-use crate::foundations::scope::{scoped_direction_or, scoped_reduced_motion_or};
+use crate::foundations::colors::{
+    CupertinoBrightness, CupertinoColors, CupertinoDynamicColor, CupertinoThemeScope,
+};
+use crate::foundations::scope::{
+    nearest_theme_scope_entity, scoped_direction_or, scoped_reduced_motion_or,
+};
 use crate::foundations::theme::{
     CupertinoBgColor, CupertinoBorderColor, CupertinoFocusHalo, CupertinoTextColor,
     CupertinoTextDirection, CupertinoThemeData,
@@ -361,8 +365,14 @@ pub(super) fn lerp_dynamic_color(
 }
 
 /// Settled toggleable progress curve pinned at `value` (0 or 1).
+///
+/// Completed at construction: `TimedCurve::new` starts incomplete
+/// even when `from == to`, which would accrue (and mark the state
+/// changed) on every idle frame until the duration elapses. A
+/// retarget from here still runs the full proportional duration via
+/// `full_duration_secs`.
 pub(super) fn settled_toggleable(value: f32) -> TimedCurve {
-    TimedCurve::new(
+    let mut curve = TimedCurve::new(
         value,
         value,
         TOGGLEABLE_ANIMATION_SECS,
@@ -371,7 +381,10 @@ pub(super) fn settled_toggleable(value: f32) -> TimedCurve {
         } else {
             EasingCurve::EaseOut
         },
-    )
+    );
+    curve.completed = true;
+    curve.elapsed_secs = curve.duration_secs;
+    curve
 }
 
 /// Returns `true` when reduced motion is in effect: the theme flag OR the
@@ -415,8 +428,6 @@ pub enum CupertinoControlPart {
     SwitchThumbIcon,
     /// The checkbox box.
     CheckboxIndicator,
-    /// The checkbox check/dash glyph.
-    CheckboxGlyph,
     /// Short leg of the checkbox check stroke (`_drawCheck` first
     /// segment, `checkbox.dart:606-613`).
     CheckboxCheckShort,
@@ -559,6 +570,51 @@ pub(super) fn reduced_motion_scoped(
     ) || motion.is_some_and(|motion| motion.reduced_motion)
 }
 
+/// Copyable theme fields the selection step systems resolve per
+/// entity: the nearest `CupertinoThemeScope` snapshot's fields when
+/// one governs the entity, else the global theme's (Flutter's
+/// `CupertinoTheme.of(context)`, `cupertino/theme.dart:69-73`).
+/// Reading the fields directly avoids cloning the whole theme per
+/// entity per frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct ScopedThemeFields {
+    /// Raw brightness override (`theme.brightness`, `null` by default).
+    pub brightness: Option<CupertinoBrightness>,
+    /// Scaffold background colour.
+    pub scaffold_background_color: CupertinoDynamicColor,
+    /// Primary accent colour.
+    pub primary_color: CupertinoDynamicColor,
+    /// Whether themed widgets take the primary colour.
+    pub apply_theme_to_all: bool,
+}
+
+/// Returns the [`ScopedThemeFields`] governing `entity`.
+pub(super) fn scoped_theme_fields(
+    entity: bevy::ecs::entity::Entity,
+    global: Option<&CupertinoThemeData>,
+    scopes: &Query<&CupertinoThemeScope>,
+    parents: &Query<&ChildOf>,
+) -> ScopedThemeFields {
+    let theme = nearest_theme_scope_entity(entity, scopes, parents)
+        .and_then(|scope_entity| scopes.get(scope_entity).ok())
+        .map(|scope| &scope.0)
+        .or(global);
+    theme.map_or(
+        ScopedThemeFields {
+            brightness: None,
+            scaffold_background_color: CupertinoColors::SYSTEM_BACKGROUND,
+            primary_color: CupertinoColors::ACTIVE_BLUE,
+            apply_theme_to_all: false,
+        },
+        |theme| ScopedThemeFields {
+            brightness: theme.brightness,
+            scaffold_background_color: theme.scaffold_background_color,
+            primary_color: theme.primary_color,
+            apply_theme_to_all: theme.apply_theme_to_all,
+        },
+    )
+}
+
 /// Computes the `(dt_secs, reduced_motion)` pair shared by the step systems.
 pub(super) fn step_context(
     time: Option<&Time>,
@@ -580,11 +636,26 @@ pub(super) fn resized_width(computed: &ComputedNode, current: f32) -> Option<f32
 pub(super) trait StepAdvance {
     /// Advances the state's animation, returning whether it changed.
     fn advance_step(&mut self, dt_secs: f32, reduced_motion: bool) -> bool;
+
+    /// Whether the state is settled: no animation is running and
+    /// nothing is pending, so stepping it would only mark the
+    /// component changed (idle cost). The shared advance-and-paint
+    /// reads this immutably first and skips the mutable advance for
+    /// settled entities.
+    fn is_idle(&self) -> bool {
+        false
+    }
 }
 
 impl StepAdvance for super::switch::CupertinoSwitchState {
     fn advance_step(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         self.advance(dt_secs, reduced_motion)
+    }
+
+    fn is_idle(&self) -> bool {
+        !self.position.status().is_animating()
+            && self.reaction.is_complete()
+            && !self.reaction_delay_pending
     }
 }
 
@@ -592,11 +663,19 @@ impl StepAdvance for super::checkbox::CupertinoCheckboxState {
     fn advance_step(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         self.advance(dt_secs, reduced_motion)
     }
+
+    fn is_idle(&self) -> bool {
+        self.progress.is_complete()
+    }
 }
 
 impl StepAdvance for super::radio::CupertinoRadioState {
     fn advance_step(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         self.advance(dt_secs, reduced_motion)
+    }
+
+    fn is_idle(&self) -> bool {
+        self.progress.is_complete()
     }
 }
 
@@ -630,7 +709,10 @@ pub(super) fn advance_and_paint<S>(
     S: StepAdvance + Component<Mutability = Mutable>,
 {
     for (entity, mut state, children) in &mut *states {
-        if state.advance_step(dt_secs, reduced_motion_for(entity)) {
+        // Settled states skip the mutable advance entirely: calling
+        // it would mark the state component changed every frame
+        // even though nothing moves (idle cost).
+        if !state.is_idle() && state.advance_step(dt_secs, reduced_motion_for(entity)) {
             paint(children, &state, parts);
         }
     }

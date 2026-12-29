@@ -9,13 +9,15 @@ use super::shared::{
     CupertinoControlPart, PRESS_TIMEOUT_SECS, PartVisuals, fast_out_slow_in, press_deadline_reached,
 };
 use super::switch::{
-    CupertinoSwitch, CupertinoSwitchState, SWITCH_THUMB_DIAMETER_DP, SWITCH_THUMB_INSET_DP,
-    SWITCH_TRACK_HEIGHT_DP, SWITCH_TRACK_OFFSET_DP, SWITCH_TRACK_WIDTH_DP, switch_track_color_at,
+    CupertinoSwitch, CupertinoSwitchChanged, CupertinoSwitchState, SWITCH_THUMB_DIAMETER_DP,
+    SWITCH_THUMB_INSET_DP, SWITCH_TRACK_HEIGHT_DP, SWITCH_TRACK_OFFSET_DP, SWITCH_TRACK_WIDTH_DP,
+    switch_track_color_at, sync_switch_accessibility, write_checked,
 };
 use crate::components::shared::spawn_text;
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoBorderColor, CupertinoThemeData};
 use bevy::color::Color;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::system::{Commands, Query};
@@ -25,7 +27,10 @@ use bevy::ui::{
     BackgroundColor, BorderColor, BorderRadius, Display, Node, PositionType, UiRect, Val,
 };
 use bevy_ui_foundation::numeric::positive_or;
-use bevy_ui_foundation::{DragStartBehavior, MouseCursor};
+use bevy_ui_foundation::{
+    ControlledOutcome, ControlledSync, DragStartBehavior, MouseCursor, SemanticsProperties,
+    reconcile,
+};
 
 /// On-label (`|`) colour (`switch.dart:687-691`, default white).
 pub const SWITCH_ON_LABEL_COLOR: CupertinoDynamicColor = CupertinoColors::WHITE;
@@ -600,4 +605,59 @@ impl CupertinoSwitch {
         self.autofocus = autofocus;
         self
     }
+}
+
+/// Copies whichever side moved since the last `ControlledSync`
+/// agreement to the other side, exactly once (F-15).
+///
+/// Native-led writes adopt into the Cupertino state; own-led writes
+/// mirror into `Checked`. Observer writes already adopt the consensus,
+/// so this only fires on direct host writes (`state.value = ..`,
+/// `state.set_value(..)` without the observer write-back, or a direct
+/// `Checked` insert/remove).
+///
+/// Returns whether either side changed (the caller then repaints).
+/// Freeze rules (no `Checkbox`, disabled, no marker) return `false`
+/// with the marker untouched.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "step-system facet wiring; each parameter mirrors one switch facet"
+)]
+pub(super) fn reconcile_switch_checked(
+    entity: Entity,
+    state: &mut CupertinoSwitchState,
+    sync: Option<&mut ControlledSync<bool>>,
+    accessibility: Option<&mut Mut<SemanticsProperties>>,
+    has_checked: bool,
+    has_checkbox: bool,
+    commands: &mut Commands,
+) -> bool {
+    if !has_checkbox || state.disabled {
+        return false;
+    }
+    let Some(sync) = sync else {
+        return false;
+    };
+    let previous_own = state.value;
+    let mut changed = false;
+    match reconcile(Some(&has_checked), &previous_own, sync) {
+        ControlledOutcome::Native(native_value) if native_value != previous_own => {
+            let _ = state.set_value(native_value);
+            changed = true;
+        }
+        ControlledOutcome::Own(own_value) => {
+            state.animate_position_to(own_value);
+            write_checked(commands, entity, own_value);
+            changed = true;
+        }
+        ControlledOutcome::Native(_) | ControlledOutcome::Unchanged(_) => {}
+    }
+    if state.value != previous_own {
+        sync_switch_accessibility(accessibility, state.value, state.disabled);
+        commands.trigger(CupertinoSwitchChanged {
+            entity,
+            value: state.value,
+        });
+    }
+    changed
 }
