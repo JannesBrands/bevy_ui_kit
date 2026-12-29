@@ -10,8 +10,8 @@ use bevy::text::{Font, FontSize, FontSource, FontWeight, LetterSpacing, TextFont
 use bevy_ui_cupertino::{
     CupertinoActivityIndicator, CupertinoButton, CupertinoCheckbox, CupertinoColors, CupertinoIcon,
     CupertinoListSection, CupertinoListTile, CupertinoNavigationBar, CupertinoPageScaffold,
-    CupertinoRadio, CupertinoSwitch, CupertinoTabBar, CupertinoTabItem, CupertinoThemeData,
-    CupertinoWidgetContent,
+    CupertinoRadio, CupertinoSegmentedControl, CupertinoSlider, CupertinoSlidingSegmentedControl,
+    CupertinoSwitch, CupertinoTabBar, CupertinoTabItem, CupertinoThemeData, CupertinoWidgetContent,
 };
 
 /// Spawns the Cupertino case widget as a child of the case root.
@@ -186,6 +186,48 @@ pub(crate) fn spawn_cupertino_widget(
                 CupertinoTabItem::new(CupertinoIcon::Bell, "Alerts")
                     .active_icon(CupertinoIcon::BellFill),
             ])
+            .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoSlider(value: 0.5, onChanged:) held by a
+        // StatefulBuilder, so a drag moves the thumb.
+        "cupertino_slider" => {
+            let _ = CupertinoSlider::new(0.5).spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoSlider(value: 0.5, onChanged: null).
+        "cupertino_slider_disabled" => {
+            let _ = CupertinoSlider::new(0.5)
+                .disabled()
+                .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoSegmentedControl<int>(children: One/Two/Three,
+        // groupValue: 0, onValueChanged:) held by a StatefulBuilder.
+        "cupertino_segmented" => {
+            let _ = CupertinoSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
+                .spawn(commands, root, theme);
+        }
+        // Flutter: the same control with every child in disabledChildren.
+        "cupertino_segmented_disabled" => {
+            let _ = CupertinoSegmentedControl::new([(0, "One"), (1, "Two"), (2, "Three")], Some(0))
+                .disabled()
+                .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoSlidingSegmentedControl<int>(children:
+        // One/Two/Three, groupValue: 0, onValueChanged:) held by a
+        // StatefulBuilder.
+        "cupertino_sliding_segmented" => {
+            let _ = CupertinoSlidingSegmentedControl::new(
+                [(0, "One"), (1, "Two"), (2, "Three")],
+                Some(0),
+            )
+            .spawn(commands, root, theme);
+        }
+        // Flutter: the same control with every child in disabledChildren.
+        "cupertino_sliding_segmented_disabled" => {
+            let _ = CupertinoSlidingSegmentedControl::new(
+                [(0, "One"), (1, "Two"), (2, "Three")],
+                Some(0),
+            )
+            .disabled()
             .spawn(commands, root, theme);
         }
         _ => return false,
