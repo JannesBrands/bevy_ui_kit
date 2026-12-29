@@ -102,14 +102,14 @@ fn button_variants_spawn_with_expected_geometry_and_colors() {
         theme.primary_color
     );
 
-    // Tinted buttons paint the primary colour at 12 % alpha in light mode.
+    // Tinted buttons paint the primary colour at 18 % alpha in light mode.
     let tinted_color = app
         .world()
         .get::<CupertinoBgColor>(tinted)
         .expect("tinted background")
         .0;
     let tinted_bg = theme.resolved_color(&tinted_color);
-    assert_close(tinted_bg.alpha(), 0.12, 1e-5, "tinted background alpha");
+    assert_close(tinted_bg.alpha(), 0.18, 1e-5, "tinted background alpha");
 
     // Filled buttons paint the primary colour and the contrasting foreground.
     assert_eq!(
@@ -189,13 +189,13 @@ fn button_builder_overrides_geometry_and_colors() {
         "custom pressed opacity",
     );
     // Tinted style forces its alpha onto an explicit colour too
-    // (0.12 light / 0.26 dark, `button.dart:469-483`).
+    // (0.18 light / 0.26 dark, `button.dart:469-483`).
     assert_eq!(
         app.world()
             .get::<CupertinoBgColor>(custom)
             .expect("explicit background")
             .0,
-        CupertinoColors::SYSTEM_PINK.with_brightness_alpha(0.12, 0.26)
+        CupertinoColors::SYSTEM_PINK.with_brightness_alpha(0.18, 0.26)
     );
     assert_eq!(
         app.world()

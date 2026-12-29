@@ -673,7 +673,7 @@ impl CupertinoButton {
     /// Resolves the background binding painted by this button.
     ///
     /// Plain enabled buttons have no container; tinted buttons use the primary
-    /// colour at 12 % (light) / 26 % (dark) alpha; filled buttons use the
+    /// colour at 18 % (light) / 26 % (dark) alpha; filled buttons use the
     /// primary colour itself. Disabled contained buttons fall back to
     /// [`Self::disabled_color`].
     #[must_use]
@@ -691,7 +691,7 @@ impl CupertinoButton {
                 Some(theme.primary_color)
             }
         });
-        // Flutter forces the tinted alpha (0.12 light / 0.26 dark) on
+        // Flutter forces the tinted alpha (0.18 light / 0.26 dark) on
         // the background whenever the style is tinted, explicit `color`
         // included (`button.dart:469-483`); other styles keep the
         // explicit colour's own alpha.
@@ -969,10 +969,14 @@ fn spawn_leading_icon(
         ));
 }
 
-/// Returns the tinted background for `primary`: 12 % alpha in light mode and
-/// 26 % in dark mode (`kCupertinoButtonTintedOpacityLight/Dark`).
+/// Returns the tinted background for `primary`: 18 % alpha in light mode and
+/// 26 % in dark mode (`kCupertinoButtonTintedOpacityLight/Dark`,
+/// `constants.dart:51`).
 fn tinted_background(primary: CupertinoDynamicColor) -> CupertinoDynamicColor {
-    primary.with_brightness_alpha(0.12, 0.26)
+    primary.with_brightness_alpha(
+        crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT,
+        crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_DARK,
+    )
 }
 
 /// Foundation semantics preset for a button-like entity (WP-15,

@@ -40,8 +40,8 @@ pub const CUPERTINO_FOCUS_COLOR_SATURATION: f32 = 0.835;
 pub const CUPERTINO_FOCUS_HALO_WIDTH_DP: f32 = 3.5;
 
 /// Light-appearance opacity of a tinted button background
-/// (`kCupertinoButtonTintedOpacityLight`, `constants.dart:49`).
-pub const CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT: f32 = 0.12;
+/// (`kCupertinoButtonTintedOpacityLight`, `constants.dart:51`).
+pub const CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT: f32 = 0.18;
 
 /// Dark-appearance opacity of a tinted button background
 /// (`kCupertinoButtonTintedOpacityDark`, `constants.dart:49`).
@@ -149,7 +149,7 @@ mod tests {
             (CUPERTINO_FOCUS_COLOR_LIGHTNESS, 0.69),
             (CUPERTINO_FOCUS_COLOR_SATURATION, 0.835),
             (CUPERTINO_FOCUS_HALO_WIDTH_DP, 3.5),
-            (CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT, 0.12),
+            (CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT, 0.18),
             (CUPERTINO_BUTTON_TINTED_OPACITY_DARK, 0.26),
             (CUPERTINO_BUTTON_DEFAULT_ICON_SIZE_DP, 20.0),
             (CUPERTINO_BUTTON_SMALL_PADDING_HORIZONTAL_DP, 12.0),
