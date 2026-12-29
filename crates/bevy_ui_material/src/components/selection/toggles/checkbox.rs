@@ -1,17 +1,16 @@
 //! Tri-state checkbox state, builder, and visuals.
 
 use super::common::{
-    CHECKBOX_GLYPH_DP, Md3CheckboxGlyph, Md3CheckboxIndicator, Md3ListTileControlRow,
-    SELECTION_INDICATOR_DP, TOGGLE_REACTION_RADIUS_DP, ToggleRootSpec, checkbox_border_token,
-    checkbox_fill_token, checkbox_glyph, checkbox_glyph_icon, checkbox_glyph_token,
-    checkbox_overlay_token, checkbox_overlay_token_for_state, checkbox_toggled,
-    disabled_content_color, finish_toggle_activation, spawn_labelled_toggle_row,
-    spawn_selection_label, spawn_toggle_reaction_disc, spawn_toggle_root,
-    sync_toggle_disabled_marker,
+    CHECKBOX_STROKE_DP, Md3CheckboxIndicator, Md3CheckboxMarkPlate, Md3CheckboxStroke,
+    Md3CheckboxStrokeKind, Md3ListTileControlRow, SELECTION_INDICATOR_DP,
+    TOGGLE_REACTION_RADIUS_DP, ToggleRootSpec, checkbox_border_token, checkbox_fill_token,
+    checkbox_glyph_token, checkbox_mark_placements, checkbox_overlay_token,
+    checkbox_overlay_token_for_state, checkbox_toggled, disabled_content_color,
+    finish_toggle_activation, spawn_labelled_toggle_row, spawn_selection_label,
+    spawn_toggle_reaction_disc, spawn_toggle_root, sync_toggle_disabled_marker,
 };
 use super::transition::{CHECKBOX_TOGGLE_SECS, Md3SelectionTransition, Md3SelectionTransitionKind};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, sync_tab_stop};
-use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::{Activate, Md3CheckboxChanged, Md3CheckboxValue};
 use crate::core::interaction::{
     Md3InteractionState, Md3TouchGestureState, track_md3_pointer_move, track_md3_pointer_press,
@@ -23,21 +22,20 @@ use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_property::{
     Md3CheckboxThemeData, Md3StateProperty, resolve_state_property,
 };
-use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
 use bevy::color::Color;
 use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
-use bevy::ecs::query::{Has, With};
+use bevy::ecs::query::{Has, With, Without};
 use bevy::ecs::system::{Commands, Query, Res, SystemParam};
+use bevy::math::Rot2;
 use bevy::picking::Pickable;
-use bevy::prelude::{Text, TextColor};
-use bevy::text::{FontSize, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, Checked, InteractionDisabled,
-    JustifyContent, Node, UiRect, Val,
+    JustifyContent, Node, PositionType, UiRect, UiTransform, Val, ZIndex,
 };
 use bevy::ui_widgets::Checkbox as UiCheckbox;
 use bevy::ui_widgets::ValueChange;
@@ -574,25 +572,68 @@ impl Md3Checkbox {
                 .insert(ThemeBackgroundColor::new(token));
         }
 
-        let glyph = commands
+        // Flutter paints the check/dash as 2 dp stroke paths inside the
+        // 18 dp mark square (`_drawCheck`/`_drawDash`,
+        // `checkbox.dart:818-866`): three rotated stroke rectangles on
+        // a fixed plate centred like the indicator (see
+        // `Md3CheckboxMarkPlate`). The plate sits above the indicator
+        // so the strokes paint over the fill (`ZIndex(1)`), and the
+        // transition system grows them per frame.
+        let settled_progress = f32::from(u8::from(state.is_checked() || state.is_indeterminate()));
+        let placements = checkbox_mark_placements(
+            settled_progress,
+            matches!(state.value, Md3CheckboxValue::Indeterminate),
+        );
+        let plate = commands
             .spawn((
-                Md3ButtonIcon {
-                    icon: checkbox_glyph_icon(state.value),
+                Md3CheckboxMarkPlate,
+                ZIndex(1),
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Percent(50.0),
+                    top: Val::Percent(50.0),
+                    width: Val::Px(SELECTION_INDICATOR_DP),
+                    height: Val::Px(SELECTION_INDICATOR_DP),
+                    margin: UiRect::all(Val::Px(-SELECTION_INDICATOR_DP / 2.0)),
+                    ..Node::default()
                 },
-                Md3CheckboxGlyph,
-                Text::new(checkbox_glyph(state.value)),
-                TextFont {
-                    font_size: FontSize::Px(CHECKBOX_GLYPH_DP),
-                    ..TextFont::default()
-                },
-                TextColor(glyph_color),
-                TextLayout::justify(bevy::text::Justify::Center),
                 Pickable::IGNORE,
-                ChildOf(indicator),
+                ChildOf(entity),
             ))
             .id();
-        if let Some(token) = theme_glyph_token {
-            commands.entity(glyph).insert(ThemeTextColor::new(token));
+        for (kind, (left, top, width, angle)) in [
+            Md3CheckboxStrokeKind::CheckShort,
+            Md3CheckboxStrokeKind::CheckLong,
+            Md3CheckboxStrokeKind::Dash,
+        ]
+        .into_iter()
+        .zip(placements)
+        {
+            let stroke = commands
+                .spawn((
+                    Md3CheckboxStroke(kind),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(left),
+                        top: Val::Px(top),
+                        width: Val::Px(width),
+                        height: Val::Px(CHECKBOX_STROKE_DP),
+                        ..Node::default()
+                    },
+                    UiTransform {
+                        rotation: Rot2::radians(angle),
+                        ..UiTransform::default()
+                    },
+                    BackgroundColor(glyph_color),
+                    Pickable::IGNORE,
+                    ChildOf(plate),
+                ))
+                .id();
+            if let Some(token) = theme_glyph_token {
+                commands
+                    .entity(stroke)
+                    .insert(ThemeBackgroundColor::new(token));
+            }
         }
 
         // Flutter's radial reaction is a Ø40 dp disc centred on the box
@@ -652,17 +693,18 @@ pub(in crate::components::selection) struct CheckboxVisuals<'w, 's> {
     pub(super) roots: Query<'w, 's, (&'static Md3InteractionState, &'static Children)>,
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) children: Query<'w, 's, &'static Children>,
-    pub(super) glyph_markers: Query<'w, 's, (), With<Md3CheckboxGlyph>>,
+    pub(super) plate_markers: Query<'w, 's, (), With<Md3CheckboxMarkPlate>>,
     pub(super) indicator_markers: Query<'w, 's, (), With<Md3CheckboxIndicator>>,
-    pub(super) glyphs: Query<
+    pub(super) strokes: Query<
         'w,
         's,
         (
-            &'static mut Text,
-            &'static mut Md3ButtonIcon,
-            &'static mut TextColor,
-            &'static mut TextFont,
+            &'static mut BackgroundColor,
+            &'static mut Node,
+            &'static mut UiTransform,
+            &'static Md3CheckboxStroke,
         ),
+        With<Md3CheckboxStroke>,
     >,
     pub(super) indicators: Query<
         'w,
@@ -672,6 +714,7 @@ pub(in crate::components::selection) struct CheckboxVisuals<'w, 's> {
             &'static mut BorderColor,
             &'static mut Node,
         ),
+        Without<Md3CheckboxStroke>,
     >,
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
     pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
@@ -834,39 +877,65 @@ impl CheckboxVisuals<'_, '_> {
                     UiRect::all(Val::Px(if border.left == Color::NONE { 0.0 } else { 2.0 }));
             }
 
-            let glyph = self.children.get(indicator).ok().and_then(|children| {
-                children
-                    .iter()
-                    .copied()
-                    .find(|child| self.glyph_markers.contains(*child))
-            });
-            if let Some(glyph) = glyph
-                && let Ok((mut text, mut icon, mut color, mut font)) = self.glyphs.get_mut(glyph)
+            // The mark strokes live on the plate under the root (see
+            // the spawn). `apply_visuals` repaints them at the current
+            // eased progress — the value before this retarget's first
+            // advance — so a settled or programmatic repaint never
+            // leaves the mark at the wrong size; the transition
+            // system grows them while the run is in flight.
+            let plate = root_children
+                .iter()
+                .copied()
+                .find(|child| self.plate_markers.contains(*child));
+            if let Some(plate) = plate
+                && let Ok(plate_children) = self.children.get(plate)
             {
-                checkbox_glyph(value).clone_into(&mut text.0);
-                icon.icon = checkbox_glyph_icon(value);
-                // The transition system grows the glyph from the current
-                // eased progress (zero for a newly checked box, so the check
-                // mark pops in over 200 ms, `toggleable.dart:22`) and keeps
-                // repainting it while the run is in flight; a settled or
-                // programmatic repaint therefore never leaves the glyph at
-                // zero size.
-                font.font_size =
-                    FontSize::Px(CHECKBOX_GLYPH_DP * super::common::checkbox_glyph_scale(progress));
-                if disabled {
-                    color.0 = if selected {
+                let placements = checkbox_mark_placements(
+                    progress,
+                    matches!(value, Md3CheckboxValue::Indeterminate),
+                );
+                // Flutter resolves the check colour against the
+                // *current* value (`checkbox_defaults_m3.g.dart`
+                // checkColor): unselected is transparent, so the
+                // shrinking check stays invisible while untoggling.
+                let stroke_color = if disabled {
+                    if selected {
                         scheme.map_or(Color::NONE, |scheme| scheme.color(SemanticToken::Surface))
                     } else {
                         Color::NONE
-                    };
-                    commands.entity(glyph).remove::<ThemeTextColor>();
-                } else {
-                    if let Some(scheme) = scheme {
-                        color.0 = scheme.color(glyph_token);
                     }
-                    commands
-                        .entity(glyph)
-                        .insert(ThemeTextColor::new(glyph_token));
+                } else if matches!(value, Md3CheckboxValue::Unchecked) {
+                    Color::NONE
+                } else {
+                    scheme.map_or(Color::NONE, |scheme| scheme.color(glyph_token))
+                };
+                for stroke_entity in plate_children.iter().copied() {
+                    let Ok((mut background, mut node, mut transform, kind)) =
+                        self.strokes.get_mut(stroke_entity)
+                    else {
+                        continue;
+                    };
+                    let (left, top, width, angle) = placements[match kind.0 {
+                        Md3CheckboxStrokeKind::CheckShort => 0,
+                        Md3CheckboxStrokeKind::CheckLong => 1,
+                        Md3CheckboxStrokeKind::Dash => 2,
+                    }];
+                    background.0 = stroke_color;
+                    node.position_type = PositionType::Absolute;
+                    node.left = Val::Px(left);
+                    node.top = Val::Px(top);
+                    node.width = Val::Px(width);
+                    node.height = Val::Px(CHECKBOX_STROKE_DP);
+                    transform.rotation = Rot2::radians(angle);
+                    if disabled || matches!(value, Md3CheckboxValue::Unchecked) {
+                        commands
+                            .entity(stroke_entity)
+                            .remove::<ThemeBackgroundColor>();
+                    } else {
+                        commands
+                            .entity(stroke_entity)
+                            .insert(ThemeBackgroundColor::new(glyph_token));
+                    }
                 }
             }
 

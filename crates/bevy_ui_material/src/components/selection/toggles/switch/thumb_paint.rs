@@ -5,12 +5,59 @@
 //! resolvers and `_SwitchPainter` icon pick.
 
 use super::super::common::{CLOSE_GLYPH, SWITCH_CHECK_GLYPH, TOGGLE_REACTION_RADIUS_DP};
+use super::Md3SwitchTrackOutline;
 use crate::core::assets::Md3IconId;
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_layer::{StateLayerTokens, disabled_color, disabled_color_for};
+use crate::foundations::theme::ThemeBorderColor;
 use bevy::color::{Color, Mix};
-use bevy::ui::{UiRect, Val};
+use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::system::Commands;
+use bevy::picking::Pickable;
+use bevy::ui::{BackgroundColor, BorderColor, BorderRadius, Node, PositionType, UiRect, Val};
+
+/// Spawns the track outline sibling over the fill (see
+/// `Md3SwitchTrackOutline` in the switch module) and returns it.
+pub(in crate::components::selection) fn spawn_track_outline(
+    commands: &mut Commands,
+    entity: Entity,
+    tap_dp: f32,
+    outline_width: f32,
+    outline_color: Color,
+    theme_token: Option<SemanticToken>,
+) -> Entity {
+    let outline = commands
+        .spawn((
+            Md3SwitchTrackOutline,
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(SWITCH_TRACK_LEFT_DP),
+                top: Val::Px((tap_dp - SWITCH_TRACK_HEIGHT_DP) / 2.0),
+                width: Val::Px(SWITCH_TRACK_WIDTH_DP),
+                height: Val::Px(SWITCH_TRACK_HEIGHT_DP),
+                border: UiRect::all(Val::Px(if outline_color == Color::NONE {
+                    0.0
+                } else {
+                    outline_width
+                })),
+                border_radius: BorderRadius::all(Val::Px(SWITCH_TRACK_HEIGHT_DP / 2.0)),
+                ..Node::default()
+            },
+            BackgroundColor(Color::NONE),
+            BorderColor::all(outline_color),
+            Pickable::IGNORE,
+            ChildOf(entity),
+        ))
+        .id();
+    if let Some(token) = theme_token {
+        commands
+            .entity(outline)
+            .insert(ThemeBorderColor::new(token));
+    }
+    outline
+}
 
 /// Returns the glyph and icon id of a switch thumb at `checked`.
 pub(in crate::components::selection) const fn switch_thumb_icon(
@@ -149,9 +196,6 @@ pub(in crate::components::selection) const SWITCH_THUMB_ON_INSET_DP: f32 =
 pub(in crate::components::selection) const SWITCH_THUMB_ICON_INSET_DP: f32 =
     SWITCH_TRACK_HEIGHT_DP / 2.0 - SWITCH_THUMB_ON_DP / 2.0;
 
-/// Width of the switch content box that precedes the 2 dp borders.
-pub(in crate::components::selection) const SWITCH_THUMB_TRACK_CONTENT_DP: f32 = 48.0;
-
 /// Width of the switch track in logical pixels (`trackWidth = 52.0`,
 /// `switch_defaults_m3.g.dart:215`).
 pub(in crate::components::selection) const SWITCH_TRACK_WIDTH_DP: f32 = 52.0;
@@ -167,10 +211,17 @@ pub(in crate::components::selection) const SWITCH_ROOT_WIDTH_DP: f32 = 60.0;
 pub(in crate::components::selection) const SWITCH_TRACK_LEFT_DP: f32 =
     (SWITCH_ROOT_WIDTH_DP - SWITCH_TRACK_WIDTH_DP) / 2.0;
 
-/// Pressed thumb size of the transitional rectangle (WP-3/S3,
-/// simplified from Flutter's 34×22 `TweenSequence`, `switch.dart:1570`).
-pub(in crate::components::selection) const SWITCH_THUMB_PRESSED_WIDTH_DP: f32 = 34.0;
-pub(in crate::components::selection) const SWITCH_THUMB_PRESSED_HEIGHT_DP: f32 = 22.0;
+/// Transitional thumb size at the middle of the track travel
+/// (`transitionalThumbSize`, `switch_defaults_m3.g.dart:217`): the
+/// rectangle the position `TweenSequence` passes through mid-run
+/// (`switch.dart:1550-1591`), not a press morph.
+pub(in crate::components::selection) const SWITCH_THUMB_TRANSITIONAL_WIDTH_DP: f32 = 34.0;
+pub(in crate::components::selection) const SWITCH_THUMB_TRANSITIONAL_HEIGHT_DP: f32 = 22.0;
+
+/// Pressed thumb radius in logical pixels (`pressedThumbRadius`,
+/// `switch_defaults_m3.g.dart:192`): a completed press reaction grows
+/// the thumb to this circle (Ø28), never to the transitional rectangle.
+pub(in crate::components::selection) const SWITCH_THUMB_PRESSED_RADIUS_DP: f32 = 14.0;
 
 /// Height of the switch track in logical pixels (`trackHeight = 32.0`,
 /// `switch_defaults_m3.g.dart:213`).
@@ -195,23 +246,62 @@ pub(in crate::components::selection) fn switch_thumb_diameter(
     (SWITCH_THUMB_ON_DP - SWITCH_THUMB_OFF_DP).mul_add(progress, SWITCH_THUMB_OFF_DP)
 }
 
-/// Returns the `(width, height)` of the transitional thumb rectangle
-/// at eased `progress`/`press` (WP-3/S3 simplified): resting thumbs
-/// are square, pressed thumbs interpolate toward 34×22.
-pub(in crate::components::selection) fn switch_pressed_size(
-    progress: f32,
-    show_icons: bool,
-    press: f32,
+/// Returns the thumb `(width, height)` from Flutter's position
+/// `TweenSequence` (`switch.dart:1550-1591`) at the *raw* controller
+/// value `raw` (linear 0..1 over the 300 ms run, unlike the eased
+/// position), between the resting circles of radii
+/// `inactive_radius`/`active_radius` (the effective pressed radii the
+/// painter froze, see `Md3SelectionTransition::update_pressed_radii`).
+///
+/// Forward: `inactive -> transitional` over weights 0..11 with
+/// `Cubic(0.31, 0, 0.56, 1)`, `transitional -> active` over 11..83
+/// with `Cubic(0.20, 0, 0, 1)`, then constant active. Reverse mirrors
+/// the weights (17 constant inactive, 72 back to transitional with
+/// the flipped curve, 11 on to active).
+pub(in crate::components::selection) fn switch_thumb_size(
+    raw: f32,
+    forward: bool,
+    inactive_radius: f32,
+    active_radius: f32,
 ) -> (f32, f32) {
-    let resting = switch_thumb_diameter(progress, show_icons);
-    if show_icons {
-        return (resting, resting);
+    let inactive = (inactive_radius * 2.0, inactive_radius * 2.0);
+    let active = (active_radius * 2.0, active_radius * 2.0);
+    let transitional = (
+        SWITCH_THUMB_TRANSITIONAL_WIDTH_DP,
+        SWITCH_THUMB_TRANSITIONAL_HEIGHT_DP,
+    );
+    let raw = raw.clamp(0.0, 1.0);
+    let lerp_size = |from: (f32, f32), to: (f32, f32), t: f32| {
+        (
+            (to.0 - from.0).mul_add(t, from.0),
+            (to.1 - from.1).mul_add(t, from.1),
+        )
+    };
+    if forward {
+        if raw < 0.11 {
+            let eased = bevy_ui_foundation::motion::EasingCurve::cubic_bezier(0.31, 0.0, 0.56, 1.0)
+                .ease(raw / 0.11);
+            lerp_size(inactive, transitional, eased)
+        } else if raw < 0.83 {
+            let eased = bevy_ui_foundation::motion::EasingCurve::cubic_bezier(0.20, 0.0, 0.0, 1.0)
+                .ease((raw - 0.11) / 0.72);
+            lerp_size(transitional, active, eased)
+        } else {
+            active
+        }
+    } else if raw < 0.17 {
+        inactive
+    } else if raw < 0.89 {
+        let curve = bevy_ui_foundation::motion::EasingCurve::cubic_bezier(0.20, 0.0, 0.0, 1.0)
+            .try_flipped()
+            .unwrap_or(bevy_ui_foundation::motion::EasingCurve::Linear);
+        lerp_size(inactive, transitional, curve.ease((raw - 0.17) / 0.72))
+    } else {
+        let curve = bevy_ui_foundation::motion::EasingCurve::cubic_bezier(0.31, 0.0, 0.56, 1.0)
+            .try_flipped()
+            .unwrap_or(bevy_ui_foundation::motion::EasingCurve::Linear);
+        lerp_size(transitional, active, curve.ease((raw - 0.89) / 0.11))
     }
-    let press = press.clamp(0.0, 1.0);
-    (
-        (SWITCH_THUMB_PRESSED_WIDTH_DP - resting).mul_add(press, resting),
-        (SWITCH_THUMB_PRESSED_HEIGHT_DP - resting).mul_add(press, resting),
-    )
 }
 
 /// Returns the thumb margins at eased transition `progress` in `0.0..=1.0`.
@@ -254,33 +344,29 @@ pub(in crate::components::selection) fn switch_thumb_margin(
     }
 }
 
-/// Returns the thumb margins for the current press reaction.
-///
-/// Flutter keeps the thumb centre fixed and grows it to 28 dp while pressed, so
-/// the pressed margin is derived from the resting centre instead of snapping to
-/// the track edge. `press` is the eased 100 ms reaction progress, so at
-/// `press == 0.0` this returns exactly the resting margin.
+/// Returns the thumb margins for a thumb of `size` at eased switch
+/// `progress` (`_computeThumbPaintOffset`, `switch.dart:1696-1710`):
+/// the thumb centre travels the track inner length (52 − 32 = 20 dp)
+/// from one track-radius inset to the other, so the left edge is
+/// `track_left + track_radius − width/2 + visual · inner_length`
+/// with `visual` mirrored under RTL. The eased progress is not
+/// clamped: the `easeOutBack` overshoot carries the thumb past its
+/// resting inset before settling.
 pub(in crate::components::selection) fn switch_thumb_margin_for(
     progress: f32,
-    show_icons: bool,
-    press: f32,
+    size: (f32, f32),
     rtl: bool,
 ) -> UiRect {
-    let resting = switch_thumb_margin(progress, show_icons, rtl);
-    let resting_diameter = switch_thumb_diameter(progress, show_icons);
-    let (pressed_width, pressed_height) = switch_pressed_size(progress, show_icons, press);
-    let left = match resting.left {
-        Val::Px(left) => left,
-        _ => 0.0,
-    };
-    let center = left + resting_diameter / 2.0;
-    let pressed_left = (center - pressed_width / 2.0).clamp(
-        SWITCH_TRACK_LEFT_DP,
-        SWITCH_TRACK_LEFT_DP + (SWITCH_THUMB_TRACK_CONTENT_DP - pressed_width).max(0.0),
+    let (width, height) = size;
+    let visual = if rtl { 1.0 - progress } else { progress };
+    let inner_length = SWITCH_TRACK_WIDTH_DP - SWITCH_TRACK_HEIGHT_DP;
+    let left = visual.mul_add(
+        inner_length,
+        SWITCH_TRACK_HEIGHT_DP / 2.0 - width / 2.0 + SWITCH_TRACK_LEFT_DP,
     );
-    let vertical = (28.0 - pressed_height) / 2.0;
+    let vertical = (28.0 - height) / 2.0;
     UiRect {
-        left: Val::Px(pressed_left),
+        left: Val::Px(left),
         top: Val::Px(vertical),
         bottom: Val::Px(vertical),
         right: Val::Px(vertical),

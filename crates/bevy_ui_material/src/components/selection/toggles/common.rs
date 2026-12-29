@@ -2,7 +2,6 @@
 
 use super::transition::Md3SelectionTransition;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yToggled, Md3FocusRing};
-use crate::core::assets::Md3IconId;
 use crate::core::events::Md3CheckboxValue;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
@@ -228,9 +227,6 @@ pub(super) struct Md3ListTileControlRow(pub(super) Entity);
 /// Glyph shown inside a checked checkbox.
 pub(super) const CHECK_GLYPH: &str = "\u{E5CA}";
 
-/// Glyph shown inside an indeterminate checkbox.
-pub(super) const INDETERMINATE_GLYPH: &str = "\u{E15B}";
-
 /// Glyph shown inside an off-state switch thumb when `show_icons` is set.
 ///
 /// Flutter resolves `Icons.close` for the inactive thumb
@@ -281,25 +277,119 @@ pub(super) const LIST_TILE_SWITCH_SLOT_DP: f32 = 60.0;
 /// Font size of a visible selection label in logical pixels.
 pub(super) const SIDE_LABEL_FONT_DP: f32 = 14.0;
 
-/// Font size of the glyph inside a checkbox indicator in logical pixels.
-pub(super) const CHECKBOX_GLYPH_DP: f32 = 14.0;
-
 /// Stroke width of the checkbox outline and its active-side path in
 /// logical pixels (Flutter `_kStrokeWidth = 2.0`,
-/// `checkbox.dart:653`).
+/// `checkbox.dart:687`).
 pub(super) const CHECKBOX_STROKE_DP: f32 = 2.0;
 
 /// Eased checkbox progress at which the drawing swaps from the outline
-/// morph to the fill + growing glyph (`checkbox.dart:798-818`).
+/// morph to the fill + growing mark (`checkbox.dart:885-895`).
 const CHECKBOX_MID_PROGRESS: f32 = 0.5;
 
-/// Visible glyph scale of the Flutter checkbox check mark at `progress`
-/// (`checkbox.dart:806-818`): the glyph appears only after the midpoint
-/// and grows over the second half of the toggle, `0.0..=1.0`.
+/// Which stroke of the checkbox mark a [`Md3CheckboxStroke`] node draws.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::components::selection) struct Md3CheckboxStroke(
+    /// The segment this node draws.
+    pub(super) Md3CheckboxStrokeKind,
+);
+
+/// Segment identity of a [`Md3CheckboxStroke`] node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::components::selection) enum Md3CheckboxStrokeKind {
+    /// Short check stroke (`_drawCheck` first leg, `checkbox.dart:834-838`).
+    CheckShort,
+    /// Long check stroke (`_drawCheck` second leg, `checkbox.dart:839-844`).
+    CheckLong,
+    /// Indeterminate dash (`_drawDash`, `checkbox.dart:849-866`).
+    Dash,
+}
+
+/// Marker for the fixed 18 dp plate carrying a checkbox's mark strokes.
+///
+/// The plate is centred in the toggle root like the indicator but does
+/// not morph with it: Flutter draws the mark inside the full 18 dp
+/// `_markSquare` (`checkbox.dart:792-805`) even while the box shrinks
+/// at the midpoint (`_outerRectAt`, `checkbox.dart:765-770`).
+#[derive(Component)]
+pub(in crate::components::selection) struct Md3CheckboxMarkPlate;
+
+/// One stroke node's placement inside the mark plate: unrotated
+/// `left`/`top`/`width` in dp plus the rotation (radians) about the
+/// node's centre.
+pub(in crate::components::selection) type CheckboxStrokePlacement = (f32, f32, f32, f32);
+
+/// Placements of the three mark strokes at painter progress `t`
+/// (`_CheckboxPainter.paint`, `checkbox.dart:868-919`), in plate
+/// coordinates (the 18 dp `_markSquare` at `markInsets` zero).
+///
+/// The check (`dash == false`) is drawn only past the midpoint: the
+/// short stroke grows over the first half of `tShrink = (t - 0.5) * 2`
+/// and the long stroke over the second half (`_drawCheck`,
+/// `checkbox.dart:818-847`). The dash (`dash == true`) grows from the
+/// square centre over the whole `tShrink` (`_drawDash`). Each check
+/// leg extends 1 dp past the joint once both legs show, covering the
+/// butt-cap wedge the miter join fills in Flutter. Returned as
+/// `[short, long, dash]`; unused kinds get width 0.
 #[must_use]
-pub(super) fn checkbox_glyph_scale(progress: f32) -> f32 {
-    let t = fraction_or(progress, 0.0);
-    ((t - CHECKBOX_MID_PROGRESS) * 2.0).clamp(0.0, 1.0)
+pub(super) fn checkbox_mark_placements(t: f32, dash: bool) -> [CheckboxStrokePlacement; 3] {
+    let t = fraction_or(t, 0.0);
+    let t_shrink = ((t - CHECKBOX_MID_PROGRESS) * 2.0).clamp(0.0, 1.0);
+    let square = SELECTION_INDICATOR_DP;
+    let start = (square * 0.15, square * 0.45);
+    let mid = (square * 0.40, square * 0.70);
+    let end = (square * 0.85, square * 0.25);
+    let half_stroke = CHECKBOX_STROKE_DP / 2.0;
+    let empty = (0.0, 0.0, 0.0, 0.0);
+    if dash {
+        let width = square * 0.6 * t_shrink;
+        let centre = square / 2.0;
+        return [
+            empty,
+            empty,
+            (centre - width / 2.0, centre - half_stroke, width, 0.0),
+        ];
+    }
+    let short_frac = (t_shrink * 2.0).min(1.0);
+    let long_frac = t_shrink.mul_add(2.0, -1.0).max(0.0);
+    let joint_extend = if long_frac > 0.0 { half_stroke } else { 0.0 };
+    let short_dir = (mid.0 - start.0, mid.1 - start.1);
+    let short_len = short_dir.0.hypot(short_dir.1);
+    let short_unit = (short_dir.0 / short_len, short_dir.1 / short_len);
+    let short_drawn = short_len * short_frac;
+    let short_width = short_drawn + joint_extend;
+    let short_centre = (
+        short_unit.0.mul_add(short_width / 2.0, start.0),
+        short_unit.1.mul_add(short_width / 2.0, start.1),
+    );
+    let long_dir = (end.0 - mid.0, end.1 - mid.1);
+    let long_len = long_dir.0.hypot(long_dir.1);
+    let long_unit = (long_dir.0 / long_len, long_dir.1 / long_len);
+    let long_drawn = long_len * long_frac;
+    let long_width = long_drawn + joint_extend;
+    let long_centre = (
+        long_unit
+            .0
+            .mul_add((long_drawn - joint_extend) / 2.0, mid.0),
+        long_unit
+            .1
+            .mul_add((long_drawn - joint_extend) / 2.0, mid.1),
+    );
+    let angle = |unit: (f32, f32)| unit.1.atan2(unit.0);
+    [
+        (
+            short_centre.0 - short_width / 2.0,
+            short_centre.1 - half_stroke,
+            short_width,
+            angle(short_unit),
+        ),
+        (
+            long_centre.0 - long_width / 2.0,
+            long_centre.1 - half_stroke,
+            long_width,
+            angle(long_unit),
+        ),
+        empty,
+    ]
 }
 
 /// Indicator box size in logical pixels at `progress`: Flutter's
@@ -312,13 +402,6 @@ pub(super) fn checkbox_morph_extent_dp(progress: f32) -> f32 {
     let inset = ((t - CHECKBOX_MID_PROGRESS).abs() * 2.0).mul_add(-1.0, 1.0);
     CHECKBOX_STROKE_DP.mul_add(-inset, SELECTION_INDICATOR_DP)
 }
-
-/// Marker for the glyph entity inside a rendered checkbox indicator.
-///
-/// The transition system scales this glyph so a check mark pops in instead of
-/// appearing at full size on the first frame.
-#[derive(Component)]
-pub(in crate::components::selection) struct Md3CheckboxGlyph;
 
 /// Marker for the indicator entity of a rendered checkbox.
 ///
@@ -418,23 +501,6 @@ pub(super) fn spawn_toggle_root(
         entity.insert((TabIndex(0), Md3FocusRing::new()));
     }
     entity.id()
-}
-
-/// Returns the glyph rendered inside a checkbox indicator.
-pub(super) const fn checkbox_glyph(value: Md3CheckboxValue) -> &'static str {
-    match value {
-        Md3CheckboxValue::Checked => CHECK_GLYPH,
-        Md3CheckboxValue::Indeterminate => INDETERMINATE_GLYPH,
-        Md3CheckboxValue::Unchecked => "",
-    }
-}
-
-/// Returns the icon carried by the checkbox indicator glyph.
-pub(super) const fn checkbox_glyph_icon(value: Md3CheckboxValue) -> Md3IconId {
-    match value {
-        Md3CheckboxValue::Indeterminate => Md3IconId::Remove,
-        Md3CheckboxValue::Checked | Md3CheckboxValue::Unchecked => Md3IconId::Check,
-    }
 }
 
 /// Returns the container role of a checkbox indicator, if it is filled.
@@ -749,10 +815,47 @@ pub(super) fn spawn_selection_label(
 #[cfg(test)]
 mod tests {
     use super::{
-        Md3TapTargetSize, checkbox_border_token_for_state, checkbox_overlay_token_for_state,
-        effective_tap_target_dp, radio_fill_token_for_state, radio_overlay_token_for_state,
-        resolve_tap_target_size, switch_overlay_token_for_state, tap_target_dp,
+        Md3TapTargetSize, checkbox_border_token_for_state, checkbox_mark_placements,
+        checkbox_overlay_token_for_state, effective_tap_target_dp, radio_fill_token_for_state,
+        radio_overlay_token_for_state, resolve_tap_target_size, switch_overlay_token_for_state,
+        tap_target_dp,
     };
+
+    #[test]
+    fn checkbox_check_grows_as_two_stroke_legs_after_the_midpoint() {
+        // `_drawCheck` (`checkbox.dart:818-847`): nothing before the
+        // midpoint, the short leg over the first half of tShrink,
+        // the long leg over the second half.
+        let at_mid = checkbox_mark_placements(0.5, false);
+        assert_eq!(at_mid[0].2, 0.0);
+        assert_eq!(at_mid[1].2, 0.0);
+        // t = 0.75 -> tShrink 0.5: short leg full, long leg not started.
+        let three_quarter = checkbox_mark_placements(0.75, false);
+        let short_full = (4.5_f32.powi(2) * 2.0).sqrt();
+        assert!((three_quarter[0].2 - short_full).abs() < 1e-4);
+        assert_eq!(three_quarter[1].2, 0.0);
+        // t = 1: both legs full (long leg 8.1*sqrt2), short leg extended.
+        let full = checkbox_mark_placements(1.0, false);
+        assert!((full[0].2 - (short_full + 1.0)).abs() < 1e-4);
+        assert!((full[1].2 - 8.1_f32.mul_add(std::f32::consts::SQRT_2, 1.0)).abs() < 1e-4);
+        assert!((full[0].3 - std::f32::consts::FRAC_PI_4).abs() < 1e-6);
+        assert!((full[1].3 + std::f32::consts::FRAC_PI_4).abs() < 1e-6);
+        // The long leg's unrotated box is centred on its drawn span.
+        assert!(full[1].0 > 0.0 && full[1].1 > 0.0);
+    }
+
+    #[test]
+    fn checkbox_dash_grows_from_the_centre() {
+        // `_drawDash` (`checkbox.dart:849-866`): at tShrink 0.5 the
+        // dash spans half its 10.8 dp, centred in the square.
+        let half = checkbox_mark_placements(0.75, true);
+        assert_eq!(half[0].2, 0.0);
+        assert!((half[2].2 - 5.4).abs() < 1e-4);
+        assert!((half[2].0 + half[2].2 / 2.0 - 9.0).abs() < 1e-6);
+        assert!((half[2].1 - 8.0).abs() < 1e-6);
+        let full = checkbox_mark_placements(1.0, true);
+        assert!((full[2].2 - 10.8).abs() < 1e-4);
+    }
     use crate::core::events::Md3CheckboxValue;
     use crate::core::interaction::Md3InteractionState;
     use crate::foundations::color::SemanticToken;
