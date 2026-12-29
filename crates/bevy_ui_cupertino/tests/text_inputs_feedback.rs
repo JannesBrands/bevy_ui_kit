@@ -37,6 +37,8 @@ use bevy_ui_cupertino::components::text_inputs::{
 #[allow(dead_code, clippy::redundant_pub_crate)]
 mod common;
 
+#[path = "text_inputs_feedback/activity_solve.rs"]
+mod activity_solve;
 #[path = "text_inputs_feedback/feedback.rs"]
 mod feedback;
 #[path = "text_inputs_feedback/helpers.rs"]

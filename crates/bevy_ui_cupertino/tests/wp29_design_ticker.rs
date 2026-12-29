@@ -205,11 +205,21 @@ fn cupertino_button_fade_accrues_muted_and_jumps_on_resume() {
         1e-5,
         "the resume frame lands on the wall-clock pressed opacity",
     );
+    // The mirror carries the scaffold-solved fade value (the state
+    // keeps Flutter's 0.4; see `solved_fade_opacity`).
+    let theme = app
+        .world()
+        .resource::<bevy_ui_cupertino::CupertinoThemeData>()
+        .clone();
     assert_close(
         app.world().get::<UiOpacity>(button).unwrap().0,
-        CUPERTINO_BUTTON_PRESSED_OPACITY,
+        bevy_ui_foundation::srgb_matched_alpha(
+            theme.resolved_primary_color(),
+            theme.resolved_scaffold_background_color(),
+            CUPERTINO_BUTTON_PRESSED_OPACITY,
+        ),
         1e-5,
-        "the opacity mirror follows the resume jump",
+        "the opacity mirror follows the resume jump (scaffold-solved)",
     );
 }
 

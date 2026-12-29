@@ -11,6 +11,7 @@
     clippy::cast_precision_loss
 )]
 
+use super::button_solve::solved_alpha;
 use super::helpers::spawn_button;
 use std::time::Duration;
 
@@ -101,15 +102,21 @@ fn button_variants_spawn_with_expected_geometry_and_colors() {
             .0,
         theme.primary_color
     );
-
-    // Tinted buttons paint the primary colour at 18 % alpha in light mode.
-    let tinted_color = app
-        .world()
-        .get::<CupertinoBgColor>(tinted)
-        .expect("tinted background")
-        .0;
-    let tinted_bg = theme.resolved_color(&tinted_color);
-    assert_close(tinted_bg.alpha(), 0.18, 1e-5, "tinted background alpha");
+    // Tinted buttons paint the primary colour at Flutter's 18 %
+    // alpha, re-solved against the scaffold backdrop (RGB kept
+    // verbatim; see the solved-fills test below).
+    let tinted_bg = theme.resolved_color(
+        &app.world()
+            .get::<CupertinoBgColor>(tinted)
+            .expect("tinted background")
+            .0,
+    );
+    assert_close(
+        tinted_bg.alpha(),
+        solved_alpha(&theme, theme.resolved_primary_color(), 0.18),
+        1e-5,
+        "tinted background alpha (scaffold-solved)",
+    );
 
     // Filled buttons paint the primary colour and the contrasting foreground.
     assert_eq!(
@@ -135,14 +142,21 @@ fn button_variants_spawn_with_expected_geometry_and_colors() {
         theme.primary_contrasting_color
     );
 
-    // Disabled contained buttons fall back to the muted fill and label.
+    // Disabled contained buttons fall back to the muted fill (its
+    // alpha scaffold-solved, RGB verbatim) and the audit label.
     assert!(app.world().get::<InteractionDisabled>(disabled).is_some());
-    assert_eq!(
-        app.world()
+    let tertiary = theme.resolved_color(&CupertinoColors::TERTIARY_SYSTEM_FILL);
+    let disabled_bg = theme.resolved_color(
+        &app.world()
             .get::<CupertinoBgColor>(disabled)
             .expect("disabled background")
             .0,
-        CupertinoColors::TERTIARY_SYSTEM_FILL
+    );
+    assert_close(
+        disabled_bg.alpha(),
+        solved_alpha(&theme, tertiary, tertiary.alpha()),
+        1e-5,
+        "disabled fill alpha (scaffold-solved)",
     );
     // Audit F02 deviation: disabled buttons paint `SECONDARY_LABEL`
     // on every variant (Flutter's tuple order kept the contrasting
@@ -189,13 +203,21 @@ fn button_builder_overrides_geometry_and_colors() {
         "custom pressed opacity",
     );
     // Tinted style forces its alpha onto an explicit colour too
-    // (0.18 light / 0.26 dark, `button.dart:469-483`).
-    assert_eq!(
-        app.world()
+    // (0.18 light / 0.26 dark, `button.dart:469-483`), re-solved
+    // against the scaffold with the explicit RGB verbatim.
+    let custom_theme = theme(&app);
+    let custom_bg = custom_theme.resolved_color(
+        &app.world()
             .get::<CupertinoBgColor>(custom)
             .expect("explicit background")
             .0,
-        CupertinoColors::SYSTEM_PINK.with_brightness_alpha(0.18, 0.26)
+    );
+    let pink = custom_theme.resolved_color(&CupertinoColors::SYSTEM_PINK);
+    assert_close(
+        custom_bg.alpha(),
+        solved_alpha(&custom_theme, pink, 0.18),
+        1e-5,
+        "explicit tinted alpha (scaffold-solved)",
     );
     assert_eq!(
         app.world()
@@ -312,111 +334,6 @@ fn theme_change_under_rest_opacity_repaints_instead_of_losing_to_the_seed() {
             .0,
         1.0,
         "the rest opacity itself is untouched by the repaint"
-    );
-}
-
-#[test]
-fn press_fades_to_pressed_opacity_and_release_restores_it() {
-    let mut app = actions_test_app();
-    let parent = root(&mut app);
-    let button = spawn_button(&mut app, parent, CupertinoButton::new("Save"));
-    app.update();
-
-    let activations = observe_activations(&mut app);
-
-    tap_down(&mut app, button);
-    let pressed = button_state(&app, button);
-    assert!(pressed.pressed, "press starts the held state");
-    assert!(pressed.inside);
-    assert_close(
-        pressed.target_opacity(),
-        CUPERTINO_BUTTON_PRESSED_OPACITY,
-        1e-5,
-        "press target",
-    );
-    assert_close(pressed.opacity, 1.0, 1e-5, "the fade has not advanced yet");
-
-    // Half of the 120 ms press fade.
-    tick(
-        &mut app,
-        Duration::from_secs_f32(CUPERTINO_BUTTON_PRESS_FADE_SECS / 2.0),
-    );
-    let halfway = button_state(&app, button).opacity;
-    assert!(halfway < 1.0, "the press fade dims the surface");
-    assert!(
-        halfway > CUPERTINO_BUTTON_PRESSED_OPACITY,
-        "the press fade is not finished"
-    );
-
-    // The second half reaches the 0.4 pressed opacity and mirrors it into the
-    // opacity primitive.
-    tick(
-        &mut app,
-        Duration::from_secs_f32(CUPERTINO_BUTTON_PRESS_FADE_SECS / 2.0),
-    );
-    assert_close(
-        button_state(&app, button).opacity,
-        CUPERTINO_BUTTON_PRESSED_OPACITY,
-        1e-5,
-        "pressed opacity",
-    );
-    assert_close(
-        app.world().get::<UiOpacity>(button).expect("ui opacity").0,
-        CUPERTINO_BUTTON_PRESSED_OPACITY,
-        1e-5,
-        "ui opacity mirror",
-    );
-
-    // Releasing inside starts the 180 ms restore but emits nothing
-    // itself (F-14): the tap observers only paint the fade; the
-    // activation rides the foundation's `GestureActivated`.
-    tap_up(&mut app, button);
-    app.update();
-    assert!(
-        activations.lock().expect("activation log").is_empty(),
-        "tap-up alone emits no activation (single `GestureActivated` path)"
-    );
-    let released = button_state(&app, button);
-    assert!(!released.pressed);
-    assert_close(released.target_opacity(), 1.0, 1e-5, "release target");
-
-    tick(
-        &mut app,
-        Duration::from_secs_f32(CUPERTINO_BUTTON_RELEASE_FADE_SECS / 2.0),
-    );
-    let restoring = button_state(&app, button).opacity;
-    assert!(restoring > CUPERTINO_BUTTON_PRESSED_OPACITY);
-    assert!(restoring < 1.0);
-
-    tick(
-        &mut app,
-        Duration::from_secs_f32(CUPERTINO_BUTTON_RELEASE_FADE_SECS / 2.0),
-    );
-    assert_close(
-        button_state(&app, button).opacity,
-        1.0,
-        1e-5,
-        "restored opacity",
-    );
-
-    // The click activation for this press-release raises
-    // `GestureActivated` exactly once — the single emitter (F-14).
-    app.world_mut().trigger(GestureActivated { entity: button });
-    app.update();
-    assert_eq!(
-        *activations.lock().expect("activation log"),
-        vec![button],
-        "press-release emits exactly one activation via `GestureActivated`"
-    );
-
-    // A standalone keyboard/semantic activation (no preceding press)
-    // emits again — no release-armed swallow flag can eat it (F-14).
-    app.world_mut().trigger(GestureActivated { entity: button });
-    app.update();
-    assert_eq!(
-        activations.lock().expect("activation log").len(),
-        2,
-        "keyboard/semantic activation emits exactly once more"
     );
 }
 

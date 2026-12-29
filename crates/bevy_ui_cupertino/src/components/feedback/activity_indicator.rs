@@ -162,6 +162,36 @@ impl CupertinoActivityIndicatorState {
     }
 }
 
+/// The painted colour of tick `index`: the default tick colour's
+/// nominal alpha re-solved against the scaffold backdrop, or the
+/// explicit host colour verbatim at its nominal alpha.
+///
+/// Flutter blends the tick alphas (`_kAlphaValues`,
+/// `activity_indicator.dart:166`) in sRGB; Bevy blends in linear
+/// space, where the same alpha paints pale. Solving against the
+/// scaffold (the assumed backdrop, as elsewhere in the kit) lands
+/// the linear blend on Flutter's sRGB bytes within the
+/// least-squares fit. An explicit `color` is a host choice and
+/// stays verbatim.
+fn solved_tick_color(
+    theme: &CupertinoThemeData,
+    state: &CupertinoActivityIndicatorState,
+    base_color: Color,
+    index: usize,
+) -> Color {
+    let nominal_alpha = state.tick_alpha(index);
+    if state.color.is_some() {
+        return base_color.with_alpha(nominal_alpha);
+    }
+    let scaffold = theme.resolved_scaffold_background_color();
+    let opaque = base_color.with_alpha(1.0);
+    opaque.with_alpha(bevy_ui_foundation::srgb_matched_alpha(
+        opaque,
+        scaffold,
+        nominal_alpha,
+    ))
+}
+
 /// One radial tick of a [`CupertinoActivityIndicator`].
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoActivityTick {
@@ -328,7 +358,7 @@ impl CupertinoActivityIndicator {
                     border_radius: BorderRadius::all(Val::Px(tick_radius)),
                     ..Node::default()
                 },
-                BackgroundColor(base_color.with_alpha(state.tick_alpha(index))),
+                BackgroundColor(solved_tick_color(theme, &state, base_color, index)),
                 CupertinoActivityTick { owner: root, index },
                 ChildOf(wrapper),
             ));
@@ -394,7 +424,7 @@ pub fn sync_activity_indicator_ticks_system(
         };
         let base_color =
             theme.resolved_color(&state.color.unwrap_or(ACTIVITY_INDICATOR_TICK_COLOR));
-        let authored = base_color.with_alpha(state.tick_alpha(tick.index));
+        let authored = solved_tick_color(&theme, state, base_color, tick.index);
         // Write the authored colour through the propagation base:
         // writing the live fill directly fights opacity propagation,
         // which re-derives it from the base (dimmed by any ancestor

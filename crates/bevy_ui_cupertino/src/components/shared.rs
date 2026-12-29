@@ -81,7 +81,7 @@ use bevy::text::{
     StrikethroughColor, TextBackgroundColor, TextColor, TextFont, Underline, UnderlineColor,
 };
 use bevy::ui::widget::Text;
-use bevy::ui::{FlexDirection, Node, UiRect};
+use bevy::ui::{FlexDirection, Node, UiRect, Val};
 use bevy_ui_foundation::{
     FALLBACK_GLYPH as FOUNDATION_FALLBACK_GLYPH, MediaQueryData, TextScaler, UiIconMarker,
     UiMotionConfig, nearest_text_scaler,
@@ -996,6 +996,12 @@ fn spawn_text_styled_core(
             TextColor(theme.resolved_color(&color)),
             Node {
                 flex_shrink: 0.0,
+                // Flutter clamps a paragraph to the height its parent
+                // offers and paints from the top of the clamped box;
+                // the 100% cap reproduces that under a centred,
+                // height-constrained parent instead of centring the
+                // overflowing natural line box.
+                max_height: Val::Percent(100.0),
                 ..Node::default()
             },
             Pickable::IGNORE,
