@@ -6,10 +6,20 @@ import 'package:material_ui/material_ui.dart';
 /// of [caseId]. A mistake that it misses means that it would miss the same
 /// mistake in the kit.
 class Fault {
-  const Fault(this.caseId, this.build, {this.shot = 'rest'});
+  const Fault(
+    this.caseId,
+    this.build, {
+    this.shot = 'rest',
+    this.system = 'material',
+  });
 
   final String caseId;
   final String shot;
+
+  /// The design system of [caseId] (`material` or `cupertino` in
+  /// `cases.json`); it selects the app and the platform the fault is
+  /// recorded with.
+  final String system;
   final WidgetBuilder build;
 }
 

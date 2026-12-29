@@ -2,10 +2,42 @@
 
 use std::collections::BTreeSet;
 
+/// The design system a case renders: the optional `system` field of
+/// `cases.json`, defaulting to Material.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum DesignSystem {
+    /// Stock Material widgets (`cases.dart`, `Md3Plugin`).
+    #[default]
+    Material,
+    /// Stock Cupertino widgets (`lib/cupertino_cases.dart`,
+    /// `CupertinoPlugin`).
+    Cupertino,
+}
+
+impl DesignSystem {
+    /// The `cases.json` name of the system (`material`/`cupertino`).
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Material => "material",
+            Self::Cupertino => "cupertino",
+        }
+    }
+
+    /// Parses a `cases.json` system name.
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "material" => Some(Self::Material),
+            "cupertino" => Some(Self::Cupertino),
+            _ => None,
+        }
+    }
+}
+
 /// One case in `cases.json`: a canvas size and an ordered step list.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CaseSpec {
     pub(crate) id: String,
+    pub(crate) system: DesignSystem,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) steps: Vec<Step>,
@@ -83,6 +115,17 @@ fn parse_case(entry: &serde_json::Value) -> Result<CaseSpec, String> {
             .ok_or_else(|| format!("case has no string \"{name}\""))
     };
     let id = string_field("id")?.to_owned();
+    let system = match object.get("system") {
+        None => DesignSystem::Material,
+        Some(value) => match value.as_str().and_then(DesignSystem::from_name) {
+            Some(system) => system,
+            other => {
+                return Err(format!(
+                    "case {id:?} has unknown system {other:?} (expected \"material\" or \"cupertino\")"
+                ));
+            }
+        },
+    };
     let size = object
         .get("size")
         .and_then(serde_json::Value::as_array)
@@ -110,6 +153,7 @@ fn parse_case(entry: &serde_json::Value) -> Result<CaseSpec, String> {
     }
     Ok(CaseSpec {
         id,
+        system,
         width,
         height,
         steps,
@@ -189,7 +233,7 @@ fn parse_step(case_id: &str, raw: &serde_json::Value) -> Result<Step, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CaseSpec, Step, parse_cases, wait_ticks};
+    use super::{CaseSpec, DesignSystem, Step, parse_cases, wait_ticks};
 
     const SAMPLE: &str = r#"{"cases":[
         {"id":"control_box","size":[160,96],"steps":[{"shot":"rest"}]},
@@ -201,7 +245,9 @@ mod tests {
             {"key":"Tab"},{"wait":500},{"shot":"focus"}]},
         {"id":"button_elevated","size":[176,96],"steps":[{"shot":"rest"}]},
         {"id":"tabs_primary","size":[360,96],"steps":[
-            {"touch_down":[180,48]},{"touch_up":[180,48]},{"wait":100},{"shot":"selected"}]}
+            {"touch_down":[180,48]},{"touch_up":[180,48]},{"wait":100},{"shot":"selected"}]},
+        {"id":"cupertino_button_filled","system":"cupertino","size":[176,96],"steps":[
+            {"shot":"rest"}]}
     ]}"#;
 
     fn sample_cases() -> Vec<CaseSpec> {
@@ -211,7 +257,13 @@ mod tests {
     #[test]
     fn parses_every_step_kind() {
         let cases = sample_cases();
-        assert_eq!(cases.len(), 7);
+        assert_eq!(cases.len(), 8);
+        assert_eq!(
+            cases[0].system,
+            DesignSystem::Material,
+            "missing system defaults to Material"
+        );
+        assert_eq!(cases[7].system, DesignSystem::Cupertino);
         let filled = &cases[3];
         assert_eq!(filled.id, "button_filled");
         assert_eq!((filled.width, filled.height), (176, 96));
@@ -233,6 +285,16 @@ mod tests {
             cases[6].steps[0],
             Step::TouchDown([180.0, 48.0]),
             "the touch step keeps its point"
+        );
+    }
+
+    #[test]
+    fn unknown_system_is_an_error() {
+        let text = SAMPLE.replace("\"cupertino\"", "\"materialish\"");
+        let error = parse_cases(&text).expect_err("unknown system must fail");
+        assert!(
+            error.contains("unknown system"),
+            "error names the problem: {error}"
         );
     }
 

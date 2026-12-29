@@ -14,8 +14,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widget_parity/cases.dart';
+import 'package:widget_parity/cupertino_cases.dart';
+import 'package:widget_parity/cupertino_faults.dart';
 import 'package:widget_parity/faults.dart';
 
 const double _pixelRatio = 2;
@@ -33,7 +36,16 @@ void main() {
           as List<dynamic>;
 
   setUpAll(() async {
-    for (final String family in <String>['Inter', 'Roboto']) {
+    // Cupertino's default text styles ask for `CupertinoSystemText`
+    // and `CupertinoSystemDisplay` (`cupertino/text_theme.dart`); the
+    // kit side loads the same Inter file for both names, so register
+    // the same file under them here.
+    for (final String family in <String>[
+      'Inter',
+      'Roboto',
+      'CupertinoSystemText',
+      'CupertinoSystemDisplay',
+    ]) {
       await (FontLoader(family)..addFont(
             Future<ByteData>.value(
               ByteData.sublistView(
@@ -50,11 +62,29 @@ void main() {
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
 
+  final Map<String, Fault> allFaults = <String, Fault>{
+    ...faults,
+    ...cupertinoFaults,
+  };
+  final Map<String, WidgetBuilder> allCases = <String, WidgetBuilder>{
+    ...widgetCases,
+    ...cupertinoCases,
+  };
+
+  String systemOf(Map<String, dynamic> spec) =>
+      spec['system'] as String? ?? 'material';
+
+  TargetPlatform platformOf(String system) => switch (system) {
+    'cupertino' => TargetPlatform.iOS,
+    'material' => TargetPlatform.android,
+    _ => fail('unknown design system $system'),
+  };
+
   test('cases.json and cases.dart name the same cases', () {
     expect(<String>{
       for (final dynamic entry in cases)
         (entry as Map<String, dynamic>)['id'] as String,
-    }, widgetCases.keys.toSet());
+    }, allCases.keys.toSet());
   });
 
   for (final dynamic entry in cases) {
@@ -62,19 +92,22 @@ void main() {
     final String id = spec['id'] as String;
     _testCase(
       id,
+      platformOf(systemOf(spec)),
       (WidgetTester tester) => _record(
         tester,
         spec,
-        widgetCases[id]!,
+        allCases[id]!,
+        systemOf(spec),
         Directory('${out.path}/reference/$id'),
       ),
     );
   }
 
-  for (final MapEntry<String, Fault> fault in faults.entries) {
+  for (final MapEntry<String, Fault> fault in allFaults.entries) {
     final String caseId = fault.value.caseId;
     _testCase(
       'fault ${fault.key}',
+      platformOf(fault.value.system),
       (WidgetTester tester) => _record(
         tester,
         <String, dynamic>{
@@ -86,13 +119,14 @@ void main() {
           ],
         },
         fault.value.build,
+        fault.value.system,
         Directory('${out.path}/faults/$caseId/${fault.value.shot}'),
       ),
     );
   }
 
   tearDownAll(() {
-    for (final MapEntry<String, Fault> fault in faults.entries) {
+    for (final MapEntry<String, Fault> fault in allFaults.entries) {
       _expectVisible(out, fault.key, fault.value);
     }
   });
@@ -112,7 +146,11 @@ void _expectVisible(Directory out, String name, Fault fault) {
   );
 }
 
-void _testCase(String name, Future<void> Function(WidgetTester) body) {
+void _testCase(
+  String name,
+  TargetPlatform platform,
+  Future<void> Function(WidgetTester) body,
+) {
   testWidgets(name, (WidgetTester tester) async {
     // Tests paint shadows as solid black outlines by default.
     debugDisableShadows = false;
@@ -129,13 +167,14 @@ void _testCase(String name, Future<void> Function(WidgetTester) body) {
     });
     await body(tester);
     debugDisableShadows = true;
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }, variant: TargetPlatformVariant.only(platform));
 }
 
 Future<void> _record(
   WidgetTester tester,
   Map<String, dynamic> spec,
   WidgetBuilder build,
+  String system,
   Directory out,
 ) async {
   final List<dynamic> size = spec['size'] as List<dynamic>;
@@ -147,26 +186,36 @@ Future<void> _record(
   tester.view.physicalSize = canvas * _pixelRatio;
   addTearDown(tester.view.reset);
 
+  // Same canvas rules on both systems; only the stock app (and with
+  // it the default theme and the page background) differs. The
+  // Cupertino page background is the theme's scaffold colour
+  // (`systemBackground` by default, `cupertino/theme.dart:33`).
+  final Widget padded = Padding(
+    padding: const EdgeInsets.all(_inset),
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: Builder(builder: build),
+    ),
+  );
   await tester.pumpWidget(
     RepaintBoundary(
       key: _canvas,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        // The default theme of the kit is generated from this seed.
-        theme: ThemeData(
-          fontFamily: 'Inter',
-          colorSchemeSeed: const Color(0xFF6750A4),
+      child: switch (system) {
+        'cupertino' => CupertinoApp(
+          debugShowCheckedModeBanner: false,
+          home: CupertinoPageScaffold(child: padded),
         ),
-        home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(_inset),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Builder(builder: build),
-            ),
+        'material' => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          // The default theme of the kit is generated from this seed.
+          theme: ThemeData(
+            fontFamily: 'Inter',
+            colorSchemeSeed: const Color(0xFF6750A4),
           ),
+          home: Scaffold(body: padded),
         ),
-      ),
+        _ => fail('unknown design system $system'),
+      },
     ),
   );
   await tester.pump(const Duration(seconds: 1));
