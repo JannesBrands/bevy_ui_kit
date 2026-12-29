@@ -1222,15 +1222,46 @@ fn hover_layer_color(hover: Color, fill: Option<Color>, progress: f32) -> Color 
     ))
 }
 
-/// Linearly mixes two colours in the linear sRGB space.
+/// Mixes two colours in the sRGB space Flutter's `Color.lerp` uses
+/// (`ui/painting.dart`): the encoded channels interpolate directly, so
+/// a mid-transition border sits darker than a linear-space mix of the
+/// same endpoints (measured against the recorded reference at 100 ms:
+/// the hovered `onSurface` to `primary` border reads `(92, 78, 129)`
+/// in Flutter, where a linear mix at the same progress gives
+/// `(95, 80, 135)`).
 fn mix_color(from: Color, to: Color, factor: f32) -> Color {
-    let factor = factor.clamp(0.0, 1.0);
-    let from = from.to_linear();
-    let to = to.to_linear();
-    Color::linear_rgba(
-        (to.red - from.red).mul_add(factor, from.red),
-        (to.green - from.green).mul_add(factor, from.green),
-        (to.blue - from.blue).mul_add(factor, from.blue),
-        (to.alpha - from.alpha).mul_add(factor, from.alpha),
-    )
+    bevy_ui_foundation::numeric::lerp_srgba(from, to, factor.clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mix_color;
+    use bevy::color::Color;
+
+    #[test]
+    fn mix_color_lerps_in_srgb_like_flutter() {
+        // `onSurface` (30, 27, 35) to `primary` (101, 85, 143) at the
+        // 100 ms eased focus progress of the recorded reference.
+        let from = Color::srgb(30.0 / 255.0, 27.0 / 255.0, 35.0 / 255.0);
+        let to = Color::srgb(101.0 / 255.0, 85.0 / 255.0, 143.0 / 255.0);
+        let mixed = mix_color(from, to, 0.876).to_srgba();
+        assert!(
+            mixed.red.mul_add(255.0, -92.0).abs() < 1.5,
+            "red {}",
+            mixed.red * 255.0
+        );
+        assert!(
+            mixed.green.mul_add(255.0, -78.0).abs() < 1.5,
+            "green {}",
+            mixed.green * 255.0
+        );
+        assert!(
+            mixed.blue.mul_add(255.0, -129.0).abs() < 1.5,
+            "blue {}",
+            mixed.blue * 255.0
+        );
+        // Endpoints stay exact.
+        assert_eq!(mix_color(from, to, 0.0).to_srgba(), from.to_srgba());
+        assert_eq!(mix_color(from, to, 1.0).to_srgba(), to.to_srgba());
+    }
 }

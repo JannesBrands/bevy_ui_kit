@@ -706,7 +706,11 @@ fn native_fields_paint_their_caret_and_selection() {
         assert_eq!(visibility(&app, caret), Visibility::Inherited, "{value}");
         let offset = native_editable(&app, field).0.x;
         assert_eq!(offset > 0.0, value == LONG_VALUE, "{value}: {offset}");
+        // The painted caret and the selection end at the text end
+        // exclude the trailing letter spacing (0.5 dp at 16 dp)
+        // the shaped advances carry after the last glyph.
         let (_, caret_x) = metrics_caret(&app, field, value.len());
+        let caret_x = caret_x - 0.5;
         assert_eq!(
             app.world().get::<Node>(caret).expect("node").left,
             Val::Px(caret_row_origin_x(&app, field) + caret_x - offset),
