@@ -94,15 +94,6 @@ hue = 20.1
 reason = "At 100 ms the border colour and travelling label match Flutter's mid-transition values (167 ms fastOutSlowIn, sRGB lerp). What remains is the fractional border width: Flutter antialiases 1.88 dp from the field edge while the kit paints 3 device pixels, on the top edge starting 1 device pixel above the field (rows 47-49 against 48-50), and the label glyphs sit 1 device pixel higher (glyph-origin snapping in the kit text pipeline against Flutter's subpixel placement)."
 
 [[difference]]
-case = "textfield_outlined"
-shot = "with_text"
-area = [46, 46, 64, 58]
-shape = 150
-tone = 22.3
-hue = 1.3
-reason = "Rasterization: the typed 'Ada' glyphs sit 1 dp right in the kit (ink x=41.5-73.5 against 40.5-73, caret cols 72-73.5 against 71.5-73) with mean ink within 7% (422 against 450). The layout start is identical (40 dp from the canvas edge on both sides, border-compensated insets); the offset is glyph-origin snapping to integer device pixels in the kit text pipeline against Flutter's subpixel placement."
-
-[[difference]]
 case = "textfield_filled_error"
 shot = "rest"
 area = [74, 64, 83, 70]
@@ -193,60 +184,6 @@ hue = 1.3
 reason = "Rasterization: the footer line (helper text left, counter right) stands at the same place on both sides (helper ink x=40.5-126, y=87-95.5; counter x=263.5-286.5 against 263-286, all within 1 device px) with mean ink within 12% (helper 427 against 483, counter 144 against 159)."
 
 [[difference]]
-case = "textfield_affix_icons"
-shot = "focus"
-area = [38, 46, 58, 61]
-shape = 180
-tone = 31.8
-hue = 1.1
-reason = "Flutter paints Icons.search from the Material Icons font (filled magnifier); the kit paints the search glyph from Material Symbols (outline magnifier). Same 24 dp size, box and centre (ink x=39-56 against 40-57, mean ink 228 against 231 at the focused colour); the glyph stroke placement of the two icon fonts differs."
-
-[[difference]]
-case = "textfield_affix_icons"
-shot = "focus"
-area = [278, 51, 283, 53]
-shape = 140
-tone = 28.2
-hue = 0.8
-reason = "Flutter paints Icons.close from the Material Icons font; the kit paints the close glyph from Material Symbols. Same 24 dp size and flush-right box (ink within 1 dp, mean ink 305 against 316 at the focused colour); the glyph stroke placement of the two icon fonts differs."
-
-[[difference]]
-case = "textfield_affix_icons"
-shot = "with_text"
-area = [38, 46, 58, 61]
-shape = 180
-tone = 31.8
-hue = 1.1
-reason = "Flutter paints Icons.search from the Material Icons font (filled magnifier); the kit paints the search glyph from Material Symbols (outline magnifier). Same 24 dp size, box and centre (ink x=39-56 against 40-57, mean ink 228 against 231 at the focused colour); the glyph stroke placement of the two icon fonts differs."
-
-[[difference]]
-case = "textfield_affix_icons"
-shot = "with_text"
-area = [278, 51, 283, 53]
-shape = 140
-tone = 28.2
-hue = 0.8
-reason = "Flutter paints Icons.close from the Material Icons font; the kit paints the close glyph from Material Symbols. Same 24 dp size and flush-right box (ink within 1 dp, mean ink 305 against 316 at the focused colour); the glyph stroke placement of the two icon fonts differs."
-
-[[difference]]
-case = "textfield_affix_icons"
-shot = "with_text"
-area = [82, 46, 100, 58]
-shape = 150
-tone = 22.3
-hue = 1.3
-reason = "Rasterization: the typed 'Ada' glyphs after the prefix icon sit 1 device pixel right in the kit (ink x=77.5-104.5 against 76.5-104.5, y identical) with mean ink within 12% (301 against 340); the layout start is identical (52 dp from the container edge on both sides). Glyph-origin snapping in the kit text pipeline against Flutter's subpixel placement."
-
-[[difference]]
-case = "textfield_hint"
-shot = "with_text"
-area = [50, 48, 55, 72]
-shape = 131
-tone = 26.5
-hue = 16.8
-reason = "The caret after the typed 'A' stands 1 dp left in the kit (cols x=51-52.5 against 52-53.5 dp) at the same height (y=48-71.5 both), with the 'A' glyph itself at the same place (ink x=40.5-52.5 against 40.5-53.5 including the caret; mean ink 188 against 195). The layout start and advances are identical (40 dp canvas); the offset is glyph-origin snapping to integer device pixels in the kit text pipeline against Flutter's subpixel placement."
-
-[[difference]]
 case = "textfield_label_return"
 shot = "focus_first"
 area = [43, 33, 50, 39]
@@ -254,24 +191,6 @@ shape = 76
 tone = 4.0
 hue = 11.0
 reason = "Parts of the floated 'First' label glyphs sit 2 device pixels higher at the top in the kit (bbox y=33-41.5 against 34-42 dp at a >60-from-fill mask, x=41-65.5 against 41.5-65.5) while mean ink agrees within 3% (98 against 101). Same glyph-origin snapping as the filled floated label in the error cases; no colour or weight difference."
-
-[[difference]]
-case = "textfield_searchbar"
-shot = "rest"
-area = [47, 55, 51, 59]
-shape = 46
-tone = 34.8
-hue = 3.4
-reason = "Flutter paints Icons.search from the Material Icons font (filled magnifier); the kit paints the search glyph from Material Symbols (outline magnifier, mean ink 207 against 257 in the same box x=35-52, y=43-60). The icon fonts differ; the fragment is the part of the glyph where the two designs diverge most."
-
-[[difference]]
-case = "textfield_searchbar"
-shot = "hover"
-area = [47, 55, 51, 59]
-shape = 46
-tone = 33.7
-hue = 3.2
-reason = "Flutter paints Icons.search from the Material Icons font (filled magnifier); the kit paints the search glyph from Material Symbols (outline magnifier, mean ink 207 against 257 in the same box x=35-52, y=43-60). The icon fonts differ; the fragment is the part of the glyph where the two designs diverge most."
 
 [[difference]]
 case = "icon_button"
