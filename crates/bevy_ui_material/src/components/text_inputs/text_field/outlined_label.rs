@@ -40,6 +40,9 @@ pub(super) struct Inputs<'a> {
     pub(super) disabled_border: Color,
     /// Decorated-container padding (the shared notch/label inset).
     pub(super) shell_padding: UiRect,
+    /// Container padding before a prefix icon replaced its side: the
+    /// floated label returns to this start edge.
+    pub(super) base_padding: UiRect,
     /// Resolved spawn border width in logical pixels.
     pub(super) border_width: f32,
     /// Resolved spawn border colour role (the notch token); `None`
@@ -93,6 +96,11 @@ pub(super) fn spawn_notch_and_label(child: &mut ChildSpawnerCommands<'_>, spawn:
         } else {
             spawn.shell_padding.left
         });
+        let base_pad_start = px_of(if spawn.rtl {
+            spawn.base_padding.right
+        } else {
+            spawn.base_padding.left
+        });
         let full_gap = spawn
             .label_font_size
             .mul_add(crate::usize_to_f32(spawn.label.chars().count()) * 0.6, 8.0);
@@ -102,6 +110,7 @@ pub(super) fn spawn_notch_and_label(child: &mut ChildSpawnerCommands<'_>, spawn:
         outlined_label_geometry(
             progress,
             pad_start,
+            base_pad_start,
             spawn.border_width,
             spawn.label_font_size,
             spawn_shell_height(spawn),
@@ -125,17 +134,15 @@ pub(super) fn spawn_notch_and_label(child: &mut ChildSpawnerCommands<'_>, spawn:
 }
 
 /// Spawn-time shell height: the resolved minimum, else the content sum
-/// (padding + one value line + borders) an absolute label leaves behind.
+/// (padding + one value line, border inside) an absolute label leaves
+/// behind.
 fn spawn_shell_height(spawn: &Inputs<'_>) -> f32 {
     match spawn.shell_min_height {
         Val::Px(px) if px > 0.0 => px,
-        _ => {
-            let content = VALUE_ROW_HEIGHT_DP.mul_add(
-                spawn.text_scale,
-                px_of(spawn.shell_padding.top) + px_of(spawn.shell_padding.bottom),
-            );
-            spawn.border_width.mul_add(2.0, content)
-        }
+        _ => VALUE_ROW_HEIGHT_DP.mul_add(
+            spawn.text_scale,
+            px_of(spawn.shell_padding.top) + px_of(spawn.shell_padding.bottom),
+        ),
     }
 }
 
@@ -294,7 +301,8 @@ fn spawn_corner(
 }
 
 /// Spawn-time label node height: the font size for outlined fields
-/// (the box is the line box), the fixed label row for filled fields.
+/// (the box is the line box), the fixed label row for filled fields
+/// (Flutter's `floatingLabelHeight` row).
 fn node_height(spawn: &Inputs<'_>, outlined: bool) -> f32 {
     if outlined {
         spawn.label_font_size

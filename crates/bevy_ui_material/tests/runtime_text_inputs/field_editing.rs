@@ -372,17 +372,17 @@ fn read_only_field_focuses_selects_and_submits_but_blocks_mutation() {
     tick(&mut app, Duration::ZERO);
     assert_eq!(app.world().resource::<InputFocus>().get(), Some(native));
     assert!(field_state(&app, field).focused);
-    // Clicking a read-only field still focuses it, but Flutter suppresses the
-    // focus indicator for pointer focus.
+    // Clicking a read-only field still focuses it; text fields carry
+    // no focus ring for pointer or keyboard focus (Flutter parity).
     assert!(
-        !component::<Md3FocusRing>(&app, field).is_visible(),
-        "pointer focus never paints the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "no focus ring component on a text field"
     );
     app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![field];
     press_key(&mut app, KeyCode::Tab);
     assert!(
-        component::<Md3FocusRing>(&app, field).is_visible(),
-        "keyboard traversal paints the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "keyboard traversal paints no ring on a text field"
     );
     tick(&mut app, Duration::from_millis(167));
     assert_eq!(

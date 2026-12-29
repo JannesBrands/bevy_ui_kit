@@ -890,13 +890,24 @@ pub fn animate_text_field_visuals_system(
             }
             motion.border_prev_unfocused = unfocused_border;
             motion.border_prev_focused = focused_border;
-            let lerped_border = if motion.border_tween_progress < 1.0 {
+            // The endpoint tween advances even mid-focus-transition
+            // (an endpoint change just before a blur must not freeze
+            // the border at the old endpoint for the whole reverse:
+            // the focus-factor lerp owns the colour while unsettled,
+            // exactly like Flutter's single border controller
+            // retargeting from the painted side).
+            if motion.border_tween_progress < 1.0 {
                 let step = if duration_secs > 0.0 {
                     (delta_secs / duration_secs).clamp(0.0, 1.0)
                 } else {
                     1.0
                 };
                 motion.border_tween_progress = (motion.border_tween_progress + step).min(1.0);
+            }
+            let lerped_border = if settled_focus
+                && motion.border_tween_progress < 1.0
+                && motion.border_tween_to == target_border
+            {
                 mix_color(
                     motion.border_tween_from,
                     motion.border_tween_to,
@@ -958,7 +969,11 @@ pub fn animate_text_field_visuals_system(
             );
             if rtl { -gap } else { gap }
         };
-        let (label_font_size, label_offset) = label_visual(motion.label_progress(), base_font_size);
+        let (label_font_size, label_offset) = label_visual(
+            motion.label_progress(),
+            base_font_size,
+            motion.inline_label_offset_dp,
+        );
         let shake_offset = motion.shake_offset_dp();
         let hint_visible = state.value.is_empty() && !state.label.is_empty();
         let hint_scale = motion.hint_eased_progress();

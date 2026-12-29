@@ -485,7 +485,16 @@
           "shot": "hover"
         },
         {
-          "key": "Tab"
+          "down": [
+            44,
+            52
+          ]
+        },
+        {
+          "up": [
+            44,
+            52
+          ]
         },
         {
           "wait": 100
@@ -555,6 +564,339 @@
       "steps": [
         {
           "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "textfield_helper_counter",
+      "size": [
+        328,
+        176
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover"
+        },
+        {
+          "down": [
+            44,
+            52
+          ]
+        },
+        {
+          "up": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "type": "Ada"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "with_text"
+        }
+      ]
+    },
+    {
+      "id": "textfield_affix_icons",
+      "size": [
+        328,
+        176
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover"
+        },
+        {
+          "down": [
+            44,
+            52
+          ]
+        },
+        {
+          "up": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "type": "Ada"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "with_text"
+        }
+      ]
+    },
+    {
+      "id": "textfield_affix_text",
+      "size": [
+        328,
+        176
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover"
+        },
+        {
+          "down": [
+            44,
+            52
+          ]
+        },
+        {
+          "up": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "type": "ada"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "with_text"
+        }
+      ]
+    },
+    {
+      "id": "textfield_hint",
+      "size": [
+        328,
+        176
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            44,
+            52
+          ]
+        },
+        {
+          "down": [
+            44,
+            52
+          ]
+        },
+        {
+          "up": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "focus_100ms"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "type": "A"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "with_text"
+        }
+      ]
+    },
+    {
+      "id": "textfield_multiline",
+      "size": [
+        328,
+        200
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            44,
+            52
+          ]
+        },
+        {
+          "down": [
+            44,
+            52
+          ]
+        },
+        {
+          "up": [
+            44,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "type": "Ada\nLovelace!"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "with_text"
+        }
+      ]
+    },
+    {
+      "id": "textfield_label_return",
+      "size": [
+        328,
+        200
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            80,
+            52
+          ]
+        },
+        {
+          "down": [
+            80,
+            52
+          ]
+        },
+        {
+          "up": [
+            80,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus_first"
+        },
+        {
+          "down": [
+            80,
+            108
+          ]
+        },
+        {
+          "up": [
+            80,
+            108
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "return_100ms"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "returned"
+        }
+      ]
+    },
+    {
+      "id": "textfield_searchbar",
+      "size": [
+        328,
+        176
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            80,
+            52
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover"
         }
       ]
     },

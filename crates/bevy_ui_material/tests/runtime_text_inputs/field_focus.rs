@@ -49,16 +49,15 @@ fn observe_focus_gained(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<FocusCau
     causes
 }
 
-/// Clicking a field focuses it through `ChildOf` resolution and paints the
-/// Material focus indicator (3 dp ring, 2 dp offset, `secondary`).
+/// Clicking a field focuses it through `ChildOf` resolution. Text
+/// fields carry no keyboard focus ring (Flutter draws none on them);
+/// the border doubling to 2 dp `primary` is the focus signal.
 ///
 /// Sources:
 /// * `on_text_input_click` walks [`ChildOf`] and focuses the native
 ///   [`Md3NativeTextInput`] mirror with `FocusCause::Pressed`.
 /// * `sync_text_field_visuals_system` maps native focus back to the owning
 ///   shell and mirrors it into `Md3InteractionState::focused`.
-/// * `sync_focus_ring_system`/`sync_focus_ring_visual_system` paint a 3 dp
-///   `Outline` offset by 2 dp in `secondary` (`src/core/a11y.rs`).
 /// * `sync_text_field_visuals_system` doubles the border and switches it to
 ///   `Primary` while focused; both width and colour lerp over the 167 ms
 ///   focus transition (see the transition test), so this test advances the
@@ -109,32 +108,34 @@ fn click_focuses_field_with_pressed_cause_and_suppresses_the_ring() {
         "focused resolves the 10 % state layer"
     );
 
-    // Flutter's `FocusHighlightMode.traditional` only paints the indicator for
-    // keyboard navigation. The click focuses the field but keeps the ring
-    // hidden, so no 3 dp outline is painted yet.
-    let ring = component::<Md3FocusRing>(&app, filled);
+    // Text fields carry no keyboard focus ring at all (Flutter draws
+    // none on them): no ring component is attached, and neither
+    // pointer nor keyboard focus paints an outline.
     assert!(
-        !ring.is_visible(),
-        "pointer focus never paints the focus ring"
+        app.world().get::<Md3FocusRing>(filled).is_none(),
+        "no focus ring component on a text field"
     );
     assert!(
         app.world()
             .get::<Outline>(filled)
             .is_none_or(|outline| outline.width == Val::Px(0.0)),
-        "the suppressed ring never paints a visible outline"
+        "no ring outline is painted"
     );
 
-    // The next keyboard traversal restores the 3 dp secondary outline.
+    // Keyboard traversal reaches the field the same way, still with
+    // no ring: the border transition below is the focus signal.
     app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![filled];
     press_key(&mut app, KeyCode::Tab);
-    let ring = component::<Md3FocusRing>(&app, filled);
-    assert!(ring.is_visible());
-    assert!((ring.width_dp - 3.0).abs() < EPSILON);
-    assert!((ring.offset_dp - 2.0).abs() < EPSILON);
-    let outline = component::<Outline>(&app, filled);
-    assert_eq!(outline.width, Val::Px(3.0));
-    assert_eq!(outline.offset, Val::Px(2.0));
-    assert_eq!(outline.color, scheme.secondary);
+    assert!(
+        app.world().get::<Md3FocusRing>(filled).is_none(),
+        "keyboard focus paints no ring on a text field"
+    );
+    assert!(
+        app.world()
+            .get::<Outline>(filled)
+            .is_none_or(|outline| outline.width == Val::Px(0.0)),
+        "keyboard focus paints no ring outline"
+    );
 
     // Filled: bottom-only indicator, 2 dp, `primary` once the 167 ms
     // border transition settles.
@@ -340,13 +341,12 @@ fn caret_blinks_with_focus_and_holds_still_under_reduced_motion() {
     );
 }
 
-/// Focus loss restores the 1 dp enabled border, hides the ring, and clears the
+/// Focus loss restores the 1 dp enabled border and clears the
 /// interaction state.
 ///
-/// Sources: `sync_focus_ring_system` and the filled default border
-/// `OnSurfaceVariant`/1 dp.
+/// Sources: the filled default border `OnSurfaceVariant`/1 dp.
 #[test]
-fn focus_loss_restores_border_ring_and_interaction_state() {
+fn focus_loss_restores_border_and_interaction_state() {
     let mut app = test_app();
     let scheme = app.world().resource::<Md3Theme>().color_scheme();
     let field = spawn_ui(&mut app, |parent, theme| {
@@ -359,14 +359,14 @@ fn focus_loss_restores_border_ring_and_interaction_state() {
     tick(&mut app, Duration::ZERO);
     assert!(interaction(&app, field).focused);
     assert!(
-        !component::<Md3FocusRing>(&app, field).is_visible(),
-        "pointer focus never paints the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "text fields carry no focus ring component"
     );
     app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![field];
     press_key(&mut app, KeyCode::Tab);
     assert!(
-        component::<Md3FocusRing>(&app, field).is_visible(),
-        "keyboard traversal paints the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "keyboard traversal paints no ring on a text field"
     );
     // Settle the 167 ms focus transition so the blur below reverses the
     // border from its fully focused 2 dp state.
@@ -378,11 +378,12 @@ fn focus_loss_restores_border_ring_and_interaction_state() {
     assert_eq!(app.world().resource::<InputFocus>().get(), None);
     assert!(!field_state(&app, field).focused);
     assert!(!interaction(&app, field).focused);
-    assert!(!component::<Md3FocusRing>(&app, field).is_visible());
-    assert_eq!(
-        component::<Outline>(&app, field).width,
-        Val::Px(0.0),
-        "an invisible ring collapses the outline instead of removing it"
+    assert!(app.world().get::<Md3FocusRing>(field).is_none());
+    assert!(
+        app.world()
+            .get::<Outline>(field)
+            .is_none_or(|outline| outline.width == Val::Px(0.0)),
+        "no ring outline is painted"
     );
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, field)).border,
@@ -398,10 +399,16 @@ fn focus_loss_restores_border_ring_and_interaction_state() {
     );
 }
 
-/// Asserts the keyboard focus ring paints nothing on `field`.
+/// Asserts no keyboard focus ring is attached or painted on `field`
+/// (text fields carry none; the helper also accepts a detached ring
+/// that is not visible).
 fn assert_no_visible_ring(app: &App, field: Entity) {
-    let ring = component::<Md3FocusRing>(app, field);
-    assert!(!ring.is_visible(), "no visible focus ring");
+    assert!(
+        app.world()
+            .get::<Md3FocusRing>(field)
+            .is_none_or(|ring| !ring.is_visible()),
+        "no visible focus ring"
+    );
     assert!(
         app.world()
             .get::<Outline>(field)
@@ -442,10 +449,11 @@ fn outlined_field_keyboard_focus_shows_border_without_ring() {
     );
 }
 
-/// Filled, borderless, and undecorated fields have no outline border that
-/// changes on focus, so they keep the keyboard focus ring.
+/// Filled, borderless, and undecorated fields carry no keyboard focus
+/// ring either (Flutter draws none on any text field); focus still
+/// reaches them and shows in their state.
 #[test]
-fn filled_borderless_and_undecorated_fields_keep_keyboard_focus_ring() {
+fn filled_borderless_and_undecorated_fields_have_no_keyboard_focus_ring() {
     let mut app = test_app();
     let filled = spawn_ui(&mut app, |parent, theme| {
         Md3TextField::new("Name").spawn(parent, theme)
@@ -467,11 +475,16 @@ fn filled_borderless_and_undecorated_fields_keep_keyboard_focus_ring() {
         press_key(&mut app, KeyCode::Tab);
         tick(&mut app, Duration::ZERO);
         assert!(field_state(&app, field).focused, "Tab reaches the field");
-        let ring = component::<Md3FocusRing>(&app, field);
-        assert!(ring.is_visible(), "keyboard focus paints the ring");
-        let outline = component::<Outline>(&app, field);
-        assert_eq!(outline.width, Val::Px(3.0));
-        assert_eq!(outline.offset, Val::Px(2.0));
+        assert!(
+            app.world().get::<Md3FocusRing>(field).is_none(),
+            "no focus ring component on any text field"
+        );
+        assert!(
+            app.world()
+                .get::<Outline>(field)
+                .is_none_or(|outline| outline.width == Val::Px(0.0)),
+            "keyboard focus paints no ring outline"
+        );
     }
 }
 
@@ -537,10 +550,10 @@ fn disable_then_enable_outlined_field_does_not_restore_ring() {
 }
 
 /// Switching the variant at runtime toggles the ring: a filled field
-/// switched to outlined loses the ring to its 2 dp outline border, and
-/// switching back restores the ring.
+/// switched to outlined keeps the 2 dp outline border as the focus
+/// signal, and switching back keeps the filled bottom indicator.
 #[test]
-fn runtime_variant_switch_toggles_ring_suppression() {
+fn runtime_variant_switch_keeps_border_as_focus_signal() {
     let mut app = test_app();
     let field = spawn_ui(&mut app, |parent, theme| {
         Md3TextField::new("Name").spawn(parent, theme)
@@ -551,8 +564,8 @@ fn runtime_variant_switch_toggles_ring_suppression() {
     press_key(&mut app, KeyCode::Tab);
     tick(&mut app, Duration::from_millis(167));
     assert!(
-        component::<Md3FocusRing>(&app, field).is_visible(),
-        "filled field paints the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "filled field carries no focus ring"
     );
 
     app.world_mut()
@@ -574,8 +587,8 @@ fn runtime_variant_switch_toggles_ring_suppression() {
     tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::from_millis(167));
     assert!(
-        component::<Md3FocusRing>(&app, field).is_visible(),
-        "switching back to filled restores the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "switching back to filled keeps no focus ring"
     );
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, field)).border,
@@ -592,12 +605,12 @@ const fn outline_spec(color: SemanticToken, width_dp: f32) -> Md3InputBorderSpec
 }
 
 /// An outlined field whose themed focused border is identical to its
-/// enabled border has no visible focus change of its own, so it keeps the
-/// keyboard ring. A runtime theme change that makes the focused border
-/// differ suppresses the ring again, and a width-0 focused border (which
-/// paints nothing on focus) restores it.
+/// enabled border still carries no keyboard ring (Flutter draws none
+/// on text fields); the label colour and caret show focus instead.
+/// Runtime theme changes to the focused border repaint the border
+/// only.
 #[test]
-fn outlined_field_with_unchanging_themed_focus_border_keeps_ring() {
+fn outlined_field_with_unchanging_themed_focus_border_has_no_ring() {
     let mut app = test_app();
     app.world_mut()
         .resource_mut::<Md3Theme>()
@@ -617,16 +630,16 @@ fn outlined_field_with_unchanging_themed_focus_border_keeps_ring() {
     press_key(&mut app, KeyCode::Tab);
     tick(&mut app, Duration::from_millis(167));
     assert!(
-        component::<Md3FocusRing>(&app, field).is_visible(),
-        "identical themed borders keep the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "identical themed borders carry no ring either"
     );
     assert_eq!(
         component::<ThemeBorderColor>(&app, field).0,
         SemanticToken::Outline
     );
 
-    // Runtime theme change: the focused border now differs, so the field
-    // signals focus itself and the ring stands down.
+    // Runtime theme change: the focused border now differs and the
+    // border repaints through its tween.
     if let Some(theme_data) = app
         .world_mut()
         .resource_mut::<Md3Theme>()
@@ -647,8 +660,8 @@ fn outlined_field_with_unchanging_themed_focus_border_keeps_ring() {
         UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
     );
 
-    // A width-0 focused border paints nothing on focus: a keyboard user
-    // would see no focus at all, so the ring returns.
+    // A width-0 focused border paints nothing on focus; the label
+    // colour and caret still signal focus, with no ring.
     if let Some(theme_data) = app
         .world_mut()
         .resource_mut::<Md3Theme>()
@@ -660,8 +673,8 @@ fn outlined_field_with_unchanging_themed_focus_border_keeps_ring() {
     tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::from_millis(167));
     assert!(
-        component::<Md3FocusRing>(&app, field).is_visible(),
-        "width-0 focused border keeps the ring"
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "width-0 focused border carries no ring"
     );
 }
 

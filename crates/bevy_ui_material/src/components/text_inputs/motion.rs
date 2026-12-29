@@ -370,6 +370,9 @@ pub struct Md3TextFieldMotion {
     pub(super) border_prev_unfocused: bevy::color::Color,
     pub(super) border_prev_focused: bevy::color::Color,
     pub(super) border_initialized: bool,
+    /// Inline-label travel offset captured at spawn (see
+    /// [`inline_label_offset_dp`]).
+    pub(super) inline_label_offset_dp: f32,
 }
 
 impl Md3TextFieldMotion {
@@ -394,6 +397,7 @@ impl Md3TextFieldMotion {
             border_prev_unfocused: bevy::color::Color::WHITE,
             border_prev_focused: bevy::color::Color::WHITE,
             border_initialized: false,
+            inline_label_offset_dp: inline_label_offset_dp(state),
         }
     }
 
@@ -644,17 +648,15 @@ pub(super) const fn hint_target(state: &Md3TextFieldState) -> f32 {
 /// The label's resting scale once floated (`_kFinalLabelScale`).
 const FINAL_LABEL_SCALE: f32 = 0.75;
 
-/// Height of the floating-label layout row in device-independent pixels.
-///
-/// Flutter has the input line of the M3 filled field, 24 dp high, below
-/// `contentPadding.top + floatingLabelHeight = 8 + (4 + 0.75 * 16) = 24`.
-/// The input line is [`VALUE_ROW_HEIGHT_DP`] here, so the row takes the
-/// upper half of the difference and the value has the same centre, 36 dp.
-/// With the padding and the border the field fits into its 56 dp.
+/// Height of the floating-label layout row in device-independent pixels:
+/// Flutter's `floatingLabelHeight` (`4 + 0.75 * 16`,
+/// `input_decorator.dart:2663`). With the 24 dp input line
+/// ([`VALUE_ROW_HEIGHT_DP`]) and the filled content padding the field
+/// fits into its 56 dp (`8 + 16 + 24 + 8`).
 ///
 /// This is also the line height of the floating label
 /// ([`LABEL_LINE_HEIGHT_FACTOR`]).
-pub(super) const LABEL_ROW_HEIGHT_DP: f32 = 18.0;
+pub(super) const LABEL_ROW_HEIGHT_DP: f32 = 16.0;
 
 /// Line height of the label of a filled field, relative to its font size.
 ///
@@ -668,11 +670,13 @@ pub(super) const LABEL_ROW_HEIGHT_DP: f32 = 18.0;
 /// glyphs sat about 2.5 dp too deep (measured against stock Flutter).
 pub(super) const LABEL_LINE_HEIGHT_FACTOR: f32 = 1.0;
 
-/// Height of the value/input line in device-independent pixels.
-///
-/// `bodyLarge` is `16/24` in the M3 type scale; the gallery uses a `1.25`
-/// height (20 dp) for its shell and the crate's fixed row matches it.
-pub(super) const VALUE_ROW_HEIGHT_DP: f32 = 20.0;
+/// Height (and multiline pitch) of the value/input line in
+/// device-independent pixels: `bodyLarge`'s line height
+/// (`16 * 1.5 = 24` dp, `typography.dart`). The value text carries the
+/// matching `1.5` line-height factor, so its baseline lands where
+/// Flutter's paragraph puts it inside the same 24 dp line box
+/// (measured against the recorded references).
+pub(super) const VALUE_ROW_HEIGHT_DP: f32 = 24.0;
 
 /// Top gap of the supporting-text / counter footer in device-independent
 /// pixels.
@@ -747,9 +751,22 @@ pub(super) const fn body_small_letter_spacing(font_size: f32) -> f32 {
 }
 
 /// Resolves the label font size and vertical offset for `progress`.
-pub(super) fn label_visual(progress: f32, font_size: f32) -> (f32, f32) {
+pub(super) fn label_visual(progress: f32, font_size: f32, inline_offset_dp: f32) -> (f32, f32) {
     let progress = progress.clamp(0.0, 1.0);
     let scale = (FINAL_LABEL_SCALE - 1.0).mul_add(progress, 1.0);
-    let offset = INLINE_LABEL_OFFSET_DP * (font_size / 16.0) * (1.0 - progress);
+    let offset = inline_offset_dp * (font_size / 16.0) * (1.0 - progress);
     (font_size * scale, offset)
+}
+
+/// Inline-label travel offset for `state`'s visible line count.
+///
+/// The inline label is vertically centred in the field (Flutter
+/// `centerLayout` on the label box): with `L` visible lines the
+/// centre sits `12 * L` dp below the floated position (the label
+/// line box is half of one 24 dp line pitch, so each added line
+/// pushes the centre down by half a pitch). Spawn-time snapshot:
+/// typing past the current lines while floated does not move the
+/// inline position (the label only reruns this travel on blur).
+pub(super) fn inline_label_offset_dp(state: &Md3TextFieldState) -> f32 {
+    INLINE_LABEL_OFFSET_DP * crate::usize_to_f32(state.visible_line_count())
 }

@@ -12,8 +12,8 @@ use bevy::ui::{BorderRadius, UiRect, Val};
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{Md3AppBar, Md3AppBarSearchField, Md3AppBarVariant};
 use bevy_ui_material::components::text_inputs::{
-    Md3Search, Md3SearchBarContainer, Md3SearchClearButton, Md3SearchItem, Md3SearchQueryText,
-    Md3SearchState, Md3SearchStyle, Md3SearchViewDivider, Md3SearchViewPanel,
+    Md3Search, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchClearButton, Md3SearchItem,
+    Md3SearchQueryText, Md3SearchState, Md3SearchStyle, Md3SearchViewDivider, Md3SearchViewPanel,
     Md3TextFieldValueScrollView, search_view_min_width_dp, search_view_resolved_max_width_dp,
 };
 use bevy_ui_material::core::assets::Md3IconId;
@@ -83,7 +83,16 @@ fn wp9_leading_and_trailing_slots_mount_in_order() {
     settle(&mut app);
     let bar = bar_container(&app, search);
     let children = children_of(&app, bar);
-    assert_eq!(children.first(), Some(&leading), "leading slot is first");
+    // The hover overlay layer mounts first (painted behind the bar
+    // content); the leading slot follows it.
+    let hover_layer = children.first().expect("hover layer");
+    assert!(
+        app.world()
+            .get::<Md3SearchBarHoverLayer>(*hover_layer)
+            .is_some(),
+        "hover layer is first"
+    );
+    assert_eq!(children.get(1), Some(&leading), "leading slot follows");
     assert_eq!(
         node(&app, bar).padding.left,
         Val::Px(8.0),
@@ -238,6 +247,10 @@ fn wp21_search_view_constraint_resolvers() {
 /// square, unpadded panels and a `1 dp` divider first; the explicit
 /// flag wins over the touch-profile/platform default
 /// (`search_anchor.dart:558-564, 1127-1129, 1156-1160, 1951-1953`).
+/// The anchor bar itself keeps the `56 dp` SearchBar minimum in both
+/// modes (`search_anchor.dart:1911-1912` defaults); `72 dp` is the
+/// view's own header bar height, which the panel here does not
+/// render as a separate row.
 #[test]
 fn wp21_search_view_full_screen_geometry_and_divider() {
     let mut app = test_app();
@@ -250,7 +263,7 @@ fn wp21_search_view_full_screen_geometry_and_divider() {
     });
     settle(&mut app);
     let bar = bar_container(&app, search);
-    assert_eq!(node(&app, bar).min_height, Val::Px(72.0));
+    assert_eq!(node(&app, bar).min_height, Val::Px(56.0));
     let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("panel");
     let panel_node = node(&app, panel);
     assert_eq!(panel_node.border_radius, BorderRadius::all(Val::Px(0.0)));
@@ -296,7 +309,11 @@ fn wp21_search_view_full_screen_geometry_and_divider() {
     });
     settle(&mut app);
     let bar = bar_container(&app, touch);
-    assert_eq!(node(&app, bar).min_height, Val::Px(72.0));
+    assert_eq!(
+        node(&app, bar).min_height,
+        Val::Px(56.0),
+        "the anchor bar keeps 56 dp even when the view resolves full-screen"
+    );
     let state = search_state(&app, touch);
     assert!(state.resolved_full_screen(Some(true)));
     assert!(!Md3SearchState::new().resolved_full_screen(Some(false)));

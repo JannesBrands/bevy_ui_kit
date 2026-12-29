@@ -83,10 +83,9 @@ use self::animation::{
 };
 use self::caret_paint::{blink_text_field_caret_system, sync_headless_field_viewport_system};
 use self::decoration::sync_text_field_decoration_system;
+use self::enabled_sync::sync_text_field_affixes_system;
 use self::enabled_sync::sync_text_field_enabled_system;
-use self::focus_ring_sync::sync_text_field_focus_ring_system;
 use self::interaction::sync_clear_actions_system;
-use self::visual_sync::sync_text_field_affixes_system;
 use self::visual_sync_ime::{bridge_ime_state_system, drain_bevy_ime_system};
 
 mod a11y_text_actions;
@@ -97,7 +96,6 @@ mod caret_paint;
 pub(crate) mod decoration;
 mod editing_value;
 mod enabled_sync;
-mod focus_ring_sync;
 mod form_field;
 mod interaction;
 mod keyboard;
@@ -140,10 +138,10 @@ pub use form_field::{Md3TextFormField, Md3TextFormFieldState};
 pub use interaction::{Md3NativeTextEditingEnabled, advance_text_field_long_press_system};
 pub use keyboard::handle_text_field_keyboard_system;
 pub use markers::{
-    Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarOverlayColor, Md3SearchClearButton,
-    Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton, Md3SearchViewBarrier,
-    Md3SearchViewDivider, Md3SearchViewIcon, Md3SearchViewPanel, Md3TextFieldCaret,
-    Md3TextFieldClearButton, Md3TextFieldCounterText, Md3TextFieldFooterRow,
+    Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchBarOverlayColor,
+    Md3SearchClearButton, Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton,
+    Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewIcon, Md3SearchViewPanel,
+    Md3TextFieldCaret, Md3TextFieldClearButton, Md3TextFieldCounterText, Md3TextFieldFooterRow,
     Md3TextFieldHoverLayer, Md3TextFieldLabelText, Md3TextFieldNotchSegment,
     Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldSelectionBlock,
     Md3TextFieldSuffixText, Md3TextFieldSupportingText, Md3TextFieldValueScrollView,
@@ -302,11 +300,6 @@ impl Plugin for Md3TextInputsPlugin {
                     sync_text_field_visuals_system
                         .after(crate::core::a11y::sync_focus_interaction_state_system)
                         .after(sync_theme_colors_system)
-                        .before(crate::core::a11y::sync_focus_ring_system),
-                    // Ring suppression follows the same resolved
-                    // borders the visual sync just painted, ahead of
-                    // the shared ring sync that reads the marker.
-                    sync_text_field_focus_ring_system
                         .before(crate::core::a11y::sync_focus_ring_system),
                     sync_text_field_affixes_system,
                     sync_text_field_decoration_system,

@@ -424,12 +424,12 @@ mod tests {
         assert_eq!(content_line_count("a\nb"), 2);
         assert_eq!(content_line_count("a\r\nb\n"), 3);
 
-        // Spawn row height: 20 dp per reserved line at scale 1.
-        assert_eq!(value_row_min_height_dp(1, 1, false, 1.0), 20.0);
-        assert_eq!(value_row_min_height_dp(3, 5, false, 1.0), 60.0);
-        assert_eq!(value_row_min_height_dp(3, 5, true, 1.0), 20.0);
-        assert_eq!(value_row_min_height_dp(2, 2, false, 1.5), 60.0);
-        assert_eq!(value_row_min_height_dp(2, 2, false, f32::NAN), 40.0);
+        // Spawn row height: the 24 dp `bodyLarge` pitch per reserved line.
+        assert_eq!(value_row_min_height_dp(1, 1, false, 1.0), 24.0);
+        assert_eq!(value_row_min_height_dp(3, 5, false, 1.0), 72.0);
+        assert_eq!(value_row_min_height_dp(3, 5, true, 1.0), 24.0);
+        assert_eq!(value_row_min_height_dp(2, 2, false, 1.5), 72.0);
+        assert_eq!(value_row_min_height_dp(2, 2, false, f32::NAN), 48.0);
     }
 
     /// MAT-05 reveal projection (Flutter `editable_text.dart:6113-6116`):

@@ -216,7 +216,7 @@ fn field_rows_match_the_flutter_floating_label_layout() {
     )
     .expect("label row");
     match component::<Node>(&app, label).height {
-        Val::Px(height) => assert!((height - 18.0).abs() < EPSILON),
+        Val::Px(height) => assert!((height - 16.0).abs() < EPSILON),
         other => panic!("label height is {other:?}"),
     }
     let value = find_component::<bevy_ui_material::components::text_inputs::Md3TextFieldValueText>(
@@ -225,7 +225,7 @@ fn field_rows_match_the_flutter_floating_label_layout() {
     .expect("value row");
     // Found-text WP-7/T29: a single-line value sits inside its
     // horizontal scroll view, so walk up to the content row (the
-    // first ancestor with the 20px value-row min-height).
+    // first ancestor with the 24px value-row min-height).
     let mut value_row = app
         .world()
         .entity(value)
@@ -233,7 +233,7 @@ fn field_rows_match_the_flutter_floating_label_layout() {
         .expect("value row parent")
         .parent();
     for _ in 0..4 {
-        if component::<Node>(&app, value_row).min_height == Val::Px(20.0) {
+        if component::<Node>(&app, value_row).min_height == Val::Px(24.0) {
             break;
         }
         value_row = app
@@ -244,7 +244,7 @@ fn field_rows_match_the_flutter_floating_label_layout() {
             .parent();
     }
     match component::<Node>(&app, value_row).min_height {
-        Val::Px(height) => assert!((height - 20.0).abs() < EPSILON),
+        Val::Px(height) => assert!((height - 24.0).abs() < EPSILON),
         other => panic!("value min-height is {other:?}"),
     }
     assert_eq!(
@@ -256,12 +256,14 @@ fn field_rows_match_the_flutter_floating_label_layout() {
     // decorated container children, B25-01).
     // Outlined: 20 dp + 12 dp, split evenly because Flutter centres the
     // text in the box (`input_decorator.dart:1156-1175`).
+    // Vertical sides give back the focused 2 dp borders (Flutter
+    // measures padding from the outer edge, border inside).
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, outlined)).padding,
-        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(16.0), Val::Px(16.0))
+        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(14.0), Val::Px(14.0))
     );
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, filled)).padding,
-        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(8.0), Val::Px(8.0))
+        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(8.0), Val::Px(6.0))
     );
 }

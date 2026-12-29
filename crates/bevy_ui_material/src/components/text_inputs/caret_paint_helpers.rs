@@ -123,7 +123,9 @@ pub(super) fn configure_value_scroll_node(
     if single_line {
         node.flex_direction = FlexDirection::Row;
         node.overflow = ScrollAxis::Horizontal.overflow();
-        node.max_height = Val::Auto;
+        node.max_height = max_height_dp
+            .filter(|height| height.is_finite() && *height > 0.0)
+            .map_or(Val::Auto, Val::Px);
     } else {
         node.flex_direction = FlexDirection::Column;
         node.overflow = ScrollAxis::Vertical.overflow();
@@ -145,7 +147,9 @@ pub(super) fn value_scroll_node_matches(
         (
             FlexDirection::Row,
             ScrollAxis::Horizontal.overflow(),
-            Val::Auto,
+            max_height_dp
+                .filter(|height| height.is_finite() && *height > 0.0)
+                .map_or(Val::Auto, Val::Px),
         )
     } else {
         (

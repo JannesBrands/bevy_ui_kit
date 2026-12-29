@@ -152,7 +152,11 @@ fn runtime_max_lines_flip_resets_the_cross_axis_offset_both_ways() {
     assert_eq!(viewport.y, 0.0);
     assert_eq!(content.y, 0.0);
     let node = app.world().get::<Node>(scroll).expect("scroll node");
-    assert_eq!(node.max_height, Val::Auto, "single-line removes the cap");
+    assert_eq!(
+        node.max_height,
+        Val::Px(24.0),
+        "single-line keeps the one-line cap (the 24dp bodyLarge pitch)"
+    );
     assert_eq!(node.overflow, ScrollAxis::Horizontal.overflow());
     assert_eq!(
         app.world()

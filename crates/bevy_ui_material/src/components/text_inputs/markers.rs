@@ -9,7 +9,9 @@ use bevy::ecs::system::Commands;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::prelude::Visibility;
-use bevy::text::{FontSize, Justify, LetterSpacing, LineHeight, TextColor, TextFont, TextLayout};
+use bevy::text::{
+    FontSize, Justify, LetterSpacing, LineBreak, LineHeight, TextColor, TextFont, TextLayout,
+};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, Display, JustifyContent, Node, PositionType,
@@ -311,14 +313,26 @@ pub struct Md3SearchBarContainer;
 /// WP-26-6/NAV-13).
 ///
 /// Flutter resolves the overlay per widget state (pressed/hovered/
-/// focused) through an `InkWell` state layer; the crate's search bar
-/// has no state-layer painter yet, so the single resolved colour
-/// (builder setter wins over the theme field) rides on the
-/// container for host state-layer systems to consume instead of
-/// being dropped. Unset stays absent, like the theme-owned shadow
-/// role on a plain [`ThemeElevation`](crate::foundations::elevation::ThemeElevation).
+/// focused) through an `InkWell` state layer; the visual sync paints
+/// the hovered state from this colour (default `onSurface`) on the
+/// bar's hover layer. Unset stays absent, like the theme-owned
+/// shadow role on a plain
+/// [`ThemeElevation`](crate::foundations::elevation::ThemeElevation).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3SearchBarOverlayColor(pub Color);
+
+/// Hover overlay layer of an `Md3Search` bar.
+///
+/// Flutter's bar `InkWell` paints its overlay colour at 8 % while
+/// hovered (`search_anchor.dart` defaults `overlayColor`:
+/// `onSurface.withOpacity(0.08)`); the layer sits behind the bar
+/// content and its alpha is solved in sRGB against the bar fill by
+/// the visual sync.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Md3SearchBarHoverLayer {
+    /// Owning `Md3Search` entity.
+    pub owner: Entity,
+}
 
 /// Hover tint layer of a filled `Md3TextField`.
 ///
@@ -360,6 +374,10 @@ pub(super) struct Md3TextFieldShellStyle {
     pub(super) has_notch: bool,
     /// Resolved content padding.
     pub(super) padding: UiRect,
+    /// Content padding before a prefix/suffix icon replaced its side
+    /// with the icon box width: the floated outlined label returns to
+    /// this start edge (`input_decorator.dart:1673-1680`).
+    pub(super) base_padding: UiRect,
     /// Resolved shell corner radius.
     pub(super) border_radius: BorderRadius,
     /// Resolved shell minimum width constraint.
@@ -564,6 +582,44 @@ pub(super) const fn clear_button_visibility(visible: bool) -> Visibility {
     }
 }
 
+/// Spawns the clear-action button (extracted from the field spawn for
+/// the line limit): a focusable button whose click/activate observers
+/// clear the value, with the Close glyph sized by density.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent spawn facts; grouping them would invent a throwaway config type used once"
+)]
+pub(super) fn spawn_text_field_clear_button(
+    content: &mut ChildSpawnerCommands<'_>,
+    owner: Entity,
+    visible: bool,
+    color: Color,
+    disabled: bool,
+    dense: bool,
+    label: &'static str,
+) {
+    let mut clear = content.spawn((
+        Md3TextFieldClearButton { owner },
+        bevy::ui_widgets::Button,
+        Pickable::default(),
+        bevy::input_focus::tab_navigation::TabIndex(0),
+        crate::core::a11y::Md3A11yMeta::new(crate::core::a11y::Md3A11yRole::Button)
+            .with_label(label),
+        clear_button_node(visible),
+        BackgroundColor(Color::NONE),
+        clear_button_visibility(visible),
+    ));
+    clear.observe(super::interaction::on_clear_action_click);
+    clear.observe(super::interaction::on_clear_action_activate);
+    clear.with_children(|glyph| {
+        let size = if dense { 18.0 } else { 24.0 };
+        let mut icon = glyph.spawn(clear_button_icon(size, color));
+        if !disabled {
+            icon.insert(ThemeTextColor::new(SemanticToken::OnSurfaceVariant));
+        }
+    });
+}
+
 /// Spawns the internal value scroll view of a text field or search
 /// bar (found-text WP-7/T29 + WP-28-1/TXT-04 rest; extracted from
 /// `text_field.rs` for the line limit). `multiline` selects a vertical
@@ -597,9 +653,9 @@ pub(super) fn spawn_value_scroll_view(
     view.style_mut().pickable_ignore = true;
     if multiline {
         view.style_mut().min_height = Val::Px(0.0);
-        if let Some(height) = max_height.filter(|height| height.is_finite() && *height > 0.0) {
-            view.style_mut().max_height = Val::Px(height);
-        }
+    }
+    if let Some(height) = max_height.filter(|height| height.is_finite() && *height > 0.0) {
+        view.style_mut().max_height = Val::Px(height);
     }
     let scroll = view.spawn_into(commands, Some(parent));
     commands
@@ -744,6 +800,7 @@ pub(super) fn spawn_text_field_affix(
     affix_text: &str,
     icon: Option<&Md3IconId>,
     font_size: f32,
+    icon_font_size: f32,
     color: Color,
     token: Option<SemanticToken>,
     icon_min_width: f32,
@@ -775,17 +832,34 @@ pub(super) fn spawn_text_field_affix(
             )
         },
     );
+    // Icon glyphs paint at the decoration icon size (24 dp, 18 dp
+    // dense), not the affix text size (`input_decorator.dart`
+    // `iconSize` defaults); text affixes keep the style size.
+    let glyph_font_size = if icon.is_some() {
+        icon_font_size
+    } else {
+        font_size
+    };
     let entity = content
         .spawn((
             Text::new(text),
             TextFont {
-                font_size: FontSize::Px(font_size),
+                font_size: FontSize::Px(glyph_font_size),
                 ..TextFont::default()
             },
             TextColor(color),
             Node {
-                display,
-                min_width: if icon.is_some() {
+                // Icons always show with the decoration; the caller
+                // display gate applies to affix text and slots only.
+                display: if icon.is_some() {
+                    Display::Flex
+                } else {
+                    display
+                },
+                // Flutter centres the icon glyph in its constrained box
+                // (`Center` over `prefixIconConstraints`,
+                // `input_decorator.dart:2514-2523`); text affixes hug.
+                width: if icon.is_some() {
                     Val::Px(icon_min_width)
                 } else {
                     Val::Auto
@@ -809,6 +883,8 @@ pub(super) fn spawn_text_field_affix(
         entity_commands.insert(LetterSpacing::Px(super::motion::body_large_letter_spacing(
             font_size,
         )));
+    } else {
+        entity_commands.insert(TextLayout::new(Justify::Center, LineBreak::NoWrap));
     }
     if let Some(icon) = icon {
         entity_commands.insert(Md3ButtonIcon { icon });
@@ -856,8 +932,9 @@ pub(super) fn spawn_text_field_placeholder(
         },
         // The inline hint style merges `bodyLarge` under the colour-only
         // default (`input_decorator.dart:2194-2205, 5950-5955`), keeping
-        // its 0.5 sp tracking (`typography.dart:2109`).
+        // its 0.5 sp tracking and 1.5 line height (`typography.dart:2109`).
         LetterSpacing::Px(super::motion::body_large_letter_spacing(font_size)),
+        LineHeight::RelativeToFont(1.5),
         TextColor(color),
         Node {
             display: Display::Flex,

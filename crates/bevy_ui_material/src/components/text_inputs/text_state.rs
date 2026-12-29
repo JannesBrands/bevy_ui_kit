@@ -278,6 +278,13 @@ pub struct Md3TextFieldState {
     /// lines the field reserves height for even while the content is
     /// shorter (md-inputs WP-23-13/MAT-04).
     pub min_lines: usize,
+    /// Whether `min_lines` was set explicitly (builder or direct
+    /// write through the builder). Flutter locks the field height to
+    /// `maxLines` exactly while `minLines` is unset
+    /// (`editable_text.dart:1265-1296`); the `max_lines` builder
+    /// mirrors that by raising `min_lines` to match until this flag
+    /// is set.
+    pub min_lines_explicit: bool,
     /// Whether the field fills its parent's height (WP-23-13/MAT-04,
     /// Flutter `expands`, `text_field.dart:520-521`, default `false`).
     ///
@@ -454,6 +461,7 @@ impl Md3TextFieldState {
             obscuring_character: '\u{2022}',
             max_lines: 1,
             min_lines: 1,
+            min_lines_explicit: false,
             expands: false,
             keyboard_type: Md3KeyboardType::Text,
             text_input_action: Md3TextInputAction::Submit,

@@ -296,50 +296,6 @@ pub(super) const fn themed_state_border_for(
     (token, width, kind, shape)
 }
 
-/// The painted outline of one resolved border side: an outline kind
-/// with a positive width paints `(token, width)`; anything else (a
-/// width-0 side, an underline, no border) paints nothing.
-const fn painted_outline(
-    token: SemanticToken,
-    width: f32,
-    kind: Md3InputBorder,
-) -> Option<(SemanticToken, u32)> {
-    if kind.is_outline() && width > 0.0 {
-        Some((token, width.to_bits()))
-    } else {
-        None
-    }
-}
-
-/// Whether the field's own border already signals keyboard focus, so
-/// the keyboard focus ring must stand down.
-///
-/// Only a decorated field whose focused outline actually paints and
-/// differs from its resting outline qualifies: the default outlined
-/// field travels `outline`/1 dp → `primary`/2 dp.
-///
-/// Filled, borderless,
-/// and undecorated fields never qualify, and neither does an outlined
-/// field whose themed focused border is identical to its enabled
-/// border or paints nothing (width 0) — a keyboard user must always
-/// see the focus, so those fields keep the ring.
-#[must_use]
-pub(super) fn focus_ring_suppressed(
-    state: &Md3TextFieldState,
-    theme_data: Option<&crate::foundations::input_decoration_theme::Md3InputDecorationThemeData>,
-) -> bool {
-    if !state.decoration_enabled {
-        return false;
-    }
-    let (enabled_token, enabled_width, enabled_kind, _) =
-        themed_state_border_for(state, false, false, false, theme_data);
-    let (focused_token, focused_width, focused_kind, _) =
-        themed_state_border_for(state, false, false, true, theme_data);
-    let focused_paint = painted_outline(focused_token, focused_width, focused_kind);
-    focused_paint.is_some()
-        && focused_paint != painted_outline(enabled_token, enabled_width, enabled_kind)
-}
-
 /// Resolves the spawn border triple (WP-27-1 split for the line
 /// limit): the themed state token plus the `Node` border rect and
 /// corner radii for the resolved kind.
@@ -574,6 +530,130 @@ pub(super) fn shell_layout(
         max_height: constraints
             .and_then(|c| c.max_height_dp)
             .map_or(Val::Auto, Val::Px),
+    }
+}
+
+/// Replaces the start/end container padding with the icon box widths
+/// for fields carrying a prefix/suffix icon: Flutter lays the icon
+/// boxes flush with the container edges, replacing
+/// `contentPadding` on those sides (`input_decorator.dart:1515-1519,
+/// 1541-1545`). `None` widths leave their side untouched; RTL
+/// mirrors the sides.
+pub(super) const fn icon_side_padding(
+    mut padding: UiRect,
+    prefix_icon_width: Option<f32>,
+    suffix_icon_width: Option<f32>,
+    rtl: bool,
+) -> UiRect {
+    if let Some(width) = prefix_icon_width {
+        if rtl {
+            padding.right = Val::Px(width);
+        } else {
+            padding.left = Val::Px(width);
+        }
+    }
+    if let Some(width) = suffix_icon_width {
+        if rtl {
+            padding.left = Val::Px(width);
+        } else {
+            padding.right = Val::Px(width);
+        }
+    }
+    padding
+}
+
+/// Spawn-time affix resolution: the themed affix tokens and icon
+/// minima ([`themed_affix`]) plus the container padding with any
+/// prefix/suffix icon side replaced by its flush box width
+/// ([`icon_side_padding`]). The `*_icon` flags are the caller's
+/// decoration-gated presence facts.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent spawn facts; grouping them would invent a throwaway config type used once"
+)]
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "the flags are independent spawn facts (disabled, error, icon presence, direction) mirroring the Flutter decoration inputs"
+)]
+pub(super) fn affix_shell_padding(
+    padding: UiRect,
+    theme_data: Option<&crate::foundations::input_decoration_theme::Md3InputDecorationThemeData>,
+    state: &Md3TextFieldState,
+    disabled: bool,
+    error: bool,
+    prefix_icon: bool,
+    suffix_icon: bool,
+    rtl: bool,
+) -> (UiRect, SemanticToken, SemanticToken, f32, f32) {
+    let (prefix_token, suffix_token, prefix_w, suffix_w) =
+        themed_affix(theme_data, state, disabled, error);
+    let mut padding = icon_side_padding(
+        padding,
+        prefix_icon.then_some(prefix_w),
+        suffix_icon.then_some(suffix_w),
+        rtl,
+    );
+    // Flutter paints the border inside the container height; the
+    // vertical padding gives back the focused widths (see
+    // `focused_border_widths`).
+    let (focused_top, focused_bottom) = focused_border_widths(state, theme_data);
+    let shrink = |value: Val, by: f32| match value {
+        Val::Px(px) => Val::Px((px - by).max(0.0)),
+        other => other,
+    };
+    padding.top = shrink(padding.top, focused_top);
+    padding.bottom = shrink(padding.bottom, focused_bottom);
+    (padding, prefix_token, suffix_token, prefix_w, suffix_w)
+}
+
+/// Raises `shell`'s minimum height to the locked-multiline floor
+/// (see [`multiline_shell_floor`]) when that exceeds the resolved
+/// minimum.
+pub(super) fn raise_multiline_floor(
+    shell: &mut Md3ShellLayout,
+    label_row_dp: f32,
+    min_lines: usize,
+    text_scale: f32,
+) {
+    let floor = multiline_shell_floor(shell.padding, label_row_dp, min_lines, text_scale);
+    shell.min_height = match shell.min_height {
+        Val::Px(px) => Val::Px(px.max(floor)),
+        _ => Val::Px(floor),
+    };
+}
+
+/// Shell-height floor for a locked multiline field: vertical padding
+/// (measured from the outer edge) plus the label row plus one
+/// 24 dp pitch per reserved line.
+pub(super) fn multiline_shell_floor(
+    padding: UiRect,
+    label_row_dp: f32,
+    min_lines: usize,
+    text_scale: f32,
+) -> f32 {
+    let px_of = |value: Val| match value {
+        Val::Px(px) => px,
+        _ => 0.0,
+    };
+    let vertical = px_of(padding.top) + px_of(padding.bottom) + label_row_dp;
+    super::motion::VALUE_ROW_HEIGHT_DP
+        .mul_add(text_scale * crate::usize_to_f32(min_lines), vertical)
+}
+
+/// Focused (top, bottom) border widths in dp: Flutter paints the
+/// border inside its (focus-invariant) container height, Bevy adds
+/// it outside the content box, so the shell's vertical padding gives
+/// back the focused widths and the total height stays constant
+/// across focus.
+pub(super) const fn focused_border_widths(
+    state: &Md3TextFieldState,
+    theme_data: Option<&crate::foundations::input_decoration_theme::Md3InputDecorationThemeData>,
+) -> (f32, f32) {
+    let (_, width, kind, _) = themed_state_border_for(state, false, false, true, theme_data);
+    match kind {
+        Md3InputBorder::Outline => (width, width),
+        Md3InputBorder::Underline => (0.0, width),
+        Md3InputBorder::None => (0.0, 0.0),
     }
 }
 

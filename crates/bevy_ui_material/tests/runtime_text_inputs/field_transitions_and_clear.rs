@@ -505,6 +505,61 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
     );
 }
 
+/// Blurring in the same frame the hover endpoint changes must not
+/// freeze the border at `primary`: the endpoint tween (restarted by
+/// the hover loss while focus is settled) used to hijack the whole
+/// 167 ms reverse, while Flutter's single border controller lerps
+/// from the painted side through the flipped curve.
+///
+/// Sources: `_BorderContainer` (`input_decorator.dart:222-251`) and
+/// the M3 filled indicators (`input_decorator.dart:5966-6009`).
+#[test]
+fn blur_border_reverse_is_not_hijacked_by_hover_endpoint_tween() {
+    let mut app = test_app();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let field = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Name").spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    app.world_mut()
+        .entity_mut(field)
+        .insert(bevy::picking::hover::PickingInteraction::Hovered);
+    focus(&mut app, field, FocusCause::Navigated);
+    tick(&mut app, Duration::from_millis(167));
+    assert_eq!(
+        component::<BorderColor>(&app, field),
+        BorderColor::all(scheme.primary),
+        "settled focused border"
+    );
+
+    // Pointer leaves (unfocused endpoint: hovered `onSurface` ->
+    // resting `onSurfaceVariant`) in the same batch as the blur.
+    app.world_mut()
+        .entity_mut(field)
+        .insert(bevy::picking::hover::PickingInteraction::None);
+    blur(&mut app);
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_millis(100));
+    let mid = component::<BorderColor>(&app, field).top.to_srgba();
+    let primary = scheme.primary.to_srgba();
+    let resting = scheme.on_surface_variant.to_srgba();
+    let dist = |a: f32, b: f32| (a - b).abs();
+    let to_primary = dist(mid.red, primary.red) + dist(mid.blue, primary.blue);
+    let to_resting = dist(mid.red, resting.red) + dist(mid.blue, resting.blue);
+    assert!(
+        to_resting < to_primary,
+        "100 ms into the reverse the border sits near the resting colour, got {mid:?}"
+    );
+
+    tick(&mut app, Duration::from_millis(67));
+    assert_eq!(
+        component::<BorderColor>(&app, field),
+        BorderColor::all(scheme.on_surface_variant),
+        "settled unfocused border"
+    );
+}
+
 /// The icon does not follow the text scale, because its button does not.
 #[test]
 fn clear_button_shows_the_close_icon() {

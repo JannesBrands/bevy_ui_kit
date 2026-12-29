@@ -6,12 +6,13 @@
 //! files under the line limit; `search_bar` re-exports these items so
 //! the animation sync and the panel keep importing them from there.
 
-use bevy::color::Color;
+use bevy::color::{Alpha, Color};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::lifecycle::HookContext;
 use bevy::ecs::observer::On;
+use bevy::ecs::query::{With, Without};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query};
 use bevy::ecs::world::{DeferredWorld, World};
@@ -30,8 +31,82 @@ use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::theme::{ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 
-use super::markers::{Md3SearchSuggestionButton, Md3SearchViewHeading};
+use crate::foundations::state_layer::srgb_matched_alpha;
+
+use super::markers::{
+    Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchBarOverlayColor,
+    Md3SearchSuggestionButton, Md3SearchViewHeading,
+};
 use super::search_state::{Md3SearchItem, Md3SearchState};
+
+/// Bundled search-bar hover access for the visual sync: the hover
+/// layer paint rides one system parameter so
+/// `sync_text_field_visuals_system` (in `visual_sync`) stays within
+/// Bevy's 16-parameter limit.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(super) struct SearchHoverAccess<'w, 's> {
+    /// Hover overlay layers of search bars.
+    pub(super) layers: Query<
+        'w,
+        's,
+        (
+            &'static mut BackgroundColor,
+            &'static Md3SearchBarHoverLayer,
+        ),
+        (With<Md3SearchBarHoverLayer>, Without<Md3SearchBarContainer>),
+    >,
+    /// Bar containers with their painted fill and themed overlay.
+    pub(super) containers: Query<
+        'w,
+        's,
+        (
+            &'static BackgroundColor,
+            Option<&'static Md3SearchBarOverlayColor>,
+        ),
+        (With<Md3SearchBarContainer>, Without<Md3SearchBarHoverLayer>),
+    >,
+    /// Parent links from a hover layer to its bar container.
+    pub(super) parents: Query<'w, 's, &'static ChildOf>,
+}
+
+/// Paints the search-bar hover overlay on `child` when it is the
+/// bar's hover layer (Flutter's `InkWell` overlay at 8 % while
+/// hovered, `search_anchor.dart` defaults): the themed overlay
+/// colour when set, else `onSurface`, solved in sRGB against the
+/// container's painted fill. Returns whether `child` was a layer.
+pub(super) fn paint_search_hover_layer(
+    access: &mut SearchHoverAccess<'_, '_>,
+    child: Entity,
+    hovered: bool,
+    on_surface: Color,
+    fallback_fill: Color,
+) -> bool {
+    let Ok((mut layer, _marker)) = access.layers.get_mut(child) else {
+        return false;
+    };
+    let (fill, overlay) = access
+        .parents
+        .get(child)
+        .ok()
+        .and_then(|parent| access.containers.get(parent.parent()).ok())
+        .map_or((None, None), |(fill, overlay)| {
+            (Some(fill.0), overlay.copied())
+        });
+    let base = overlay.map_or(on_surface, |overlay| overlay.0);
+    let desired = if hovered {
+        base.with_alpha(srgb_matched_alpha(
+            base,
+            fill.unwrap_or(fallback_fill),
+            0.08,
+        ))
+    } else {
+        Color::NONE
+    };
+    if layer.0 != desired {
+        layer.0 = desired;
+    }
+    true
+}
 
 /// One rendered panel child, in spawn order: a group heading or a row.
 ///

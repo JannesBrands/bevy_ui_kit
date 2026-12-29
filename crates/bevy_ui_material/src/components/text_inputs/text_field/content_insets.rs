@@ -22,14 +22,18 @@ use super::super::text_state::{native_editable_text, seed_editor_letter_tracking
 /// Padding of the content row in physical sides (left, right).
 ///
 /// Flutter's `inputGap` (4 dp past the 12 dp `contentPadding`):
-/// the input, or a prefix text before it, starts at
+/// the input, or a prefix text or widget slot before it, starts at
 /// `contentPadding.start + inputGap` (`input_decorator.dart:1508-1527,
-/// 2636-2640`); a prefix icon or widget slot replaces the inset
-/// (`input_decorator.dart:738, 1509-1511`).
-/// The trailing inset mirrors the end side
-/// (`input_decorator.dart:1531-1540`), except for a suffix icon,
-/// whose box ends at the container edge. Physical sides swap under
-/// RTL, where the row runs in reverse.
+/// 2636-2640`).
+/// A prefix icon replaces `contentPadding.start`: its box is flush
+/// with the container's start edge and the input follows at
+/// `prefixIconSize.width + prefixToInputGap`
+/// (`input_decorator.dart:1515-1519, 743`); the suffix icon mirrors
+/// this at the end edge (`:1541-1545`). The container padding on an
+/// icon side already carries the icon width (spawn), so the row
+/// insets pull the icon boxes back to the outer edges by
+/// `border + padding` on that side. Physical sides swap under RTL,
+/// where the row runs in reverse.
 ///
 /// Bevy insets the content box by the border width while Flutter
 /// measures `contentPadding` from the container's outer edge (the
@@ -40,12 +44,17 @@ use super::super::text_state::{native_editable_text, seed_editor_letter_tracking
     clippy::fn_params_excessive_bools,
     reason = "the flags are independent spawn facts (decoration on/off, filled, affixes present, RTL) mirroring the Flutter decoration inputs; grouping them would invent a throwaway config type used once"
 )]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the insets derive from the border, the shell padding, and the two icon-presence facts; grouping them would invent a throwaway config type used once"
+)]
 pub(super) fn content_row_padding(
     decoration: bool,
     filled: bool,
     border_type: Md3InputBorder,
     border: UiRect,
-    prefix_box_present: bool,
+    shell_padding: UiRect,
+    prefix_icon_present: bool,
     suffix_icon_present: bool,
     rtl: bool,
 ) -> UiRect {
@@ -54,19 +63,34 @@ pub(super) fn content_row_padding(
     } else {
         0.0
     };
-    let border_px = |side: Val| match side {
+    let px_of = |side: Val| match side {
         Val::Px(px) => px,
         _ => 0.0,
     };
-    let start_inset = if prefix_box_present {
-        0.0
+    let (border_start, border_end, pad_start, pad_end) = if rtl {
+        (
+            px_of(border.right),
+            px_of(border.left),
+            px_of(shell_padding.right),
+            px_of(shell_padding.left),
+        )
     } else {
-        (input_gap - border_px(border.left)).max(0.0)
+        (
+            px_of(border.left),
+            px_of(border.right),
+            px_of(shell_padding.left),
+            px_of(shell_padding.right),
+        )
+    };
+    let start_inset = if prefix_icon_present {
+        -(border_start + pad_start)
+    } else {
+        (input_gap - border_start).max(0.0)
     };
     let end_inset = if suffix_icon_present {
-        0.0
+        -(border_end + pad_end)
     } else {
-        (input_gap - border_px(border.right)).max(0.0)
+        (input_gap - border_end).max(0.0)
     };
     let (left, right) = if rtl {
         (end_inset, start_inset)

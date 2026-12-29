@@ -233,6 +233,16 @@ final Map<String, Fault> faults = <String, Fault>{
       decoration: const InputDecoration(labelText: 'Email', filled: true),
     ),
   ),
+  'textfield_helper_counter_missing': Fault(
+    'textfield_helper_counter',
+    (_) => const TextField(
+      decoration: InputDecoration(labelText: 'Name', filled: true),
+    ),
+  ),
+  'searchbar_no_leading_icon': Fault(
+    'textfield_searchbar',
+    (_) => const SearchBar(leading: SizedBox(width: 24, height: 24)),
+  ),
   'button_filled_disabled_but_enabled': Fault(
     'button_filled_disabled',
     (_) => _filled(),
