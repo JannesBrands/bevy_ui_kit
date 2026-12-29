@@ -54,6 +54,8 @@ mod overflow_bar;
 mod pass_through_sizing;
 #[path = "layout_and_display/post_layout_sizing.rs"]
 mod post_layout_sizing;
+#[path = "layout_and_display/proportional_leading.rs"]
+mod proportional_leading;
 #[path = "layout_and_display/runtime_direction.rs"]
 mod runtime_direction;
 #[path = "layout_and_display/runtime_flex_stack.rs"]

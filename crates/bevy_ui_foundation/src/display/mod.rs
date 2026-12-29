@@ -37,6 +37,13 @@
 //! [`UiDirectionality`] changes, and the media-query text
 //! overrides (`boldText`, spacing overrides) re-drive `UiText`
 //! roots and spans with no respawn.
+//!
+//! It also registers [`apply_proportional_leading_system`] in
+//! `UiSystems::PostLayout` after Bevy's text layout, which shifts
+//! [`UiProportionalLeading`]-marked texts from Parley's half-split
+//! leading to Flutter's proportional baseline distribution
+//! (issue #345; Material 3 theme styles are `even` in Flutter and
+//! stay unmarked).
 
 mod backdrop;
 mod clip;
@@ -52,6 +59,7 @@ mod text_align;
 mod text_direction;
 mod text_hit;
 mod text_layout_metrics;
+mod text_leading;
 mod text_limits;
 mod text_rich;
 mod text_scaler;
@@ -107,6 +115,9 @@ pub use text_hit::{
 pub use text_layout_metrics::{
     TextLayoutCaretPosition, TextLayoutCluster, TextLayoutLine, TextLayoutMetrics,
     TextLayoutSelectionRect, minimal_caret_scroll_offset_x, minimal_caret_scroll_offset_y,
+};
+pub use text_leading::{
+    UiProportionalLeading, apply_proportional_leading_system, proportional_leading_delta,
 };
 pub use text_limits::{
     UiEllipsisAdvanceCache, UiTextLimits, UiTextOverflow, UiTextSectionState,

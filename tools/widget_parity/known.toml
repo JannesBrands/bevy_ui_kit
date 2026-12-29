@@ -2757,7 +2757,7 @@ area = [46, 118, 314, 160]
 shape = 241
 tone = 69.9
 hue = 0.0
-reason = "Title line: glyphs sit 1-1.5dp higher in the kit (ink bbox y140.0-153.0 vs Flutter 141.5-154.0) at identical x, width and weight 600. Dumped layout rects (kit card 116.0-244.0dp vs Flutter 116.5-243.5): the card is 1dp taller from physical-pixel rounding of the 22.1dp title line (44.2->45px) and 17.55dp content line (35.1->36px), shifting the centred card and title up 0.5dp; baseline-in-node is 17.0 vs 17.24dp, of which ~0.45dp is proportional (Flutter) vs even (parley) leading distribution for the 1.3-height style. Ink 2839 vs 3060 (-7%) from stem coverage."
+reason = "Title line: glyphs sit 1.0dp higher in the kit (ink bbox y140.5-153.0 vs Flutter y141.5-154.0, pixel-sum <450) at identical x, width and weight 600. The proportional-vs-even leading difference is fixed since the baseline-shift change: the 1.3-height title now shifts by the whole physical pixel nearest Flutter's proportional baseline (+1px = 0.5dp at DPR2, unrounded correction 1.39px). The remaining 1dp is the centred card sitting 1dp taller from physical-pixel rounding of the 22.1dp title line (44.2->45px) and 17.55dp content line (35.1->36px), shifting the card up 0.5dp, plus the snapped baseline remainder (35px against Flutter's 35.4px) and stem coverage (dark-core pixels 1248 vs 1640)."
 
 [[difference]]
 case = "cupertino_alert_dialog"
@@ -2802,7 +2802,7 @@ area = [46, 118, 314, 160]
 shape = 241
 tone = 69.9
 hue = 0.0
-reason = "Title line in this press shot: ink bbox y141.5-154.0dp (Flutter) vs y140.0-152.5dp (kit), x122.0-238.0 vs x122.5-238.0, darkest pixel (0,0,0) both, 2401 vs 2506 pixels below the area-median-minus-60 threshold. The 1.5dp upward shift is the line-placement decomposition recorded for the dialog (physical-pixel line rounding plus proportional-vs-even leading); the rest is stem coverage."
+reason = "Title line in this press shot: ink bbox y141.5-154.0 (Flutter) vs y140.5-153.0 (kit), pixel-sum <450; darkest pixel (0,0,0) both. The baseline now takes the whole-pixel snap toward Flutter's proportional position (+1px at DPR2), leaving the same 1dp offset as the open shot: the centred card is 1dp taller from physical-pixel line rounding, plus the snapped-baseline remainder and stem coverage."
 
 [[difference]]
 case = "cupertino_alert_dialog"
@@ -2847,7 +2847,7 @@ area = [46, 118, 314, 160]
 shape = 241
 tone = 69.9
 hue = 0.0
-reason = "Title line in this press shot: ink bbox y141.5-154.0dp (Flutter) vs y140.0-152.5dp (kit), x122.0-238.0 vs x122.5-238.0, darkest pixel (0,0,0) both, 2401 vs 2506 pixels below the area-median-minus-60 threshold. The 1.5dp upward shift is the line-placement decomposition recorded for the dialog (physical-pixel line rounding plus proportional-vs-even leading); the rest is stem coverage."
+reason = "Title line in this press shot: ink bbox y141.5-154.0 (Flutter) vs y140.5-153.0 (kit), pixel-sum <450; darkest pixel (0,0,0) both. The baseline now takes the whole-pixel snap toward Flutter's proportional position (+1px at DPR2), leaving the same 1dp offset as the open shot: the centred card is 1dp taller from physical-pixel line rounding, plus the snapped-baseline remainder and stem coverage."
 
 [[difference]]
 case = "cupertino_alert_dialog"
@@ -2892,7 +2892,7 @@ area = [46, 72, 314, 115]
 shape = 241
 tone = 71.5
 hue = 0.0
-reason = "Title line: glyphs sit 1-1.5dp higher in the kit (ink bbox y140.0-153.0 vs Flutter 141.5-154.0) at identical x, width and weight 600. Dumped layout rects (kit card 116.0-244.0dp vs Flutter 116.5-243.5): the card is 1dp taller from physical-pixel rounding of the 22.1dp title line (44.2->45px) and 17.55dp content line (35.1->36px), shifting the centred card and title up 0.5dp; baseline-in-node is 17.0 vs 17.24dp, of which ~0.45dp is proportional (Flutter) vs even (parley) leading distribution for the 1.3-height style. Ink 2839 vs 3060 (-7%) from stem coverage."
+reason = "Title line: glyphs sit 1.0dp higher in the kit (ink bbox y95.0-107.5 vs Flutter y96.0-108.5, pixel-sum <450) at identical x, width and weight 600. The proportional-vs-even leading difference is fixed since the baseline-shift change: the 1.3-height title now shifts by the whole physical pixel nearest Flutter's proportional baseline (+1px = 0.5dp at DPR2, unrounded correction 1.39px). The remaining 1dp is the centred card sitting 1dp taller from physical-pixel rounding of the 22.1dp title line (44.2->45px) and 17.55dp content line (35.1->36px), shifting the card up 0.5dp, plus the snapped baseline remainder (35px against Flutter's 35.4px) and stem coverage (dark-core pixels 1248 vs 1640)."
 
 [[difference]]
 case = "cupertino_alert_dialog_stacked"
@@ -2955,7 +2955,7 @@ area = [46, 72, 314, 115]
 shape = 241
 tone = 71.5
 hue = 0.0
-reason = "Title line in this press shot: ink bbox y96.0-108.5dp (Flutter) vs y94.5-107.0dp (kit), x111.0-249.5dp on both sides, darkest pixel (0,0,0) both, 2851 vs 2957 pixels below the area-median-minus-60 threshold — the same upward line placement as the side-by-side dialog, measured here; rest is stem coverage."
+reason = "Title line in this press shot: ink bbox y96.0-108.5 (Flutter) vs y95.0-107.5 (kit), pixel-sum <450; darkest pixel (0,0,0) both. The baseline now takes the whole-pixel snap toward Flutter's proportional position (+1px at DPR2), leaving the same 1dp offset as the open shot: the centred card is 1dp taller from physical-pixel line rounding, plus the snapped-baseline remainder and stem coverage."
 
 [[difference]]
 case = "cupertino_alert_dialog_stacked"

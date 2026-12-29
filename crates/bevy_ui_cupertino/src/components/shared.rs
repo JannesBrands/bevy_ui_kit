@@ -84,7 +84,7 @@ use bevy::ui::widget::Text;
 use bevy::ui::{FlexDirection, Node, UiRect, Val};
 use bevy_ui_foundation::{
     FALLBACK_GLYPH as FOUNDATION_FALLBACK_GLYPH, MediaQueryData, TextScaler, UiIconMarker,
-    UiMotionConfig, nearest_text_scaler,
+    UiMotionConfig, UiProportionalLeading, nearest_text_scaler,
 };
 
 /// Resolves a horizontal flex direction against the writing direction.
@@ -762,6 +762,19 @@ pub(crate) fn sync_text_style_decorations(
 ) {
     let mut styled = commands.entity(entity);
     styled.try_insert(line_height);
+    // A style carrying its own line-height ratio distributes that
+    // height proportionally in Flutter (the engine default when no
+    // `leadingDistribution` is set; Cupertino's explicit-height
+    // styles — dialog title/content, menu styles — set none), so
+    // the label rides the foundation proportional-leading shift
+    // (issue #345). The media-query override above preserves the
+    // style's distribution, hence the marker follows the style's
+    // own ratio, not the resolved value.
+    if style.resolved_line_height().is_some() {
+        styled.try_insert(UiProportionalLeading);
+    } else {
+        styled.try_remove::<UiProportionalLeading>();
+    }
     if style.decoration.is_underline() {
         styled.try_insert(Underline);
     } else {
@@ -844,6 +857,10 @@ pub(crate) fn apply_text_style_decorations(
     let mut styled = commands.entity(entity);
     if let Some(line_height) = style.resolved_line_height() {
         styled.insert(line_height);
+        // Explicit-height Cupertino styles are proportional in
+        // Flutter (see `sync_text_style_decorations`); mark the
+        // label for the foundation baseline shift (issue #345).
+        styled.insert(UiProportionalLeading);
     }
     if style.decoration.is_underline() {
         styled.insert(Underline);
@@ -1806,6 +1823,7 @@ mod tests {
             Underline,
         };
         use bevy::ui::widget::Text;
+        use bevy_ui_foundation::UiProportionalLeading;
 
         use super::spawn_text_styled;
         use crate::foundations::colors::CupertinoColors;
@@ -1862,6 +1880,16 @@ mod tests {
         );
         assert!(app.world().get::<Underline>(styled).is_some());
         assert!(app.world().get::<Strikethrough>(styled).is_some());
+        // An explicit-height style is proportional in Flutter
+        // (issue #345): only the styled label carries the marker.
+        assert!(
+            app.world().get::<UiProportionalLeading>(styled).is_some(),
+            "explicit-ratio style must mark proportional leading"
+        );
+        assert!(
+            app.world().get::<UiProportionalLeading>(plain).is_none(),
+            "height-less default style stays even"
+        );
 
         assert_eq!(
             app.world()
