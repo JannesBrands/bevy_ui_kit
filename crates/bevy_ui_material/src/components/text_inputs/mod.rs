@@ -112,6 +112,7 @@ mod search_bar;
 mod search_bar_constraints;
 mod search_bar_style;
 mod search_bar_view;
+mod search_keyboard;
 mod search_panel;
 mod search_state;
 mod selection;

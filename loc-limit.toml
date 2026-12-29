@@ -16,11 +16,3 @@
 max_lines = 1000
 include_roots = ["crates", "xtask"]
 exclude_dirs = ["benches", "target"]
-
-[exceptions."crates/bevy_ui_material/src/components/text_inputs/animation.rs"]
-max_lines = 1151
-reason = "Search-view parity (#337) grew the cohesive transition systems (rect ride, group fades, elevation suppression, editor move/restore); split into a search-animation submodule in a follow-up cleanup."
-
-[exceptions."crates/bevy_ui_material/src/components/text_inputs/keyboard.rs"]
-max_lines = 1003
-reason = "Search-view parity (#337) added the tap/typing open trigger to the shared keyboard handling; split the search key handling into its own submodule in a follow-up cleanup."
