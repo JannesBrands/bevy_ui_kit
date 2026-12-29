@@ -45,12 +45,12 @@
 
 use super::checkbox::{CupertinoStateColor, CupertinoStateNumber, CupertinoStateProperty};
 use super::shared::{
-    CupertinoControlPart, PartVisuals, find_control_part, flutter_ease, lerp_dynamic_color,
-    reduced_motion_scoped, step_context, sync_accessibility_disabled, sync_disabled_surface,
-    sync_part_halo, sync_tab_stop_and_halo, text_direction_scoped,
+    CupertinoControlPart, PartVisuals, StepAdvance, find_control_part, flutter_ease,
+    lerp_dynamic_color, reduced_motion_scoped, step_context, sync_accessibility_disabled,
+    sync_disabled_surface, sync_part_halo, sync_tab_stop_and_halo, text_direction_scoped,
 };
 use super::switch_visuals::CupertinoSwitchThumbIcon;
-pub(super) use super::switch_visuals::paint_switch;
+pub(super) use super::switch_visuals::{paint_switch, reconcile_switch_checked};
 use super::switch_visuals::{spawn_switch_labels, spawn_switch_thumb_icon};
 use crate::foundation::motion::{
     AnimationControllerState, AnimationStatus, EasingCurve, ReducedMotionStyle, TimedCurve,
@@ -91,8 +91,7 @@ use bevy::ui::{
 use bevy::ui_widgets::{Activate, Checkbox as UiCheckbox, ValueChange};
 use bevy_ui_foundation::flutter_box_shadow;
 use bevy_ui_foundation::{
-    ControlledOutcome, ControlledSync, DragStartBehavior, MouseCursor, SemanticsProperties,
-    TickerGate, reconcile,
+    ControlledSync, DragStartBehavior, MouseCursor, SemanticsProperties, TickerGate,
 };
 
 /// Overall width of a [`CupertinoSwitch`] in logical pixels
@@ -363,7 +362,17 @@ impl CupertinoSwitchState {
             pressed: false,
             position: AnimationControllerState::new(SWITCH_ANIMATION_SECS).with_value(target),
             curve_direction: None,
-            reaction: TimedCurve::new(0.0, 0.0, SWITCH_REACTION_SECS, EasingCurve::Linear),
+            // Completed at rest: an incomplete 0→0 curve would
+            // accrue (and mark the state changed) on idle frames.
+            reaction: TimedCurve {
+                from: 0.0,
+                to: 0.0,
+                elapsed_secs: SWITCH_REACTION_SECS,
+                duration_secs: SWITCH_REACTION_SECS,
+                full_duration_secs: SWITCH_REACTION_SECS,
+                curve: EasingCurve::Linear,
+                completed: true,
+            },
             drag_start_position: target,
             drag_start_value: value,
             drag_value: value,
@@ -1293,61 +1302,6 @@ fn on_switch_pointer_press(
     );
 }
 
-/// Copies whichever side moved since the last `ControlledSync`
-/// agreement to the other side, exactly once (F-15).
-///
-/// Native-led writes adopt into the Cupertino state; own-led writes
-/// mirror into `Checked`. Observer writes already adopt the consensus,
-/// so this only fires on direct host writes (`state.value = ..`,
-/// `state.set_value(..)` without the observer write-back, or a direct
-/// `Checked` insert/remove).
-///
-/// Returns whether either side changed (the caller then repaints).
-/// Freeze rules (no `Checkbox`, disabled, no marker) return `false`
-/// with the marker untouched.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "step-system facet wiring; each parameter mirrors one switch facet"
-)]
-fn reconcile_switch_checked(
-    entity: Entity,
-    state: &mut CupertinoSwitchState,
-    sync: Option<&mut ControlledSync<bool>>,
-    accessibility: Option<&mut Mut<SemanticsProperties>>,
-    has_checked: bool,
-    has_checkbox: bool,
-    commands: &mut Commands,
-) -> bool {
-    if !has_checkbox || state.disabled {
-        return false;
-    }
-    let Some(sync) = sync else {
-        return false;
-    };
-    let previous_own = state.value;
-    let mut changed = false;
-    match reconcile(Some(&has_checked), &previous_own, sync) {
-        ControlledOutcome::Native(native_value) if native_value != previous_own => {
-            let _ = state.set_value(native_value);
-            changed = true;
-        }
-        ControlledOutcome::Own(own_value) => {
-            state.animate_position_to(own_value);
-            write_checked(commands, entity, own_value);
-            changed = true;
-        }
-        ControlledOutcome::Native(_) | ControlledOutcome::Unchanged(_) => {}
-    }
-    if state.value != previous_own {
-        sync_switch_accessibility(accessibility, state.value, state.disabled);
-        commands.trigger(CupertinoSwitchChanged {
-            entity,
-            value: state.value,
-        });
-    }
-    changed
-}
-
 /// Advances switch animations and keeps the switch's mirror state in
 /// sync.
 ///
@@ -1421,7 +1375,9 @@ pub(super) fn step_cupertino_switch_system(
         // halo, or paint writes; re-enabling jumps to the wall-clock
         // position/reaction in one frame.
         if !ticker_gate.allows(entity) {
-            if let Some((dt, _global_reduced_motion)) = step {
+            if let Some((dt, _global_reduced_motion)) = step
+                && !state.is_idle()
+            {
                 let reduced_motion = reduced_motion_scoped(
                     entity,
                     theme.as_deref(),
@@ -1472,32 +1428,53 @@ pub(super) fn step_cupertino_switch_system(
             false,
         );
         sync_switch_accessibility(accessibility.as_mut(), state.value, state.disabled);
-        let reconciled_changed = reconcile_switch_checked(
-            entity,
-            &mut state,
-            sync.as_deref_mut(),
-            accessibility.as_mut(),
-            has_checked,
-            has_checkbox,
-            &mut commands,
-        );
+        // Idle gate: the reconcile takes `&mut` state (and sync), so
+        // calling it on a settled switch would mark the state changed
+        // every frame. It can only diverge when the consensus differs
+        // from either side — read that immutably first.
+        let may_reconcile = has_checkbox
+            && !state.disabled
+            && sync.as_deref().is_some_and(|consensus| {
+                consensus
+                    .last_agreed()
+                    .is_none_or(|agreed| *agreed != state.value || *agreed != has_checked)
+            });
+        let reconciled_changed = may_reconcile
+            && reconcile_switch_checked(
+                entity,
+                &mut state,
+                sync.as_deref_mut(),
+                accessibility.as_mut(),
+                has_checked,
+                has_checkbox,
+                &mut commands,
+            );
         let mut theme_color_changed = false;
-        if let Some(theme) = theme.as_deref() {
-            if state.surface_color != theme.scaffold_background_color {
-                state.surface_color = theme.scaffold_background_color;
-            }
-            // `applyTheme` runtime refresh (CUP-06): while the active
-            // track colour is theme-derived (no explicit builder
-            // colour), re-resolve it from the current theme — primary
-            // colour changes and `apply_theme_to_all` flips both
-            // repaint through `theme_color_changed` below. Mirrors
-            // the slider's `active_color_from_theme` refresh.
-            if state.active_track_color_from_theme {
-                let expected = switch_active_track_color(None, state.apply_theme, theme);
-                if state.active_track_color != expected {
-                    state.active_track_color = expected;
-                    theme_color_changed = true;
-                }
+        // Surface and theme-derived track colour resolve from the
+        // nearest theme scope (else the global theme), like every
+        // other selection control's step refresh.
+        let fields =
+            super::shared::scoped_theme_fields(entity, theme.as_deref(), &scopes, &parents);
+        if state.surface_color != fields.scaffold_background_color {
+            state.surface_color = fields.scaffold_background_color;
+            theme_color_changed = true;
+        }
+        // `applyTheme` runtime refresh (CUP-06): while the active
+        // track colour is theme-derived (no explicit builder
+        // colour), re-resolve it from the scoped theme — primary
+        // colour changes and `apply_theme_to_all` flips both
+        // repaint through `theme_color_changed` below. Mirrors
+        // the slider's `active_color_from_theme` refresh.
+        if state.active_track_color_from_theme {
+            let apply = state.apply_theme.unwrap_or(fields.apply_theme_to_all);
+            let expected = if apply {
+                fields.primary_color
+            } else {
+                CupertinoColors::SYSTEM_GREEN
+            };
+            if state.active_track_color != expected {
+                state.active_track_color = expected;
+                theme_color_changed = true;
             }
         }
         // Track-part halo (CUP-21): mirror `disabled` onto the marker
@@ -1535,8 +1512,13 @@ pub(super) fn step_cupertino_switch_system(
             }
         }
         // WP-26-5/CUP-F02: the step honours the scoped snapshot's
-        // reduced-motion flag and direction for this switch.
+        // reduced-motion flag and direction for this switch. Settled
+        // switches skip the mutable advance so idle frames mark
+        // nothing changed.
         let advanced = step.is_some_and(|(dt, _global_reduced_motion)| {
+            if state.is_idle() {
+                return false;
+            }
             let reduced_motion = reduced_motion_scoped(
                 entity,
                 theme.as_deref(),

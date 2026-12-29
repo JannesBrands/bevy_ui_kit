@@ -17,6 +17,7 @@ use accesskit::{Action, NodeId, Role, TreeId};
 use bevy::a11y::ActionRequest;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::input::keyboard::KeyCode;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::picking::events::{PointerClick, PointerPress, PointerRelease};
@@ -141,6 +142,98 @@ fn checkbox_pressed_overlay_is_immediate_and_white_by_default() {
         pressed.green
     );
     assert!((pressed.blue - 1.0).abs() < 0.01, "blue {}", pressed.blue);
+}
+
+#[test]
+fn disabled_checked_mark_is_solved_opaque_without_a_dark_joint() {
+    // Flutter strokes the check as one path, so the translucent
+    // disabled check (black at alpha 64) has one even tone over the
+    // white disabled fill: (191,191,191). The kit's two leg capsules
+    // overlap at the joint; solving the mark opaque against
+    // fill-over-surface keeps legs and joint at that one tone
+    // (measured before the solve: legs 224, joint 197).
+    let mut app = selection_test_app();
+    let checkbox = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoCheckbox::checked()
+            .disabled()
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    for part in [
+        CupertinoControlPart::CheckboxCheckShort,
+        CupertinoControlPart::CheckboxCheckLong,
+    ] {
+        let stroke = child_with(&app, checkbox, part);
+        let binding = app
+            .world()
+            .get::<CupertinoBgColor>(stroke)
+            .expect("stroke fill binding");
+        let color = binding.0.color.to_srgba();
+        assert!(
+            color.alpha > 0.99,
+            "mark solved opaque, alpha {}",
+            color.alpha
+        );
+        assert!(
+            (color.red - 191.0 / 255.0).abs() < 0.01,
+            "red {}",
+            color.red
+        );
+        assert!(
+            (color.green - 191.0 / 255.0).abs() < 0.01,
+            "green {}",
+            color.green
+        );
+        assert!(
+            (color.blue - 191.0 / 255.0).abs() < 0.01,
+            "blue {}",
+            color.blue
+        );
+    }
+}
+
+#[test]
+fn checkbox_pressed_overlay_resolves_the_scoped_theme_brightness() {
+    // The overlay keys on the governing theme's raw brightness
+    // (Flutter `CupertinoTheme.of`): a checkbox scoped to an
+    // explicit-light theme paints the black overlay even though the
+    // global theme leaves brightness unset (white overlay).
+    let mut app = selection_test_app();
+    let checkbox = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoCheckbox::checked().spawn(commands, parent, theme)
+    });
+    app.update();
+    let indicator = child_with(&app, checkbox, CupertinoControlPart::CheckboxIndicator);
+    let scope_theme = CupertinoThemeData::default()
+        .with_brightness(bevy_ui_cupertino::foundations::CupertinoBrightness::Light);
+    let scope = app
+        .world_mut()
+        .spawn(bevy_ui_cupertino::foundations::colors::CupertinoThemeScope::new(scope_theme))
+        .id();
+    app.world_mut().entity_mut(checkbox).insert(ChildOf(scope));
+    app.update();
+
+    press(&mut app, checkbox, 8.0);
+    tick(&mut app, Duration::from_millis(10));
+    let fill = app
+        .world()
+        .get::<CupertinoBgColor>(indicator)
+        .expect("indicator fill binding")
+        .0
+        .color
+        .to_srgba();
+    // Black at 15 % over active blue (0,122,255) -> (0, 104, 217).
+    assert!(fill.red < 0.01, "black overlay red {}", fill.red);
+    assert!(
+        (fill.green - 104.0 / 255.0).abs() < 0.02,
+        "black overlay green {}",
+        fill.green
+    );
+    assert!(
+        (fill.blue - 217.0 / 255.0).abs() < 0.02,
+        "black overlay blue {}",
+        fill.blue
+    );
 }
 
 #[test]

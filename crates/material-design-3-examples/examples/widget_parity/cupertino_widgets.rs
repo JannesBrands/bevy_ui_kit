@@ -89,6 +89,14 @@ pub(crate) fn spawn_cupertino_widget(
         // CupertinoRadio<int>(value: 0)) held by a StatefulBuilder, so
         // a click selects it. The kit radio's group owner is its
         // spawn parent by default, like Flutter's RadioGroup ancestor.
+        // Flutter: CupertinoCheckbox(value: true, onChanged: null)
+        // — a disabled checked box, whose translucent check stroke
+        // exposes any double-blending at the check joint.
+        "cupertino_checkbox_disabled_checked" => {
+            let _ = CupertinoCheckbox::checked()
+                .disabled()
+                .spawn(commands, root, theme);
+        }
         "cupertino_radio" => {
             let _ = CupertinoRadio::new(0).spawn(commands, root, theme);
         }

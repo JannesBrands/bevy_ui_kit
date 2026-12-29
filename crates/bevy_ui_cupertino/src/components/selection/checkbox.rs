@@ -514,6 +514,12 @@ pub struct CupertinoCheckboxState {
     /// spawn and refreshed by the step system, like the switch's
     /// `surface_color`.
     pub pressed_overlay_color: CupertinoDynamicColor,
+    /// Scaffold background the box paints over (Flutter's page
+    /// surface), captured at spawn and refreshed scoped by the step
+    /// system. The check mark is solved opaque against fill-over-
+    /// surface so its two stroke legs cannot double-blend at the
+    /// joint (see `checkbox_paint`).
+    pub surface_color: CupertinoDynamicColor,
     /// Corner radius of the box (Flutter's `shape`, simplified to its
     /// radius; default 4 dp).
     pub shape_radius: f32,
@@ -549,6 +555,7 @@ impl CupertinoCheckboxState {
             focused: false,
             pressed: false,
             pressed_overlay_color: pressed_overlay_color(None),
+            surface_color: CupertinoColors::SYSTEM_BACKGROUND,
             shape_radius: CHECKBOX_RADIUS_DP,
             side_color: None,
             side_width: CHECKBOX_BORDER_DP,
@@ -876,6 +883,7 @@ impl CupertinoCheckbox {
             focused: false,
             pressed: false,
             pressed_overlay_color: pressed_overlay_color(theme.brightness),
+            surface_color: theme.scaffold_background_color,
             shape_radius: self.shape_radius,
             side_color: self.side_color,
             side_width: self.side_width,
@@ -1422,14 +1430,23 @@ pub(super) fn step_cupertino_checkbox_system(
     let theme_ref = theme.as_deref();
     let motion_ref = motion.as_deref();
     // The pressed overlay keys on the theme's raw brightness field
-    // (Flutter), so a runtime brightness pin/unpin repaints it here.
-    if let Some(theme) = theme_ref {
-        let expected = pressed_overlay_color(theme.brightness);
-        for (_entity, mut state, children) in &mut checkboxes {
-            if state.pressed_overlay_color != expected {
-                state.pressed_overlay_color = expected;
-                paint_checkbox(children, &state, &mut parts);
-            }
+    // (Flutter), and the mark solve on the scaffold colour; both
+    // resolve per entity from the nearest theme scope (else the
+    // global theme), so a scoped subtree keeps its own overlay and
+    // surface across runtime theme changes.
+    for (entity, mut state, children) in &mut checkboxes {
+        let fields = super::shared::scoped_theme_fields(entity, theme_ref, &scopes, &parents);
+        let expected_overlay = pressed_overlay_color(fields.brightness);
+        let overlay_changed = state.pressed_overlay_color != expected_overlay;
+        if overlay_changed {
+            state.pressed_overlay_color = expected_overlay;
+        }
+        let surface_changed = state.surface_color != fields.scaffold_background_color;
+        if surface_changed {
+            state.surface_color = fields.scaffold_background_color;
+        }
+        if overlay_changed || surface_changed {
+            paint_checkbox(children, &state, &mut parts);
         }
     }
     advance_and_paint(
