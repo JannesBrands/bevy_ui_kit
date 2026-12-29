@@ -72,6 +72,7 @@
 //! `View.of` lookup family).
 
 pub mod a11y;
+pub mod color_blend;
 pub mod controlled_sync;
 pub mod core;
 #[cfg(feature = "date")]
@@ -116,6 +117,10 @@ pub use a11y::{
     sync_blocked_semantics_system, sync_excluded_semantics_system,
     sync_form_field_semantics_system, sync_merged_semantics_system,
     sync_semantics_passthrough_system, sync_semantics_properties_system,
+};
+pub use color_blend::{
+    srgb_blended_color, srgb_matched_alpha, srgb_matched_alpha_to, srgb_matched_color,
+    srgb_matched_color_to,
 };
 pub use controlled_sync::{ControlledOutcome, ControlledSync, reconcile};
 pub use core::{
