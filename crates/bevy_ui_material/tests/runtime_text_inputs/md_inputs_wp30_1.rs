@@ -395,8 +395,9 @@ fn prefix_entity_slot_width_offsets_caret_metric() {
     let node = component::<Node>(&app, caret);
     assert_eq!(
         node.left,
-        Val::Px(87.0),
-        "caret x = measured slot width (37) + value layout width (50)"
+        Val::Px(86.5),
+        "caret x = measured slot width (37) + value layout width (50) \
+         - the trailing letter spacing the end-of-text caret excludes (0.5)"
     );
 }
 
