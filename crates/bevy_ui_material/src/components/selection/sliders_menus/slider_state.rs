@@ -1400,6 +1400,9 @@ pub(crate) struct Md3SliderOverlayState {
     /// the end focus-disc repaint edge (the root's own
     /// `Md3InteractionState::focused` only tracks the start thumb).
     pub(super) was_upper_focused: bool,
+    /// Whether the root (start thumb) was keyboard-focused last
+    /// frame, for the start focus-disc repaint edge on blur/tab.
+    pub(super) was_focused_start: bool,
     /// The thumb the last pointer selection picked (Flutter
     /// `_lastThumbSelection`, `range_slider.dart:1147,1592,1650`):
     /// `Some(true)` is the end thumb, `Some(false)` the start thumb,

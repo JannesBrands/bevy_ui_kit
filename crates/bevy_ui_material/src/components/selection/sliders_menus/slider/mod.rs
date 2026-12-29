@@ -5,8 +5,8 @@ mod theme_methods;
 use super::slider_indicator::{bubble_width, clamped_bubble_center_fraction, track_inset};
 use super::slider_keyboard::{on_md3_slider_focused_key, on_md3_slider_upper_focused_key};
 use super::slider_press::{
-    on_md3_slider_primary_thumb_press, on_md3_slider_upper_thumb_drag_start,
-    on_md3_slider_upper_thumb_press,
+    on_md3_slider_acquire_focus, on_md3_slider_primary_thumb_press,
+    on_md3_slider_upper_thumb_drag_start, on_md3_slider_upper_thumb_press,
 };
 use super::slider_semantics::{
     on_md3_slider_semantics_decrement, on_md3_slider_semantics_increment,
@@ -391,6 +391,7 @@ impl Md3Slider {
                     hovering_start: false,
                     hovering_end: false,
                     was_upper_focused: false,
+                    was_focused_start: false,
                     last_upper: None,
                 },
                 slider: UiSlider {
@@ -441,6 +442,7 @@ impl Md3Slider {
             // `With<Slider>` alone).
             .observe(on_md3_slider_value_changed)
             .observe(on_md3_slider_pointer_press)
+            .observe(on_md3_slider_acquire_focus)
             .observe(on_md3_slider_pointer_release)
             .observe(on_md3_slider_pointer_cancel)
             .observe(on_md3_slider_drag_started)
@@ -472,6 +474,11 @@ impl Md3Slider {
         // `onSurface` at 38 %/12 % and the disabled thumb to
         // `onSurface` at 38 %.
         let inactive_token = state.generation.inactive_track_token();
+        // Range 2023 inactive: Flutter's M2 range defaults paint
+        // `primary.withOpacity(0.24)` over the surface (direct sRGB
+        // blend below, no token binding — see the advance loop).
+        let range2023_default_inactive =
+            state.kind.is_range() && !state.generation.is_2024() && inactive_token_opt.is_none();
         // WP-24-5: themed roles (widget > builder theme > Md3Theme
         // field) paint through the same token bindings; disabled
         // themed roles keep the M3 disabled alphas.
@@ -538,13 +545,6 @@ impl Md3Slider {
                 ),
             )
         } else {
-            // Range 2023 inactive: Flutter's M2 range defaults paint
-            // `primary.withOpacity(0.24)` over the surface (direct
-            // sRGB blend here, no token binding — see the advance
-            // loop's live paint).
-            let range2023_default_inactive = state.kind.is_range()
-                && !state.generation.is_2024()
-                && inactive_token_opt.is_none();
             (
                 scheme.color(active_token_opt.unwrap_or(SemanticToken::Primary)),
                 if range2023_default_inactive {
@@ -557,8 +557,6 @@ impl Md3Slider {
         };
         let active_track_token =
             (!state.disabled).then_some(active_token_opt.unwrap_or(SemanticToken::Primary));
-        let range2023_default_inactive =
-            state.kind.is_range() && !state.generation.is_2024() && inactive_token_opt.is_none();
         let inactive_track_token = (!state.disabled && !range2023_default_inactive)
             .then_some(inactive_token_opt.unwrap_or(inactive_token));
         let cross_offset = Val::Px(-track_thickness / 2.0);

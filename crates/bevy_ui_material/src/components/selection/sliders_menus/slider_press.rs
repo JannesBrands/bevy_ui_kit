@@ -16,12 +16,65 @@ use super::slider_state::{
 };
 use super::slider_systems::{begin_slider_gesture, focus_selected_thumb};
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Has, With};
 use bevy::ecs::system::{Commands, Query};
+use bevy::input_focus::AcquireFocus;
 use bevy::picking::events::PointerDragStart;
 use bevy::ui::InteractionDisabled;
+
+/// Re-points a press-driven focus request at the selected thumb.
+///
+/// `PointerFocusPlugin` resolves `AcquireFocus` to the nearest
+/// `TabIndex` ancestor — the slider root for a track press — but
+/// Flutter requests focus on the *selected* thumb in
+/// `_startInteraction` (`range_slider.dart:1601-1607`). This
+/// entity observer on the root runs after the global resolvers at
+/// the root step and overrides their choice with the selection
+/// recorded for this press (its own queued focus move from the
+/// snap payload covers the case where the request resolves before
+/// the snap executes).
+pub(super) fn on_md3_slider_acquire_focus(
+    mut request: On<AcquireFocus>,
+    parents: Query<&ChildOf>,
+    sliders: Query<(&Md3SliderState, &Children, Option<&Md3SliderOverlayState>)>,
+    uppers: Query<(), With<Md3SliderUpperThumb>>,
+    mut commands: Commands,
+) {
+    // The press target may be a thumb/handle descendant; walk up to
+    // the owning slider (this observer only runs when the request
+    // bubbles through the root).
+    let mut slider = request.focused_entity;
+    while !sliders.contains(slider) {
+        let Ok(parent) = parents.get(slider) else {
+            return;
+        };
+        slider = parent.parent();
+    }
+    let Ok((state, children, overlay)) = sliders.get(slider) else {
+        return;
+    };
+    if !state.kind.is_range() {
+        return;
+    }
+    let Some(selected_upper) = overlay.and_then(|reaction| reaction.last_upper) else {
+        return;
+    };
+    if selected_upper {
+        if let Some(upper) = children
+            .iter()
+            .copied()
+            .find(|child| uppers.contains(*child))
+        {
+            focus_selected_thumb(&mut commands, upper);
+            request.propagate(false);
+        }
+    } else {
+        focus_selected_thumb(&mut commands, slider);
+        request.propagate(false);
+    }
+}
 
 /// Marks the upper thumb as the owner of the current pointer interaction.
 ///
