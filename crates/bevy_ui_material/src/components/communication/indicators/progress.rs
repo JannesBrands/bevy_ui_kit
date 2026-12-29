@@ -27,10 +27,10 @@ use super::constants::{
     WAVE_DOT_DIAMETER_DP, WAVE_WAVELENGTH_DP,
 };
 use super::progress_nodes::{
-    ARC_TICK_WIDTH_DP, CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressEndStopNode,
-    Md3ProgressFillNode, Md3ProgressRingNode, Md3ProgressTrackSegmentNode, Md3ProgressTrackTick,
-    arc_tick_geometry_at_centre, circular_arc_tick_visible, circular_arc_tick_visible_arc,
-    circular_reduced_motion_arc, spawn_arc_tick,
+    CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode,
+    Md3ProgressRingNode, Md3ProgressTrackSegmentNode, Md3ProgressTrackTick,
+    arc_tick_geometry_at_centre, arc_tick_width_dp, circular_arc_tick_visible,
+    circular_arc_tick_visible_arc, circular_reduced_motion_arc, spawn_arc_tick,
 };
 use super::progress_painters::{
     ensure_progress_runtime, linear_track_segment_insets, mirror_progress_segment,
@@ -907,7 +907,7 @@ pub(super) fn spawn_circular_arc_ticks(
                 centre,
                 centreline_radius_dp,
                 stroke_dp,
-                ARC_TICK_WIDTH_DP,
+                arc_tick_width_dp(centreline_radius_dp, stroke_dp, CIRCULAR_PROGRESS_SEGMENTS),
             ),
             color,
             token,
@@ -956,7 +956,7 @@ fn spawn_circular_track_ticks(
                 centre,
                 centreline_radius_dp,
                 stroke_dp,
-                ARC_TICK_WIDTH_DP,
+                arc_tick_width_dp(centreline_radius_dp, stroke_dp, CIRCULAR_PROGRESS_SEGMENTS),
             ),
             color,
             token,

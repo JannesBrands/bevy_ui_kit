@@ -146,6 +146,103 @@ fn circular_progress_arc_reflects_value() {
     );
 }
 
+/// The determinate arc is one continuous stroke, not pill ticks: square
+/// segments centred on their cells, with the boundary ticks trimmed to the
+/// exact painted interval. At the 36dp default (centreline radius 18dp,
+/// stroke 4dp) a 0.6 ring ends at 216° — inside tick 28's cell [210°, 217.5°]
+/// — so tick 28 paints only [210°, 216°] centred on 213°, and tick 0 starts
+/// at the top instead of straddling it. The old pill ticks (5dp wide,
+/// corner radius 2.5dp, centred on cell starts) overshot both caps (ink to
+/// −8° before the top and 219° at the end, measured in the parity images)
+/// and beaded along the outer edge where the pill ends bulged.
+#[test]
+fn circular_arc_ticks_are_square_and_trimmed_to_the_value_interval() {
+    use std::f32::consts::PI;
+
+    use bevy::prelude::Visibility;
+    use bevy::ui::{BorderRadius, UiTransform};
+
+    let mut app = test_app_with_raised_clamp();
+    let ring = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::circular()
+            .determinate(0.6)
+            .spawn(commands, parent, theme)
+    });
+    pump(&mut app, 0.0);
+
+    let children: Vec<Entity> = app
+        .world()
+        .get::<Children>(ring)
+        .expect("ring children")
+        .iter()
+        .copied()
+        .collect();
+    assert_eq!(
+        children.len(),
+        48,
+        "one tick per cell, 2023 style has no track"
+    );
+
+    let tick = |app: &App, index: usize| {
+        let entity = children[index];
+        let node = app.world().get::<Node>(entity).expect("tick node");
+        let transform = app
+            .world()
+            .get::<UiTransform>(entity)
+            .expect("tick transform");
+        let visibility = *app
+            .world()
+            .get::<Visibility>(entity)
+            .expect("tick visibility");
+        (
+            px(node.width),
+            transform.rotation.as_radians(),
+            node.border_radius,
+            visibility,
+        )
+    };
+
+    // Tick 0: full cell [0°, 7.5°] centred on 3.75°, square corners.
+    let (_width, rotation, radius, visibility) = tick(&app, 0);
+    assert_eq!(visibility, Visibility::Inherited);
+    assert_close(
+        rotation,
+        3.75_f32.to_radians(),
+        0.001,
+        "first tick is centred on its cell, starting exactly at the top",
+    );
+    assert_eq!(
+        radius,
+        BorderRadius::all(Val::Px(0.0)),
+        "square ticks merge into one stroke instead of beading"
+    );
+
+    // Tick 28: trimmed to [210°, 216°], centred on 213° with the width the
+    // span derives at the outer radius: 2 * (18 + 2) * tan(3°) * 1.05.
+    let (width, rotation, _radius, visibility) = tick(&app, 28);
+    assert_eq!(visibility, Visibility::Inherited);
+    // `Rot2::as_radians` normalises to [-π, π], so 213° reads as −147°.
+    assert_close(
+        rotation,
+        2.0f32.mul_add(-PI, 213.0_f32.to_radians()),
+        0.001,
+        "end tick centre is the middle of the trimmed span",
+    );
+    let expected_width = 2.0 * 20.0 * 3.0_f32.to_radians().tan() * 1.05;
+    assert_close(
+        width,
+        expected_width,
+        0.05,
+        "end tick width derives from its 6° span, not a fixed pill width",
+    );
+
+    // Ticks past the value stay hidden; the visible count is the ceiling of
+    // the painted cells (the end tick is partial, not dropped).
+    let (_width, _rotation, _radius, visibility) = tick(&app, 29);
+    assert_eq!(visibility, Visibility::Hidden);
+    assert_eq!(visible_arc_ticks(&app, ring), 29);
+}
+
 #[test]
 fn indeterminate_circular_progress_animates_head_tail_and_rotation() {
     let mut app = test_app_with_raised_clamp();
@@ -244,16 +341,19 @@ fn reduced_motion_shows_static_circular_reference_arc() {
 
     // The still reference is the Flutter gallery's frozen snapshot: a 298°
     // sweep starting 301° clockwise from the top (gap centred on the left),
-    // i.e. 40 of the 48 tick centres; `advance` pins the circular phase and
-    // rotation to zero under Reduced Motion.
+    // extended by Flutter's indeterminate square caps (half the 4dp stroke
+    // along the path at each end, `progress_indicator.dart:754-757`), so the
+    // painted interval is [301° − 6.4°, 301° + 298° + 6.4°] crossing 42 of
+    // the 48 tick cells; `advance` pins the circular phase and rotation to
+    // zero under Reduced Motion.
     pump(&mut app, 0.5);
     let state = progress_state(&app, ring);
     assert_close(state.circular_phase, 0.0, EPS, "frozen circular phase");
     assert_close(state.circular_rotation, 0.0, EPS, "frozen rotation");
     let reference = visible_arc_ticks(&app, ring);
     assert_eq!(
-        reference, 40,
-        "the static reference arc spans the gallery's 298° frozen sweep"
+        reference, 42,
+        "the static reference arc spans the gallery's 298° frozen sweep plus square caps"
     );
 
     pump(&mut app, 2.0);

@@ -20,9 +20,13 @@ use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     DISMISS_THRESHOLD, DismissDirection, DismissibleContent, DismissibleDismissed,
     DismissibleState, UiOpacity, numeric::interval_progress, on_dismissible_cancel,
-    on_dismissible_drag, on_dismissible_drag_end, on_dismissible_drag_start,
+    on_dismissible_drag, on_dismissible_drag_end, on_dismissible_drag_start, tap_target_inner_node,
+    tap_target_outer_node,
 };
 
+use crate::components::actions::buttons::footprint::{
+    resolve_tap_target_size, standard_tap_footprint_dp, tap_footprint_dp,
+};
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3LiveRegion};
 use crate::core::assets::Md3ButtonIcon;
@@ -30,7 +34,7 @@ use crate::core::assets::Md3IconId;
 use crate::core::interaction::{Md3InteractionState, Md3PointerCursor, Md3TouchGestureState};
 use crate::core::layout::Md3EdgeInsets;
 use crate::core::states::Md3Disabled;
-use crate::effects::ripple::Md3RippleState;
+use crate::effects::ripple::{Md3RipplePaintTarget, Md3RippleState};
 use crate::effects::state_layer::Md3StateLayerFade;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes_more::Md3SnackBarThemeData;
@@ -161,6 +165,12 @@ pub const SNACKBAR_VERTICAL_PADDING_DP: f32 = 14.0;
 /// text_button.dart:554-555`): a short label still paints (and is hit-tested)
 /// 64 dp wide, however narrow its text plus padding would be.
 pub const SNACKBAR_ACTION_MIN_WIDTH_DP: f32 = 64.0;
+
+/// Painted height of the snackbar action button, in dp.
+///
+/// The `40.0` of the M3 `minimumSize` (`material/text_button.dart:554-555`);
+/// the padded tap target around it is 48 dp (`_InputPadding`), never painted.
+pub const SNACKBAR_ACTION_PAINTED_HEIGHT_DP: f32 = 40.0;
 
 /// Default floating-snackbar inset `(left, right, top, bottom)` in `dp`.
 ///
@@ -1025,6 +1035,31 @@ impl Md3Snackbar {
             if !action_enabled {
                 action_a11y = action_a11y.with_disabled();
             }
+            // Outer footprint node + inner painted surface, mirroring
+            // Flutter's `Padding(actionHorizontalMargin)` around the stock
+            // `TextButton` (`snack_bar.dart:744-751`) whose painted
+            // `Material` sits inside `_InputPadding`
+            // (`button_style_button.dart:578-589,735-749`): the 40 dp tall
+            // painted box is centred in the padded 48 dp tap target and the
+            // whole footprint answers pointer input, while the
+            // `actionHorizontalMargin` strip *outside* the button stays
+            // dead. The previous single node reserved the vertical 4 dp as
+            // `margin`, which Bevy picking never hit-tests (measured at the
+            // parity pointer (300, 100): Flutter paints its 40 dp hover
+            // oval from y=100dp, the kit painted none there).
+            let action_footprint_dp = tap_footprint_dp(theme, resolve_tap_target_size(theme, None));
+            let mut action_outer_node = tap_target_outer_node(
+                action_footprint_dp,
+                SNACKBAR_ACTION_MIN_WIDTH_DP,
+                SNACKBAR_ACTION_PAINTED_HEIGHT_DP,
+            );
+            action_outer_node.margin = UiRect::new(
+                Val::Px(action_horizontal_margin),
+                Val::Px(action_horizontal_margin),
+                Val::ZERO,
+                Val::ZERO,
+            );
+            action_outer_node.flex_shrink = 0.0;
             let button = commands
                 .spawn((
                     UiWidgetButton,
@@ -1033,41 +1068,30 @@ impl Md3Snackbar {
                     Md3SnackbarActionButton,
                     action_a11y,
                     ChildOf(trailing_row.unwrap_or(content)),
-                    Node {
-                        // The action is a stock `TextButton`
-                        // (`snack_bar.dart:206-213`) with the M3
-                        // `minimumSize` of 64x40 dp (`text_button.dart:554-555`):
-                        // the minimum width grows the painted/ripple box and
-                        // the hit area together, like the 40 dp height below.
-                        min_width: Val::Px(SNACKBAR_ACTION_MIN_WIDTH_DP),
-                        min_height: Val::Px(40.0),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        // The action paints at the 40 dp minimum height and
-                        // reserves the rest of the padded 48 dp tap target
-                        // (`snack_bar.dart:745-750` wraps the action, whose
-                        // `TextButton` default is `minimumSize` 40 dp tall
-                        // inside a 48 dp `_InputPadding` footprint) as
-                        // symmetric margin — the same footprint trick as
-                        // `action_node` for common buttons.
-                        margin: UiRect::new(
-                            Val::Px(action_horizontal_margin),
-                            Val::Px(action_horizontal_margin),
-                            Val::Px(4.0),
-                            Val::Px(4.0),
-                        ),
-                        // Flutter wraps the action in a `Padding` of
-                        // `actionHorizontalMargin` (`snack_bar.dart:695-696,
-                        // 744-745`: half the content padding, or half of a
-                        // custom `SnackBar.padding`'s right edge) and gives
-                        // the `TextButton` a theme padding of the full
-                        // horizontal padding per side (`snack_bar.dart:746-751`).
-                        padding: UiRect::horizontal(Val::Px(horizontal_padding)),
-                        ..Node::default()
-                    },
+                    action_outer_node,
+                    BackgroundColor(Color::NONE),
                 ))
                 .id();
             action_entity = Some(button);
+            // The painted `Material`: 64x40 dp minimum (`minimumSize`,
+            // `text_button.dart:554-555`) with the theme padding of the full
+            // horizontal padding per side (`snack_bar.dart:746-751`). Not
+            // pickable — pointer input belongs to the footprint root.
+            let action_painted = commands
+                .spawn((
+                    tap_target_inner_node(Node {
+                        min_width: Val::Px(SNACKBAR_ACTION_MIN_WIDTH_DP),
+                        min_height: Val::Px(SNACKBAR_ACTION_PAINTED_HEIGHT_DP),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        padding: UiRect::horizontal(Val::Px(horizontal_padding)),
+                        ..Node::default()
+                    }),
+                    BackgroundColor(Color::NONE),
+                    Pickable::IGNORE,
+                    ChildOf(button),
+                ))
+                .id();
 
             if action_enabled {
                 // Flutter's `SnackBarAction` is a `TextButton` whose
@@ -1098,6 +1122,10 @@ impl Md3Snackbar {
                     Md3TouchGestureState::default(),
                     action_ripple,
                     action_fade,
+                    // Ink clips to the painted 40 dp surface inside the
+                    // 48 dp footprint, like Flutter's `Material` inside
+                    // `_InputPadding`.
+                    Md3RipplePaintTarget(action_painted),
                 ));
                 // M3 expects a snackbar to close once its action is used
                 // (`snack_bar.dart` wires the action to `hideCurrentSnackBar`).
@@ -1124,7 +1152,7 @@ impl Md3Snackbar {
                     ),
                     ThemeTypography::new(TypeScaleToken::LabelLarge),
                     Pickable::IGNORE,
-                    ChildOf(button),
+                    ChildOf(action_painted),
                 ))
                 .id();
             if foreground_override.is_none() {
@@ -1154,6 +1182,23 @@ impl Md3Snackbar {
             // `SnackBar.showCloseIcon` adds a 24 dp `Icons.close` IconButton in
             // `onInverseSurface`; the observer reports the close with
             // `DismissReason::Action` (Flutter's `SnackBarClosedReason.dismiss`).
+            // Same footprint/painted split as the action: the `IconButton`
+            // (`snack_bar.dart:700-707,758-759`) paints a 40 dp surface
+            // centred in its 48 dp padded tap target (standard density is
+            // pinned by the M3 icon-button defaults), wrapped in the
+            // horizontal-only `iconHorizontalMargin` padding (one twelfth
+            // of the content padding). The old single node reserved the
+            // vertical 4 dp as margin, outside the pick rect.
+            let close_footprint_dp =
+                standard_tap_footprint_dp(resolve_tap_target_size(theme, None));
+            let mut close_outer_node = tap_target_outer_node(close_footprint_dp, 40.0, 40.0);
+            close_outer_node.margin = UiRect::new(
+                Val::Px(horizontal_padding / 12.0),
+                Val::Px(horizontal_padding / 12.0),
+                Val::ZERO,
+                Val::ZERO,
+            );
+            close_outer_node.flex_shrink = 0.0;
             let close = commands
                 .spawn((
                     UiWidgetButton,
@@ -1163,43 +1208,44 @@ impl Md3Snackbar {
                     Md3FocusRing::new(),
                     Md3InteractionState::new(),
                     Md3TouchGestureState::default(),
-                    // Flutter's close affordance is an `IconButton`
-                    // (`snack_bar.dart:700-707`): same ripple/state-layer
-                    // runtime as the action, tinted by its foreground role
-                    // (`onInverseSurface`, the close glyph colour) over a
-                    // transparent base, clipped to the 40dp circle.
-                    Md3RippleState {
-                        base_alpha: 0.0,
-                        ..Md3RippleState::new(SemanticToken::InverseSurface)
-                            .with_state_layer(SemanticToken::InverseOnSurface)
-                    }
-                    .with_corner_radii_array([20.0; 4]),
-                    Md3StateLayerFade::default(),
                     Md3A11yMeta::new(Md3A11yRole::Button)
                         .with_label(md3_builtin_label(&theme.locale, Md3BuiltInLabel::Close)),
                     Md3SnackbarCloseButton,
                     ChildOf(trailing_row.unwrap_or(content)),
-                    Node {
+                    close_outer_node,
+                    BackgroundColor(Color::NONE),
+                ))
+                .id();
+            let close_painted = commands
+                .spawn((
+                    tap_target_inner_node(Node {
                         width: Val::Px(40.0),
                         height: Val::Px(40.0),
-                        // `iconHorizontalMargin` is one twelfth of the content
-                        // padding (`snack_bar.dart`); the vertical margin
-                        // pads the 40 dp painted box to the same 48 dp tap
-                        // footprint the action button reserves, so the bar
-                        // stays 48 dp tall with a close icon too.
-                        margin: UiRect::new(
-                            Val::Px(horizontal_padding / 12.0),
-                            Val::Px(horizontal_padding / 12.0),
-                            Val::Px(4.0),
-                            Val::Px(4.0),
-                        ),
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
                         border_radius: BorderRadius::all(Val::Px(20.0)),
                         ..Node::default()
-                    },
+                    }),
+                    BackgroundColor(Color::NONE),
+                    Pickable::IGNORE,
+                    ChildOf(close),
                 ))
                 .id();
+            // Flutter's close affordance is an `IconButton`
+            // (`snack_bar.dart:700-707`): same ripple/state-layer runtime
+            // as the action, tinted by its foreground role
+            // (`onInverseSurface`, the close glyph colour) over a
+            // transparent base, clipped to the 40dp circle.
+            commands.entity(close).insert((
+                Md3RippleState {
+                    base_alpha: 0.0,
+                    ..Md3RippleState::new(SemanticToken::InverseSurface)
+                        .with_state_layer(SemanticToken::InverseOnSurface)
+                }
+                .with_corner_radii_array([20.0; 4]),
+                Md3StateLayerFade::default(),
+                Md3RipplePaintTarget(close_painted),
+            ));
             commands.entity(close).observe(on_snackbar_close_activate);
             commands.spawn((
                 Md3ButtonIcon {
@@ -1221,7 +1267,7 @@ impl Md3Snackbar {
                     ..Node::default()
                 },
                 Pickable::IGNORE,
-                ChildOf(close),
+                ChildOf(close_painted),
             ));
         }
 

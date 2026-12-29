@@ -91,11 +91,17 @@ fn snackbar_foreground_override_paints_message_and_action_and_exposes_button() {
         "the override detaches the message from its theme binding"
     );
 
-    let action_label = app
+    // The label sits under the painted surface inside the footprint root.
+    let action_painted = app
         .world()
         .entity(button)
         .get::<Children>()
         .expect("action children")[0];
+    let action_label = app
+        .world()
+        .entity(action_painted)
+        .get::<Children>()
+        .expect("painted surface children")[0];
     assert_eq!(
         app.world()
             .entity(action_label)

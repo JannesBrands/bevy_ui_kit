@@ -292,12 +292,19 @@ fn snackbar_sample_width_keeps_one_line_row() {
 /// theme padding of the full horizontal padding per side
 /// (`snack_bar.dart:746-751`), wrapped in an outer `Padding` of half that
 /// (`actionHorizontalMargin`, `snack_bar.dart:695-696,744-745`), with the M3
-/// `minimumSize` of 64x40 dp (`text_button.dart:554-555`). The minimum width
-/// and the padding sit on the button node itself, so the ripple/hover paint
-/// and the hit area grow with them; the margin stays outside the painted box.
+/// `minimumSize` of 64x40 dp (`text_button.dart:554-555`). Flutter centres
+/// the painted 40 dp `Material` inside the padded 48 dp `_InputPadding`
+/// tap target (`button_style_button.dart:578-589,735-749`), so the pickable
+/// footprint root floors at 48 dp tall with only the horizontal margin
+/// outside it, while the painted 64x40 dp surface (minimum size + theme
+/// padding) is its centred, non-pickable child carrying the ripple clip.
+/// The old single node reserved the vertical 4 dp as margin — outside the
+/// pick rect — so the top/bottom 4 dp strips of the tap target (e.g. the
+/// parity pointer 4 dp below the bar top) never hovered or pressed.
 #[test]
 fn snackbar_action_button_matches_text_button_geometry() {
-    use bevy_ui_material::effects::ripple::Md3RippleState;
+    use bevy::picking::Pickable;
+    use bevy_ui_material::effects::ripple::{Md3RipplePaintTarget, Md3RippleState};
 
     for (floating, padding_dp, margin_dp) in [(false, 24.0, 12.0), (true, 16.0, 8.0)] {
         let mut app = test_app_with_raised_clamp();
@@ -315,13 +322,12 @@ fn snackbar_action_button_matches_text_button_geometry() {
         assert_eq!(
             node.min_width,
             Val::Px(64.0),
-            "TextButton minimumSize width (floating={floating})"
+            "footprint floors at the TextButton minimum width (floating={floating})"
         );
-        assert_eq!(node.min_height, Val::Px(40.0));
         assert_eq!(
-            node.padding,
-            UiRect::horizontal(Val::Px(padding_dp)),
-            "TextButtonTheme padding (floating={floating})"
+            node.min_height,
+            Val::Px(48.0),
+            "padded 48dp tap-target footprint is the pickable border box (floating={floating})"
         );
         assert_eq!(
             node.margin.left,
@@ -329,15 +335,87 @@ fn snackbar_action_button_matches_text_button_geometry() {
             "actionHorizontalMargin (floating={floating})"
         );
         assert_eq!(node.margin.right, Val::Px(margin_dp));
-        assert_eq!(node.margin.top, Val::Px(4.0), "48dp tap footprint");
-        assert_eq!(node.margin.bottom, Val::Px(4.0));
-        // The ripple paints on this same node, so its hover/press area is
-        // the grown minimum-width box, not the old text+padding box.
+        assert_eq!(
+            node.margin.top,
+            Val::ZERO,
+            "no vertical margin: it sits outside the pick rect and stays dead"
+        );
+        assert_eq!(node.margin.bottom, Val::ZERO);
+        assert_eq!(
+            node.padding,
+            UiRect::ZERO,
+            "padding paints inside the surface"
+        );
+
+        let painted = app
+            .world()
+            .get::<Children>(button)
+            .expect("action children")[0];
+        let painted_node = app.world().get::<Node>(painted).expect("painted node");
+        assert_eq!(
+            painted_node.min_width,
+            Val::Px(64.0),
+            "TextButton minimumSize width on the painted surface (floating={floating})"
+        );
+        assert_eq!(
+            painted_node.min_height,
+            Val::Px(40.0),
+            "painted 40dp height"
+        );
+        assert_eq!(
+            painted_node.padding,
+            UiRect::horizontal(Val::Px(padding_dp)),
+            "TextButtonTheme padding on the painted surface (floating={floating})"
+        );
+        assert_eq!(
+            painted_node.margin,
+            UiRect::ZERO,
+            "the painted surface never reserves tap-target margin"
+        );
+        assert_eq!(
+            app.world().get::<Pickable>(painted),
+            Some(&Pickable::IGNORE),
+            "pointer input belongs to the footprint root"
+        );
+        // The ripple state rides the footprint root (hover/press), but its
+        // ink clips to the painted 40dp surface, like Flutter's Material
+        // inside `_InputPadding`.
         assert!(
             app.world().get::<Md3RippleState>(button).is_some(),
-            "ripple paint target is the action button itself"
+            "ripple state rides the action button root"
+        );
+        assert_eq!(
+            app.world().get::<Md3RipplePaintTarget>(button),
+            Some(&Md3RipplePaintTarget(painted)),
+            "ripple paints on the 40dp surface, not the 48dp footprint"
         );
     }
+
+    // The close `IconButton` splits the same way: a 40dp painted circle
+    // centred in the 48dp padded footprint, horizontal margin only outside.
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .with_close_icon()
+            .spawn(commands, parent, theme)
+    });
+    let _ = snackbar;
+    let close = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Md3SnackbarCloseButton>>();
+        query.iter(world).next().expect("close button")
+    };
+    let close_node = app.world().get::<Node>(close).expect("close node");
+    assert_eq!(close_node.min_height, Val::Px(48.0), "close tap footprint");
+    assert_eq!(close_node.margin.top, Val::ZERO);
+    assert_eq!(close_node.margin.bottom, Val::ZERO);
+    let close_painted = app.world().get::<Children>(close).expect("close children")[0];
+    let painted_node = app
+        .world()
+        .get::<Node>(close_painted)
+        .expect("close painted");
+    assert_eq!(painted_node.width, Val::Px(40.0));
+    assert_eq!(painted_node.height, Val::Px(40.0));
 }
 
 /// Regression (browser sample `material-md3snackbar`): the action ("Undo")

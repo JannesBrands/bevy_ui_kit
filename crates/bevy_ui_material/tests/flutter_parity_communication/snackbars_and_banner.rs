@@ -163,14 +163,20 @@ fn snackbar_spawns_inverse_surface_live_region() {
                 .is_some_and(|entry| entry.role == Md3A11yRole::Button)
         })
         .expect("action button");
-    // The action paints at its 40 dp minimum height and reserves the rest
-    // of the padded 48 dp tap footprint as symmetric margin (40 + 4 + 4),
-    // exactly the bar height — never 40 + 28 dp of bar padding.
+    // The pickable footprint root floors at the padded 48 dp tap target
+    // (exactly the bar height) with only the horizontal margin outside it;
+    // the painted 40 dp surface is its centred child — never 40 + 28 dp of
+    // bar padding, and never a vertical margin (outside the pick rect).
     let action_layout = node(&app, action);
-    assert_px(action_layout.min_height, 40.0);
-    assert_px(action_layout.margin.top, 4.0);
-    assert_px(action_layout.margin.bottom, 4.0);
-    let undo_label = children_of(&app, action)
+    assert_px(action_layout.min_height, 48.0);
+    assert_px(action_layout.margin.top, 0.0);
+    assert_px(action_layout.margin.bottom, 0.0);
+    let action_painted = children_of(&app, action)
+        .into_iter()
+        .next()
+        .expect("painted surface");
+    assert_px(node(&app, action_painted).min_height, 40.0);
+    let undo_label = children_of(&app, action_painted)
         .into_iter()
         .next()
         .expect("action label");
@@ -365,10 +371,14 @@ fn communication_arcs_icons_and_banner_line_box_match_flutter() {
                 .is_some_and(|visibility| *visibility == Visibility::Inherited)
         })
         .expect("visible arc tick");
-    assert_px(node(&app, tick).width, 5.0);
+    // Square full-cell segment (no pill radius): the width derives from
+    // the centreline radius and stroke, `2 * (18 + 2) * tan(π / 48) * 1.05`
+    // ≈ 2.7528 dp at the 36 dp default, so neighbouring ticks merge into
+    // the continuous stroke instead of beading at the joints.
+    assert_px(node(&app, tick).width, 2.7528);
     assert_eq!(
         node(&app, tick).border_radius,
-        BorderRadius::all(Val::Px(2.5))
+        BorderRadius::all(Val::Px(0.0))
     );
 
     let snackbar = spawn_widget_frame(&mut app, |commands, parent, theme| {

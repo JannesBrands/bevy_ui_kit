@@ -45,9 +45,11 @@ pub(crate) struct Md3ProgressRingNode;
 ///
 /// The tick nodes are invisible while indeterminate and switched on
 /// individually by `sync_progress_ring_nodes_system`. `index` is the clockwise
-/// position from the top, so `ceil(value * CIRCULAR_PROGRESS_SEGMENTS)` ticks
-/// approximate the Flutter `sweepAngle = value * 2π`
-/// (`progress_indicator.dart`, `_CircularProgressIndicatorPainter`).
+/// cell from the top; boundary ticks are trimmed to the exact painted
+/// interval by the painters (`arc_tick_geometry_for_interval`), so the
+/// sweep follows Flutter's `sweepAngle = value * 2π`
+/// (`progress_indicator.dart`, `_CircularProgressIndicatorPainter`) at the
+/// exact angles instead of snapping to whole ticks.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3ProgressArcTick {
     /// Zero-based clockwise position around the ring.
@@ -103,10 +105,13 @@ pub struct Md3ProgressCircularWaveDot {
     pub is_stop_dot: bool,
 }
 
-/// Number of ticks used to paint a determinate circular arc.
+/// Number of ticks used to paint a circular arc.
 ///
-/// 48 steps give a 2.1° angular resolution, which renders a smooth ring at the
-/// 36 dp default size while staying cheap enough for headless scenes.
+/// 48 steps give a 7.5° angular resolution. Each tick is a square segment
+/// centred on its cell and trimmed to the painted interval (see
+/// [`arc_tick_geometry_for_interval`]), so the arc start, arc end and stroke
+/// caps land on the exact Flutter angles instead of snapping to whole ticks
+/// or overshooting by a pill-shaped tick end.
 pub(crate) const CIRCULAR_PROGRESS_SEGMENTS: usize = 48;
 
 /// One painted step of the inactive circular track.
@@ -145,13 +150,42 @@ pub(crate) struct Md3ProgressTrackSegmentNode {
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3ProgressEndStopNode;
 
-/// Tangential width of one arc tick in device-independent pixels.
+/// Overlap factor for [`arc_tick_width_dp`]: neighbouring square ticks
+/// overlap by this factor so rasterisation cannot open a hairline seam
+/// between coincident outer corners. The protrusion past the shared cell
+/// boundary is ~0.06 dp at the default geometry and invisible.
+const ARC_TICK_OVERLAP: f32 = 1.05;
+
+/// Tangential width of one full-cell arc tick in device-independent pixels.
 ///
-/// The 48 ticks sit `2.1 px` apart at the `36 dp` ring radius. A `5 dp` tick is
-/// wider than that pitch, so neighbouring ticks overlap into the continuous
-/// stroke Flutter's `_CircularProgressIndicatorPainter` draws instead of
-/// reading as isolated dots.
-pub(super) const ARC_TICK_WIDTH_DP: f32 = 5.0;
+/// The width is derived from the centreline radius and stroke so the outer
+/// corners of neighbouring ticks meet at their shared cell boundary:
+/// `2 * (radius + stroke / 2) * tan(step / 2)`, times [`ARC_TICK_OVERLAP`].
+/// At the 36 dp default ring (radius 18 dp, stroke 4 dp, 48 segments) that is
+/// ≈2.75 dp — the chord pitch, not a fixed 5 dp pill. A fixed width either
+/// beaded (pill ends bulging past every joint, and 2.5 dp lobes past the arc
+/// start/end) at the default size or left isolated dots on larger rings.
+pub(crate) fn arc_tick_width_dp(radius_dp: f32, stroke_dp: f32, segments: usize) -> f32 {
+    let outer = stroke_dp.max(0.0).mul_add(0.5, radius_dp.max(0.0)) * 2.0;
+    let half_step = std::f32::consts::PI / usize_to_f32(segments.max(1));
+    outer * half_step.tan() * ARC_TICK_OVERLAP
+}
+
+/// Angular extension of a stroke cap past an arc endpoint, in radians.
+///
+/// Flutter's square cap (indeterminate 2023) extends the stroke by half the
+/// stroke width along the path (`progress_indicator.dart:754-757`); the
+/// post-2023 round cap extends by the same amount (a semicircle). The kit
+/// paints both as a flat extension of the trimmed interval — the corner
+/// difference is sub-pixel at the default size — so both share this value.
+/// Determinate 2023 butt caps extend by `0`.
+pub(crate) fn arc_cap_extension_radians(radius_dp: f32, stroke_dp: f32, extend: bool) -> f32 {
+    if extend && radius_dp.is_finite() && radius_dp > 0.0 && stroke_dp.is_finite() {
+        (stroke_dp.max(0.0) * 0.5) / radius_dp
+    } else {
+        0.0
+    }
+}
 
 /// Returns `true` when tick `index` belongs to a determinate `value` arc.
 pub(crate) fn circular_arc_tick_visible(index: usize, value: Option<f32>) -> bool {
@@ -162,24 +196,29 @@ pub(crate) fn circular_arc_tick_visible(index: usize, value: Option<f32>) -> boo
     })
 }
 
-/// Returns `true` when tick `index` falls inside an arbitrary arc.
+/// Returns `true` when tick `index`'s cell intersects an arbitrary arc.
 ///
 /// The indeterminate circular animation has a moving start and sweep instead of
 /// the fixed `0..value` determinate span. `start` and `sweep` are measured in
 /// radians clockwise from the top of the ring, which matches the tick layout in
-/// `spawn_circular_arc_ticks`.
+/// `spawn_circular_arc_ticks`. A tick is visible when its cell
+/// `[index * step, (index + 1) * step]` overlaps `[start, start + sweep]`
+/// (modulo one turn) with positive length.
 ///
-/// When the sweep collapses below one tick step, the tick nearest the arc
-/// start stays visible: Flutter's default square stroke cap paints a short
-/// arc as a small square dot at its start
-/// (`progress_indicator.dart:754-757`), so the ring must never vanish
-/// outright while the head and tail meet.
+/// This only seeds the spawn frame; the runtime painters trim each tick to
+/// the exact interval through [`arc_tick_geometry_for_interval`], including
+/// the square-cap extension that paints a collapsed sweep as a small square
+/// dot at its start (`progress_indicator.dart:754-757`), so the ring never
+/// vanishes outright while the head and tail meet.
 pub(crate) fn circular_arc_tick_visible_arc(index: usize, start: f32, sweep: f32) -> bool {
     let step = TAU / usize_to_f32(CIRCULAR_PROGRESS_SEGMENTS);
-    let tick = (usize_to_f32(index) + 0.5) * step;
-    let relative = (tick - start).rem_euclid(TAU);
-    relative <= sweep
-        || (sweep < step && (relative <= step * 0.5 || relative >= step.mul_add(-0.5, TAU)))
+    let cell_start = usize_to_f32(index) * step;
+    let cell_end = cell_start + step;
+    let arc_start = start.rem_euclid(TAU);
+    let arc_end = arc_start + sweep;
+    // Unwrapped overlap, plus the wrap-around copy shifted by one turn.
+    let overlaps = |a: f32, b: f32| cell_start < b && a < cell_end && b - a > 0.0;
+    overlaps(arc_start, arc_end) || overlaps(arc_start - TAU, arc_end - TAU)
 }
 
 /// Returns the static `(start, sweep)` an indeterminate ring paints under
@@ -211,8 +250,13 @@ pub(crate) struct ArcTickGeometry {
     pub stroke_dp: f32,
 }
 
-/// Geometry of tick `index` on an arc with an explicit centre point and
-/// centreline radius.
+/// Geometry of the full cell of tick `index` on an arc with an explicit
+/// centre point and centreline radius.
+///
+/// The tick centre sits at the cell middle, `(index + 0.5) * step`, so a
+/// full cell spans exactly `[index * step, (index + 1) * step]` clockwise
+/// from the top: the first tick starts at the top (no paint before the arc
+/// start, matching Flutter's butt cap) instead of straddling it.
 ///
 /// Progress rings place the tick centre at
 /// `circularTrackPadding + size / 2` (Flutter wraps the ring box in that
@@ -227,7 +271,8 @@ pub(crate) fn arc_tick_geometry_at_centre(
     stroke_dp: f32,
     width_dp: f32,
 ) -> ArcTickGeometry {
-    let angle = usize_to_f32(index) / usize_to_f32(segments.max(1)) * TAU;
+    let step = TAU / usize_to_f32(segments.max(1));
+    let angle = (usize_to_f32(index) + 0.5) * step;
     let (sin, cos) = angle.sin_cos();
     ArcTickGeometry {
         centre: Vec2::new(
@@ -240,14 +285,102 @@ pub(crate) fn arc_tick_geometry_at_centre(
     }
 }
 
+/// Geometry of tick `index` trimmed to its intersection with the painted
+/// interval `[interval_start, interval_end]` (unwrapped radians clockwise
+/// from the top), or `None` when the tick's cell misses the interval.
+///
+/// Interior ticks keep their full cell; the ticks straddling the arc start
+/// and end shrink to the exact painted sub-span, centred on its middle
+/// angle with the tangential width [`arc_tick_width_dp`] derives for that
+/// span. The result is one continuous stroke with flat radial caps at the
+/// interval ends — Flutter's butt cap for a determinate 2023 arc, or the
+/// square-cap extension when the caller extends the interval by
+/// [`arc_cap_extension_radians`] — instead of 48 pill segments whose lobes
+/// overshoot every joint and both caps (measured: ink to −8° before the top
+/// and 3° past the 216° end of a 0.6 determinate ring at the 36 dp default).
+pub(crate) fn arc_tick_geometry_for_interval(
+    index: usize,
+    segments: usize,
+    interval_start: f32,
+    interval_end: f32,
+    centre_offset: Vec2,
+    radius_dp: f32,
+    stroke_dp: f32,
+) -> Option<ArcTickGeometry> {
+    if !(radius_dp.is_finite() && radius_dp > 0.0) || interval_end <= interval_start {
+        return None;
+    }
+    let segments = segments.max(1);
+    let step = TAU / usize_to_f32(segments);
+    let cell_start = usize_to_f32(index) * step;
+    let cell_end = cell_start + step;
+    // The interval may sit before 0 or past one turn (cap extensions, the
+    // indeterminate wrap); try the cell shifted by a full turn each way.
+    let mut painted = None;
+    for shift in [-TAU, 0.0, TAU] {
+        let start = (cell_start + shift).max(interval_start);
+        let end = (cell_end + shift).min(interval_end);
+        if end - start > f32::EPSILON {
+            painted = Some((start, end));
+            break;
+        }
+    }
+    let (start, end) = painted?;
+    let mid = f32::midpoint(start, end);
+    let (sin, cos) = mid.sin_cos();
+    let outer = stroke_dp.max(0.0).mul_add(0.5, radius_dp) * 2.0;
+    Some(ArcTickGeometry {
+        centre: Vec2::new(
+            radius_dp.mul_add(sin, centre_offset.x),
+            radius_dp.mul_add(-cos, centre_offset.y),
+        ),
+        angle_radians: mid,
+        width_dp: outer * ((end - start) * 0.5).tan() * ARC_TICK_OVERLAP,
+        stroke_dp,
+    })
+}
+
+/// Writes one tick's geometry into its `Node`/`UiTransform`, changing only
+/// the fields that differ so unchanged ticks stay untouched.
+///
+/// The node box is centred on the tick centre before rotation (the spawn
+/// recipe in [`spawn_arc_tick`]), so `left`/`top` are the centre minus half
+/// the tangential width / stroke.
+pub(crate) fn apply_arc_tick_geometry(
+    node: &mut Node,
+    transform: &mut UiTransform,
+    geometry: &ArcTickGeometry,
+) {
+    let left = Val::Px(geometry.width_dp.mul_add(-0.5, geometry.centre.x));
+    if node.left != left {
+        node.left = left;
+    }
+    let top = Val::Px(geometry.stroke_dp.mul_add(-0.5, geometry.centre.y));
+    if node.top != top {
+        node.top = top;
+    }
+    let width = Val::Px(geometry.width_dp);
+    if node.width != width {
+        node.width = width;
+    }
+    let height = Val::Px(geometry.stroke_dp);
+    if node.height != height {
+        node.height = height;
+    }
+    let rotation = Rot2::radians(geometry.angle_radians);
+    if transform.rotation != rotation {
+        transform.rotation = rotation;
+    }
+}
+
 /// Spawns one arc tick node with the shared recipe.
 ///
 /// Every circular indicator (progress ring, loading orb, refresh ring)
 /// paints its arc as tangent-rotated tick children of a container; this
 /// helper owns that node recipe (absolute position centred on the tick
-/// centre, pill radius, rotation, pick-ignore) while each caller supplies
-/// its geometry, colour, optional theme binding, and its marker component
-/// through `mark`.
+/// centre, square corners so neighbouring segments merge into one stroke,
+/// rotation, pick-ignore) while each caller supplies its geometry, colour,
+/// optional theme binding, and its marker component through `mark`.
 pub(crate) fn spawn_arc_tick<F>(
     commands: &mut Commands,
     parent: Entity,
@@ -267,7 +400,10 @@ where
             top: Val::Px(geometry.stroke_dp.mul_add(-0.5, geometry.centre.y)),
             width: Val::Px(geometry.width_dp),
             height: Val::Px(geometry.stroke_dp),
-            border_radius: BorderRadius::all(Val::Px(geometry.width_dp * 0.5)),
+            // Square corners: a pill radius bulged past every joint and
+            // both arc caps (the beaded edge); flat chords merge into the
+            // continuous stroke Flutter's `drawArc` paints.
+            border_radius: BorderRadius::all(Val::Px(0.0)),
             ..Node::default()
         },
         UiTransform::from_rotation(Rot2::radians(geometry.angle_radians)),

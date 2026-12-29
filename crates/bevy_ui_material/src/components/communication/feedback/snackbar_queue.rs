@@ -840,11 +840,23 @@ pub fn sync_snackbar_disabled_action_system(
         let Ok(kids) = children.get(button) else {
             continue;
         };
+        // The label sits under the painted surface inside the pickable
+        // footprint root, one level below the button entity: check the
+        // direct children and their children.
         for kid in kids.iter().copied() {
             if let Ok(mut color) = texts.get_mut(kid)
                 && color.0 != expected
             {
                 color.0 = expected;
+            }
+            if let Ok(grandkids) = children.get(kid) {
+                for grandkid in grandkids.iter().copied() {
+                    if let Ok(mut color) = texts.get_mut(grandkid)
+                        && color.0 != expected
+                    {
+                        color.0 = expected;
+                    }
+                }
             }
         }
     }
