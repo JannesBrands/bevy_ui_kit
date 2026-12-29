@@ -271,8 +271,13 @@ impl TextLayoutMetrics {
     ///
     /// The shaped lines of text with `LineBreak::NoWrap` always start at the
     /// left edge, while [`crate::display::align_unwrapped_text_system`] aligns the
-    /// painted glyphs within the node. `layout` has to belong to the same
-    /// text entity as the block of this snapshot.
+    /// painted glyphs within the node. Vertically, the painted run
+    /// tops carry the proportional-leading shift of
+    /// [`apply_proportional_leading_system`](super::text_leading::apply_proportional_leading_system)
+    /// (issue #345) while this snapshot's tops are the shaped block
+    /// minima, so each line's top follows its painted run top when
+    /// the two differ by more than rounding. `layout` has to belong
+    /// to the same text entity as the block of this snapshot.
     #[must_use]
     pub fn aligned_to(mut self, layout: &TextLayoutInfo) -> Self {
         let shaped = self
@@ -291,6 +296,48 @@ impl TextLayoutMetrics {
                     cluster.x += delta;
                 }
             }
+        }
+        // Painted line tops in order, deduplicated: every run on a
+        // line shares that line's `block_min_coord` before the
+        // proportional shift, so the distinct tops are per-line.
+        let mut painted_tops: Vec<f32> = Vec::new();
+        for run in &layout.run_geometry {
+            let top = run.bounds.min.y;
+            if painted_tops
+                .last()
+                .is_none_or(|known| (top - known).abs() >= 0.01)
+            {
+                painted_tops.push(top);
+            }
+        }
+        painted_tops.sort_by(f32::total_cmp);
+        // With one painted top per line the pairing is by order;
+        // otherwise (empty lines carry no run) take the closest
+        // painted top within the line's own height. Rounding
+        // differences are not an alignment.
+        let aligned = painted_tops.len() == self.lines.len();
+        let top_deltas: Vec<f32> = self
+            .lines
+            .iter()
+            .enumerate()
+            .map(|(index, line)| {
+                let painted = if aligned {
+                    painted_tops.get(index).copied()
+                } else {
+                    painted_tops
+                        .iter()
+                        .copied()
+                        .filter(|top| (top - line.top).abs() < line.height.max(0.0))
+                        .min_by(|a, b| (a - line.top).abs().total_cmp(&(b - line.top).abs()))
+                };
+                painted.map_or(0.0, |painted| {
+                    let dy = painted - line.top;
+                    if dy.abs() >= 0.01 { dy } else { 0.0 }
+                })
+            })
+            .collect();
+        for (line, dy) in self.lines.iter_mut().zip(top_deltas) {
+            line.top += dy;
         }
         self
     }
@@ -925,6 +972,42 @@ mod tests {
         assert_eq!(moved.width(), 30.0, "the text is as wide as before");
         assert_eq!(line().aligned_to(&painted_at(0.0)), line());
         assert_eq!(line().aligned_to(&TextLayoutInfo::default()), line());
+    }
+
+    #[test]
+    fn aligned_metrics_follow_the_painted_line_tops() {
+        // A proportional-leading shift (issue #345) moves the
+        // painted run bounds down while the shaped snapshot tops
+        // stay at the block minima: the caret/selection tops must
+        // follow the painted tops, per line.
+        let painted = |tops: &[f32]| TextLayoutInfo {
+            run_geometry: tops
+                .iter()
+                .map(|&top| RunGeometry {
+                    section_index: 0,
+                    bounds: Rect::new(0.0, top, 30.0, top + 20.0),
+                    strikethrough_y: 0.0,
+                    strikethrough_thickness: 0.0,
+                    underline_y: 0.0,
+                    underline_thickness: 0.0,
+                })
+                .collect(),
+            ..TextLayoutInfo::default()
+        };
+        let two_lines = || {
+            TextLayoutMetrics::new(vec![
+                ltr_line(0, "aaa", 0.0, 0.0, 10.0, false),
+                ltr_line(3, "bbb", 0.0, 20.0, 10.0, false),
+            ])
+        };
+        let moved = two_lines().aligned_to(&painted(&[0.5, 20.25]));
+        let tops: Vec<f32> = moved.lines().iter().map(|line| line.top).collect();
+        assert_eq!(tops, vec![0.5, 20.25]);
+        // Unshifted painted tops (even leading) change nothing.
+        assert_eq!(two_lines().aligned_to(&painted(&[0.0, 20.0])), two_lines());
+        // A single line follows its only painted top.
+        let one = TextLayoutMetrics::new(vec![ltr_line(0, "aaa", 0.0, 0.0, 10.0, false)]);
+        assert_eq!(one.aligned_to(&painted(&[0.75])).lines()[0].top, 0.75);
     }
 
     #[test]

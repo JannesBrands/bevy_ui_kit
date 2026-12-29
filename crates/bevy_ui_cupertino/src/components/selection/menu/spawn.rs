@@ -44,8 +44,8 @@ use bevy::ui::{
     Overflow, PositionType, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::{Button, MenuEvent, MenuItem as UiMenuItem, MenuPopup};
-use bevy_ui_foundation::SemanticsProperties;
 use bevy_ui_foundation::flutter_box_shadow;
+use bevy_ui_foundation::{SemanticsProperties, UiProportionalLeading};
 
 /// Builder for an anchored `iOS` popover menu.
 #[derive(Debug, Clone, PartialEq)]
@@ -499,6 +499,10 @@ impl CupertinoMenuAnchor {
                         },
                         LetterSpacing::Px(MENU_ITEM_LETTER_SPACING_DP),
                         LineHeight::Px(item_line_height),
+                        // Flutter's menu dynamic-type style sets a
+                        // height ratio with no leading distribution,
+                        // so it is proportional (issue #345).
+                        UiProportionalLeading,
                         TextColor(scroll_theme.resolved_color(&item_color)),
                         CupertinoTextColor(item_color),
                         // WP-25-7/F-11: rows carry only the native menu
@@ -541,6 +545,7 @@ impl CupertinoMenuAnchor {
                     Pickable::IGNORE,
                     TextLayout::justify(Justify::Center),
                     LineHeight::Px(item_line_height),
+                    UiProportionalLeading,
                     Node {
                         position_type: PositionType::Absolute,
                         left: Val::Px(0.0),

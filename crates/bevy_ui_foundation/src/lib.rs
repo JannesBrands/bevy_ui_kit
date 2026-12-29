@@ -146,20 +146,20 @@ pub use display::{
     TextLayoutCluster, TextLayoutLine, TextLayoutMetrics, TextLayoutSelectionRect, TextScaler,
     TransformBox, UiBackdropFilter, UiClipBehavior, UiDefaultTextStyle, UiDirectionality,
     UiEllipsisAdvanceCache, UiIcon, UiIconGlyphOverride, UiIconMarker, UiIconRegistry, UiImage,
-    UiImageFillMarker, UiImageFit, UiOpacity, UiPinnedTextFont, UiSelectableText, UiText,
-    UiTextAlign, UiTextBaseFontSize, UiTextBaseStyle, UiTextLimits, UiTextLocale, UiTextOverflow,
-    UiTextSectionState, UiTextSpan, UiTextTruncationState, UiTextWidthBasis,
-    apply_ui_text_limits_system, center_icon_glyph, compose_text_scale, copy_selectable_selection,
-    effective_opacity_of, flutter_box_shadow, flutter_draw_shadow, grapheme_hit_at_pointer,
-    grapheme_hit_from_glyphs, grapheme_index_from_glyphs, is_selection_handle,
-    minimal_caret_scroll_offset_x, minimal_caret_scroll_offset_y, nearest_text_scaler,
-    nearest_ui_default_text_style, nearest_ui_directionality, propagate_opacity_system,
-    register_clip_corner_shader, sanitize_text_scale_bounds, sanitize_text_scale_factor,
-    selection_handle_insets, selection_handle_position, spawn_selection_handles,
-    spawn_shape_clip_occluders, spawn_text, sync_clip_corner_materials_system,
-    sync_fill_image_content_size_system, sync_selectable_text_paint_system,
-    sync_selectable_text_position_system, sync_ui_icons_system, sync_ui_text_scaler_system,
-    sync_ui_text_style_system, text_layout_pointer_position,
+    UiImageFillMarker, UiImageFit, UiOpacity, UiPinnedTextFont, UiProportionalLeading,
+    UiSelectableText, UiText, UiTextAlign, UiTextBaseFontSize, UiTextBaseStyle, UiTextLimits,
+    UiTextLocale, UiTextOverflow, UiTextSectionState, UiTextSpan, UiTextTruncationState,
+    UiTextWidthBasis, apply_ui_text_limits_system, center_icon_glyph, compose_text_scale,
+    copy_selectable_selection, effective_opacity_of, flutter_box_shadow, flutter_draw_shadow,
+    grapheme_hit_at_pointer, grapheme_hit_from_glyphs, grapheme_index_from_glyphs,
+    is_selection_handle, minimal_caret_scroll_offset_x, minimal_caret_scroll_offset_y,
+    nearest_text_scaler, nearest_ui_default_text_style, nearest_ui_directionality,
+    propagate_opacity_system, register_clip_corner_shader, sanitize_text_scale_bounds,
+    sanitize_text_scale_factor, selection_handle_insets, selection_handle_position,
+    spawn_selection_handles, spawn_shape_clip_occluders, spawn_text,
+    sync_clip_corner_materials_system, sync_fill_image_content_size_system,
+    sync_selectable_text_paint_system, sync_selectable_text_position_system, sync_ui_icons_system,
+    sync_ui_text_scaler_system, sync_ui_text_style_system, text_layout_pointer_position,
 };
 pub use input::FormFieldNativeTextInputDelegated;
 pub use input::{
@@ -852,6 +852,19 @@ fn register_ui_text_systems(app: &mut App) {
             .in_set(bevy::ui::UiSystems::PostLayout)
             .after(bevy::ui::widget::text_system)
             .after(bevy::ui::widget::update_editable_text_layout)
+            .before(update_overflow_bars_system),
+    )
+    // Proportional-leading baseline shift for marked texts (issue
+    // #345), in the same post-layout slot: after Bevy wrote the
+    // finished layout, before every pass that reads glyph/run
+    // positions (baseline stamps, overflow bars, caret painting).
+    .add_systems(
+        PostUpdate,
+        display::apply_proportional_leading_system
+            .in_set(bevy::ui::UiSystems::PostLayout)
+            .after(bevy::ui::widget::text_system)
+            .after(bevy::ui::widget::update_editable_text_layout)
+            .before(sync_baseline_system)
             .before(update_overflow_bars_system),
     )
     // WP-11/M01+M02: selectable-text paint + handle/caret/toolbar
