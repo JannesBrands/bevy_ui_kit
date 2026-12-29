@@ -4,8 +4,7 @@ use super::common::{
     CHECKBOX_STROKE_DP, Md3CheckboxIndicator, Md3CheckboxMarkPlate, Md3CheckboxStroke,
     Md3CheckboxStrokeKind, Md3ListTileControlRow, SELECTION_INDICATOR_DP,
     TOGGLE_REACTION_RADIUS_DP, ToggleRootSpec, checkbox_border_token, checkbox_fill_token,
-    checkbox_glyph_token, checkbox_mark_placements, checkbox_overlay_token,
-    checkbox_overlay_token_for_state, checkbox_toggled, disabled_content_color,
+    checkbox_glyph_token, checkbox_mark_placements, checkbox_toggled, disabled_content_color,
     finish_toggle_activation, spawn_labelled_toggle_row, spawn_selection_label,
     spawn_toggle_reaction_disc, spawn_toggle_root, sync_toggle_disabled_marker,
 };
@@ -16,8 +15,6 @@ use crate::core::interaction::{
     Md3InteractionState, Md3TouchGestureState, track_md3_pointer_move, track_md3_pointer_press,
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
-use crate::effects::Md3RippleState;
-use crate::effects::ripple::Md3RipplePaintTarget;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_property::{
     Md3CheckboxThemeData, Md3StateProperty, resolve_state_property,
@@ -408,10 +405,6 @@ impl Md3Checkbox {
             resolve_state_property(None, theme_data.check_color.as_ref(), spawn_interaction)
                 .copied()
                 .unwrap_or_else(|| checkbox_glyph_token(state.value, state.error));
-        let overlay_token =
-            resolve_state_property(None, theme_data.overlay_color.as_ref(), spawn_interaction)
-                .copied()
-                .unwrap_or_else(|| checkbox_overlay_token(state.value, state.error));
         let indicator_radius_dp = theme_data.shape.map_or(2.0, |shape| {
             shape.clamped_to(SELECTION_INDICATOR_DP).top_left
         });
@@ -462,16 +455,10 @@ impl Md3Checkbox {
         // Taffy; without one the root spawns directly under `parent`.
         let row_parent = spawn_labelled_toggle_row(commands, parent, theme, label.is_some());
 
-        // Hover/press state layer on the density-adjusted touch-target root,
-        // mirroring `spawn_action_surface` in `actions/buttons.rs`:
         // Flutter's toggleable paints the M3 `overlayColor` as a
         // radial reaction centred on the control (`checkbox.dart`,
-        // `toggleable.dart` `paintRadialReaction`). The material base
-        // stays transparent so the indicator child composites
-        // underneath, and `Md3StateLayerFade` drives the 50 ms hover
-        // fade (200 ms pressed; Reduced Motion snaps in the effects
-        // runtime). The tint role follows the value and is rewritten
-        // by the activation observers.
+        // `toggleable.dart` `paintRadialReaction`); the reaction
+        // disc node below carries it (see `reaction.rs`).
         let entity = spawn_toggle_root(
             commands,
             row_parent,
@@ -493,12 +480,7 @@ impl Md3Checkbox {
                     Md3SelectionTransitionKind::Checkbox,
                     f32::from(u8::from(state.is_checked() || state.is_indeterminate())),
                 ),
-                ripple: Md3RippleState {
-                    base_alpha: 0.0,
-                    state_layer_token: overlay_token,
-                    ..Md3RippleState::new(fill_token.unwrap_or(SemanticToken::Surface))
-                }
-                .with_corner_radii_array([TOGGLE_REACTION_RADIUS_DP; 4]),
+                reaction_splash_radius_dp: TOGGLE_REACTION_RADIUS_DP,
                 a11y,
                 tabbable: !state.disabled,
             },
@@ -639,8 +621,8 @@ impl Md3Checkbox {
         // Flutter's radial reaction is a Ø40 dp disc centred on the box
         // (`paintRadialReaction` at the M3 splash radius 20,
         // `toggleable.dart`), painted behind the indicator. The disc node
-        // carries the root's ripple material (see `Md3ToggleReactionDisc`).
-        let disc = spawn_toggle_reaction_disc(
+        // is painted by the reaction system (see `Md3ToggleReactionDisc`).
+        spawn_toggle_reaction_disc(
             commands,
             entity,
             TOGGLE_REACTION_RADIUS_DP,
@@ -649,7 +631,6 @@ impl Md3Checkbox {
             UiRect::all(Val::Px(-TOGGLE_REACTION_RADIUS_DP)),
             -1,
         );
-        commands.entity(entity).insert(Md3RipplePaintTarget(disc));
 
         if let Some(label) = &label {
             spawn_selection_label(commands, row_parent, theme, label, state.disabled);
@@ -717,7 +698,6 @@ pub(in crate::components::selection) struct CheckboxVisuals<'w, 's> {
         Without<Md3CheckboxStroke>,
     >,
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
-    pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) tabs: Query<'w, 's, (), With<bevy::input_focus::tab_navigation::TabIndex>>,
     pub(super) styles: Query<'w, 's, &'static Md3CheckboxStyleProperties>,
     pub(super) list_tile_rows: Query<'w, 's, &'static Md3ListTileControlRow>,
@@ -796,22 +776,10 @@ impl CheckboxVisuals<'_, '_> {
         } else {
             f32::from(u8::from(selected))
         };
-        // The hover/press state layer follows the new value *and* the
-        // live interaction: a pressed selected box swaps to `onSurface`,
-        // a pressed unselected box to `primary` (md-inputs WP-3/T12).
-        // WP-2 + WP-24-5: widget properties carried on the entity win
-        // over the effective theme properties, which win over the M3
-        // default tokens on every repaint, not only at spawn.
+        // The reaction disc resolves its overlay colours per frame
+        // from the style properties (see `reaction.rs`); the repaint
+        // only resolves fill/border/check here.
         let style = self.styles.get(entity).ok();
-        if let Ok(mut ripple) = self.ripples.get_mut(entity) {
-            ripple.state_layer_token = resolve_state_property(
-                None,
-                style.and_then(|style| style.theme_overlay.as_ref()),
-                style_interaction,
-            )
-            .copied()
-            .unwrap_or_else(|| checkbox_overlay_token_for_state(value, error, style_interaction));
-        }
 
         let fill_token = resolve_state_property(
             style.and_then(|style| style.fill.as_ref()),

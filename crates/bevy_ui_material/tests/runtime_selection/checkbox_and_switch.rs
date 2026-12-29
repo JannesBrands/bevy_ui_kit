@@ -3,6 +3,7 @@ use super::common::{
     a11y_meta, activate, background_token, border_token, checkbox_state, children_of,
     current_theme, interaction, pointer, radio_state, root, switch_state, test_app, tick,
 };
+use super::helpers::{assert_disc_color_close, disc_color, disc_width};
 
 use super::{click_pointer, descendants, observe_toggled};
 
@@ -29,11 +30,13 @@ use bevy_ui_material::core::a11y::Md3A11yToggled;
 
 use bevy_ui_material::core::events::Md3CheckboxValue;
 
+use bevy::color::Alpha as _;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::srgb_matched_color;
 
-use bevy_ui_material::{Md3RippleState, ValueChange};
+use bevy_ui_material::ValueChange;
 
 #[test]
 fn checkbox_activate_native_value_and_tristate_cycle() {
@@ -672,22 +675,18 @@ fn selection_hover_and_press_follow_the_state_layer_order() {
     assert_eq!(interaction(&app, disabled).state_layer_alpha(), 0.0);
 }
 
-/// Reads the ripple state (state-layer tint role and faded alpha) of a toggle.
-fn ripple_of(app: &App, entity: Entity) -> Md3RippleState {
-    *app.world()
-        .get::<Md3RippleState>(entity)
-        .expect("toggle ripple state")
-}
-
 #[test]
-fn toggles_fade_the_hover_state_layer_over_50ms() {
+fn toggles_fade_the_hover_disc_over_50ms() {
     // Flutter's M3 toggleable overlay (`checkbox.dart` / `radio.dart` /
-    // `switch.dart` › `overlayColor`): hovered unselected shows `onSurface`
-    // at 8 %, hovered selected/error shows `primary`/`error` at 8 %, fading
-    // in over 50 ms (`ink_well.dart` › `getFadeDurationForType`).
+    // `switch.dart` > `overlayColor`): hovered unselected shows
+    // `onSurface` at 8 %, hovered selected shows `primary` at 8 %,
+    // fading in over 50 ms (`toggleable.dart` reactionHoverFade).
+    // The disc is painted plain by the reaction system, sRGB-matched
+    // over the scheme surface.
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
+    let scheme = theme.color_scheme();
 
     let checkbox = {
         let mut commands = app.world_mut().commands();
@@ -707,37 +706,35 @@ fn toggles_fade_the_hover_state_layer_over_50ms() {
     };
     app.update();
 
-    for entity in [checkbox, switch, radio] {
-        // Unselected toggles hover with the `onSurface` tint at rest.
+    let settled_hover = srgb_matched_color(
+        scheme.color(SemanticToken::OnSurface).with_alpha(0.08),
+        scheme.surface,
+        0.08,
+    );
+    // Disc children: checkbox (indicator, plate, disc), radio
+    // (ring, disc), switch (track, outline, thumb, disc).
+    for (entity, disc) in [
+        (checkbox, children_of(&app, checkbox)[2]),
+        (switch, children_of(&app, switch)[3]),
+        (radio, children_of(&app, radio)[1]),
+    ] {
         assert_eq!(
-            ripple_of(&app, entity).state_layer_token,
-            SemanticToken::OnSurface,
-            "unselected toggle overlay role"
+            disc_width(&app, disc),
+            0.0,
+            "unselected toggle disc is dismissed at rest"
         );
-        assert_eq!(ripple_of(&app, entity).state_alpha, 0.0);
-
         app.world_mut()
             .entity_mut(entity)
             .insert(PickingInteraction::Hovered);
         app.update();
         assert!(interaction(&app, entity).hovered);
-        assert_eq!(
-            ripple_of(&app, entity).state_alpha,
-            0.0,
-            "hover fade starts at rest on the zero-duration frame"
-        );
+        assert_eq!(disc_width(&app, disc), 40.0, "hover disc at full radius");
         tick(&mut app, Duration::from_millis(25));
-        assert!(
-            (ripple_of(&app, entity).state_alpha - 0.04).abs() < 1.0e-5,
-            "hover fade midpoint, got {}",
-            ripple_of(&app, entity).state_alpha
-        );
+        let mid = disc_color(&app, disc);
+        assert_ne!(mid, settled_hover, "hover fade midpoint is not settled yet");
+        assert_ne!(mid, bevy::color::Color::NONE);
         tick(&mut app, Duration::from_millis(25));
-        assert!(
-            (ripple_of(&app, entity).state_alpha - 0.08).abs() < 1.0e-5,
-            "hover fade reaches the full 8 % layer, got {}",
-            ripple_of(&app, entity).state_alpha
-        );
+        assert_disc_color_close(disc_color(&app, disc), settled_hover);
 
         app.world_mut()
             .entity_mut(entity)
@@ -745,24 +742,37 @@ fn toggles_fade_the_hover_state_layer_over_50ms() {
         app.update();
         tick(&mut app, Duration::from_millis(50));
         assert_eq!(
-            ripple_of(&app, entity).state_alpha,
+            disc_width(&app, disc),
             0.0,
             "hover exit fades back out over 50 ms"
         );
     }
 
-    // Activating flips the tint role to `primary` for the selected state.
+    // Activating flips the hover disc to `primary`.
+    let settled_primary = srgb_matched_color(
+        scheme.color(SemanticToken::Primary).with_alpha(0.08),
+        scheme.surface,
+        0.08,
+    );
     activate(&mut app, checkbox);
-    assert_eq!(
-        ripple_of(&app, checkbox).state_layer_token,
-        SemanticToken::Primary,
-        "checked checkbox hovers with primary"
+    app.world_mut()
+        .entity_mut(checkbox)
+        .insert(PickingInteraction::Hovered);
+    app.update();
+    tick(&mut app, Duration::from_millis(60));
+    assert_disc_color_close(
+        disc_color(&app, children_of(&app, checkbox)[2]),
+        settled_primary,
     );
     activate(&mut app, switch);
-    assert_eq!(
-        ripple_of(&app, switch).state_layer_token,
-        SemanticToken::Primary,
-        "checked switch hovers with primary"
+    app.world_mut()
+        .entity_mut(switch)
+        .insert(PickingInteraction::Hovered);
+    app.update();
+    tick(&mut app, Duration::from_millis(60));
+    assert_disc_color_close(
+        disc_color(&app, children_of(&app, switch)[3]),
+        settled_primary,
     );
 }
 

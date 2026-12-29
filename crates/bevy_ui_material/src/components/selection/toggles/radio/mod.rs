@@ -4,9 +4,8 @@ mod theme_methods;
 
 use super::common::{
     Md3ListTileControlRow, RADIO_DOT_DP, ToggleRootSpec, bool_toggled, disabled_content_color,
-    radio_fill_token_for_state, radio_overlay_token_for_state, spawn_labelled_toggle_row,
-    spawn_selection_label, spawn_toggle_reaction_disc, spawn_toggle_root,
-    sync_toggle_disabled_marker,
+    radio_fill_token_for_state, spawn_labelled_toggle_row, spawn_selection_label,
+    spawn_toggle_reaction_disc, spawn_toggle_root, sync_toggle_disabled_marker,
 };
 use super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind, RADIO_TOGGLE_SECS};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
@@ -15,8 +14,6 @@ use crate::core::interaction::{
     Md3InteractionState, Md3TouchGestureState, track_md3_pointer_move, track_md3_pointer_press,
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
-use crate::effects::Md3RippleState;
-use crate::effects::ripple::Md3RipplePaintTarget;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_property::Md3RadioThemeData;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
@@ -396,7 +393,6 @@ impl Md3RadioButton {
             tap_dp,
             dot_diameter,
             splash_radii,
-            overlay_token,
             background_token,
             side_color_token,
             side_width_dp,
@@ -414,15 +410,12 @@ impl Md3RadioButton {
         let row_parent = spawn_labelled_toggle_row(commands, parent, theme, self.label.is_some());
         let group = self.group.unwrap_or(parent);
 
-        // Hover/press state layer on the 48 dp touch-target root
-        // (see the checkbox spawn): Flutter's bare `Radio` paints
-        // the M3 `overlayColor` as a radial reaction centred on the
-        // ring (`radio.dart`, `toggleable.dart`). Transparent
-        // material base, 50 ms hover fade via `Md3StateLayerFade`,
-        // tint role rewritten by the group sync on selection change.
-        // The tab stop follows roving tabindex (see the deferred
-        // `apply_roving_tabindex` pass below): initially only a selected,
-        // enabled button is tabbable.
+        // Flutter's bare `Radio` paints the M3 `overlayColor` as a
+        // radial reaction centred on the ring (`radio.dart`,
+        // `toggleable.dart`); the reaction disc below carries it
+        // (see `reaction.rs`). The tab stop follows roving tabindex
+        // (see the deferred `apply_roving_tabindex` pass below):
+        // initially only a selected, enabled button is tabbable.
         let entity = spawn_toggle_root(
             commands,
             row_parent,
@@ -450,12 +443,7 @@ impl Md3RadioButton {
                     Md3SelectionTransitionKind::Radio,
                     f32::from(u8::from(self.selected)),
                 ),
-                ripple: Md3RippleState {
-                    base_alpha: 0.0,
-                    state_layer_token: overlay_token,
-                    ..Md3RippleState::new(SemanticToken::Surface)
-                }
-                .with_corner_radii_array(splash_radii),
+                reaction_splash_radius_dp: splash_radii[0],
                 a11y,
                 tabbable: self.selected && !self.disabled,
             },
@@ -508,9 +496,9 @@ impl Md3RadioButton {
         );
 
         // Flutter's radial reaction disc (radius = the resolved splash
-        // radius, 20 dp by default) centred on the ring, behind it; the
-        // disc node carries the root's ripple material.
-        let disc = spawn_toggle_reaction_disc(
+        // radius, 20 dp by default) centred on the ring, behind it;
+        // the reaction system owns its paint (see `reaction.rs`).
+        spawn_toggle_reaction_disc(
             commands,
             entity,
             splash_radii[0],
@@ -519,7 +507,6 @@ impl Md3RadioButton {
             UiRect::all(Val::Px(-splash_radii[0])),
             -1,
         );
-        commands.entity(entity).insert(Md3RipplePaintTarget(disc));
 
         if let Some(label) = &self.label {
             spawn_selection_label(commands, row_parent, theme, label, self.disabled);
@@ -680,7 +667,6 @@ pub(in crate::components::selection) struct RadioVisuals<'w, 's> {
     pub(super) rings: Query<'w, 's, &'static mut BorderColor, With<Md3RadioRing>>,
     pub(super) dots: Query<'w, 's, &'static mut BackgroundColor, With<Md3RadioDot>>,
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
-    pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) tabs: Query<'w, 's, (), With<TabIndex>>,
     pub(super) toggleables: Query<'w, 's, &'static Md3RadioButtonToggleable>,
 }
@@ -741,17 +727,8 @@ impl RadioVisuals<'_, '_> {
             if let Ok(mut transition) = self.transitions.get_mut(child) {
                 transition.retarget(f32::from(u8::from(selected)), RADIO_TOGGLE_SECS);
             }
-            // The state layer follows the option and the live
-            // interaction: pressed swaps the hue (md-inputs WP-3/T12).
-            // WP-27-1: a themed overlay colour wins over the selection
-            // token while set.
-            if let Ok(mut ripple) = self.ripples.get_mut(child) {
-                ripple.state_layer_token = theme_methods::themed_overlay_token(
-                    style,
-                    live_interaction,
-                    radio_overlay_token_for_state(selected, live_interaction),
-                );
-            }
+            // The reaction disc resolves its overlay colours per frame
+            // from the style properties (see `reaction.rs`).
             if let Ok(mut a11y) = self.a11ys.get_mut(child) {
                 a11y.selected = false;
                 // Group members are mutually exclusive (T13); the

@@ -58,6 +58,8 @@ impl Plugin for Md3SelectionPlugin {
             PostUpdate,
             (
                 toggles::advance_selection_transitions_system,
+                toggles::advance_toggle_reactions_system
+                    .after(toggles::advance_selection_transitions_system),
                 toggles::sync_checkbox_state_system,
                 toggles::sync_switch_state_system,
                 toggles::sync_radio_group_state_system,

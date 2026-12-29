@@ -1,7 +1,7 @@
 //! md-inputs WP-3 acceptance tests (`plans/md-inputs.md` WP-3).
 
 use super::common::{
-    a11y_meta, activate, background_token, border_token, children_of, current_theme, ripple, root,
+    a11y_meta, activate, background_token, border_token, children_of, current_theme, root,
     test_app, test_app_with_ui, tick,
 };
 
@@ -11,9 +11,10 @@ use super::descendants;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 
 use bevy::app::App;
+use bevy::color::Alpha as _;
 use bevy::prelude::Node;
 use bevy::prelude::Text;
-use bevy::ui::{FlexDirection, InlineDirection, Val};
+use bevy::ui::{BackgroundColor, FlexDirection, InlineDirection, Val};
 
 use bevy::ecs::hierarchy::ChildOf;
 use bevy_ui_material::components::selection::toggles::{
@@ -25,6 +26,7 @@ use bevy_ui_material::components::selection::{
 };
 use bevy_ui_material::core::a11y::{Md3A11yRole, Md3A11yToggled};
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::srgb_matched_color;
 use bevy_ui_material::foundations::state_property::Md3StateProperty;
 use bevy_ui_material::foundations::theme::LayoutDirection;
 use bevy_ui_material::foundations::visual_density::Md3VisualDensity;
@@ -319,6 +321,25 @@ fn compact_density_shrinks_toggle_tap_targets() {
     assert_eq!(node_size(&app, switch_shrink), (60.0, 32.0));
 }
 
+fn assert_disc_color_close(actual: bevy::color::Color, expected: bevy::color::Color) {
+    let actual = actual.to_srgba();
+    let expected = expected.to_srgba();
+    assert!(
+        (actual.red - expected.red).abs() < 1e-4
+            && (actual.green - expected.green).abs() < 1e-4
+            && (actual.blue - expected.blue).abs() < 1e-4
+            && (actual.alpha - expected.alpha).abs() < 1e-4,
+        "disc colour {actual:?} vs expected {expected:?}"
+    );
+}
+
+fn disc_color(app: &App, disc: bevy::ecs::entity::Entity) -> bevy::color::Color {
+    app.world()
+        .get::<BackgroundColor>(disc)
+        .expect("disc background")
+        .0
+}
+
 fn set_interaction(app: &mut App, entity: bevy::ecs::entity::Entity, hovered: bool, pressed: bool) {
     let mut state = app
         .world_mut()
@@ -416,15 +437,23 @@ fn pressed_overlay_swaps_and_radio_hover_fill_reacts() {
     app.update();
     app.update();
 
-    assert_eq!(
-        ripple(&app, unchecked).state_layer_token,
-        SemanticToken::Primary,
-        "pressed unselected checkbox reacts primary"
+    // Past the 100 ms tap deadline plus the 100 ms reaction, the
+    // pressed disc colours swap by selection (pressed unselected
+    // reacts primary, pressed selected onSurface, at 10 %).
+    for _ in 0..20 {
+        tick(&mut app, Duration::from_millis(10));
+    }
+    let scheme = current_theme(&app).color_scheme();
+    let pressed_color = |token: SemanticToken| {
+        srgb_matched_color(scheme.color(token).with_alpha(0.10), scheme.surface, 0.10)
+    };
+    assert_disc_color_close(
+        disc_color(&app, children_of(&app, unchecked)[2]),
+        pressed_color(SemanticToken::Primary),
     );
-    assert_eq!(
-        ripple(&app, checked).state_layer_token,
-        SemanticToken::OnSurface,
-        "pressed selected checkbox reacts onSurface"
+    assert_disc_color_close(
+        disc_color(&app, children_of(&app, checked)[2]),
+        pressed_color(SemanticToken::OnSurface),
     );
     let ring = children_of(&app, radio_unselected)[0];
     assert_eq!(
@@ -432,10 +461,9 @@ fn pressed_overlay_swaps_and_radio_hover_fill_reacts() {
         Some(SemanticToken::OnSurface),
         "hovered unselected radio ring reacts onSurface"
     );
-    assert_eq!(
-        ripple(&app, radio_selected).state_layer_token,
-        SemanticToken::OnSurface,
-        "pressed selected radio reacts onSurface"
+    assert_disc_color_close(
+        disc_color(&app, children_of(&app, radio_selected)[1]),
+        pressed_color(SemanticToken::OnSurface),
     );
 }
 

@@ -27,8 +27,11 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
-use common::{children_of, painted_of, spawn_ui, spawn_widget, test_app, text_field_container};
+use common::{
+    children_of, painted_of, spawn_ui, spawn_widget, test_app, text_field_container, tick,
+};
 
+use bevy::color::Alpha as _;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::prelude::Node;
 use bevy::ui::{BorderColor, UiRect, Val};
@@ -38,14 +41,14 @@ use bevy_ui_material::foundations::input_decoration_theme::{
     Md3InputBorderSpec, Md3InputDecorationConstraints, Md3InputDecorationThemeData,
 };
 use bevy_ui_material::foundations::shape::ShapeSpec;
+use bevy_ui_material::foundations::state_layer::srgb_matched_color;
 use bevy_ui_material::foundations::state_property::{
     Md3RadioThemeData, Md3SliderThemeData, Md3StateProperty,
 };
 use bevy_ui_material::foundations::visual_density::{Md3MaterialTapTargetSize, Md3VisualDensity};
 use bevy_ui_material::{
-    Md3CommonButton, Md3ComponentThemeLerp, Md3IconThemeData, Md3RadioButton, Md3RippleState,
-    Md3Slider, Md3TextField, Md3Theme, Md3ThemeGeometryBinding, PartialTypeStyle, SemanticToken,
-    ThemeScope,
+    Md3CommonButton, Md3ComponentThemeLerp, Md3IconThemeData, Md3RadioButton, Md3Slider,
+    Md3TextField, Md3Theme, Md3ThemeGeometryBinding, PartialTypeStyle, SemanticToken, ThemeScope,
 };
 
 const fn token_property(token: SemanticToken) -> Md3StateProperty<SemanticToken> {
@@ -434,8 +437,8 @@ fn common_button_extents_follow_theme_density_at_runtime() {
 
 #[test]
 fn radio_theme_drives_overlay_splash_and_side_at_spawn() {
-    // WP-27-1 subsets: `overlayColor` paints the ripple state layer,
-    // `splashRadius` the ripple radii, `side` (colour + width) the
+    // WP-27-1 subsets: `overlayColor` paints the reaction disc,
+    // `splashRadius` its radius, `side` (colour + width) the
     // ring while the dot keeps `fillColor`.
     let mut app = test_app();
     {
@@ -453,14 +456,31 @@ fn radio_theme_drives_overlay_splash_and_side_at_spawn() {
     let radio = spawn_widget(&mut app, |commands, parent, theme| {
         Md3RadioButton::new(0).spawn(commands, parent, theme)
     });
-    let ripple = app
-        .world()
-        .entity(radio)
-        .get::<Md3RippleState>()
-        .expect("ripple state");
-    assert_eq!(ripple.state_layer_token, SemanticToken::Error);
-    assert_eq!(ripple.corner_radii_px.x, 30.0);
-    assert_eq!(ripple.corner_radii_px.y, 30.0);
+    // The themed overlay token and splash radius drive the plain
+    // reaction disc: hovered, it paints the error token at 8 % over
+    // the surface at 60 dp diameter (2 x the 30 dp splash radius).
+    app.world_mut()
+        .entity_mut(radio)
+        .insert(bevy::picking::hover::PickingInteraction::Hovered);
+    for _ in 0..10 {
+        tick(&mut app, std::time::Duration::from_millis(10));
+    }
+    let disc = children_of(&app, radio)[1];
+    let disc_node = app.world().entity(disc).get::<Node>().expect("disc node");
+    assert_eq!(disc_node.width, Val::Px(60.0), "themed splash radius disc");
+    assert_eq!(
+        app.world()
+            .entity(disc)
+            .get::<bevy::ui::BackgroundColor>()
+            .expect("disc background")
+            .0,
+        srgb_matched_color(
+            scheme.color(SemanticToken::Error).with_alpha(0.08),
+            scheme.surface,
+            0.08
+        ),
+        "themed overlay token paints the hover disc"
+    );
 
     let ring = children_of(&app, radio)[0];
     let ring_node = app.world().entity(ring).get::<Node>().expect("ring node");
