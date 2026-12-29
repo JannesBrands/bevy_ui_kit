@@ -39,10 +39,8 @@ final Map<String, WidgetBuilder> cupertinoCases = <String, WidgetBuilder>{
           ),
     );
   },
-  'cupertino_checkbox_disabled_checked': (_) => const CupertinoCheckbox(
-        value: true,
-        onChanged: null,
-      ),
+  'cupertino_checkbox_disabled_checked': (_) =>
+      const CupertinoCheckbox(value: true, onChanged: null),
   'cupertino_radio': (_) {
     int? selected;
     return StatefulBuilder(
@@ -98,22 +96,23 @@ final Map<String, WidgetBuilder> cupertinoCases = <String, WidgetBuilder>{
   // (`cupertino/nav_bar.dart` route checks), so the bar sits on a
   // second, initially pushed route over a dummy first route.
   'cupertino_navigation_bar': (_) => Navigator(
-    onGenerateInitialRoutes: (NavigatorState state, String initialRoute) => <Route<dynamic>>[
-      CupertinoPageRoute<void>(
-        builder: (BuildContext context) =>
-            const CupertinoPageScaffold(child: SizedBox.shrink()),
-      ),
-      CupertinoPageRoute<void>(
-        builder: (BuildContext context) => const CupertinoPageScaffold(
-          navigationBar: CupertinoNavigationBar(
-            middle: Text('Settings'),
-            previousPageTitle: 'Home',
-            trailing: Icon(CupertinoIcons.plus),
+    onGenerateInitialRoutes: (NavigatorState state, String initialRoute) =>
+        <Route<dynamic>>[
+          CupertinoPageRoute<void>(
+            builder: (BuildContext context) =>
+                const CupertinoPageScaffold(child: SizedBox.shrink()),
           ),
-          child: SizedBox.shrink(),
-        ),
-      ),
-    ],
+          CupertinoPageRoute<void>(
+            builder: (BuildContext context) => const CupertinoPageScaffold(
+              navigationBar: CupertinoNavigationBar(
+                middle: Text('Settings'),
+                previousPageTitle: 'Home',
+                trailing: Icon(CupertinoIcons.plus),
+              ),
+              child: SizedBox.shrink(),
+            ),
+          ),
+        ],
   ),
   'cupertino_tab_bar': (_) {
     int current = 0;
@@ -141,4 +140,68 @@ final Map<String, WidgetBuilder> cupertinoCases = <String, WidgetBuilder>{
       ),
     );
   },
+  'cupertino_slider': (_) {
+    double value = 0.5;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => CupertinoSlider(
+        value: value,
+        onChanged: (double newValue) => setState(() => value = newValue),
+      ),
+    );
+  },
+  'cupertino_slider_disabled': (_) =>
+      const CupertinoSlider(value: 0.5, onChanged: null),
+  'cupertino_segmented': (_) {
+    int groupValue = 0;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          CupertinoSegmentedControl<int>(
+            children: const <int, Widget>{
+              0: Text('One'),
+              1: Text('Two'),
+              2: Text('Three'),
+            },
+            groupValue: groupValue,
+            onValueChanged: (int newValue) =>
+                setState(() => groupValue = newValue),
+          ),
+    );
+  },
+  'cupertino_segmented_disabled': (_) => CupertinoSegmentedControl<int>(
+    children: const <int, Widget>{
+      0: Text('One'),
+      1: Text('Two'),
+      2: Text('Three'),
+    },
+    groupValue: 0,
+    onValueChanged: (_) {},
+    disabledChildren: const <int>{0, 1, 2},
+  ),
+  'cupertino_sliding_segmented': (_) {
+    int? groupValue = 0;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          CupertinoSlidingSegmentedControl<int>(
+            children: const <int, Widget>{
+              0: Text('One'),
+              1: Text('Two'),
+              2: Text('Three'),
+            },
+            groupValue: groupValue,
+            onValueChanged: (int? newValue) =>
+                setState(() => groupValue = newValue),
+          ),
+    );
+  },
+  'cupertino_sliding_segmented_disabled': (_) =>
+      CupertinoSlidingSegmentedControl<int>(
+        children: const <int, Widget>{
+          0: Text('One'),
+          1: Text('Two'),
+          2: Text('Three'),
+        },
+        groupValue: 0,
+        onValueChanged: (_) {},
+        disabledChildren: const <int>{0, 1, 2},
+      ),
 };

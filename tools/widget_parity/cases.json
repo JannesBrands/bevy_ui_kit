@@ -3439,6 +3439,390 @@
           "shot": "rest"
         }
       ]
+    },
+    {
+      "id": "cupertino_slider",
+      "system": "cupertino",
+      "size": [
+        224,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            112,
+            46
+          ]
+        },
+        {
+          "down": [
+            112,
+            46
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press"
+        },
+        {
+          "move": [
+            160,
+            46
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag"
+        },
+        {
+          "up": [
+            160,
+            46
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "released"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_slider_disabled",
+      "system": "cupertino",
+      "size": [
+        224,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            112,
+            46
+          ]
+        },
+        {
+          "down": [
+            112,
+            46
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press"
+        },
+        {
+          "up": [
+            112,
+            46
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "released"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_segmented",
+      "system": "cupertino",
+      "size": [
+        360,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            108,
+            38
+          ]
+        },
+        {
+          "down": [
+            108,
+            38
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "press_50ms"
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "press_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "press_settled"
+        },
+        {
+          "up": [
+            108,
+            38
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "select_50ms"
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "select_100ms"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "shot": "selected"
+        },
+        {
+          "move": [
+            108,
+            38
+          ]
+        },
+        {
+          "down": [
+            108,
+            38
+          ]
+        },
+        {
+          "wait": 600
+        },
+        {
+          "shot": "press_selected"
+        },
+        {
+          "up": [
+            108,
+            38
+          ]
+        },
+        {
+          "wait": 700
+        },
+        {
+          "shot": "reselected"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_segmented_disabled",
+      "system": "cupertino",
+      "size": [
+        360,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            108,
+            38
+          ]
+        },
+        {
+          "down": [
+            108,
+            38
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_100ms"
+        },
+        {
+          "up": [
+            108,
+            38
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "released"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_sliding_segmented",
+      "system": "cupertino",
+      "size": [
+        360,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            110,
+            40
+          ]
+        },
+        {
+          "down": [
+            110,
+            40
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "press_50ms"
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "press_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "press_settled"
+        },
+        {
+          "up": [
+            110,
+            40
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "select_100ms"
+        },
+        {
+          "wait": 150
+        },
+        {
+          "shot": "select_250ms"
+        },
+        {
+          "wait": 750
+        },
+        {
+          "shot": "selected"
+        },
+        {
+          "move": [
+            110,
+            40
+          ]
+        },
+        {
+          "down": [
+            110,
+            40
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_selected_100ms"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "press_selected_settled"
+        },
+        {
+          "up": [
+            110,
+            40
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "reselected"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_sliding_segmented_disabled",
+      "system": "cupertino",
+      "size": [
+        360,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            110,
+            40
+          ]
+        },
+        {
+          "down": [
+            110,
+            40
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_100ms"
+        },
+        {
+          "up": [
+            110,
+            40
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "released"
+        }
+      ]
     }
   ]
 }

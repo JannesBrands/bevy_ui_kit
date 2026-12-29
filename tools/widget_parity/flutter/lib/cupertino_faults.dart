@@ -58,6 +58,44 @@ final Map<String, Fault> cupertinoFaults = <String, Fault>{
     ),
     system: 'cupertino',
   ),
+  // The slider of the case sits at 0.5; showing 0.9 moves the thumb
+  // and lengthens the active track.
+  'cupertino_slider_at_max': Fault(
+    'cupertino_slider',
+    (_) => const CupertinoSlider(value: 0.9, onChanged: _noopDouble),
+    system: 'cupertino',
+  ),
+  // The classic segmented control of the case selects the first
+  // segment; selecting the second moves the filled segment and swaps
+  // the label colours.
+  'cupertino_segmented_second': Fault(
+    'cupertino_segmented',
+    (_) => CupertinoSegmentedControl<int>(
+      children: const <int, Widget>{
+        0: Text('One'),
+        1: Text('Two'),
+        2: Text('Three'),
+      },
+      groupValue: 1,
+      onValueChanged: (_) {},
+    ),
+    system: 'cupertino',
+  ),
+  // The sliding segmented control of the case selects the first
+  // segment; selecting the third moves the thumb to the last segment.
+  'cupertino_sliding_segmented_third': Fault(
+    'cupertino_sliding_segmented',
+    (_) => CupertinoSlidingSegmentedControl<int>(
+      children: const <int, Widget>{
+        0: Text('One'),
+        1: Text('Two'),
+        2: Text('Three'),
+      },
+      groupValue: 2,
+      onValueChanged: (_) {},
+    ),
+    system: 'cupertino',
+  ),
 };
 
 void _noopInt(int value) {}
@@ -67,3 +105,5 @@ void _noop() {}
 void _noopBool(bool value) {}
 
 void _noopNullableBool(bool? value) {}
+
+void _noopDouble(double value) {}
