@@ -9,7 +9,6 @@ use bevy::ecs::entity::Entity;
 use bevy::prelude::{Node, Text};
 use bevy::ui::{BorderRadius, UiRect, Val};
 
-use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{Md3AppBar, Md3AppBarSearchField, Md3AppBarVariant};
 use bevy_ui_material::components::text_inputs::{
     Md3Search, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchClearButton, Md3SearchItem,
@@ -18,6 +17,7 @@ use bevy_ui_material::components::text_inputs::{
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
+use bevy_ui_material::{SemanticToken, ThemeTextColor};
 
 fn bar_container(app: &bevy::app::App, owner: Entity) -> Entity {
     find_marked::<Md3SearchBarContainer>(app, owner).expect("bar container")
@@ -125,6 +125,70 @@ fn wp9_leading_and_trailing_slots_mount_in_order() {
         "trailing slots follow the query viewport"
     );
     assert!(children.contains(&trailing_b));
+}
+
+/// Flutter paints the search bar's leading icon `onSurface` and its
+/// trailing icons `onSurfaceVariant` (`search_anchor.dart:1878-1895`:
+/// the leading `IconTheme` defaults to `colorScheme.onSurface`, the
+/// trailing map to `onSurfaceVariant`; a custom icon theme overrides
+/// both). The slot foreground pass must keep that split.
+#[test]
+fn wp9_leading_slot_is_on_surface_trailing_is_on_surface_variant() {
+    let mut app = test_app();
+    let leading = app
+        .world_mut()
+        .spawn((
+            Text::new("search"),
+            ThemeTextColor::new(SemanticToken::OnSurfaceVariant),
+        ))
+        .id();
+    let trailing = app
+        .world_mut()
+        .spawn((
+            Text::new("close"),
+            ThemeTextColor::new(SemanticToken::OnSurface),
+        ))
+        .id();
+    let _search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new()
+            .leading(Some(leading))
+            .trailing(vec![trailing])
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+    assert_eq!(
+        app.world().get::<ThemeTextColor>(leading).expect("token").0,
+        SemanticToken::OnSurface,
+        "leading slot foreground is onSurface"
+    );
+    assert_eq!(
+        app.world()
+            .get::<ThemeTextColor>(trailing)
+            .expect("token")
+            .0,
+        SemanticToken::OnSurfaceVariant,
+        "trailing slot foreground is onSurfaceVariant"
+    );
+    let scheme = app
+        .world()
+        .resource::<bevy_ui_material::Md3Theme>()
+        .color_scheme();
+    assert_eq!(
+        app.world()
+            .get::<bevy::text::TextColor>(leading)
+            .expect("color")
+            .0,
+        scheme.color(SemanticToken::OnSurface),
+        "leading glyph paints the onSurface colour"
+    );
+    assert_eq!(
+        app.world()
+            .get::<bevy::text::TextColor>(trailing)
+            .expect("color")
+            .0,
+        scheme.color(SemanticToken::OnSurfaceVariant),
+        "trailing glyph paints the onSurfaceVariant colour"
+    );
 }
 
 #[test]

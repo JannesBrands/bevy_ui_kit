@@ -876,6 +876,89 @@ fn outlined_value_is_centred_in_the_box() {
     );
 }
 
+/// The outlined border widens 1 dp -> 2 dp on focus, but Flutter lays
+/// the content out inside the border at a focus-invariant inset
+/// (`input_decorator.dart` decoration padding), so icons, text, hint
+/// and affixes must not move when the border widens. Bevy lays out
+/// inside the border box, so the shell padding gives back the extra
+/// border width (also mid-tween) and the content box stays put.
+#[test]
+fn outlined_content_stays_put_when_the_border_widens_on_focus() {
+    let (mut app, field) = ui_field(
+        bevy_ui_material::components::text_inputs::Md3TextFieldVariant::Outlined,
+        "Value",
+    );
+    let container = text_field_container(&app, field);
+    let value = find_marked::<Md3TextFieldValueText>(&app, field).expect("value");
+    let rest = rect_of(&app, value);
+    let rest_padding = component::<Node>(&app, container).padding;
+    let rest_border = component::<Node>(&app, container).border;
+
+    click_pointer(&mut app, field);
+    tick(&mut app, Duration::from_millis(200));
+
+    let focused = rect_of(&app, value);
+    assert!(
+        (focused.min.x - rest.min.x).abs() <= 0.5,
+        "focused border must not push the value right: rest {} -> focused {}",
+        rest.min.x,
+        focused.min.x,
+    );
+    let focused_node = component::<Node>(&app, container);
+    assert_eq!(
+        focused_node.border.left,
+        Val::Px(2.0),
+        "focused outlined border is 2 dp"
+    );
+    assert_eq!(
+        focused_node.padding.left,
+        match rest_padding.left {
+            Val::Px(px) => Val::Px(px - 1.0),
+            other => other,
+        },
+        "focused padding gives back the extra 1 dp of border"
+    );
+    assert_ne!(
+        rest_border.left, focused_node.border.left,
+        "the border really widened"
+    );
+
+    // Idle frames write nothing on the container node.
+    let ticks_before = app
+        .world()
+        .entity(container)
+        .get_change_ticks::<Node>()
+        .expect("node ticks")
+        .changed;
+    for _ in 0..3 {
+        tick(&mut app, Duration::ZERO);
+    }
+    assert_eq!(
+        ticks_before,
+        app.world()
+            .entity(container)
+            .get_change_ticks::<Node>()
+            .expect("node ticks")
+            .changed,
+        "idle frame marked the container node changed"
+    );
+
+    blur(&mut app);
+    tick(&mut app, Duration::from_millis(200));
+    let blurred = rect_of(&app, value);
+    assert!(
+        (blurred.min.x - rest.min.x).abs() <= 0.5,
+        "blurred value returns to the rest inset: rest {} -> blurred {}",
+        rest.min.x,
+        blurred.min.x,
+    );
+    assert_eq!(
+        component::<Node>(&app, container).padding,
+        rest_padding,
+        "blur restores the rest padding"
+    );
+}
+
 /// Filled fields keep the in-flow label row: no notch segments, relative
 /// label, and the spawn height across focus changes.
 #[test]

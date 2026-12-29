@@ -640,6 +640,41 @@ pub(super) fn multiline_shell_floor(
         .mul_add(text_scale * crate::usize_to_f32(min_lines), vertical)
 }
 
+/// Shell padding compensated for animated border widths: each side
+/// gives back the growth past its resting width, so the content box
+/// keeps the resting inset (and size) while the border tweens
+/// 1 dp -> 2 dp on focus. Flutter's insets are focus-invariant;
+/// Bevy lays out inside the border box, so without this the content
+/// (icons, text, hint, affixes) shifts by the border growth.
+/// Non-px paddings pass through untouched.
+pub(super) fn border_compensated_padding(base: UiRect, border: UiRect, rest: UiRect) -> UiRect {
+    let px_of = |value: Val| match value {
+        Val::Px(px) => px,
+        _ => 0.0,
+    };
+    let adjust = |pad: Val, side: Val, resting: Val| match pad {
+        Val::Px(px) => Val::Px((px - (px_of(side) - px_of(resting))).max(0.0)),
+        other => other,
+    };
+    UiRect {
+        left: adjust(base.left, border.left, rest.left),
+        right: adjust(base.right, border.right, rest.right),
+        top: adjust(base.top, border.top, rest.top),
+        bottom: adjust(base.bottom, border.bottom, rest.bottom),
+    }
+}
+
+/// Resting (unfocused) border widths for a border kind: the 1 dp
+/// base the focus tween grows from (see
+/// [`border_compensated_padding`]).
+pub(super) const fn resting_border_widths(kind: Md3InputBorder) -> UiRect {
+    match kind {
+        Md3InputBorder::Outline => UiRect::all(Val::Px(1.0)),
+        Md3InputBorder::Underline => UiRect::bottom(Val::Px(1.0)),
+        Md3InputBorder::None => UiRect::ZERO,
+    }
+}
+
 /// Focused (top, bottom) border widths in dp: Flutter paints the
 /// border inside its (focus-invariant) container height, Bevy adds
 /// it outside the content box, so the shell's vertical padding gives
