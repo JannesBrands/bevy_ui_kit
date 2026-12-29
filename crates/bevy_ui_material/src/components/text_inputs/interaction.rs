@@ -251,9 +251,11 @@ pub(super) fn on_text_input_click(
         if let Ok((mut state, disabled)) = searches.get_mut(entity) {
             if disabled.is_none() {
                 // Tapping a `SearchBar` opens the search view: Flutter routes
-                // the tap through `SearchAnchor.openView`, and the crate's
-                // `set_focused` is the state machine's focus/expansion coupling.
-                state.set_focused(true);
+                // the tap through `SearchAnchor.openView`
+                // (`search_anchor.dart:1406-1411`); keyboard focus alone
+                // never opens it.
+                state.focused = true;
+                state.apply_expanded(true);
                 owner = Some(entity);
                 // `SearchBar.onTap` fires before the view opens.
                 commands.trigger(Md3SearchTapped { entity });

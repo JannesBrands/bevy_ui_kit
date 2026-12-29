@@ -227,7 +227,7 @@ fn search_enter_commits_the_highlighted_option() {
     });
     settle(&mut app);
     let submitted = observe_text_submitted(&mut app, search);
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
 
     press_logical_key(&mut app, KeyCode::ArrowDown, Key::ArrowDown);
     press_logical_key(&mut app, KeyCode::ArrowDown, Key::ArrowDown);
@@ -269,7 +269,7 @@ fn search_keyboard_navigates_options_edits_and_closes_with_escape() {
 
     let changed = observe_text_changed(&mut app, search);
     let submitted = observe_text_submitted(&mut app, search);
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     assert!(search_state(&app, search).expanded);
 
     type_text(&mut app, "do");
@@ -376,7 +376,7 @@ fn read_only_search_navigates_but_blocks_query_mutation() {
     settle(&mut app);
     assert!(search_state(&app, search).read_only);
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     assert!(search_state(&app, search).expanded);
 
     let changes = observe_text_changed(&mut app, search);
@@ -542,8 +542,8 @@ fn search_view_rebuilds_from_state_and_renders_results() {
     }
     assert_matches!(find_marked::<Md3SearchViewPanel>(&app, divided), None);
 
-    // Focus opens and blur closes the view through the state machine.
-    focus(&mut app, divided, FocusCause::Pressed);
+    // A tap opens and blur closes the view through the state machine.
+    click_pointer(&mut app, divided);
     assert!(search_state(&app, divided).expanded);
     tick(&mut app, Duration::ZERO);
     let divided_panel = find_marked::<Md3SearchViewPanel>(&app, divided).expect("divided panel");
@@ -680,7 +680,7 @@ fn search_view_theme_background_survives_typed_query_update() {
         BorderRadius::all(Val::Px(12.0))
     );
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     type_text(&mut app, "al");
     tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::ZERO);
@@ -780,7 +780,7 @@ fn search_view_widget_theme_background_survives_typed_query_update() {
         "spawn paints the per-widget background over the theme"
     );
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     type_text(&mut app, "al");
     tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::ZERO);
@@ -831,7 +831,7 @@ fn search_view_default_background_survives_typed_query_update() {
         "spawn paints the contained default background"
     );
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     type_text(&mut app, "al");
     tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::ZERO);

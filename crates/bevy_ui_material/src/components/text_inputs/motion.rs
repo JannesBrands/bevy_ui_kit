@@ -19,9 +19,10 @@ use super::{Md3SearchState, Md3TextFieldState};
 /// result list from `133/600` to `233/600`
 /// (`search_anchor.dart:40-48`).
 ///
-/// The Rust shell cannot tween a route rect, so the panel translates and
-/// scales out of the bar while the surface and the list fade with the
-/// same intervals.
+/// Full-screen panels keep viewport size and ride the tweened
+/// rect's top-left (Flutter's route layout); docked panels translate
+/// out of the bar. The surface and the list fade with the same
+/// intervals either way.
 ///
 /// `animate_search_view_system` advances the component from `Time`;
 /// clicking a result or pressing `Escape` starts the reverse transition
@@ -85,12 +86,26 @@ impl Md3SearchViewMotion {
 
     /// Samples one fade interval for the current direction.
     ///
-    /// Forward playback reads the interval directly; the closing transition
-    /// reads its flipped `reverseCurve`, `1 - interval(1 - p)`, mirroring
-    /// Flutter's `FlippedCurve(Interval(...))` (`search_anchor.dart`).
-    fn interval_opacity(self, start: f32, end: f32) -> f32 {
+    /// Forward playback reads the interval directly on the linear
+    /// progress. The closing transition reads its flipped
+    /// `reverseCurve`, `1 - interval(1 - p)`, mirroring Flutter's
+    /// `FlippedCurve(Interval(...))` (`search_anchor.dart`). The
+    /// content intervals (divider, icons, list) parent the route's
+    /// *curved* animation in Flutter (`_ViewContent` receives
+    /// `curvedAnimation`, `search_anchor.dart:947,1108-1122`), so on
+    /// the way out they sample the flipped interval on the eased
+    /// rect progress: the header icons and list clear within the
+    /// first part of the pop instead of lingering to its end. The
+    /// surface curve parents the raw route animation
+    /// (`search_anchor.dart:924-928`) and keeps the raw reading.
+    fn interval_opacity(self, start: f32, end: f32, eased_close: bool) -> f32 {
         if self.closing {
-            1.0 - interval_progress(1.0 - self.progress, start, end)
+            let elapsed = if eased_close {
+                EasingToken::EmphasizedCubic.sample(1.0 - self.progress)
+            } else {
+                1.0 - self.progress
+            };
+            1.0 - interval_progress(elapsed, start, end)
         } else {
             interval_progress(self.progress, start, end)
         }
@@ -99,28 +114,28 @@ impl Md3SearchViewMotion {
     /// Opacity of the view surface (`_kViewFadeOnInterval`, first half).
     #[must_use]
     pub fn view_opacity(&self) -> f32 {
-        self.interval_opacity(0.0, 0.5)
+        self.interval_opacity(0.0, 0.5, false)
     }
 
     /// Opacity of the divider and group headings
     /// (`_kViewDividerFadeOnInterval`, first sixth).
     #[must_use]
     pub fn divider_opacity(&self) -> f32 {
-        self.interval_opacity(0.0, 1.0 / 6.0)
+        self.interval_opacity(0.0, 1.0 / 6.0, true)
     }
 
     /// Opacity of the leading/trailing icons
     /// (`_kViewIconsFadeOnInterval`, the second sixth).
     #[must_use]
     pub fn icons_opacity(&self) -> f32 {
-        self.interval_opacity(1.0 / 6.0, 2.0 / 6.0)
+        self.interval_opacity(1.0 / 6.0, 2.0 / 6.0, true)
     }
 
     /// Opacity of the suggestion/result list
     /// (`_kViewListFadeOnInterval`, `133/600 ..= 233/600`).
     #[must_use]
     pub fn list_opacity(&self) -> f32 {
-        self.interval_opacity(133.0 / 600.0, 233.0 / 600.0)
+        self.interval_opacity(133.0 / 600.0, 233.0 / 600.0, true)
     }
 
     /// Eased progress of the growing rect
@@ -162,9 +177,8 @@ impl Md3SearchViewMotion {
 /// Fade transition of the collapsed `Md3Search` anchor bar.
 ///
 /// Flutter fades the anchor (the `SearchBar`) out over 150 ms as the view
-/// route opens and back in as it closes (`search_anchor.dart`). The fade
-/// runs on `fastOutSlowIn` with the flipped curve in reverse, like the
-/// label transition of the input decorator.
+/// route opens and back in as it closes, through an `AnimatedOpacity`
+/// (`search_anchor.dart:43,682-686`) whose implicit curve is linear.
 ///
 /// `animate_search_anchor_system` advances the component from `Time` and
 /// applies [`Self::opacity`] to the bar container's `ThemeColorAlpha`.
@@ -177,8 +191,6 @@ impl Md3SearchViewMotion {
 pub struct Md3SearchAnchorMotion {
     /// Linear controller progress from bar visible (`0.0`) to faded (`1.0`).
     progress: f32,
-    /// Whether the controller is travelling back towards visible.
-    reverse: bool,
     /// Expansion state observed on the previous frame.
     was_expanded: bool,
     /// Whether the field was spawned expanded and has not toggled since.
@@ -190,7 +202,6 @@ impl Md3SearchAnchorMotion {
     pub(super) const fn spawned(state: &Md3SearchState) -> Self {
         Self {
             progress: 0.0,
-            reverse: false,
             was_expanded: state.expanded,
             settled_static: state.expanded,
         }
@@ -204,12 +215,13 @@ impl Md3SearchAnchorMotion {
 
     /// Returns the bar opacity: `1.0` visible, `0.0` fully faded out.
     ///
-    /// The controller value is sampled direction-aware through
-    /// `fastOutSlowIn` (flipped while closing), matching Flutter's
-    /// `CurvedAnimation` for the anchor fade.
+    /// Flutter drives the anchor fade with an `AnimatedOpacity`
+    /// (`search_anchor.dart:682-686`), whose implicit curve defaults
+    /// to linear, so the opacity reads the controller directly in
+    /// both directions.
     #[must_use]
     pub fn opacity(&self) -> f32 {
-        1.0 - curved_progress(self.progress, self.reverse)
+        1.0 - self.progress.clamp(0.0, 1.0)
     }
 
     /// Whether [`Self::advance`] would leave every field unchanged
@@ -229,11 +241,6 @@ impl Md3SearchAnchorMotion {
         }
         self.settled_static = false;
         let target = if expanded { 1.0 } else { 0.0 };
-        if target > self.progress {
-            self.reverse = false;
-        } else if target < self.progress {
-            self.reverse = true;
-        }
         self.was_expanded = expanded;
         if reduced_motion {
             self.progress = target;

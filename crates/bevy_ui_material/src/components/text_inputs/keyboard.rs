@@ -743,10 +743,16 @@ fn handle_search_key(
         }
         _ => {}
     }
+    // Typing into the bar opens the view (Flutter `SearchBar.onChanged`
+    // → `SearchController.openView`, `search_anchor.dart:1412-1414`).
+    let query_before = state.query.clone();
     apply_edit_key(
         state, entity, message, modifiers, commands, profile, rtl, values, clipboard, now_ms,
         scrolls,
     );
+    if state.focused && state.query != query_before {
+        state.apply_expanded(true);
+    }
 }
 
 /// Closes the search view and drops the highlighted entry (`Escape`).

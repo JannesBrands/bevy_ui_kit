@@ -1287,8 +1287,10 @@ impl Md3SearchState {
         changed
     }
 
-    /// Applies the expanded state without touching [`Self::expand_pinned`].
-    const fn apply_expanded(&mut self, expanded: bool) -> bool {
+    /// Applies the expanded state without touching [`Self::expand_pinned`]:
+    /// the transient tap/typing-driven open and close path (Flutter's
+    /// `SearchController.openView`/`closeView` without pinning).
+    pub const fn apply_expanded(&mut self, expanded: bool) -> bool {
         if self.expanded == expanded {
             return false;
         }
@@ -1296,15 +1298,16 @@ impl Md3SearchState {
         true
     }
 
-    /// Applies focus expansion: focusing opens the search view, blurring closes
-    /// it unless the view was explicitly pinned open.
+    /// Applies focus: blurring closes the view unless it was explicitly
+    /// pinned open. Focusing alone does not open the view — Flutter
+    /// opens it on tap (`SearchBar.onTap` → `SearchController.openView`)
+    /// or on typing (`onChanged`), never on keyboard focus alone
+    /// (`search_anchor.dart:1406-1413`).
     ///
     /// Returns whether the expanded state changed.
     pub const fn set_focused(&mut self, focused: bool) -> bool {
         self.focused = focused;
-        if focused {
-            self.apply_expanded(true)
-        } else if self.expand_pinned {
+        if focused || self.expand_pinned {
             false
         } else {
             self.apply_expanded(false)
@@ -1736,12 +1739,14 @@ mod tests {
     }
 
     #[test]
-    fn search_expands_on_focus_and_collapses_on_blur() {
+    fn search_focus_alone_does_not_expand_but_blur_collapses() {
         let mut state = Md3SearchState::new();
         assert!(!state.expanded);
-        assert!(state.set_focused(true));
-        assert!(state.expanded);
+        // Focus alone never opens (Flutter opens on tap/typing only).
         assert!(!state.set_focused(true));
+        assert!(!state.expanded);
+        assert!(state.apply_expanded(true));
+        assert!(state.expanded);
         assert!(state.set_focused(false));
         assert!(!state.expanded);
 

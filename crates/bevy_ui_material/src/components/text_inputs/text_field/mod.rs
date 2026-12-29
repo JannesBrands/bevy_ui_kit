@@ -1174,6 +1174,7 @@ impl Md3TextField {
                                         owner,
                                         multiline,
                                         max_height,
+                                        Val::Px(0.0),
                                     )
                                 };
                                 let value_parent = scroll_view;

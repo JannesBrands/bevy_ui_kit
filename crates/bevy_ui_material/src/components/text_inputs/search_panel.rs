@@ -30,29 +30,43 @@
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
+use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::Query;
 use bevy::ecs::world::World;
+use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerClick, PointerPress};
+use bevy::picking::hover::PickingInteraction;
+use bevy::text::{FontSize, LineHeight, TextColor, TextFont};
+use bevy::ui::widget::Text;
 use bevy::ui::{
-    BackgroundColor, BorderRadius, FlexDirection, GlobalZIndex, Node, PositionType, UiRect,
-    UiTransform, Val, Val2,
+    AlignItems, BackgroundColor, BorderRadius, Display, FlexDirection, GlobalZIndex,
+    JustifyContent, Node, PositionType, UiRect, UiTransform, Val, Val2,
 };
+use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::{
     IntoUiElement, MAX_ANCESTOR_WALK, OverlayAnchorPlacement, OverlayEntry, OverlayFlipToFit,
     OverlayHost, OverlayPortal, OverlayPortalBuilder, Styled, self_and_ancestors,
 };
 
-use crate::foundations::color::SemanticToken;
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
+use crate::core::assets::{Md3ButtonIcon, Md3IconId, material_symbol_glyph};
+use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::component_themes_more::Md3SearchViewThemeData;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
-use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 
-use super::markers::{Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewPanel};
+use super::interaction::{on_clear_action_activate, on_clear_action_click};
+use super::labels::{Md3BuiltInLabel, md3_builtin_label};
+use super::markers::{
+    Md3SearchClearButton, Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeader,
+    Md3SearchViewIcon, Md3SearchViewPanel, Md3SearchViewPanelElevation, Md3TextFieldCaret,
+    Md3TextFieldSelectionBlock, Md3TextFieldValueScrollView, clear_button_icon,
+    clear_button_visibility,
+};
 use super::motion::Md3SearchViewMotion;
 use super::search_bar::{
     Md3SearchViewContent, Md3SearchViewPendingFocus, Md3SearchViewRendered, Md3SearchViewSlot,
@@ -62,6 +76,7 @@ use super::search_bar::{
 use super::search_state::{
     Md3SearchState, SEARCH_VIEW_DIVIDER_HEIGHT_DP, search_view_min_width_dp,
 };
+use super::search_state::{SEARCH_VIEW_BAR_HEIGHT_DP, SEARCH_VIEW_FULL_SCREEN_BAR_HEIGHT_DP};
 
 /// Monotonic route-order stamp of one open search view (WP-29-1/F-47).
 ///
@@ -288,13 +303,38 @@ pub(super) fn search_view_panel_node(state: &Md3SearchState, theme: &Md3Theme) -
         left: Val::Px(0.0),
         top: Val::Px(0.0),
         width: Val::Percent(100.0),
-        min_width: Val::Px(search_view_min_width_dp(
-            state.view_min_width_dp,
-            available_width,
-        )),
+        // Full-screen views fill the viewport height (the route rect
+        // is the whole screen); docked views keep the height cap.
+        height: if full_screen {
+            Val::Percent(100.0)
+        } else {
+            Val::Auto
+        },
+        // Full-screen views clamp the 360 dp minimum to the viewport
+        // width (Flutter: `min(minWidth, _viewRect.width)`), so the
+        // minimum tracks the parent percentage there.
+        min_width: if full_screen {
+            Val::Percent(100.0)
+        } else {
+            Val::Px(search_view_min_width_dp(
+                state.view_min_width_dp,
+                available_width,
+            ))
+        },
         max_width: state.view_max_width_dp.map_or(Val::Auto, Val::Px),
-        min_height: Val::Px(state.view_min_height_dp.max(0.0)),
-        max_height: Val::Px(state.panel_max_height_dp.max(state.view_min_height_dp)),
+        // Full-screen views lay out in the route rect itself (the
+        // tweened rect during the transition), so the 240 dp view
+        // minimum must not floor the height there.
+        min_height: if full_screen {
+            Val::Px(0.0)
+        } else {
+            Val::Px(state.view_min_height_dp.max(0.0))
+        },
+        max_height: if full_screen {
+            Val::Auto
+        } else {
+            Val::Px(state.panel_max_height_dp.max(state.view_min_height_dp))
+        },
         flex_direction: FlexDirection::Column,
         row_gap: Val::Px(4.0),
         padding: if full_screen {
@@ -330,6 +370,360 @@ pub(super) fn spawn_search_view_divider(
             Pickable::IGNORE,
         ))
         .id()
+}
+
+/// Back-button marker of the search view header.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+struct Md3SearchViewBackButton {
+    /// Owning `Md3Search` entity.
+    owner: Entity,
+}
+
+/// Original bar homes of the editor entities moved into the view
+/// header (see [`move_search_editor_to_header`]), recorded on the
+/// panel so the close transition can restore them before despawn.
+#[derive(Component, Debug, Clone)]
+pub(super) struct Md3SearchViewEditorHome {
+    /// The value scroll view entity.
+    scroll: Entity,
+    /// Bar container that owned the scroll view.
+    scroll_parent: Entity,
+    /// Child index of the scroll view in its bar parent.
+    scroll_index: usize,
+    /// Scroll view left margin before the move (restored on close).
+    scroll_margin_left: Val,
+    /// The caret entity, when spawned.
+    caret: Option<Entity>,
+    /// Bar container that owned the caret.
+    caret_parent: Option<Entity>,
+    /// Child index of the caret in its bar parent.
+    caret_index: usize,
+    /// Selection-pool blocks, in bar order.
+    pool: Vec<Entity>,
+    /// Bar container that owned the pool blocks.
+    pool_parent: Option<Entity>,
+}
+
+/// Spawns the search view header row: back button, the editor slot
+/// (filled by moving the bar's scroll view in
+/// [`move_search_editor_to_header`]), and the clear button. Mirrors
+/// Flutter's `_ViewContent` header `SearchBar` (back leading, shared
+/// controller query, clear trailing when the query is non-empty,
+/// `search_anchor.dart:1124-1145, 1258-1296`).
+fn spawn_search_view_header(
+    parent: &mut ChildSpawnerCommands<'_>,
+    theme: &Md3Theme,
+    state: &Md3SearchState,
+    owner: Entity,
+    scheme: &Md3ColorScheme,
+) -> Entity {
+    let full_screen = state.resolved_full_screen(theme.preferred_touch_profile);
+    let header_height = if full_screen {
+        SEARCH_VIEW_FULL_SCREEN_BAR_HEIGHT_DP
+    } else {
+        SEARCH_VIEW_BAR_HEIGHT_DP
+    };
+    let mut header = parent.spawn((
+        Md3SearchViewHeader,
+        Node {
+            width: Val::Percent(100.0),
+            min_height: Val::Px(header_height),
+            // Cancel the panel's 4 dp row gap so the divider sits
+            // directly under the header (Flutter's Column has none).
+            margin: UiRect::bottom(Val::Px(-4.0)),
+            padding: UiRect::axes(Val::Px(8.0), Val::Px(0.0)),
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            ..Node::default()
+        },
+    ));
+    header.with_children(|row| {
+        let mut back = row.spawn((
+            Md3SearchViewBackButton { owner },
+            UiWidgetButton,
+            PickingInteraction::default(),
+            TabIndex(0),
+            Md3A11yMeta::new(Md3A11yRole::Button)
+                .with_label(md3_builtin_label(&theme.locale, Md3BuiltInLabel::Back)),
+            Node {
+                width: Val::Px(40.0),
+                height: Val::Px(40.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..Node::default()
+            },
+            BackgroundColor(Color::NONE),
+        ));
+        back.observe(on_search_view_back_click);
+        back.with_children(|glyph| {
+            glyph.spawn((
+                Md3SearchViewIcon,
+                Md3ButtonIcon {
+                    icon: Md3IconId::ArrowBack,
+                },
+                Text::new(material_symbol_glyph(&Md3IconId::ArrowBack)),
+                TextFont {
+                    font_size: FontSize::Px(24.0),
+                    ..TextFont::default()
+                },
+                LineHeight::Px(24.0),
+                TextColor(scheme.on_surface),
+                ThemeColorAlpha::new(1.0),
+                ThemeTextColor::new(SemanticToken::OnSurface),
+                Pickable::IGNORE,
+            ));
+        });
+        let mut clear = row.spawn((
+            Md3SearchClearButton { owner },
+            UiWidgetButton,
+            PickingInteraction::default(),
+            TabIndex(0),
+            Md3A11yMeta::new(Md3A11yRole::Button)
+                .with_label(md3_builtin_label(&theme.locale, Md3BuiltInLabel::Clear)),
+            // The view bar's trailing slot is a 48 dp `IconButton`
+            // (`search_anchor.dart:1280-1296`), unlike the 24 dp
+            // in-field clear affordance; its glyph centres in the
+            // full tap target at the header's trailing edge.
+            Node {
+                width: Val::Px(48.0),
+                height: Val::Px(48.0),
+                display: Display::None,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                ..Node::default()
+            },
+            BackgroundColor(Color::NONE),
+            clear_button_visibility(false),
+        ));
+        clear.observe(on_clear_action_click);
+        clear.observe(on_clear_action_activate);
+        clear.with_children(|glyph| {
+            glyph.spawn((
+                Md3SearchViewIcon,
+                clear_button_icon(24.0, scheme.color(SemanticToken::OnSurfaceVariant)),
+                ThemeTextColor::new(SemanticToken::OnSurfaceVariant),
+            ));
+        });
+    });
+    header.id()
+}
+
+/// Back button activation: close the view like Flutter's
+/// `BackButton` popping the route (`search_anchor.dart:1124-1132`).
+fn on_search_view_back_click(
+    mut click: On<PointerClick>,
+    backs: Query<&Md3SearchViewBackButton>,
+    mut searches: Query<&mut Md3SearchState>,
+) {
+    if click.original_event_target() != click.entity {
+        return;
+    }
+    let Ok(back) = backs.get(click.entity) else {
+        return;
+    };
+    click.propagate(false);
+    close_search_view_once(back.owner, &mut searches);
+}
+
+/// Moves the bar's editor subtree (value scroll view, caret, selection
+/// pool) into the view header row, recording their bar homes on the
+/// panel for [`restore_search_editor_home`]. Flutter's view header is
+/// a second `SearchBar` sharing the controller
+/// (`search_anchor.dart:1258-1296`); the crate's single native mirror
+/// instead travels with its scroll view, so caret, selection and
+/// native sync keep addressing the one editor. Also anchors a
+/// full-screen panel to the viewport root (the route rect covers the
+/// screen, `search_anchor.dart:877`).
+fn move_search_editor_to_header(
+    world: &mut World,
+    panel: Entity,
+    header: Entity,
+    owner: Entity,
+    full_screen: bool,
+) {
+    if full_screen {
+        let host = viewport_host_of(world, owner);
+        // No anchor placement: the panel node insets (0, 0) against
+        // the host parent already pin it to the viewport origin at
+        // viewport size, like Flutter's route rect (whole screen).
+        if let Some(mut portal) = world.get_mut::<OverlayPortal>(panel) {
+            portal.anchor = None;
+            portal.anchor_placement = None;
+        }
+        // Parent the panel to the host so its percentage size resolves
+        // against the viewport, not the (narrower) search root.
+        let host_len = world.get::<Children>(host).map_or(0, |kids| kids.len());
+        let mut commands = world.commands();
+        commands.entity(panel).insert(ChildOf(host));
+        commands.entity(host).insert_children(host_len, &[panel]);
+    }
+    let scroll = {
+        let mut query = world.query::<(Entity, &Md3TextFieldValueScrollView)>();
+        query
+            .iter(world)
+            .find(|(_, view)| view.owner == owner)
+            .map(|(entity, _)| entity)
+    };
+    let Some(scroll) = scroll else {
+        return;
+    };
+    let caret = {
+        let mut query = world.query::<(Entity, &Md3TextFieldCaret)>();
+        query
+            .iter(world)
+            .find(|(_, caret)| caret.owner == owner)
+            .map(|(entity, _)| entity)
+    };
+    let pool: Vec<Entity> = {
+        let mut query = world.query::<(Entity, &Md3TextFieldSelectionBlock)>();
+        query
+            .iter(world)
+            .filter(|(_, block)| block.owner == owner)
+            .map(|(entity, _)| entity)
+            .collect()
+    };
+    let (scroll_parent, scroll_index) = child_home(world, scroll);
+    let (caret_parent, caret_index) = caret.map_or((None, 0), |caret| {
+        let (parent, index) = child_home(world, caret);
+        (Some(parent), index)
+    });
+    let pool_parent = pool.first().and_then(|entity| home_parent(world, *entity));
+    let scroll_margin_left = world
+        .get::<Node>(scroll)
+        .map_or(Val::Px(0.0), |node| node.margin.left);
+    let home = Md3SearchViewEditorHome {
+        scroll,
+        scroll_parent,
+        scroll_index,
+        scroll_margin_left,
+        caret,
+        caret_parent,
+        caret_index,
+        pool,
+        pool_parent,
+    };
+    if let Some(mut node) = world.get_mut::<Node>(scroll) {
+        node.margin.left = Val::Px(8.0);
+    }
+    let mut commands = world.commands();
+    commands.entity(scroll).insert(ChildOf(header));
+    commands.entity(header).insert_children(1, &[scroll]);
+    if !home.pool.is_empty() {
+        for entity in &home.pool {
+            commands.entity(*entity).insert(ChildOf(header));
+        }
+        commands.entity(header).insert_children(1, &home.pool);
+    }
+    if let Some(caret) = caret {
+        // The caret rides the view's group fade while it lives in
+        // the header (Flutter's `FadeTransition` over `_ViewContent`
+        // covers the header text field, caret included); the home
+        // restore resets it to full alpha in the bar.
+        commands.entity(caret).insert(ThemeColorAlpha::new(1.0));
+        commands.entity(caret).insert(ChildOf(header));
+        commands
+            .entity(header)
+            .insert_children(2 + home.pool.len(), &[caret]);
+    }
+    world.entity_mut(panel).insert(home);
+}
+
+/// Parent of `entity`, if any.
+fn home_parent(world: &World, entity: Entity) -> Option<Entity> {
+    world.get::<ChildOf>(entity).map(ChildOf::parent)
+}
+
+/// The viewport host (outermost `OverlayHost` ancestor or the topmost
+/// root) for `owner`, mirroring [`mount_search_view_barrier`].
+fn viewport_host_of(world: &World, owner: Entity) -> Entity {
+    let mut chain: Vec<Entity> = Vec::new();
+    let mut current = Some(owner);
+    for _ in 0..MAX_ANCESTOR_WALK {
+        let Some(entity) = current else {
+            break;
+        };
+        chain.push(entity);
+        current = world.get::<ChildOf>(entity).map(ChildOf::parent);
+    }
+    let host = chain
+        .iter()
+        .rev()
+        .copied()
+        .find(|entity| world.get::<OverlayHost>(*entity).is_some());
+    host.or_else(|| chain.last().copied()).unwrap_or(owner)
+}
+
+/// Parent and child index of `entity` (root fallback when unparented).
+fn child_home(world: &World, entity: Entity) -> (Entity, usize) {
+    let Some(parent) = world.get::<ChildOf>(entity).map(ChildOf::parent) else {
+        return (entity, 0);
+    };
+    let index = world
+        .get::<Children>(parent)
+        .and_then(|kids| kids.iter().position(|child| *child == entity))
+        .unwrap_or(0);
+    (parent, index)
+}
+
+/// Resets every [`ThemeColorAlpha`] in `root`'s subtree to opaque.
+fn reset_alpha_tree(world: &mut World, root: Entity) {
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if let Some(mut alpha) = world.get_mut::<ThemeColorAlpha>(entity) {
+            *alpha = ThemeColorAlpha::new(1.0);
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().copied());
+        }
+    }
+}
+
+/// Restores the editor entities recorded in `home` to their bar homes
+/// (called before the closing panel despawns).
+pub(super) fn restore_search_editor_home(world: &mut World, home: &Md3SearchViewEditorHome) {
+    if let Some(mut node) = world.get_mut::<Node>(home.scroll) {
+        node.margin.left = home.scroll_margin_left;
+    }
+    // The view fade drove the editor's alphas while it lived in the
+    // header; back in the bar they read full again.
+    reset_alpha_tree(world, home.scroll);
+    if let Some(caret) = home.caret
+        && let Some(mut alpha) = world.get_mut::<ThemeColorAlpha>(caret)
+    {
+        *alpha = ThemeColorAlpha::new(1.0);
+    }
+    let scroll_len = world
+        .get::<Children>(home.scroll_parent)
+        .map_or(0, |kids| kids.len());
+    let caret_len = home.caret_parent.and_then(|parent| {
+        world
+            .get::<Children>(parent)
+            .map(|kids| (parent, kids.len()))
+    });
+    let pool_len = home
+        .pool_parent
+        .and_then(|parent| world.get::<Children>(parent).map(|kids| kids.len()));
+    let mut commands = world.commands();
+    commands
+        .entity(home.scroll)
+        .insert(ChildOf(home.scroll_parent));
+    commands
+        .entity(home.scroll_parent)
+        .insert_children(home.scroll_index.min(scroll_len), &[home.scroll]);
+    if let (Some(caret), Some((parent, len))) = (home.caret, caret_len) {
+        commands.entity(caret).insert(ChildOf(parent));
+        commands
+            .entity(parent)
+            .insert_children(home.caret_index.min(len), &[caret]);
+    }
+    if let (Some(parent), Some(len)) = (home.pool_parent, pool_len)
+        && !home.pool.is_empty()
+    {
+        for entity in &home.pool {
+            commands.entity(*entity).insert(ChildOf(parent));
+        }
+        commands.entity(parent).insert_children(len, &home.pool);
+    }
 }
 
 /// Spawns the suggestion/result panel of a search view below its bar.
@@ -409,10 +803,11 @@ pub(super) fn spawn_search_view_panel(
     commands.queue(move |world: &mut World| {
         mount_search_view_barrier(world, barrier, owner);
     });
+    let mut header_id = Entity::PLACEHOLDER;
     let panel_id = {
         let mut panel = commands.spawn((
             ChildOf(owner),
-            Md3SearchViewPanel,
+            Md3SearchViewPanel { owner },
             motion,
             Md3SearchViewRendered(Md3SearchViewContent::of(state)),
             OverlayPortal {
@@ -428,6 +823,7 @@ pub(super) fn spawn_search_view_panel(
             OverlayFlipToFit::new(8.0),
             GlobalZIndex(2),
             panel_elevation,
+            Md3SearchViewPanelElevation(panel_elevation),
             search_view_panel_node(state, theme),
             BackgroundColor(scheme.color(view_token)),
             ThemeBackgroundColor::new(view_token),
@@ -436,6 +832,9 @@ pub(super) fn spawn_search_view_panel(
         ));
         let divider_color = scheme.color(SemanticToken::Outline);
         panel.with_children(|panel_child| {
+            // The header row (back button, editor slot, clear button)
+            // precedes the divider slot, mirroring `_ViewContent`.
+            header_id = spawn_search_view_header(panel_child, theme, state, owner, &scheme);
             for slot in &slots {
                 match slot {
                     Md3SearchViewSlot::Divider => {
@@ -487,6 +886,13 @@ pub(super) fn spawn_search_view_panel(
     });
     commands.queue(move |world: &mut World| {
         restore_search_view_row_focus(world, owner);
+    });
+    // Move the bar's editor subtree into the header row (and anchor a
+    // full-screen panel to the viewport root) once the spawn flush
+    // has built both subtrees.
+    let full_screen = state.resolved_full_screen(theme.preferred_touch_profile);
+    commands.queue(move |world: &mut World| {
+        move_search_editor_to_header(world, panel_id, header_id, owner, full_screen);
     });
     panel_id
 }

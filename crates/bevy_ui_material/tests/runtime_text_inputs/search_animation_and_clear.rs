@@ -4,9 +4,8 @@ use super::common::{
 };
 
 use super::{
-    EPSILON, click_pointer, descendants, find_marked, focus, observe_text_changed,
-    press_clear_glyph, press_select_all, press_with_modifiers, release_clear_glyph,
-    with_search_state,
+    EPSILON, click_pointer, descendants, find_marked, observe_text_changed, press_clear_glyph,
+    press_select_all, press_with_modifiers, release_clear_glyph, with_search_state,
 };
 
 use std::assert_matches;
@@ -15,7 +14,7 @@ use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
 use bevy::input::keyboard::{Key, KeyCode};
-use bevy::input_focus::{FocusCause, InputFocus};
+use bevy::input_focus::InputFocus;
 
 use bevy::prelude::Visibility;
 
@@ -43,7 +42,7 @@ fn search_shift_selection_and_select_all_replace_the_query() {
             .spawn(parent, theme)
     });
     settle(&mut app);
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     assert!(search_state(&app, search).expanded);
 
     let changes = observe_text_changed(&mut app, search);
@@ -90,7 +89,7 @@ fn search_clear_button_clears_the_query_and_keeps_the_view_open() {
     let button = find_marked::<Md3SearchClearButton>(&app, search).expect("clear action");
     assert_eq!(component::<Visibility>(&app, button), Visibility::Hidden);
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     tick(&mut app, Duration::ZERO);
     assert!(search_state(&app, search).expanded);
     assert_eq!(component::<Visibility>(&app, button), Visibility::Inherited);
@@ -127,7 +126,7 @@ fn search_clear_button_survives_the_pointer_focus_steal_of_its_own_press() {
     let glyph = find_text(&app, search, "\u{E5CD}").expect("clear glyph");
     let native = find_marked::<Md3NativeTextInput>(&app, search).expect("native editor");
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     assert!(search_state(&app, search).expanded);
     assert_eq!(component::<Visibility>(&app, button), Visibility::Inherited);
 
@@ -182,7 +181,7 @@ fn search_view_open_and_close_animate_with_staggered_fades() {
 
     // Focusing the bar is SearchAnchor's `openView`: the panel is spawned by
     // `sync_search_view_system` and starts at progress zero.
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
 
     let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("panel");
     let motion = component::<Md3SearchViewMotion>(&app, panel);
@@ -231,7 +230,7 @@ fn search_view_open_and_close_animate_with_staggered_fades() {
             .spawn(parent, theme)
     });
     settle(&mut app);
-    focus(&mut app, quick, FocusCause::Pressed);
+    click_pointer(&mut app, quick);
     let panel = find_marked::<Md3SearchViewPanel>(&app, quick).expect("panel");
     assert!((component::<Md3SearchViewMotion>(&app, panel).progress() - 1.0).abs() < EPSILON);
     assert!((component::<ThemeColorAlpha>(&app, panel).0 - 1.0).abs() < EPSILON);
@@ -255,15 +254,16 @@ fn search_closing_uses_flipped_intervals_and_anchor_fade() {
     settle(&mut app);
     let bar = find_marked::<Md3SearchBarContainer>(&app, search).expect("search bar");
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("panel");
 
-    // Anchor fade: 75 ms into the 150 ms fade the bar is at
-    // `1 - fastOutSlowIn(0.5) ≈ 0.225` opacity.
+    // Anchor fade: 75 ms into the 150 ms fade the bar is at 0.5
+    // opacity (Flutter's `AnimatedOpacity` defaults to a linear
+    // curve, `search_anchor.dart:682-686`).
     tick(&mut app, Duration::from_millis(75));
     let anchor_alpha = component::<ThemeColorAlpha>(&app, bar).0;
     assert!(
-        (anchor_alpha - 0.225).abs() < 0.02,
+        (anchor_alpha - 0.5).abs() < 0.02,
         "anchor bar mid-fade on open, got {anchor_alpha}"
     );
     tick(&mut app, Duration::from_millis(75));
@@ -287,14 +287,22 @@ fn search_closing_uses_flipped_intervals_and_anchor_fade() {
         "icons still fully visible at the start of the close"
     );
 
-    // 150 ms into the close the controller is at 0.75; the flipped icon
-    // interval reads `1 - interval(0.25, 1/6, 2/6) = 0.5`.
+    // 150 ms into the close the controller is at 0.75. The content
+    // intervals parent the route's curved animation in Flutter
+    // (`_ViewContent` receives `curvedAnimation`,
+    // `search_anchor.dart:947,1108-1122`), so on the way out they
+    // read the flipped interval on the *eased* elapsed progress:
+    // `easeInOutCubicEmphasized(0.25) ≈ 0.61` is already past the
+    // icon interval's end (`2/6`), so the header icons have cleared
+    // (recorded Flutter frames at 100 ms into the pop likewise show
+    // no header icons). The surface curve parents the raw animation
+    // (`search_anchor.dart:924-928`) and still reads 0.5.
     tick(&mut app, Duration::from_millis(150));
     let motion = component::<Md3SearchViewMotion>(&app, panel);
     assert!((motion.progress() - 0.75).abs() < EPSILON);
     assert!(
-        (motion.icons_opacity() - 0.5).abs() < 0.01,
-        "flipped icon interval mid-close, got {}",
+        motion.icons_opacity().abs() < EPSILON,
+        "icons cleared by the eased flipped interval mid-close, got {}",
         motion.icons_opacity()
     );
     assert!(
@@ -306,9 +314,12 @@ fn search_closing_uses_flipped_intervals_and_anchor_fade() {
         (component::<ThemeColorAlpha>(&app, panel).0 - 0.5).abs() < 0.01,
         "the panel alpha follows the flipped surface interval"
     );
+    // The list interval likewise reads the eased elapsed progress
+    // on the way out: 0.61 is past its end (233/600), so it has
+    // cleared too (the raw flipped reading was ~0.83).
     assert!(
-        (motion.list_opacity() - 0.83).abs() < 0.03,
-        "flipped list interval mid-close, got {}",
+        motion.list_opacity().abs() < EPSILON,
+        "list cleared by the eased flipped interval mid-close, got {}",
         motion.list_opacity()
     );
 
@@ -332,10 +343,8 @@ fn search_closing_uses_flipped_intervals_and_anchor_fade() {
 #[test]
 fn search_view_clear_icon_fades_on_flipped_interval() {
     // Flutter fades the view bar's icons on `_kViewIconsFadeOnInterval`
-    // (`search_anchor.dart:42`, flipped while closing). In this crate's
-    // merged bar+panel model the trailing clear glyph carries the marker;
-    // the suggestion panel itself has no icon row (it starts with the
-    // heading/list, exactly like the Flutter gallery composition).
+    // (`search_anchor.dart:42`, flipped while closing): the header's
+    // back and clear glyphs carry the marker here too.
     let mut app = test_app();
     let search = spawn_ui(&mut app, |parent, theme| {
         Md3Search::new()
@@ -346,13 +355,16 @@ fn search_view_clear_icon_fades_on_flipped_interval() {
     });
     settle(&mut app);
 
-    focus(&mut app, search, FocusCause::Pressed);
+    click_pointer(&mut app, search);
     // Settle the 600 ms open transition.
     tick(&mut app, Duration::from_millis(250));
     tick(&mut app, Duration::from_millis(250));
     tick(&mut app, Duration::from_millis(100));
 
-    let icons: Vec<Entity> = descendants(&app, search)
+    let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("settled open panel");
+    // The header row ahead of the divider carries the back and clear
+    // glyphs (Flutter's `defaultLeading`/`defaultTrailing` icons).
+    let header_icons: Vec<Entity> = descendants(&app, panel)
         .into_iter()
         .filter(|entity| {
             app.world()
@@ -362,21 +374,11 @@ fn search_view_clear_icon_fades_on_flipped_interval() {
         })
         .collect();
     assert_eq!(
-        icons.len(),
-        1,
-        "only the bar's trailing clear glyph carries the icon marker"
+        header_icons.len(),
+        2,
+        "back and clear glyphs are the panel's icon row"
     );
-    let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("settled open panel");
-    assert!(
-        !descendants(&app, panel).iter().any(|entity| {
-            app.world()
-                .entity(*entity)
-                .get::<Md3SearchViewIcon>()
-                .is_some()
-        }),
-        "the suggestion panel carries no icon row"
-    );
-    let icon = icons[0];
+    let icon = header_icons[1];
     assert!(
         (component::<ThemeColorAlpha>(&app, icon).0 - 1.0).abs() < EPSILON,
         "settled open clear icon is fully opaque"
@@ -391,19 +393,34 @@ fn search_view_clear_icon_fades_on_flipped_interval() {
         "icon still fully visible at the start of the close"
     );
 
-    // 150 ms into the close the flipped icon interval reads 0.5.
+    // 150 ms into the close the flipped icon interval (sampled on
+    // the eased elapsed progress, ~0.61) has already cleared, and
+    // the surface group fade (`search_anchor.dart:935-937`) only
+    // compounds that: the header glyph is fully transparent.
     tick(&mut app, Duration::from_millis(150));
     assert!(
-        (component::<ThemeColorAlpha>(&app, icon).0 - 0.5).abs() < 0.01,
-        "icon alpha follows the flipped interval mid-close, got {}",
+        component::<ThemeColorAlpha>(&app, icon).0.abs() < EPSILON,
+        "icon alpha cleared by the eased flipped interval mid-close, got {}",
         component::<ThemeColorAlpha>(&app, icon).0
     );
 
     tick(&mut app, Duration::from_millis(250));
     tick(&mut app, Duration::from_millis(200));
     assert_matches!(find_marked::<Md3SearchViewPanel>(&app, search), None);
+    // The bar's own clear glyph (back in the bar after the editor
+    // restore) is fully opaque again once the view has closed.
+    let bar = find_marked::<Md3SearchBarContainer>(&app, search).expect("search bar");
+    let bar_icon = descendants(&app, bar)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .entity(*entity)
+                .get::<Md3SearchViewIcon>()
+                .is_some()
+        })
+        .expect("bar clear glyph");
     assert!(
-        (component::<ThemeColorAlpha>(&app, icon).0 - 1.0).abs() < EPSILON,
+        (component::<ThemeColorAlpha>(&app, bar_icon).0 - 1.0).abs() < EPSILON,
         "bar clear icon is restored once the view has closed"
     );
 }

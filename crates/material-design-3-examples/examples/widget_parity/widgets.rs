@@ -268,7 +268,9 @@ pub(crate) fn spawn_widget(
         // default bar carries the search leading icon (painted in
         // `onSurface`, `search_anchor.dart:1879`) and no hint text.
         // The kit bar renders only a host-supplied leading slot, so the
-        // case spawns the same search icon entity a host would.
+        // case spawns the same search icon entity a host would. The
+        // recorder runs Android, whose default view is full-screen
+        // (`search_anchor.dart:661-667`), hence `full_screen(true)`.
         "textfield_searchbar" => {
             commands.entity(root).with_children(|parent| {
                 let leading = parent
@@ -299,7 +301,10 @@ pub(crate) fn spawn_widget(
                         ));
                     })
                     .id();
-                Md3Search::new().leading(Some(leading)).spawn(parent, theme);
+                Md3Search::new()
+                    .leading(Some(leading))
+                    .full_screen(true)
+                    .spawn(parent, theme);
             });
         }
         // Flutter: FilledButton(onPressed: null, child: Text('Save')).
