@@ -190,13 +190,19 @@ fn search_view_open_and_close_animate_with_staggered_fades() {
     assert!(motion.list_opacity() < EPSILON);
     assert!(component::<ThemeColorAlpha>(&app, panel).0 < EPSILON);
 
-    // 100 ms: the surface is a third opaque, the divider and headings are in.
+    // 100 ms: the surface is a third opaque (raw interval), while
+    // the content intervals — which parent the route's curved
+    // animation in Flutter (`search_anchor.dart:947,1108-1122`) —
+    // already read the eased progress (~0.41), past the divider,
+    // icons, and list intervals, so all three are fully in (the
+    // header icons paint at interval × surface group fade).
     tick(&mut app, Duration::from_millis(100));
     let motion = component::<Md3SearchViewMotion>(&app, panel);
     assert!((motion.progress() - 1.0 / 6.0).abs() < EPSILON);
     assert!((motion.view_opacity() - 1.0 / 3.0).abs() < EPSILON);
     assert!((motion.divider_opacity() - 1.0).abs() < EPSILON);
-    assert!(motion.list_opacity() < EPSILON);
+    assert!((motion.icons_opacity() - 1.0).abs() < EPSILON);
+    assert!((motion.list_opacity() - 1.0).abs() < EPSILON);
     assert!((component::<ThemeColorAlpha>(&app, panel).0 - 1.0 / 3.0).abs() < EPSILON);
 
     // 250 ms: the list fade (`133..233 ms`) has completed.

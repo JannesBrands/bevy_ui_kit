@@ -894,6 +894,77 @@ fn expanded_search_query_text_paints_on_surface() {
     );
 }
 
+/// While the editor lives in the view header, a plain copy of the
+/// query stands in the bar slot (Flutter renders the bar's and the
+/// view's text fields simultaneously during the transition), fading
+/// with the anchor in both directions and despawning when the
+/// editor returns. The copy carries no a11y metadata, so the query
+/// is never exposed twice.
+#[test]
+fn bar_text_copy_mirrors_query_while_editor_is_in_header() {
+    use bevy::picking::Pickable;
+
+    use bevy_ui_material::components::text_inputs::Md3SearchBarTextCopy;
+
+    let mut app = test_app();
+    let search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new().query("Ada").spawn(parent, theme)
+    });
+    settle(&mut app);
+    let copy_root = |app: &mut App| {
+        let mut query = app
+            .world_mut()
+            .query_filtered::<Entity, bevy::ecs::query::With<Md3SearchBarTextCopy>>();
+        query.iter(app.world()).next()
+    };
+    assert!(copy_root(&mut app).is_none(), "no copy while collapsed");
+
+    click_pointer(&mut app, search);
+    tick(&mut app, Duration::from_millis(600));
+    let copy = copy_root(&mut app).expect("bar text copy while open");
+    let text_entity = children_of(&app, copy)[0];
+    assert_eq!(
+        component::<bevy::ui::widget::Text>(&app, text_entity).0,
+        "Ada"
+    );
+    assert!(
+        app.world().get::<Md3A11yMeta>(copy).is_none()
+            && app.world().get::<Md3A11yMeta>(text_entity).is_none(),
+        "the copy must not reach accessibility twice"
+    );
+    assert_eq!(
+        app.world().get::<Pickable>(text_entity).copied(),
+        Some(Pickable::IGNORE),
+        "the copy text is not pickable"
+    );
+    let settled_alpha = component::<bevy_ui_material::ThemeColorAlpha>(&app, text_entity).0;
+    assert!(
+        settled_alpha.abs() < EPSILON,
+        "copy faded out with the anchor while open, got {settled_alpha}"
+    );
+
+    with_search_state(&mut app, search, |state| {
+        let _ = state.set_expanded(false);
+    });
+    tick(&mut app, Duration::from_millis(100));
+    let closing_alpha = component::<bevy_ui_material::ThemeColorAlpha>(&app, text_entity).0;
+    assert!(
+        (closing_alpha - 100.0 / 150.0).abs() < 0.05,
+        "copy fades in with the anchor while closing, got {closing_alpha}"
+    );
+    assert_eq!(
+        component::<bevy::ui::widget::Text>(&app, text_entity).0,
+        "Ada"
+    );
+
+    tick(&mut app, Duration::from_millis(250));
+    tick(&mut app, Duration::from_millis(250));
+    assert!(
+        copy_root(&mut app).is_none(),
+        "copy despawns when the editor returns to the bar"
+    );
+}
+
 /// The search query and its hint carry the `bodyLarge` tracking
 /// (0.5 sp, `typography.dart:2109`; both styles default to
 /// `bodyLarge`, `search_anchor.dart:1903-1908`), on the spans and

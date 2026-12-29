@@ -141,13 +141,13 @@ pub use interaction::{Md3NativeTextEditingEnabled, advance_text_field_long_press
 pub use keyboard::handle_text_field_keyboard_system;
 pub use markers::{
     Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarHoverLayer, Md3SearchBarOverlayColor,
-    Md3SearchClearButton, Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton,
-    Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeader, Md3SearchViewIcon,
-    Md3SearchViewPanel, Md3TextFieldCaret, Md3TextFieldClearButton, Md3TextFieldCounterText,
-    Md3TextFieldFooterRow, Md3TextFieldHoverLayer, Md3TextFieldLabelText, Md3TextFieldNotchSegment,
-    Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldSelectionBlock,
-    Md3TextFieldSuffixText, Md3TextFieldSupportingText, Md3TextFieldValueScrollView,
-    Md3TextFieldValueText, Md3TextFieldVariant,
+    Md3SearchBarTextCopy, Md3SearchClearButton, Md3SearchPlaceholderText, Md3SearchQueryText,
+    Md3SearchSuggestionButton, Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeader,
+    Md3SearchViewIcon, Md3SearchViewPanel, Md3TextFieldCaret, Md3TextFieldClearButton,
+    Md3TextFieldCounterText, Md3TextFieldFooterRow, Md3TextFieldHoverLayer, Md3TextFieldLabelText,
+    Md3TextFieldNotchSegment, Md3TextFieldPlaceholderText, Md3TextFieldPrefixText,
+    Md3TextFieldSelectionBlock, Md3TextFieldSuffixText, Md3TextFieldSupportingText,
+    Md3TextFieldValueScrollView, Md3TextFieldValueText, Md3TextFieldVariant,
 };
 pub use motion::{Md3SearchAnchorMotion, Md3SearchViewMotion, Md3TextFieldMotion};
 pub use native_projection::project_native_text_edits_system;

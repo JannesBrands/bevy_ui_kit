@@ -320,6 +320,21 @@ pub struct Md3SearchViewDivider;
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3SearchViewIcon;
 
+/// Marks the plain (non-editable) copy of the query text shown in
+/// the bar while the real editor lives in the open search view's
+/// header. Flutter renders the bar's and the view's text fields
+/// simultaneously during the transition (both bound to the shared
+/// controller); the kit's single editor travels with the header, so
+/// this copy stands in for the bar field, fading with the anchor.
+/// It carries no a11y metadata or native editor marker, so the
+/// query is never exposed twice; it despawns when the editor
+/// returns home.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Md3SearchBarTextCopy {
+    /// Owning `Md3Search` entity.
+    pub owner: Entity,
+}
+
 /// Marks the collapsed search-bar container of an `Md3Search`.
 ///
 /// The anchor bar fades over 150 ms when the view opens or closes

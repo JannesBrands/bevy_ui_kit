@@ -40,7 +40,7 @@ use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerClick, PointerPress};
 use bevy::picking::hover::PickingInteraction;
-use bevy::text::{FontSize, LineHeight, TextColor, TextFont};
+use bevy::text::{FontSize, LetterSpacing, LineBreak, LineHeight, TextColor, TextFont, TextLayout};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, Display, FlexDirection, GlobalZIndex,
@@ -62,12 +62,12 @@ use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha,
 use super::interaction::{on_clear_action_activate, on_clear_action_click};
 use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
-    Md3SearchClearButton, Md3SearchViewBarrier, Md3SearchViewDivider, Md3SearchViewHeader,
-    Md3SearchViewIcon, Md3SearchViewPanel, Md3SearchViewPanelElevation, Md3TextFieldCaret,
-    Md3TextFieldSelectionBlock, Md3TextFieldValueScrollView, clear_button_icon,
+    Md3SearchBarTextCopy, Md3SearchClearButton, Md3SearchViewBarrier, Md3SearchViewDivider,
+    Md3SearchViewHeader, Md3SearchViewIcon, Md3SearchViewPanel, Md3SearchViewPanelElevation,
+    Md3TextFieldCaret, Md3TextFieldSelectionBlock, Md3TextFieldValueScrollView, clear_button_icon,
     clear_button_visibility,
 };
-use super::motion::Md3SearchViewMotion;
+use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion, body_large_letter_spacing};
 use super::search_bar::{
     Md3SearchViewContent, Md3SearchViewPendingFocus, Md3SearchViewRendered, Md3SearchViewSlot,
     restore_search_view_row_focus, search_view_slots, search_view_token, spawn_search_view_heading,
@@ -402,6 +402,9 @@ pub(super) struct Md3SearchViewEditorHome {
     pool: Vec<Entity>,
     /// Bar container that owned the pool blocks.
     pool_parent: Option<Entity>,
+    /// The bar text copy standing in for the editor while it lives
+    /// in the header (despawned on restore).
+    copy: Option<Entity>,
 }
 
 /// Spawns the search view header row: back button, the editor slot
@@ -591,7 +594,7 @@ fn move_search_editor_to_header(
     let scroll_margin_left = world
         .get::<Node>(scroll)
         .map_or(Val::Px(0.0), |node| node.margin.left);
-    let home = Md3SearchViewEditorHome {
+    let mut home = Md3SearchViewEditorHome {
         scroll,
         scroll_parent,
         scroll_index,
@@ -601,10 +604,39 @@ fn move_search_editor_to_header(
         caret_index,
         pool,
         pool_parent,
+        copy: None,
     };
     if let Some(mut node) = world.get_mut::<Node>(scroll) {
         node.margin.left = Val::Px(8.0);
     }
+    // Copy data gathered before the commands borrow below.
+    let (copy_font_size, copy_tracking, copy_query_text, copy_anchor_opacity, copy_on_surface) =
+        match world.get_resource::<Md3Theme>() {
+            Some(theme) => {
+                let font_size = 16.0 * theme.effective_text_scale();
+                (
+                    font_size,
+                    body_large_letter_spacing(font_size),
+                    world
+                        .get::<Md3SearchState>(owner)
+                        .map_or_else(String::new, Md3SearchState::display_text),
+                    world
+                        .get::<Md3SearchAnchorMotion>(owner)
+                        .map_or(1.0, Md3SearchAnchorMotion::opacity),
+                    theme.color_scheme().color(SemanticToken::OnSurface),
+                )
+            }
+            None => (
+                16.0,
+                body_large_letter_spacing(16.0),
+                String::new(),
+                1.0,
+                Color::WHITE,
+            ),
+        };
+    let scroll_parent_len = world
+        .get::<Children>(scroll_parent)
+        .map_or(0, |kids| kids.len());
     let mut commands = world.commands();
     commands.entity(scroll).insert(ChildOf(header));
     commands.entity(header).insert_children(1, &[scroll]);
@@ -624,6 +656,56 @@ fn move_search_editor_to_header(
         commands
             .entity(header)
             .insert_children(2 + home.pool.len(), &[caret]);
+    }
+    // Flutter renders the bar's text field and the view header's
+    // simultaneously during the transition (one shared controller);
+    // the kit's editor has moved into the header, so a plain copy
+    // of its text stands in the bar slot, fading with the anchor
+    // (synced + despawned by the anchor/restore passes).
+    {
+        let copy = commands
+            .spawn((
+                Md3SearchBarTextCopy { owner },
+                Node {
+                    flex_basis: Val::Px(0.0),
+                    flex_grow: 1.0,
+                    flex_shrink: 1.0,
+                    min_width: Val::Px(0.0),
+                    margin: UiRect::left(scroll_margin_left),
+                    align_items: AlignItems::Center,
+                    ..Node::default()
+                },
+                Pickable::IGNORE,
+            ))
+            .id();
+        let copy_text = commands
+            .spawn((
+                Text::new(copy_query_text),
+                TextFont {
+                    font_size: FontSize::Px(copy_font_size),
+                    ..TextFont::default()
+                },
+                LetterSpacing::Px(copy_tracking),
+                LineHeight::RelativeToFont(1.5),
+                TextLayout::linebreak(LineBreak::NoWrap),
+                TextColor(copy_on_surface),
+                ThemeTextColor::new(SemanticToken::OnSurface),
+                ThemeColorAlpha::new(copy_anchor_opacity),
+                Node {
+                    width: Val::Percent(100.0),
+                    flex_shrink: 0.0,
+                    ..Node::default()
+                },
+                Pickable::IGNORE,
+            ))
+            .id();
+        commands.entity(copy_text).insert(ChildOf(copy));
+        commands.entity(copy).insert_children(0, &[copy_text]);
+        commands.entity(copy).insert(ChildOf(scroll_parent));
+        commands
+            .entity(scroll_parent)
+            .insert_children(scroll_index.min(scroll_parent_len), &[copy]);
+        home.copy = Some(copy);
     }
     world.entity_mut(panel).insert(home);
 }
@@ -687,6 +769,9 @@ pub(super) fn restore_search_editor_home(world: &mut World, home: &Md3SearchView
     // The view fade drove the editor's alphas while it lived in the
     // header; back in the bar they read full again.
     reset_alpha_tree(world, home.scroll);
+    if let Some(copy) = home.copy {
+        world.commands().entity(copy).despawn();
+    }
     if let Some(caret) = home.caret
         && let Some(mut alpha) = world.get_mut::<ThemeColorAlpha>(caret)
     {
