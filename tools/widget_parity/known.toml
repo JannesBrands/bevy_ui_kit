@@ -2000,3 +2000,428 @@ shape = 11
 tone = 9.9
 hue = 4.6
 reason = "Dragged thumb shadow below the thumb: the disc tint is sRGB-matched (at (222,28) dp kit (236,230,240) against Flutter (238,230,244)); the elevation-6 shadow falls off slightly differently at (222,64) dp (kit (218,212,221) against Flutter (207,200,213)) — kit elevation-table shadow (foundations/elevation.rs) against Flutter drawShadow rasterisation."
+
+# Cupertino cases (system = "cupertino" in cases.json):
+
+[[difference]]
+case = "cupertino_button_plain"
+shot = "rest"
+area = [44, 40, 82, 57]
+shape = 255
+tone = 103.1
+hue = 131.9
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed."
+
+[[difference]]
+case = "cupertino_button_plain"
+shot = "press_50ms"
+area = [44, 40, 82, 57]
+shape = 104
+tone = 52.6
+hue = 54.4
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_plain"
+shot = "press_100ms"
+area = [44, 40, 82, 57]
+shape = 103
+tone = 52.0
+hue = 53.6
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_plain"
+shot = "press_settled"
+area = [44, 40, 82, 57]
+shape = 103
+tone = 52.0
+hue = 53.6
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_plain"
+shot = "released"
+area = [44, 40, 82, 57]
+shape = 255
+tone = 103.1
+hue = 131.9
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed."
+
+[[difference]]
+case = "cupertino_button_filled"
+shot = "rest"
+area = [44, 40, 82, 57]
+shape = 255
+tone = 106.3
+hue = 132.6
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed."
+
+[[difference]]
+case = "cupertino_button_filled"
+shot = "press_50ms"
+area = [24, 24, 102, 72]
+shape = 75
+tone = 61.0
+hue = 42.8
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_filled"
+shot = "press_100ms"
+area = [24, 24, 102, 72]
+shape = 74
+tone = 60.0
+hue = 42.6
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_filled"
+shot = "press_settled"
+area = [24, 24, 102, 72]
+shape = 74
+tone = 60.0
+hue = 42.6
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_filled"
+shot = "released"
+area = [44, 40, 82, 57]
+shape = 255
+tone = 106.3
+hue = 132.6
+reason = "Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed."
+
+[[difference]]
+case = "cupertino_button_tinted"
+shot = "rest"
+area = [24, 24, 102, 72]
+shape = 234
+tone = 109.2
+hue = 117.1
+reason = "Tinted background: the kit paints the primary colour at the Flutter 18% light alpha (constants.dart:51) but Bevy blends it in linear space where Flutter blends in sRGB - measured fill (234,238,255) in the kit against (209,231,255) in Flutter at (30,30)dp, where (209,231,255) is exactly 18% sRGB alpha of (0,122,255) over white. Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed."
+
+[[difference]]
+case = "cupertino_button_tinted"
+shot = "press_50ms"
+area = [23, 23, 102, 73]
+shape = 96
+tone = 50.8
+hue = 47.8
+reason = "Tinted background: the kit paints the primary colour at the Flutter 18% light alpha (constants.dart:51) but Bevy blends it in linear space where Flutter blends in sRGB - measured fill (234,238,255) in the kit against (209,231,255) in Flutter at (30,30)dp, where (209,231,255) is exactly 18% sRGB alpha of (0,122,255) over white. Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_tinted"
+shot = "press_100ms"
+area = [23, 23, 102, 73]
+shape = 95
+tone = 50.2
+hue = 47.7
+reason = "Tinted background: the kit paints the primary colour at the Flutter 18% light alpha (constants.dart:51) but Bevy blends it in linear space where Flutter blends in sRGB - measured fill (234,238,255) in the kit against (209,231,255) in Flutter at (30,30)dp, where (209,231,255) is exactly 18% sRGB alpha of (0,122,255) over white. Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_tinted"
+shot = "press_settled"
+area = [23, 23, 102, 73]
+shape = 95
+tone = 50.2
+hue = 47.7
+reason = "Tinted background: the kit paints the primary colour at the Flutter 18% light alpha (constants.dart:51) but Bevy blends it in linear space where Flutter blends in sRGB - measured fill (234,238,255) in the kit against (209,231,255) in Flutter at (30,30)dp, where (209,231,255) is exactly 18% sRGB alpha of (0,122,255) over white. Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed. The press fade also differs: Flutter's FadeTransition opacity 0.4 blends in sRGB (settled fill sampled (152,201,255) at (30,30)dp) where the kit UiOpacity blends in linear space (sampled (203,215,255) at the same point)."
+
+[[difference]]
+case = "cupertino_button_tinted"
+shot = "released"
+area = [24, 24, 102, 72]
+shape = 234
+tone = 109.2
+hue = 117.1
+reason = "Tinted background: the kit paints the primary colour at the Flutter 18% light alpha (constants.dart:51) but Bevy blends it in linear space where Flutter blends in sRGB - measured fill (234,238,255) in the kit against (209,231,255) in Flutter at (30,30)dp, where (209,231,255) is exactly 18% sRGB alpha of (0,122,255) over white. Label glyphs sit 2 dp higher in the kit: measured ink bbox y=41.5..53.5 in the kit against y=43.5..55.5 in Flutter, x identical (45..80.5) and the button box identical (y=24..71.5; primary fill sampled (0,122,255) on both sides). Cause not established: the line-box height/centring in the shared text layout is the suspect (components/shared.rs effective_line_height defaults to 1.2 relative where Flutter uses the font metrics) - foundation investigation needed."
+
+[[difference]]
+case = "cupertino_button_disabled"
+shot = "rest"
+area = [25, 25, 100, 71]
+shape = 88
+tone = 54.2
+hue = 1.3
+reason = "Disabled filled foreground: the kit paints secondaryLabel by a documented deviation (components/actions/button.rs resolved_foreground: grey text sampled about (167,167,169) at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (the (filled, _) arm, cupertino/button.dart:497; Flutter text is white on the (239,239,240) disabled fill, kit fill (244,244,244))."
+
+[[difference]]
+case = "cupertino_button_disabled"
+shot = "hover"
+area = [25, 25, 100, 71]
+shape = 88
+tone = 54.2
+hue = 1.3
+reason = "Disabled filled foreground: the kit paints secondaryLabel by a documented deviation (components/actions/button.rs resolved_foreground: grey text sampled about (167,167,169) at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (the (filled, _) arm, cupertino/button.dart:497; Flutter text is white on the (239,239,240) disabled fill, kit fill (244,244,244))."
+
+[[difference]]
+case = "cupertino_button_disabled"
+shot = "press_100ms"
+area = [25, 25, 100, 71]
+shape = 88
+tone = 54.2
+hue = 1.3
+reason = "Disabled filled foreground: the kit paints secondaryLabel by a documented deviation (components/actions/button.rs resolved_foreground: grey text sampled about (167,167,169) at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (the (filled, _) arm, cupertino/button.dart:497; Flutter text is white on the (239,239,240) disabled fill, kit fill (244,244,244))."
+
+[[difference]]
+case = "cupertino_button_disabled"
+shot = "released"
+area = [25, 25, 100, 71]
+shape = 88
+tone = 54.2
+hue = 1.3
+reason = "Disabled filled foreground: the kit paints secondaryLabel by a documented deviation (components/actions/button.rs resolved_foreground: grey text sampled about (167,167,169) at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (the (filled, _) arm, cupertino/button.dart:497; Flutter text is white on the (239,239,240) disabled fill, kit fill (244,244,244))."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "rest"
+area = [24, 28, 78, 66]
+shape = 28
+tone = 17.8
+hue = 0.3
+reason = "Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "press_50ms"
+area = [24, 29, 78, 66]
+shape = 28
+tone = 18.2
+hue = 0.3
+reason = "Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "press_100ms"
+area = [24, 29, 78, 66]
+shape = 60
+tone = 29.9
+hue = 1.0
+reason = "Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "press_settled"
+area = [24, 29, 78, 67]
+shape = 29
+tone = 19.2
+hue = 0.3
+reason = "Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "toggle_50ms"
+area = [28, 28, 79, 67]
+shape = 23
+tone = 22.4
+hue = 14.3
+reason = "Mid-toggle thumb/track timing at the nominal 50ms of the 200ms position controller (switch.dart:545): the kit thumb/track lerp lags Flutter's at the same nominal time (the lag is measured at 100ms in the toggle_100ms entry) - curve offset cause not established. Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "toggle_100ms"
+area = [28, 28, 80, 67]
+shape = 30
+tone = 30.0
+hue = 28.0
+reason = "Mid-toggle thumb/track timing: at the nominal 100ms Flutter's track is already fully green (green bbox x=28..78.5) where the kit thumb/track lerp is part-way (green bbox x=39.5..75.5); both runs declare the 200ms position controller (switch.dart:545) - the curve offset cause is not established. Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "toggle_200ms"
+area = [46, 36, 83, 66]
+shape = 22
+tone = 42.1
+hue = 4.0
+reason = "Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "toggle_200ms"
+area = [60, 28, 64, 30]
+shape = 3
+tone = 31.1
+hue = 2.1
+reason = "Thumb top-edge coverage at the end of the toggle: a 4x2 dp strip at the track top where the thumb edge/shadow lands differently (green bbox identical x=28..78.5, y=28..58.5 on both sides). Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "selected"
+area = [50, 36, 83, 66]
+shape = 21
+tone = 33.6
+hue = 4.0
+reason = "Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "press_selected_100ms"
+area = [41, 29, 83, 66]
+shape = 212
+tone = 179.6
+hue = 142.1
+reason = "Pressed selected thumb shadow/border: track and thumb geometry match (green bbox x=28..78.5, y=28..58.5 both sides) but the shadow ring around the pressed thumb differs to x=83, y=66 - Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_switch"
+shot = "unselected"
+area = [24, 28, 78, 66]
+shape = 28
+tone = 17.8
+hue = 0.3
+reason = "Thumb shadow below the track: Flutter clips the canvas to the track rect before painting the thumb shadow (switch.dart:1348 clipRRect to the track), so its shadow ends at the track bottom y=58.5; the kit BoxShadow on the sibling thumb node is not clipped to the track shape and falls to y=62.5 (sampled (40,60)dp kit (234,234,234) against Flutter white). Track and thumb colours and positions match (green bbox x=28..78.5, y=28..58.5 on both sides when selected)."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "rest"
+area = [23, 23, 54, 54]
+shape = 46
+tone = 17.7
+hue = 3.8
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "press_50ms"
+area = [23, 23, 54, 54]
+shape = 46
+tone = 40.3
+hue = 3.4
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "press_100ms"
+area = [23, 23, 54, 54]
+shape = 46
+tone = 40.3
+hue = 3.4
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "press_settled"
+area = [23, 23, 54, 54]
+shape = 46
+tone = 40.3
+hue = 3.4
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "toggle_50ms"
+area = [22, 22, 55, 55]
+shape = 255
+tone = 255.0
+hue = 133.0
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "toggle_100ms"
+area = [22, 22, 55, 55]
+shape = 255
+tone = 255.0
+hue = 133.0
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "selected"
+area = [22, 22, 55, 55]
+shape = 255
+tone = 255.0
+hue = 133.0
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "press_selected_100ms"
+area = [22, 22, 55, 55]
+shape = 255
+tone = 255.0
+hue = 113.0
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_checkbox"
+shot = "unselected"
+area = [23, 23, 54, 54]
+shape = 46
+tone = 17.7
+hue = 3.8
+reason = "Box position: the kit tap target follows the compile-time target_os (14 dp on this Linux host, CHECKBOX_TAP_TARGET_DP in components/selection/checkbox.rs), so its 14 dp box sits at (24..38, 24..38)dp; Flutter simulated on iOS uses the 44 dp kMinInteractiveDimensionCupertino tap target (checkbox.dart:440-449) centring the box at (39..53, 39..53)dp - measured ink bboxes differ by 15 dp on both axes. The kit has no runtime target-platform field to select the mobile size on a desktop host."
+
+[[difference]]
+case = "cupertino_radio"
+shot = "press_50ms"
+area = [25, 25, 41, 41]
+shape = 38
+tone = 38.0
+hue = 1.0
+reason = "Pressed overlay absent in Flutter's recording: the unselected press shots are pixel-identical to rest in the reference (0 changed pixels measured) although radio.dart paints the 0.15 black overlay when downPosition != null (radio.dart:554-562,660-663); the kit paints that overlay over the white ring (measured (217,217,217) against Flutter white). Why the recorded mouse path never sets downPosition for CupertinoRadio (RawRadio builder) was not established; the kit recipe follows radio.dart."
+
+[[difference]]
+case = "cupertino_radio"
+shot = "press_100ms"
+area = [25, 25, 41, 41]
+shape = 38
+tone = 38.0
+hue = 1.0
+reason = "Pressed overlay absent in Flutter's recording: the unselected press shots are pixel-identical to rest in the reference (0 changed pixels measured) although radio.dart paints the 0.15 black overlay when downPosition != null (radio.dart:554-562,660-663); the kit paints that overlay over the white ring (measured (217,217,217) against Flutter white). Why the recorded mouse path never sets downPosition for CupertinoRadio (RawRadio builder) was not established; the kit recipe follows radio.dart."
+
+[[difference]]
+case = "cupertino_radio"
+shot = "press_settled"
+area = [25, 25, 41, 41]
+shape = 38
+tone = 38.0
+hue = 1.0
+reason = "Pressed overlay absent in Flutter's recording: the unselected press shots are pixel-identical to rest in the reference (0 changed pixels measured) although radio.dart paints the 0.15 black overlay when downPosition != null (radio.dart:554-562,660-663); the kit paints that overlay over the white ring (measured (217,217,217) against Flutter white). Why the recorded mouse path never sets downPosition for CupertinoRadio (RawRadio builder) was not established; the kit recipe follows radio.dart."
+
+[[difference]]
+case = "cupertino_radio"
+shot = "press_selected_100ms"
+area = [27, 27, 39, 39]
+shape = 38
+tone = 38.0
+hue = 0.0
+reason = "Pressed selected radio: Flutter's pressed ring lightens at its edge (reaction/valve samples (126,187,255) at (31,26)dp) where the kit blends the 0.15 black overlay over the blue ring (sampled (104,217) region, (1,104,217) at (32.5,26)dp). Same overlay cause as the unselected press shots; the ring/dot geometry matches (selected bbox x=26..39.5 both sides)."
+
+[[difference]]
+case = "cupertino_activity_indicator"
+shot = "at_1060ms"
+area = [26, 26, 42, 42]
+shape = 36
+tone = 28.0
+hue = 3.2
+reason = "Tick alpha blending: tick geometry, rotation timing and bbox (24..43.5 both axes) match at every shot, but the translucent tick colour blends in linear space in Bevy where Flutter blends in sRGB - measured tick interior (179,179,180) in the kit against (143,143,148) in Flutter for the alpha-147 tick over white, and (194,194,195) against (162,162,166) for the alpha-122 tick. The alpha table itself matches Flutter (_kAlphaValues, activity_indicator.dart:166)."
+
+[[difference]]
+case = "cupertino_activity_indicator"
+shot = "at_1310ms"
+area = [26, 26, 42, 42]
+shape = 36
+tone = 28.0
+hue = 3.2
+reason = "Tick alpha blending: tick geometry, rotation timing and bbox (24..43.5 both axes) match at every shot, but the translucent tick colour blends in linear space in Bevy where Flutter blends in sRGB - measured tick interior (179,179,180) in the kit against (143,143,148) in Flutter for the alpha-147 tick over white, and (194,194,195) against (162,162,166) for the alpha-122 tick. The alpha table itself matches Flutter (_kAlphaValues, activity_indicator.dart:166)."
+
+[[difference]]
+case = "cupertino_activity_indicator"
+shot = "at_1560ms"
+area = [26, 26, 42, 42]
+shape = 36
+tone = 28.2
+hue = 3.2
+reason = "Tick alpha blending: tick geometry, rotation timing and bbox (24..43.5 both axes) match at every shot, but the translucent tick colour blends in linear space in Bevy where Flutter blends in sRGB - measured tick interior (179,179,180) in the kit against (143,143,148) in Flutter for the alpha-147 tick over white, and (194,194,195) against (162,162,166) for the alpha-122 tick. The alpha table itself matches Flutter (_kAlphaValues, activity_indicator.dart:166)."
+
+[[difference]]
+case = "cupertino_activity_indicator"
+shot = "at_2060ms"
+area = [26, 26, 42, 42]
+shape = 36
+tone = 28.0
+hue = 3.2
+reason = "Tick alpha blending: tick geometry, rotation timing and bbox (24..43.5 both axes) match at every shot, but the translucent tick colour blends in linear space in Bevy where Flutter blends in sRGB - measured tick interior (179,179,180) in the kit against (143,143,148) in Flutter for the alpha-147 tick over white, and (194,194,195) against (162,162,166) for the alpha-122 tick. The alpha table itself matches Flutter (_kAlphaValues, activity_indicator.dart:166)."

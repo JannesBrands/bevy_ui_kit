@@ -25,11 +25,13 @@ use bevy::text::Font;
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::{CursorLeft, CursorMoved, PrimaryWindow, Window, WindowEvent};
 
+use bevy_ui_cupertino::CupertinoThemeData;
 use bevy_ui_material::{Md3ScaffoldMessenger, Md3SnackbarQueue, Md3Theme};
 
 use crate::FontHandles;
 use crate::capture::{ShotOutcome, new_outcome, poll_outcome, request_cropped_screenshot};
-use crate::cases::{CaseSpec, Step, wait_ticks};
+use crate::cases::{CaseSpec, DesignSystem, Step, wait_ticks};
+use crate::cupertino_widgets::spawn_cupertino_widget;
 use crate::input::{InputWriters, clear_inputs, emit_step};
 use crate::widgets::spawn_widget;
 
@@ -231,7 +233,8 @@ pub(crate) struct DriverWorld<'w, 's> {
 struct Ctx<'a> {
     state: &'a mut DriverState,
     strategy: &'a mut TimeUpdateStrategy,
-    theme: &'a Md3Theme,
+    theme: Option<&'a Md3Theme>,
+    cupertino_theme: Option<&'a CupertinoThemeData>,
     fonts: &'a FontHandles,
     asset_server: &'a AssetServer,
     window_entity: Entity,
@@ -241,7 +244,8 @@ struct Ctx<'a> {
 pub(crate) fn drive(
     mut state: ResMut<'_, DriverState>,
     mut strategy: ResMut<'_, TimeUpdateStrategy>,
-    theme: Res<'_, Md3Theme>,
+    theme: Option<Res<'_, Md3Theme>>,
+    cupertino_theme: Option<Res<'_, CupertinoThemeData>>,
     fonts: Res<'_, FontHandles>,
     asset_server: Res<'_, AssetServer>,
     mut focus: Option<ResMut<'_, InputFocus>>,
@@ -260,7 +264,8 @@ pub(crate) fn drive(
     let mut ctx = Ctx {
         state: &mut state,
         strategy: &mut strategy,
-        theme: &theme,
+        theme: theme.as_deref(),
+        cupertino_theme: cupertino_theme.as_deref(),
         fonts: &fonts,
         asset_server: &asset_server,
         window_entity,
@@ -414,7 +419,7 @@ fn begin_case(
     true
 }
 
-/// `SpawnCase`: build the case root (canvas-sized, surface background,
+/// `SpawnCase`: build the case root (canvas-sized, page background,
 /// 24 px padding, widget top-left and loose) and its widget, then run
 /// the initial second. Returns `true` once the frame is consumed.
 fn spawn_case(
@@ -427,7 +432,29 @@ fn spawn_case(
         ctx.state.write_exit(&mut world.exit, false);
         return true;
     };
-    let scheme = ctx.theme.color_scheme();
+    // The page background is the design system's own: the Material
+    // `surface` colour, or the Cupertino scaffold colour
+    // (`systemBackground` by default) a `CupertinoPageScaffold`
+    // paints.
+    let background = if case.system == DesignSystem::Cupertino {
+        if let Some(theme) = ctx.cupertino_theme {
+            theme.resolved_scaffold_background_color()
+        } else {
+            ctx.state.fail(
+                format!("case {:?} needs the Cupertino theme", case.id),
+                &mut world.exit,
+            );
+            return true;
+        }
+    } else if let Some(theme) = ctx.theme {
+        theme.color_scheme().surface
+    } else {
+        ctx.state.fail(
+            format!("case {:?} needs the Material theme", case.id),
+            &mut world.exit,
+        );
+        return true;
+    };
     let root = commands
         .spawn((
             Node {
@@ -439,10 +466,21 @@ fn spawn_case(
                 justify_content: JustifyContent::FlexStart,
                 ..default()
             },
-            BackgroundColor(scheme.surface),
+            BackgroundColor(background),
         ))
         .id();
-    if !spawn_widget(commands, root, &case.id, ctx.theme, &ctx.fonts.inter) {
+    let spawned = if case.system == DesignSystem::Cupertino {
+        if let Some(theme) = ctx.cupertino_theme {
+            spawn_cupertino_widget(commands, root, &case.id, theme, &ctx.fonts.inter)
+        } else {
+            false
+        }
+    } else if let Some(theme) = ctx.theme {
+        spawn_widget(commands, root, &case.id, theme, &ctx.fonts.inter)
+    } else {
+        false
+    };
+    if !spawned {
         ctx.state.fail(
             format!("no widget builder for case {:?}", case.id),
             &mut world.exit,

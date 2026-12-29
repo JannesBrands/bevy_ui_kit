@@ -5,8 +5,8 @@ their rendered pixels.
 
 | Path | Content |
 |---|---|
-| `cases.json` | The cases: canvas size and the steps that both sides replay |
-| `flutter/` | Renders the reference. `lib/cases.dart` holds one widget per case, `lib/faults.dart` the deliberate mistakes |
+| `cases.json` | The cases: canvas size and the steps that both sides replay. An optional `system` field (`"material"`, the default, or `"cupertino"`) selects the design system of the case |
+| `flutter/` | Renders the reference. `lib/cases.dart` holds one widget per Material case, `lib/cupertino_cases.dart` one per Cupertino case, `lib/faults.dart` and `lib/cupertino_faults.dart` the deliberate mistakes |
 | `reference/` | Flutter images, `<case>/<shot>.png` |
 | `known.toml` | Differences that are accepted for now, each with its reason |
 | `faults/` | Flutter images with one deliberate mistake each, `<case>/<shot>/<fault>.png` |
@@ -27,9 +27,14 @@ Both sides render a case like this:
 - Logical size from `cases.json`, device pixel ratio 2.
 - Light Material theme generated from the seed `#6750A4`, font Inter, Android
   defaults (standard visual density, padded tap targets), animations on.
+  Cupertino cases instead run in a stock `CupertinoApp` with its default
+  theme on the iOS platform: Cupertino's default text styles ask for the
+  `CupertinoSystemText`/`CupertinoSystemDisplay` families, under which the
+  Flutter recorder registers the same Inter file the kit side loads.
 - The widget sits at (24, 24) from the top left with loose constraints. The
   free width is the canvas width minus 48.
-- The background is the `surface` colour.
+- The background is the `surface` colour (Material) or the Cupertino
+  scaffold colour (`systemBackground`).
 - One second passes before the first step.
 
 ## Steps
@@ -66,6 +71,11 @@ Vulkan driver; `xvfb-run` and lavapipe are enough.
 cargo run -p material-design-3-examples --example widget_parity -- --out /tmp/kit
 cargo run -p xtask -- widget-parity /tmp/kit --report /tmp/report.html
 ```
+
+The kit side runs one app per design system (the two plugins share the
+foundation layer, so they never run in one app): a run whose selection
+mixes systems re-invokes the same binary once per system behind the
+same command line. `--case` filters work as before.
 
 The report shows both pictures of every shot with the differences marked.
 

@@ -347,6 +347,83 @@
       {"down": [222, 48]}, {"wait": 100}, {"shot": "press_end"},
       {"move": [260, 48]}, {"wait": 100}, {"shot": "drag_end"},
       {"up": [260, 48]}, {"wait": 500}, {"shot": "released"}
+    ]},
+    {"id": "control_cupertino_text", "system": "cupertino", "size": [240, 96], "steps": [{"shot": "rest"}]},
+    {"id": "cupertino_button_plain", "system": "cupertino", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [60, 50]}, {"down": [60, 50]},
+      {"wait": 50}, {"shot": "press_50ms"},
+      {"wait": 50}, {"shot": "press_100ms"},
+      {"wait": 500}, {"shot": "press_settled"},
+      {"up": [60, 50]}, {"wait": 1000}, {"shot": "released"}
+    ]},
+    {"id": "cupertino_button_filled", "system": "cupertino", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [60, 50]}, {"down": [60, 50]},
+      {"wait": 50}, {"shot": "press_50ms"},
+      {"wait": 50}, {"shot": "press_100ms"},
+      {"wait": 500}, {"shot": "press_settled"},
+      {"up": [60, 50]}, {"wait": 1000}, {"shot": "released"}
+    ]},
+    {"id": "cupertino_button_tinted", "system": "cupertino", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [60, 50]}, {"down": [60, 50]},
+      {"wait": 50}, {"shot": "press_50ms"},
+      {"wait": 50}, {"shot": "press_100ms"},
+      {"wait": 500}, {"shot": "press_settled"},
+      {"up": [60, 50]}, {"wait": 1000}, {"shot": "released"}
+    ]},
+    {"id": "cupertino_button_disabled", "system": "cupertino", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [60, 50]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [60, 50]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [60, 50]}, {"wait": 500}, {"shot": "released"}
+    ]},
+    {"id": "cupertino_switch", "system": "cupertino", "size": [144, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [54, 44]}, {"down": [54, 44]},
+      {"wait": 50}, {"shot": "press_50ms"},
+      {"wait": 50}, {"shot": "press_100ms"},
+      {"wait": 500}, {"shot": "press_settled"},
+      {"up": [54, 44]},
+      {"wait": 50}, {"shot": "toggle_50ms"},
+      {"wait": 50}, {"shot": "toggle_100ms"},
+      {"wait": 100}, {"shot": "toggle_200ms"},
+      {"wait": 500}, {"shot": "selected"},
+      {"move": [54, 44]}, {"down": [54, 44]}, {"wait": 100}, {"shot": "press_selected_100ms"},
+      {"up": [54, 44]}, {"wait": 700}, {"shot": "unselected"}
+    ]},
+    {"id": "cupertino_checkbox", "system": "cupertino", "size": [120, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [33, 33]}, {"down": [33, 33]},
+      {"wait": 50}, {"shot": "press_50ms"},
+      {"wait": 50}, {"shot": "press_100ms"},
+      {"wait": 500}, {"shot": "press_settled"},
+      {"up": [33, 33]},
+      {"wait": 50}, {"shot": "toggle_50ms"},
+      {"wait": 50}, {"shot": "toggle_100ms"},
+      {"wait": 500}, {"shot": "selected"},
+      {"move": [33, 33]}, {"down": [33, 33]}, {"wait": 100}, {"shot": "press_selected_100ms"},
+      {"up": [33, 33]}, {"wait": 700}, {"shot": "unselected"}
+    ]},
+    {"id": "cupertino_radio", "system": "cupertino", "size": [120, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [33, 33]}, {"down": [33, 33]},
+      {"wait": 50}, {"shot": "press_50ms"},
+      {"wait": 50}, {"shot": "press_100ms"},
+      {"wait": 500}, {"shot": "press_settled"},
+      {"up": [33, 33]},
+      {"wait": 50}, {"shot": "toggle_50ms"},
+      {"wait": 50}, {"shot": "toggle_100ms"},
+      {"wait": 500}, {"shot": "selected"},
+      {"move": [33, 33]}, {"down": [33, 33]}, {"wait": 100}, {"shot": "press_selected_100ms"},
+      {"up": [33, 33]}, {"wait": 500}, {"shot": "selected_again"}
+    ]},
+    {"id": "cupertino_activity_indicator", "system": "cupertino", "size": [96, 96], "steps": [
+      {"wait": 60}, {"shot": "at_1060ms"},
+      {"wait": 250}, {"shot": "at_1310ms"},
+      {"wait": 250}, {"shot": "at_1560ms"},
+      {"wait": 500}, {"shot": "at_2060ms"}
     ]}
   ]
 }

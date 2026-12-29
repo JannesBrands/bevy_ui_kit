@@ -94,7 +94,8 @@ pub(super) fn run(args: &[String]) -> ExitCode {
     }
 }
 
-/// `tools/widget_parity` of this repository.
+/// `tools/widget_parity` of this repository; both design systems
+/// (Material and Cupertino cases) share the one data directory.
 fn data_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/widget_parity")
 }
@@ -263,11 +264,14 @@ mod tests {
     #[test]
     fn every_case_has_a_flutter_builder() {
         let data = data_dir();
-        let recorder = fs::read_to_string(data.join("flutter/lib/cases.dart")).unwrap();
+        // Material builders live in `cases.dart`, Cupertino builders
+        // in `cupertino_cases.dart`.
+        let recorder = fs::read_to_string(data.join("flutter/lib/cases.dart")).unwrap()
+            + &fs::read_to_string(data.join("flutter/lib/cupertino_cases.dart")).unwrap();
         for (case, _) in shot_names(&data.join("cases.json")).unwrap() {
             assert!(
                 recorder.contains(&format!("'{case}':")),
-                "cases.dart has no builder for {case}"
+                "cases.dart/cupertino_cases.dart has no builder for {case}"
             );
         }
     }

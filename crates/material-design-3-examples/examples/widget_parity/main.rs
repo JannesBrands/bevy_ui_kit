@@ -18,6 +18,7 @@
 
 mod capture;
 mod cases;
+mod cupertino_widgets;
 mod driver;
 mod input;
 mod widgets;
@@ -32,12 +33,15 @@ use bevy::text::Font;
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::{WindowPlugin, WindowResolution};
 
+use bevy_ui_cupertino::{
+    CupertinoBrightness, CupertinoFontRegistry, CupertinoPlugin, CupertinoThemeData,
+};
 use bevy_ui_material::{
     BASELINE_SEED, Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3RippleSparkleSeed,
     Md3TargetPlatform, Md3TextFontOverride, Md3Theme, Md3VisualDensity, SPARKLE_CONSTANT_SEED,
 };
 
-use cases::{CaseSpec, parse_cases};
+use cases::{CaseSpec, DesignSystem, parse_cases};
 
 /// Font handles the driver polls and the control-text case spawns.
 #[derive(Resource, Debug, Clone)]
@@ -125,14 +129,25 @@ fn select_cases(all: Vec<CaseSpec>, filter: &[String]) -> Result<Vec<CaseSpec>, 
         .collect())
 }
 
-/// Builds the replay app: one fixed window at pixel ratio 2 sized for
-/// the largest canvas in the whole case file (not just the selected
-/// cases), the default theme at Android density with padded tap
-/// targets, animations on, and the Inter font. The window geometry
-/// must not depend on `--case` selection, or a case rendered alone
-/// can rasterize a text glyph a least-significant bit differently
-/// from the same case in a full run.
-fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) -> App {
+/// Builds the replay app for one design system: one fixed window at
+/// pixel ratio 2 sized for the largest canvas in the whole case file
+/// (not just the selected cases), that system's plugin and default
+/// theme (Material at Android density with padded tap targets;
+/// Cupertino in light appearance), animations on, and the Inter
+/// font. The window geometry must not depend on `--case` selection,
+/// or a case rendered alone can rasterize a text glyph a
+/// least-significant bit differently from the same case in a full
+/// run.
+///
+/// Each system runs in its own app (see `main`): the two plugins
+/// share the foundation layer, so running them in one app would let
+/// either system's pictures depend on the other's presence.
+fn build_app(
+    cases: Vec<CaseSpec>,
+    out_dir: PathBuf,
+    window_cases: &[CaseSpec],
+    system: DesignSystem,
+) -> App {
     let max_width = window_cases
         .iter()
         .map(|case| case.width)
@@ -151,20 +166,6 @@ fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) 
         present_mode: bevy::window::PresentMode::AutoNoVsync,
         ..default()
     };
-    let mut theme = Md3Theme::default();
-    // The Flutter side records with an explicit `colorSchemeSeed`, so
-    // the kit side sets the same seed explicitly: setting it selects
-    // the generated scheme (primary `#65558F`) the reference images
-    // were recorded with, instead of the kit's unset-seed baseline
-    // constants. Animations stay on (the default).
-    theme.set_seed_color(BASELINE_SEED);
-    // The Flutter baselines were recorded on Android: standard density
-    // and padded (48 dp) tap targets, unlike the desktop-compact
-    // theme default.
-    theme.platform = Some(Md3TargetPlatform::Android);
-    theme.set_visual_density(Md3VisualDensity::STANDARD);
-    theme.set_material_tap_target_size(Md3MaterialTapTargetSize::Padded);
-
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -181,10 +182,7 @@ fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) 
                 ..default()
             }),
     )
-    .add_plugins(Md3Plugin)
-    .insert_resource(theme)
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
-    .add_systems(PostUpdate, constant_sparkle_seed)
     .add_systems(Last, driver::drive);
 
     let (inter, icons) = {
@@ -194,10 +192,46 @@ fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) 
             asset_server.load("fonts/MaterialSymbolsRounded.ttf"),
         )
     };
-    app.world_mut()
-        .insert_resource(Md3TextFontOverride::new(inter.clone()));
-    app.world_mut()
-        .insert_resource(Md3IconFontOverride::new(icons.clone()));
+    match system {
+        DesignSystem::Material => {
+            let mut theme = Md3Theme::default();
+            // The Flutter side records with an explicit
+            // `colorSchemeSeed`, so the kit side sets the same seed
+            // explicitly: setting it selects the generated scheme
+            // (primary `#65558F`) the reference images were recorded
+            // with, instead of the kit's unset-seed baseline
+            // constants. Animations stay on (the default).
+            theme.set_seed_color(BASELINE_SEED);
+            // The Flutter baselines were recorded on Android: standard
+            // density and padded (48 dp) tap targets, unlike the
+            // desktop-compact theme default.
+            theme.platform = Some(Md3TargetPlatform::Android);
+            theme.set_visual_density(Md3VisualDensity::STANDARD);
+            theme.set_material_tap_target_size(Md3MaterialTapTargetSize::Padded);
+            app.add_plugins(Md3Plugin)
+                .insert_resource(theme)
+                .add_systems(PostUpdate, constant_sparkle_seed);
+            app.world_mut()
+                .insert_resource(Md3TextFontOverride::new(inter.clone()));
+            app.world_mut()
+                .insert_resource(Md3IconFontOverride::new(icons.clone()));
+        }
+        DesignSystem::Cupertino => {
+            // The Flutter side records the default Cupertino theme in
+            // light appearance on iOS; pin light so the host window's
+            // own appearance cannot flip the run. Cupertino's default
+            // text styles name `CupertinoSystemText` /
+            // `CupertinoSystemDisplay`; register the same Inter file
+            // the Flutter side loads under those names.
+            app.add_plugins(CupertinoPlugin)
+                .insert_resource(
+                    CupertinoThemeData::default().with_brightness(CupertinoBrightness::Light),
+                )
+                .insert_resource(
+                    CupertinoFontRegistry::new().with_system_fonts(inter.clone(), inter.clone()),
+                );
+        }
+    }
     app.world_mut()
         .insert_resource(FontHandles { inter, icons });
     app.world_mut().spawn(Camera2d);
@@ -262,5 +296,80 @@ fn main() -> AppExit {
         eprintln!("widget_parity: no cases selected");
         return AppExit::error();
     }
-    build_app(selected, cli.out_dir, &window_cases).run()
+    // One app run per design system (see `build_app`): a run that
+    // mixes systems re-invokes this binary once per system behind
+    // the same command line, so `lane.sh parity` and CI need no
+    // change. `WIDGET_PARITY_SYSTEM` marks the child run's system.
+    if let Ok(name) = std::env::var("WIDGET_PARITY_SYSTEM") {
+        let Some(system) = DesignSystem::from_name(&name) else {
+            eprintln!("widget_parity: unknown WIDGET_PARITY_SYSTEM {name:?}");
+            return AppExit::error();
+        };
+        let cases: Vec<CaseSpec> = selected
+            .into_iter()
+            .filter(|case| case.system == system)
+            .collect();
+        if cases.is_empty() {
+            eprintln!("widget_parity: no cases selected for system {name:?}");
+            return AppExit::error();
+        }
+        return build_app(cases, cli.out_dir, &window_cases, system).run();
+    }
+    let systems = [DesignSystem::Material, DesignSystem::Cupertino]
+        .into_iter()
+        .filter(|system| selected.iter().any(|case| case.system == *system))
+        .collect::<Vec<_>>();
+    if systems.len() == 1 {
+        return build_app(selected, cli.out_dir, &window_cases, systems[0]).run();
+    }
+    run_per_system(&cli, &selected)
+}
+
+/// Re-invokes this binary once per selected design system and
+/// reports whether every run succeeded.
+fn run_per_system(cli: &Cli, selected: &[CaseSpec]) -> AppExit {
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(error) => {
+            eprintln!("widget_parity: cannot locate this binary: {error}");
+            return AppExit::error();
+        }
+    };
+    let mut failed = false;
+    for system in [DesignSystem::Material, DesignSystem::Cupertino] {
+        let ids: Vec<&str> = selected
+            .iter()
+            .filter(|case| case.system == system)
+            .map(|case| case.id.as_str())
+            .collect();
+        if ids.is_empty() {
+            continue;
+        }
+        let mut command = std::process::Command::new(&exe);
+        command
+            .arg("--cases")
+            .arg(&cli.cases_path)
+            .arg("--out")
+            .arg(&cli.out_dir)
+            .env("WIDGET_PARITY_SYSTEM", system.name());
+        for id in ids {
+            command.arg("--case").arg(id);
+        }
+        match command.status() {
+            Ok(status) if status.success() => {}
+            Ok(status) => {
+                eprintln!("widget_parity: {} run failed ({status})", system.name());
+                failed = true;
+            }
+            Err(error) => {
+                eprintln!("widget_parity: cannot run {} child: {error}", system.name());
+                failed = true;
+            }
+        }
+    }
+    if failed {
+        AppExit::error()
+    } else {
+        AppExit::Success
+    }
 }
