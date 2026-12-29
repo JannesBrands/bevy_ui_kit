@@ -35,7 +35,7 @@ use crate::components::actions::buttons::{
 use super::segmented::{
     Md3SegmentedButtonState, Md3SegmentedDirection, SEGMENTED_BUTTON_VISUAL_HEIGHT_DP,
     SegmentLayout, SegmentedButton, clamp_segment_selection, debug_assert_unique_segment_values,
-    segmented_content_shift_dp, segmented_segment_width,
+    segmented_segment_width,
 };
 use super::segmented_spawn::{on_segmented_button_activate, spawn_segment};
 use super::segmented_style::{Md3ExpandedInsets, Md3SegmentedStyle};
@@ -222,22 +222,6 @@ fn populate_segmented_group(
     let scheme = theme.color_scheme();
     let segment_width =
         segmented_segment_width(theme, &spec.segments, spec.show_checkmark, spec.style);
-    // Wrapped-label content shift like Flutter's clamped child height
-    // (`segmented_button.dart:950-971`); only the padded horizontal
-    // non-expanded group centres its contents in the fixed tap height.
-    let content_shift_dp = if vertical || expanded || shrink_wrap {
-        0.0
-    } else {
-        segmented_content_shift_dp(
-            &spec.segments,
-            spec.show_checkmark,
-            spec.style,
-            theme.scaled_sp(spec.style.label_token().style().size_sp),
-            theme.effective_text_scale(),
-            segment_width,
-            visual_height_dp,
-        )
-    };
     // Flutter paints one outline around the whole segmented button and one
     // divider between neighbouring segments, never a border per segment
     // (`segmented_button.dart` › `_SegmentedButtonRenderWidget.paint`).
@@ -453,7 +437,6 @@ fn populate_segmented_group(
                 rtl,
                 mutually_exclusive: !mode.is_multi(),
                 style: spec.style,
-                content_shift_dp,
             },
         );
         commands.entity(item).observe(on_segmented_button_activate);

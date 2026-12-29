@@ -58,22 +58,31 @@ fn segmented_wrapped_label_shifts_contents_and_aligns_start() {
             .expect("segment surface")
             .padding
     };
+    let label_of = |app: &App, item: Entity| {
+        app.world()
+            .get::<Md3SegmentItem>(item)
+            .expect("segment item")
+            .label_entity
+            .expect("label entity")
+    };
+    // Seed the laid-out label heights the headless rig has no layout
+    // for, as the text engine would leave them after a relayout.
+    let seed_label_heights = |app: &mut App, heights: [f32; 3]| {
+        for (item, height) in items.iter().zip(heights) {
+            let label = label_of(app, *item);
+            app.world_mut().entity_mut(label).insert(ComputedNode {
+                size: bevy::prelude::Vec2::new(28.0, height),
+                ..ComputedNode::default()
+            });
+        }
+    };
     // Resting (Day selected, nothing wraps): centred contents.
     assert_eq!(padding_of(&app, items[1]).top, Val::Px(4.0));
     assert_eq!(padding_of(&app, items[1]).bottom, Val::Px(4.0));
 
     click_pointer(&mut app, items[1]);
     app.update();
-
-    // Seed the laid-out (parent-clamped) surface widths the headless
-    // rig has no layout for: 82 dp segments, where "Week" wraps.
-    for item in &items {
-        let surface = surface_of(&app, *item);
-        app.world_mut().entity_mut(surface).insert(ComputedNode {
-            size: bevy::prelude::Vec2::new(82.0, 38.0),
-            ..ComputedNode::default()
-        });
-    }
+    seed_label_heights(&mut app, [20.0, 40.0, 20.0]);
     app.update();
 
     // Week selected: its label wraps at the clamped width, so the
@@ -83,13 +92,26 @@ fn segmented_wrapped_label_shifts_contents_and_aligns_start() {
         assert_eq!(padding.top, Val::Px(8.0), "shifted top padding");
         assert_eq!(padding.bottom, Val::Px(0.0), "shifted bottom padding");
     }
-    let label_of = |app: &App, item: Entity| {
+
+    // Idle frames write nothing: the surface Node change tick does not
+    // move while the group rests at the shifted padding.
+    let surface_tick = |app: &App| {
         app.world()
-            .get::<Md3SegmentItem>(item)
-            .expect("segment item")
-            .label_entity
-            .expect("label entity")
+            .entity(surface_of(app, items[1]))
+            .get_change_ticks::<Node>()
+            .expect("surface node ticks")
+            .changed
     };
+    let settled_tick = surface_tick(&app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(
+        surface_tick(&app),
+        settled_tick,
+        "idle frames must not mark the surface node changed"
+    );
+    assert_eq!(padding_of(&app, items[1]).top, Val::Px(8.0));
     let week_justify = app
         .world()
         .get::<TextLayout>(label_of(&app, items[1]))
@@ -103,8 +125,11 @@ fn segmented_wrapped_label_shifts_contents_and_aligns_start() {
         .justify;
     assert_eq!(day_justify, Justify::Center, "label-only segment centres");
 
-    // Deselecting back to Day unwraps and restores the centred rows.
+    // Deselecting back to Day unwraps (the relayout leaves every label
+    // on one line) and restores the centred rows.
     click_pointer(&mut app, items[0]);
+    app.update();
+    seed_label_heights(&mut app, [20.0, 20.0, 20.0]);
     app.update();
     assert_eq!(padding_of(&app, items[1]).top, Val::Px(4.0));
     assert_eq!(padding_of(&app, items[1]).bottom, Val::Px(4.0));

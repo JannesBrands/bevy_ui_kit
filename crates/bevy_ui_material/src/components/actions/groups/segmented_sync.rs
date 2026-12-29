@@ -12,6 +12,7 @@
 use bevy::ecs::change_detection::Ref;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
+use bevy::ecs::query::Changed;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::prelude::DetectChanges;
 use bevy::ui::{BorderColor, ComputedNode, Val};
@@ -23,8 +24,8 @@ use crate::foundations::theme_scope::ScopedThemeQueries;
 
 use super::segmented::{
     SEGMENTED_BUTTON_VISUAL_HEIGHT_DP, SegmentedButton, clamp_segment_selection,
-    debug_assert_unique_segment_values, resolved_segment_value, segmented_content_shift_dp,
-    segmented_segment_width_at,
+    debug_assert_unique_segment_values, resolved_segment_value, segment_slot_shown,
+    segmented_content_shift_dp, segmented_segment_width_at,
 };
 use super::segmented_group_spawn::{Md3SegmentedGroupSnapshot, rebuild_segmented_group};
 use super::segmented_spawn::{SegmentedVisuals, apply_segmented_selection};
@@ -50,10 +51,6 @@ pub(super) struct SegmentedRepaintLayout {
     /// resize in place; `None` for expanded or vertical groups, whose
     /// segment sizes the layout owns.
     pub(super) resize: Option<(Entity, f32, f32)>,
-    /// Downward content shift when a clamped label wraps (see
-    /// `segmented_content_shift_dp`); `0` for expanded, vertical, and
-    /// shrink-wrap groups.
-    pub(super) content_shift_dp: f32,
 }
 
 impl SegmentedRepaintLayout {
@@ -74,28 +71,22 @@ impl SegmentedRepaintLayout {
         snapshot: Option<&Md3SegmentedGroupSnapshot>,
     ) -> Self {
         let vertical = spec.direction.is_vertical();
-        let (text_scale, density_delta_x_dp, density_delta_y, direction, shrink_wrap) = snapshot
-            .map_or_else(
-                || {
-                    (
-                        theme.effective_text_scale(),
-                        theme.visual_density.min_size_delta_x_dp(),
-                        theme.visual_density.min_size_delta_y_dp(),
-                        theme.direction,
-                        resolve_tap_target_size(theme, spec.tap_target_size).is_shrink_wrap(),
-                    )
-                },
-                |snapshot| {
-                    (
-                        snapshot.text_scale,
-                        snapshot.visual_density.min_size_delta_x_dp(),
-                        snapshot.visual_density.min_size_delta_y_dp(),
-                        snapshot.theme_direction,
-                        snapshot.resolved_tap_target.is_shrink_wrap(),
-                    )
-                },
-            );
-        let mut content_shift_dp = 0.0f32;
+        let (text_scale, density_delta_x_dp, direction) = snapshot.map_or_else(
+            || {
+                (
+                    theme.effective_text_scale(),
+                    theme.visual_density.min_size_delta_x_dp(),
+                    theme.direction,
+                )
+            },
+            |snapshot| {
+                (
+                    snapshot.text_scale,
+                    snapshot.visual_density.min_size_delta_x_dp(),
+                    snapshot.theme_direction,
+                )
+            },
+        );
         let resize = if vertical || spec.is_effectively_expanded() || spec.segments.is_empty() {
             None
         } else {
@@ -121,19 +112,6 @@ impl SegmentedRepaintLayout {
                 density_delta_x_dp,
             );
             let group_width = segment_width.mul_add(crate::usize_to_f32(seeds.len()), 2.0);
-            if !shrink_wrap {
-                let visual_height_dp =
-                    (SEGMENTED_BUTTON_VISUAL_HEIGHT_DP + density_delta_y).max(0.0);
-                content_shift_dp = segmented_content_shift_dp(
-                    &seeds,
-                    spec.show_checkmark,
-                    spec.style,
-                    label_size_dp,
-                    text_scale,
-                    segment_width,
-                    visual_height_dp,
-                );
-            }
             Some((root, segment_width, group_width))
         };
         Self {
@@ -141,7 +119,6 @@ impl SegmentedRepaintLayout {
             rtl: direction.is_rtl() && !vertical,
             vertical,
             resize,
-            content_shift_dp,
         }
     }
 }
@@ -229,9 +206,16 @@ pub(crate) fn sync_segmented_button_system(
     )>,
     scoped_theme: ScopedThemeQueries<'_, '_>,
     computed: Query<'_, '_, &'static ComputedNode>,
+    changed_computed: Query<'_, '_, Entity, Changed<ComputedNode>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
+    // Entities whose laid-out geometry changed since this system last
+    // ran (Bevy's layout only marks `ComputedNode` changed when the
+    // values differ): the wrapped-label shift pass below runs only for
+    // groups one of these belongs to, the spec, or the snapshot.
+    let changed_computed: Vec<Entity> = changed_computed.iter().collect();
+    let mut layout_dirty: Vec<Entity> = Vec::new();
     let mut pending: Vec<SegmentedSyncPending> = Vec::new();
     let theme_changed = theme.as_ref().is_some_and(DetectChanges::is_changed);
     for (root_entity, spec, mut snapshot, children) in &mut roots {
@@ -239,6 +223,9 @@ pub(crate) fn sync_segmented_button_system(
             continue;
         };
         let spec_changed = spec.is_changed();
+        if spec_changed || theme_changed {
+            layout_dirty.push(root_entity);
+        }
         let layout_diverges = snapshot
             .as_deref()
             .is_some_and(|snapshot| !snapshot.matches_spec(&spec));
@@ -251,6 +238,7 @@ pub(crate) fn sync_segmented_button_system(
                 && !snapshot.baseline_synced
             {
                 snapshot.baseline_synced = true;
+                layout_dirty.push(root_entity);
             }
             if !spec_changed && !theme_changed {
                 continue;
@@ -276,10 +264,12 @@ pub(crate) fn sync_segmented_button_system(
                 snapshot.text_scale = effective.effective_text_scale();
                 snapshot.baseline_synced = true;
             }
+            layout_dirty.push(root_entity);
             if !spec_changed {
                 continue;
             }
         }
+        layout_dirty.push(root_entity);
         pending.push(SegmentedSyncPending {
             root_entity,
             spec: (*spec).clone(),
@@ -362,32 +352,35 @@ pub(crate) fn sync_segmented_button_system(
                 .insert(BorderColor::all(spec.style.group_border(&scheme, true)));
         }
     }
-    // Wrapped-label content shift from the laid-out width: Flutter
-    // clamps the uniform child width to the parent
+    // Wrapped-label content shift from the laid-out label heights:
+    // Flutter clamps the uniform child width to the parent
     // (`segmented_button.dart:962`), and a label that wraps there grows
     // the child height past the group height, shifting every segment's
-    // contents down (`:950-971`). The laid-out surface width is the
-    // clamp's result, so measure the shift from it and move the
-    // surface's vertical padding only when the shift changes — a
-    // resting group keeps change detection quiet, and headless runs
-    // without layout keep the repaint's centred rows.
-    for (_root_entity, spec, snapshot, _children) in &mut roots {
+    // contents down (`:950-971`). The text engine's laid-out label
+    // heights are the wrap's result, so the shift is measured from
+    // them (`ComputedNode` size scaled to logical dp) rather than
+    // re-estimated from widths. The pass runs only when a label's or
+    // surface's `ComputedNode`, the spec, or the snapshot changed
+    // since the last run — a resting group does no measuring at all.
+    // It cannot oscillate: the shift moves dp between the surface's
+    // top and bottom padding (their sum is unchanged), so the content
+    // box — and with it every laid-out label height — is the same
+    // after the write as before, and an unchanged padding pair is
+    // never rewritten. Headless runs without layout keep centred rows.
+    for (root_entity, spec, snapshot, _children) in &mut roots {
         if spec.items.is_empty() || spec.direction.is_vertical() || spec.is_effectively_expanded() {
             continue;
         }
-        let Some(first_surface) = visuals
-            .items
-            .get(spec.items[0])
-            .ok()
-            .map(|item| item.surface)
-        else {
-            continue;
-        };
-        let Some(laid_out) = computed.get(first_surface).ok() else {
-            continue;
-        };
-        let segment_width_dp = laid_out.size().x * laid_out.inverse_scale_factor;
-        if segment_width_dp.is_nan() || segment_width_dp <= 0.0 {
+        let triggered = layout_dirty.contains(&root_entity)
+            || spec.items.iter().any(|item_entity| {
+                visuals.items.get(*item_entity).is_ok_and(|item| {
+                    changed_computed.contains(&item.surface)
+                        || item
+                            .label_entity
+                            .is_some_and(|label| changed_computed.contains(&label))
+                })
+            });
+        if !triggered {
             continue;
         }
         let snapshot = snapshot.as_deref();
@@ -395,7 +388,6 @@ pub(crate) fn sync_segmented_button_system(
             || {
                 theme.as_deref().map(|theme| {
                     (
-                        theme.effective_text_scale(),
                         theme.visual_density.min_size_delta_y_dp(),
                         resolve_tap_target_size(theme, spec.tap_target_size).is_shrink_wrap(),
                     )
@@ -403,36 +395,60 @@ pub(crate) fn sync_segmented_button_system(
             },
             |snapshot| {
                 Some((
-                    snapshot.text_scale,
                     snapshot.visual_density.min_size_delta_y_dp(),
                     snapshot.resolved_tap_target.is_shrink_wrap(),
                 ))
             },
         );
-        let Some((text_scale, density_delta_y, shrink_wrap)) = metrics else {
+        let Some((density_delta_y, shrink_wrap)) = metrics else {
             continue;
         };
         if shrink_wrap {
             continue;
         }
-        let label_size_dp = spec.style.label_token().style().size_sp * text_scale;
-        if !label_size_dp.is_finite() {
+        // Laid-out content height per segment: the taller of the
+        // label's laid-out height and the shown leading icon. Any
+        // label without laid-out geometry yet leaves the group
+        // centred this run; its `ComputedNode` change re-triggers.
+        let mut content_heights_dp: Vec<f32> = Vec::with_capacity(spec.items.len());
+        let mut laid_out = true;
+        for item_entity in &spec.items {
+            let Ok(item) = visuals.items.get(*item_entity) else {
+                laid_out = false;
+                break;
+            };
+            let label_height_dp = if let Some(label) = item.label_entity {
+                if let Ok(node) = computed.get(label) {
+                    node.size().y * node.inverse_scale_factor
+                } else {
+                    laid_out = false;
+                    break;
+                }
+            } else {
+                0.0
+            };
+            if !label_height_dp.is_finite() {
+                laid_out = false;
+                break;
+            }
+            let slot_shown = segment_slot_shown(
+                item.icon.is_some(),
+                spec.show_checkmark,
+                spec.selected.contains(&item.index),
+            );
+            let icon_height_dp = if slot_shown {
+                spec.style.icon_size()
+            } else {
+                0.0
+            };
+            content_heights_dp.push(label_height_dp.max(icon_height_dp));
+        }
+        if !laid_out {
             continue;
         }
-        let mut seeds = spec.segments.clone();
-        for (index, seed) in seeds.iter_mut().enumerate() {
-            seed.selected = spec.selected.contains(&index);
-        }
         let visual_height_dp = (SEGMENTED_BUTTON_VISUAL_HEIGHT_DP + density_delta_y).max(0.0);
-        let shift_dp = segmented_content_shift_dp(
-            &seeds,
-            spec.show_checkmark,
-            spec.style,
-            label_size_dp,
-            text_scale,
-            segment_width_dp,
-            visual_height_dp,
-        );
+        let shift_dp =
+            segmented_content_shift_dp(&content_heights_dp, spec.style, visual_height_dp);
         let (base_top_dp, base_bottom_dp) = spec.style.padding_dp.map_or((4.0, 4.0), |padding| {
             (
                 non_negative_or(padding[1], 8.0),
