@@ -33,11 +33,52 @@ impl DesignSystem {
     }
 }
 
+/// The appearance a case renders: the optional `brightness`, `theme`
+/// and `dpr` fields. Cases that share one run in one app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Variant {
+    /// `"brightness": "dark"`.
+    pub(crate) dark: bool,
+    /// `"theme": "baseline"`: the default theme without a seed, instead
+    /// of the scheme generated from the seed.
+    pub(crate) baseline: bool,
+    /// `"dpr"`: physical pixels per logical pixel.
+    pub(crate) dpr: u32,
+    /// `"focus_ring": false`: paint no keyboard focus ring. Flutter has
+    /// none, and its large area would hide what is inside it; the ring
+    /// itself is covered by the cases that keep it.
+    pub(crate) no_ring: bool,
+}
+
+impl Default for Variant {
+    fn default() -> Self {
+        Self {
+            dark: false,
+            baseline: false,
+            dpr: 2,
+            no_ring: false,
+        }
+    }
+}
+
+impl Variant {
+    /// The name that marks a child run.
+    pub(crate) fn name(self) -> String {
+        let brightness = if self.dark { "dark" } else { "light" };
+        let theme = if self.baseline { "baseline" } else { "seed" };
+        let ring = if self.no_ring { "/noring" } else { "" };
+        format!("{brightness}/{theme}/{}{ring}", self.dpr)
+    }
+}
+
 /// One case in `cases.json`: a canvas size and an ordered step list.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CaseSpec {
     pub(crate) id: String,
+    /// The widget to spawn: the `widget` field, else the id.
+    pub(crate) widget: String,
     pub(crate) system: DesignSystem,
+    pub(crate) variant: Variant,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) steps: Vec<Step>,
@@ -58,7 +99,8 @@ pub(crate) enum Step {
     TouchMove([f32; 2]),
     /// `{"touch_up": [x, y]}` — end the active touch.
     TouchUp([f32; 2]),
-    /// `{"key": "Tab"}` — one full key press (`Tab` or `Enter`).
+    /// `{"key": "Tab"}` — one full key press (`Tab`, `Enter`, `Space`
+    /// or an arrow).
     Key(String),
     /// `{"type": "text"}` — type text as key presses.
     Type(String),
@@ -126,6 +168,11 @@ fn parse_case(entry: &serde_json::Value) -> Result<CaseSpec, String> {
             }
         },
     };
+    let widget = match object.get("widget") {
+        None => id.clone(),
+        Some(_) => string_field("widget")?.to_owned(),
+    };
+    let variant = parse_variant(&id, object)?;
     let size = object
         .get("size")
         .and_then(serde_json::Value::as_array)
@@ -153,10 +200,46 @@ fn parse_case(entry: &serde_json::Value) -> Result<CaseSpec, String> {
     }
     Ok(CaseSpec {
         id,
+        widget,
         system,
+        variant,
         width,
         height,
         steps,
+    })
+}
+
+/// Parses the appearance fields of a case.
+fn parse_variant(
+    case_id: &str,
+    object: &serde_json::Map<String, serde_json::Value>,
+) -> Result<Variant, String> {
+    let choice = |name: &str, off: &str, on: &str| match object.get(name) {
+        None => Ok(false),
+        Some(value) if value.as_str() == Some(off) => Ok(false),
+        Some(value) if value.as_str() == Some(on) => Ok(true),
+        Some(value) => Err(format!(
+            "case {case_id:?} has unknown {name} {value} (expected \"{off}\" or \"{on}\")"
+        )),
+    };
+    let dpr = match object.get("dpr") {
+        None => Variant::default().dpr,
+        Some(value) => value
+            .as_u64()
+            .and_then(|dpr| u32::try_from(dpr).ok())
+            .filter(|dpr| (1..=3).contains(dpr))
+            .ok_or_else(|| format!("case {case_id:?} dpr is not 1, 2 or 3"))?,
+    };
+    Ok(Variant {
+        dark: choice("brightness", "light", "dark")?,
+        baseline: choice("theme", "seed", "baseline")?,
+        dpr,
+        no_ring: match object.get("focus_ring") {
+            None => false,
+            Some(value) => !value
+                .as_bool()
+                .ok_or_else(|| format!("case {case_id:?} focus_ring is not a boolean"))?,
+        },
     })
 }
 
@@ -205,7 +288,18 @@ fn parse_step(case_id: &str, raw: &serde_json::Value) -> Result<Step, String> {
         "key" => {
             let name = value
                 .as_str()
-                .filter(|name| matches!(*name, "Tab" | "Enter"))
+                .filter(|name| {
+                    matches!(
+                        *name,
+                        "Tab"
+                            | "Enter"
+                            | "Space"
+                            | "ArrowLeft"
+                            | "ArrowRight"
+                            | "ArrowUp"
+                            | "ArrowDown"
+                    )
+                })
                 .ok_or_else(|| format!("case {case_id:?} has unknown key {value:?}"))?;
             Ok(Step::Key(name.to_owned()))
         }
@@ -233,7 +327,7 @@ fn parse_step(case_id: &str, raw: &serde_json::Value) -> Result<Step, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CaseSpec, DesignSystem, Step, parse_cases, wait_ticks};
+    use super::{CaseSpec, DesignSystem, Step, Variant, parse_cases, wait_ticks};
 
     const SAMPLE: &str = r#"{"cases":[
         {"id":"control_box","size":[160,96],"steps":[{"shot":"rest"}]},
@@ -286,6 +380,27 @@ mod tests {
             Step::TouchDown([180.0, 48.0]),
             "the touch step keeps its point"
         );
+    }
+
+    #[test]
+    fn appearance_fields_default_and_parse() {
+        let cases = sample_cases();
+        assert_eq!(cases[0].variant, Variant::default());
+        assert_eq!(cases[0].widget, cases[0].id);
+        let text = SAMPLE.replace(
+            "\"id\":\"control_box\",",
+            "\"id\":\"control_box\",\"widget\":\"w\",\"brightness\":\"dark\",\"theme\":\"baseline\",\"dpr\":3,",
+        );
+        let case = parse_cases(&text).expect("variant parses").remove(0);
+        assert_eq!(case.widget, "w");
+        assert_eq!(case.variant.name(), "dark/baseline/3");
+        for bad in ["\"brightness\":\"dim\"", "\"theme\":\"other\"", "\"dpr\":4"] {
+            let text = SAMPLE.replace(
+                "\"id\":\"control_box\",",
+                &format!("\"id\":\"control_box\",{bad},"),
+            );
+            assert!(parse_cases(&text).is_err(), "{bad} must fail");
+        }
     }
 
     #[test]

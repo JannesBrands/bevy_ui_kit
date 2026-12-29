@@ -33,7 +33,16 @@ struct Cases {
 #[derive(Debug, Deserialize)]
 struct Case {
     id: String,
+    /// The Flutter builder, if it is not the one of the id.
+    widget: Option<String>,
+    /// Pixels per logical pixel of the pictures.
+    #[serde(default = "default_ratio")]
+    dpr: usize,
     steps: Vec<Step>,
+}
+
+const fn default_ratio() -> usize {
+    2
 }
 
 /// A step; only `shot` matters here.
@@ -47,6 +56,7 @@ struct Step {
 struct Shot {
     case: String,
     name: String,
+    ratio: usize,
     findings: Vec<(Finding, Outcome)>,
 }
 
@@ -105,14 +115,17 @@ fn check(data: &Path, kit: &Path, report: Option<&Path>) -> Result<Vec<String>, 
     let known = KnownDifferences::load(&data.join("known.toml"))?;
     let reference = data.join("reference");
     let mut shots = Vec::new();
-    for (case, name) in shot_names(&data.join("cases.json"))? {
+    for ShotName {
+        case, name, ratio, ..
+    } in shot_names(&data.join("cases.json"))?
+    {
         let file = format!("{case}/{name}.png");
         let findings = compare(
             &Picture::load(&reference.join(&file))?,
             &Picture::load(&kit.join(&file))?,
         )
         .map_err(|error| format!("{file}: {error}"))?;
-        shots.push(judge(case, name, findings, &known));
+        shots.push(judge(case, name, ratio, findings, &known));
     }
     if let Some(report) = report {
         let absolute = |path: &Path| fs::canonicalize(path).map_err(|error| format!("{error}"));
@@ -125,8 +138,19 @@ fn check(data: &Path, kit: &Path, report: Option<&Path>) -> Result<Vec<String>, 
     Ok(problems(&shots, &known))
 }
 
-/// Case and name of every shot in `cases.json`.
-fn shot_names(path: &Path) -> Result<Vec<(String, String)>, String> {
+/// One shot of `cases.json`.
+#[derive(Debug)]
+struct ShotName {
+    case: String,
+    name: String,
+    /// The Flutter builder of the case.
+    #[cfg_attr(not(test), expect(dead_code, reason = "only the tests read it"))]
+    widget: String,
+    ratio: usize,
+}
+
+/// Every shot in `cases.json`.
+fn shot_names(path: &Path) -> Result<Vec<ShotName>, String> {
     let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let cases: Cases =
         serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -134,24 +158,41 @@ fn shot_names(path: &Path) -> Result<Vec<(String, String)>, String> {
         .cases
         .into_iter()
         .flat_map(|case| {
-            let id = case.id;
-            case.steps
+            let Case {
+                id,
+                widget,
+                dpr,
+                steps,
+            } = case;
+            let widget = widget.unwrap_or_else(|| id.clone());
+            steps
                 .into_iter()
                 .filter_map(|step| step.shot)
-                .map(move |shot| (id.clone(), shot))
+                .map(move |name| ShotName {
+                    case: id.clone(),
+                    name,
+                    widget: widget.clone(),
+                    ratio: dpr,
+                })
         })
         .collect())
 }
 
 /// Looks up every finding in the list.
-fn judge(case: String, name: String, findings: Vec<Finding>, known: &KnownDifferences) -> Shot {
+fn judge(
+    case: String,
+    name: String,
+    ratio: usize,
+    findings: Vec<Finding>,
+    known: &KnownDifferences,
+) -> Shot {
     let findings = findings
         .into_iter()
         .filter_map(|finding| {
             let outcome = known
                 .difference
                 .iter()
-                .find(|entry| entry.covers(&case, &name, &finding))
+                .find(|entry| entry.covers(&case, &name, ratio, &finding))
                 .map(|entry| Outcome::Known(entry.reason.clone()))
                 .or_else(|| (!finding.marginal).then_some(Outcome::New))?;
             Some((finding, outcome))
@@ -160,6 +201,7 @@ fn judge(case: String, name: String, findings: Vec<Finding>, known: &KnownDiffer
     Shot {
         case,
         name,
+        ratio,
         findings,
     }
 }
@@ -174,7 +216,7 @@ fn problems(shots: &[Shot], known: &KnownDifferences) -> Vec<String> {
                     "new difference in {}/{}:\n{}",
                     shot.case,
                     shot.name,
-                    known::entry(&shot.case, &shot.name, finding)
+                    known::entry(&shot.case, &shot.name, shot.ratio, finding)
                 ));
             }
         }
@@ -189,7 +231,7 @@ fn problems(shots: &[Shot], known: &KnownDifferences) -> Vec<String> {
         let found = shots.iter().any(|shot| {
             shot.findings
                 .iter()
-                .any(|(finding, _)| entry.covers(&shot.case, &shot.name, finding))
+                .any(|(finding, _)| entry.covers(&shot.case, &shot.name, shot.ratio, finding))
         });
         if !found && !entry.may_stay_away() {
             problems.push(format!(
@@ -210,7 +252,7 @@ mod tests {
     use super::compare::{Finding, compare};
     use super::known::{KnownDifference, KnownDifferences};
     use super::picture::Picture;
-    use super::{data_dir, judge, problems, shot_names};
+    use super::{ShotName, data_dir, judge, problems, shot_names};
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -252,7 +294,10 @@ mod tests {
     #[test]
     fn equal_pictures_have_no_findings() {
         let data = data_dir();
-        for (case, shot) in shot_names(&data.join("cases.json")).unwrap() {
+        for ShotName {
+            case, name: shot, ..
+        } in shot_names(&data.join("cases.json")).unwrap()
+        {
             let path = data.join(format!("reference/{case}/{shot}.png"));
             let picture = Picture::load(&path).unwrap();
             assert_eq!(compare(&picture, &picture).unwrap(), []);
@@ -268,7 +313,7 @@ mod tests {
         // in `cupertino_cases.dart`.
         let recorder = fs::read_to_string(data.join("flutter/lib/cases.dart")).unwrap()
             + &fs::read_to_string(data.join("flutter/lib/cupertino_cases.dart")).unwrap();
-        for (case, _) in shot_names(&data.join("cases.json")).unwrap() {
+        for ShotName { widget: case, .. } in shot_names(&data.join("cases.json")).unwrap() {
             assert!(
                 recorder.contains(&format!("'{case}':")),
                 "cases.dart/cupertino_cases.dart has no builder for {case}"
@@ -283,6 +328,7 @@ mod tests {
             shape,
             tone: 10.0,
             hue: 0.0,
+            gap: 0,
             marginal: false,
         }
     }
@@ -296,13 +342,14 @@ mod tests {
                 shape: 70,
                 tone: 10.0,
                 hue: 0.0,
+                gap: 0,
                 reason: "test".to_owned(),
             }],
         }
     }
 
     fn check(known: &KnownDifferences, findings: Vec<Finding>) -> usize {
-        let shot = judge("button".to_owned(), "rest".to_owned(), findings, known);
+        let shot = judge("button".to_owned(), "rest".to_owned(), 2, findings, known);
         problems(&[shot], known).len()
     }
 
@@ -342,12 +389,50 @@ mod tests {
         assert_eq!(check(&elsewhere, vec![clear]), 2);
     }
 
+    /// A square with a faint line through it: neither shape nor tone sees
+    /// it, the gap measure does.
+    #[test]
+    fn a_hairline_through_an_even_area_is_a_gap() {
+        let square = |seam: u8| Picture {
+            width: 40,
+            height: 40,
+            pixels: (0..1600)
+                .map(|index| {
+                    if index % 40 == 20 {
+                        [seam; 3]
+                    } else {
+                        [100; 3]
+                    }
+                })
+                .collect(),
+        };
+        let findings = compare(&square(100), &square(130)).unwrap();
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].gap, 30);
+        assert!(findings[0].shape <= super::compare::SHAPE_LIMIT);
+        assert_eq!(compare(&square(100), &square(115)).unwrap(), []);
+    }
+
+    #[test]
+    fn a_gap_needs_its_own_entry() {
+        let gap = Finding {
+            gap: 30,
+            ..finding(20)
+        };
+        let mut known = list("button", [20, 20, 40, 30]);
+        assert_eq!(check(&known, vec![gap]), 2);
+        known.difference[0].shape = 20;
+        known.difference[0].gap = 30;
+        assert_eq!(check(&known, vec![gap]), 0);
+    }
+
     #[test]
     fn a_control_case_cannot_be_listed() {
         let known = list("control_box", [20, 20, 40, 30]);
         let shot = judge(
             "control_box".to_owned(),
             "rest".to_owned(),
+            2,
             vec![finding(70)],
             &known,
         );

@@ -4738,6 +4738,655 @@
           "shot": "press_first_100ms"
         }
       ]
+    },
+    {
+      "id": "button_filled_dark",
+      "widget": "button_filled",
+      "brightness": "dark",
+      "size": [
+        176,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            72,
+            48
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover"
+        }
+      ]
+    },
+    {
+      "id": "button_outlined_dark",
+      "widget": "button_outlined",
+      "brightness": "dark",
+      "size": [
+        176,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            60,
+            48
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover"
+        }
+      ]
+    },
+    {
+      "id": "checkbox_dark",
+      "widget": "checkbox",
+      "brightness": "dark",
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            48,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            48,
+            48
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "selected"
+        }
+      ]
+    },
+    {
+      "id": "switch_dark",
+      "widget": "switch",
+      "brightness": "dark",
+      "size": [
+        144,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            54,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            54,
+            48
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "selected"
+        }
+      ]
+    },
+    {
+      "id": "radio_dark",
+      "widget": "radio",
+      "brightness": "dark",
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            48,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            48,
+            48
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "selected"
+        }
+      ]
+    },
+    {
+      "id": "textfield_outlined_dark",
+      "widget": "textfield_outlined",
+      "brightness": "dark",
+      "size": [
+        328,
+        176
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        }
+      ]
+    },
+    {
+      "id": "navigation_bar_dark",
+      "widget": "navigation_bar",
+      "brightness": "dark",
+      "size": [
+        360,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "list_tile_dark",
+      "widget": "list_tile",
+      "brightness": "dark",
+      "size": [
+        360,
+        168
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "slider_dark",
+      "widget": "slider",
+      "brightness": "dark",
+      "size": [
+        328,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "progress_circular_dark",
+      "widget": "progress_circular",
+      "brightness": "dark",
+      "size": [
+        144,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_switch_dark",
+      "widget": "cupertino_switch",
+      "system": "cupertino",
+      "brightness": "dark",
+      "size": [
+        144,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_button_filled_dark",
+      "widget": "cupertino_button_filled",
+      "system": "cupertino",
+      "brightness": "dark",
+      "size": [
+        176,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "button_filled_baseline",
+      "widget": "button_filled",
+      "theme": "baseline",
+      "size": [
+        176,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            72,
+            48
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "hover"
+        }
+      ]
+    },
+    {
+      "id": "navigation_bar_baseline",
+      "widget": "navigation_bar",
+      "theme": "baseline",
+      "size": [
+        360,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "switch_baseline_dark",
+      "widget": "switch",
+      "brightness": "dark",
+      "theme": "baseline",
+      "size": [
+        144,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            54,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            54,
+            48
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "selected"
+        }
+      ]
+    },
+    {
+      "id": "button_outlined_dpr1",
+      "widget": "button_outlined",
+      "dpr": 1,
+      "size": [
+        176,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "checkbox_dpr1",
+      "widget": "checkbox",
+      "dpr": 1,
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            48,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            48,
+            48
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "selected"
+        }
+      ]
+    },
+    {
+      "id": "progress_circular_dpr1",
+      "widget": "progress_circular",
+      "dpr": 1,
+      "size": [
+        144,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "switch_dpr3",
+      "widget": "switch",
+      "dpr": 3,
+      "size": [
+        144,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            54,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            54,
+            48
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "selected"
+        }
+      ]
+    },
+    {
+      "id": "textfield_outlined_dpr3",
+      "widget": "textfield_outlined",
+      "dpr": 3,
+      "size": [
+        328,
+        176
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "button_filled_keyboard",
+      "widget": "button_filled",
+      "size": [
+        176,
+        96
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "enter_50ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "entered"
+        }
+      ],
+      "focus_ring": false
+    },
+    {
+      "id": "checkbox_keyboard",
+      "widget": "checkbox",
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "key": "Space"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "space"
+        },
+        {
+          "key": "Space"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "space_again"
+        }
+      ],
+      "focus_ring": false
+    },
+    {
+      "id": "switch_keyboard",
+      "widget": "switch",
+      "size": [
+        144,
+        96
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "key": "Space"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "space"
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "enter"
+        }
+      ],
+      "focus_ring": false
+    },
+    {
+      "id": "radio_keyboard",
+      "widget": "radio",
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "key": "Space"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "space"
+        }
+      ],
+      "focus_ring": false
+    },
+    {
+      "id": "slider_keyboard",
+      "widget": "slider",
+      "size": [
+        328,
+        96
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "key": "ArrowRight"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "right"
+        },
+        {
+          "key": "ArrowLeft"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "left"
+        }
+      ],
+      "focus_ring": false
+    },
+    {
+      "id": "tabs_primary_keyboard",
+      "widget": "tabs_primary",
+      "size": [
+        360,
+        96
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "focus_second"
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "entered"
+        }
+      ],
+      "focus_ring": false
     }
   ]
 }

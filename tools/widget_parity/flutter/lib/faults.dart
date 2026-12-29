@@ -353,6 +353,16 @@ final Map<String, Fault> faults = <String, Fault>{
     'progress_circular',
     (_) => const CircularProgressIndicator(value: 0.2),
   ),
+  // Faint hairlines across the arc, like the joints of an arc that is
+  // built from rotated segments. Too thin and too faint for the shape
+  // and tone measures.
+  'progress_circular_seams': Fault(
+    'progress_circular',
+    (_) => const CustomPaint(
+      foregroundPainter: _Seams(),
+      child: CircularProgressIndicator(value: 0.6),
+    ),
+  ),
   // The painted fill ends 1 dp inside the chip edge on every side (the
   // ring is surface again). The fill differs from the surface by only
   // 27/255 per channel, so shape and hue stay blind and the tone mean
@@ -559,4 +569,26 @@ class _WrongTitleDialogState extends State<_WrongTitleDialog> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Thin, translucent surface-coloured spokes every 15 degrees.
+class _Seams extends CustomPainter {
+  const _Seams();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset centre = size.center(Offset.zero);
+    final Paint paint = Paint()
+      ..color = const Color(0x40FFFFFF)
+      ..strokeWidth = 0.5;
+    for (int degrees = 0; degrees < 360; degrees += 15) {
+      final Offset direction = Offset.fromDirection(
+        degrees * 3.1415926535 / 180,
+      );
+      canvas.drawLine(centre + direction * 12, centre + direction * 22, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Seams oldDelegate) => false;
 }

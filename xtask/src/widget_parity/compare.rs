@@ -18,6 +18,13 @@
 //!   a small radius. Another rasterization changes how strongly a thin line or
 //!   a glyph is painted, but not its hue, so this finds a wrong line colour.
 //!
+//! A fourth measure looks for **gaps**: a hairline through an area that is
+//! evenly filled in the left picture, such as a seam between two segments
+//! of one shape. It is too thin for the tone and too faint for the shape,
+//! so it is judged pixel by pixel, and only where the other three measures
+//! report nothing nearby. What they drop as too small or too weak does not
+//! hide a gap.
+//!
 //! The limits separate the `control_*` cases, which draw the same thing in
 //! both renderers, from the deliberate mistakes in `tools/widget_parity/faults`.
 
@@ -49,8 +56,16 @@ const HUE_LIMIT: f32 = 4.0;
 const HUE_CONTRAST_SHARE: f32 = 0.2;
 /// The mean hue covers this many pixels in each direction.
 const HUE_RADIUS: usize = 1;
+/// A pixel is inside an even area if the pixels this far around it...
+const GAP_SOLID_RADIUS: usize = 2;
+/// ...differ by at most this much.
+const GAP_SOLID_RANGE: u8 = 6;
+/// Largest distance of such a pixel that is not a gap.
+const GAP_LIMIT: u8 = 20;
 /// Differences this close to each other are one finding.
 const MERGE_RADIUS: usize = 8;
+/// The seams of one shape are single pixels, further apart than that.
+const GAP_MERGE_RADIUS: usize = 12;
 /// Smaller findings are noise of the rasterization.
 const MIN_PIXELS: usize = 8;
 
@@ -68,6 +83,8 @@ pub(super) struct Finding {
     pub(super) tone: f32,
     /// Largest hue distance.
     pub(super) hue: f32,
+    /// Largest distance of a gap pixel; zero for every other finding.
+    pub(super) gap: u8,
     /// It only exists thanks to flat pixels below [`FLAT_TONE_CLEAR`].
     pub(super) marginal: bool,
 }
@@ -123,7 +140,34 @@ pub(super) fn compare(left: &Picture, right: &Picture) -> Result<Vec<Finding>, S
     };
     let differs = differs_above(TONE_LIMIT);
     let clear = differs_above(FLAT_TONE_CLEAR);
-    Ok(group(left, &differs, &clear, &shape, &tone, &hue))
+    let (mut findings, reported) = group(
+        left,
+        &differs,
+        &clear,
+        &shape,
+        &tone,
+        &hue,
+        &[],
+        MERGE_RADIUS,
+    );
+    let gaps = gap_distances(left, right);
+    let mut alone: Vec<bool> = gaps.iter().map(|gap| *gap > GAP_LIMIT).collect();
+    for index in reported {
+        left.around(index, MERGE_RADIUS, |near| alone[near] = false);
+    }
+    let gaps = group(
+        left,
+        &alone,
+        &alone,
+        &shape,
+        &tone,
+        &hue,
+        &gaps,
+        GAP_MERGE_RADIUS,
+    );
+    findings.extend(gaps.0);
+    findings.sort_by_key(|finding| std::cmp::Reverse(finding.pixels));
+    Ok(findings)
 }
 
 /// Keeps the larger value of each pair.
@@ -157,6 +201,27 @@ fn shape_distances(from: &Picture, to: &Picture) -> Vec<u8> {
                 .map(|((low, high), value)| {
                     low.saturating_sub(value).max(value.saturating_sub(*high))
                 })
+                .max()
+                .unwrap_or(0)
+        })
+        .collect()
+}
+
+/// Distance of every pixel inside an even area of `from` to the pixel at
+/// the same place in `to`; zero outside even areas.
+fn gap_distances(from: &Picture, to: &Picture) -> Vec<u8> {
+    (0..from.pixels.len())
+        .map(|index| {
+            let even = range(from, index, GAP_SOLID_RADIUS)
+                .iter()
+                .all(|(low, high)| high - low <= GAP_SOLID_RANGE);
+            if !even {
+                return 0;
+            }
+            from.pixels[index]
+                .iter()
+                .zip(to.pixels[index])
+                .map(|(left, right)| left.abs_diff(right))
                 .max()
                 .unwrap_or(0)
         })
@@ -252,7 +317,12 @@ fn closest_distances<const N: usize>(
         .collect()
 }
 
-/// Joins neighbouring differences into findings.
+/// Joins neighbouring differences into findings. Also lists the pixels of
+/// the findings that are not marginal.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the four measures of one picture"
+)]
 fn group(
     size: &Picture,
     differs: &[bool],
@@ -260,9 +330,12 @@ fn group(
     shape: &[u8],
     tone: &[f32],
     hue: &[f32],
-) -> Vec<Finding> {
+    gaps: &[u8],
+    radius: usize,
+) -> (Vec<Finding>, Vec<usize>) {
     let mut open: Vec<bool> = differs.to_vec();
     let mut findings = Vec::new();
+    let mut reported = Vec::new();
     for start in 0..open.len() {
         if !std::mem::take(&mut open[start]) {
             continue;
@@ -273,20 +346,24 @@ fn group(
             shape: 0,
             tone: 0.0,
             hue: 0.0,
+            gap: 0,
             marginal: false,
         };
         let mut clear_pixels = 0;
+        let mut members = Vec::new();
         let mut queue = vec![start];
         while let Some(index) = queue.pop() {
             let (x, y) = (index % size.width, index / size.width);
             let [left, top, right, bottom] = finding.area;
             finding.area = [left.min(x), top.min(y), right.max(x + 1), bottom.max(y + 1)];
             finding.pixels += 1;
+            members.push(index);
             clear_pixels += usize::from(clear[index]);
             finding.shape = finding.shape.max(shape[index]);
             finding.tone = finding.tone.max(tone[index]);
             finding.hue = finding.hue.max(hue[index]);
-            size.around(index, MERGE_RADIUS, |near| {
+            finding.gap = finding.gap.max(gaps.get(index).copied().unwrap_or(0));
+            size.around(index, radius, |near| {
                 if std::mem::take(&mut open[near]) {
                     queue.push(near);
                 }
@@ -295,8 +372,10 @@ fn group(
         finding.marginal = clear_pixels < MIN_PIXELS;
         if finding.pixels >= MIN_PIXELS {
             findings.push(finding);
+            if !finding.marginal {
+                reported.append(&mut members);
+            }
         }
     }
-    findings.sort_by_key(|finding| std::cmp::Reverse(finding.pixels));
-    findings
+    (findings, reported)
 }

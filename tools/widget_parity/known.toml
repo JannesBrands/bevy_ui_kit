@@ -3532,3 +3532,248 @@ shape = 169
 tone = 169.0
 hue = 2.1
 reason = "Favourite glyph: Flutter paints Icons.favorite from the Material Icons font (filled heart, 1003 dark px, ink x226..245.5); the kit paints the outline heart from Material Symbols (426 dark px) at the same place and colour (darkest (73,69,78) on both sides). The icon fonts differ."
+
+[[difference]]
+case = "button_filled"
+shot = "press_100ms"
+area = [54, 58, 81, 66]
+shape = 35
+tone = 3.7
+hue = 5.3
+gap = 36
+reason = "Ink sparkle speckles: the press splash scatters single bright dots over the flat fill at random places, which differ between the renderers."
+
+[[difference]]
+case = "button_filled"
+shot = "press_100ms"
+area = [70, 30, 84, 46]
+shape = 32
+tone = 4.3
+hue = 5.1
+gap = 33
+reason = "Ink sparkle speckles: the press splash scatters single bright dots over the flat fill at random places, which differ between the renderers."
+
+[[difference]]
+case = "checkbox_dark"
+shot = "selected"
+area = [27, 27, 69, 69]
+shape = 24
+tone = 24.0
+hue = 8.0
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "switch_dark"
+shot = "selected"
+area = [52, 27, 85, 69]
+shape = 24
+tone = 23.8
+hue = 8.0
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "switch_dark"
+shot = "selected"
+area = [53, 37, 75, 59]
+shape = 24
+tone = 24.0
+hue = 2.0
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "radio_dark"
+shot = "selected"
+area = [27, 27, 69, 69]
+shape = 24
+tone = 30.0
+hue = 8.0
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "textfield_outlined_dark"
+shot = "focus"
+area = [57, 22, 65, 23]
+shape = 126
+tone = 11.7
+hue = 11.0
+reason = "The label sits 1 px (0.5 dp) higher than in Flutter."
+
+[[difference]]
+case = "navigation_bar_dark"
+shot = "rest"
+area = [66, 52, 74, 63]
+shape = 160
+tone = 29.6
+hue = 3.3
+reason = "Home glyph: same colour, centre and y-band; Material Symbols (kit) and Material Icons (Flutter) draw different outlines."
+
+[[difference]]
+case = "navigation_bar_dark"
+shot = "rest"
+area = [78, 52, 86, 63]
+shape = 160
+tone = 29.6
+hue = 3.1
+reason = "Home glyph: same colour, centre and y-band; Material Symbols (kit) and Material Icons (Flutter) draw different outlines."
+
+[[difference]]
+case = "list_tile_dark"
+shot = "rest"
+area = [121, 68, 134, 78]
+shape = 96
+tone = 10.6
+hue = 1.8
+reason = "Rasterization of the supporting-text line: same colour and place, the ink differs by about 1 px at glyph edges (as in the light list_tile)."
+
+[[difference]]
+case = "list_tile_dark"
+shot = "rest"
+area = [170, 68, 175, 78]
+shape = 97
+tone = 10.6
+hue = 1.6
+reason = "Rasterization of the supporting-text line: same colour and place, the ink differs by about 1 px at glyph edges (as in the light list_tile)."
+
+[[difference]]
+case = "list_tile_dark"
+shot = "rest"
+area = [137, 68, 140, 78]
+shape = 100
+tone = 10.6
+hue = 1.2
+reason = "Rasterization of the supporting-text line: same colour and place, the ink differs by about 1 px at glyph edges (as in the light list_tile)."
+
+[[difference]]
+case = "list_tile_dark"
+shot = "rest"
+area = [99, 71, 102, 78]
+shape = 103
+tone = 10.5
+hue = 1.2
+reason = "Rasterization of the supporting-text line: same colour and place, the ink differs by about 1 px at glyph edges (as in the light list_tile)."
+
+[[difference]]
+case = "list_tile_dark"
+shot = "rest"
+area = [81, 71, 85, 78]
+shape = 105
+tone = 8.6
+hue = 1.2
+reason = "Rasterization of the supporting-text line: same colour and place, the ink differs by about 1 px at glyph edges (as in the light list_tile)."
+
+[[difference]]
+case = "navigation_bar_baseline"
+shot = "rest"
+area = [66, 53, 74, 63]
+shape = 160
+tone = 29.8
+hue = 2.4
+reason = "Home glyph: same colour, centre and y-band; Material Symbols (kit) and Material Icons (Flutter) draw different outlines."
+
+[[difference]]
+case = "navigation_bar_baseline"
+shot = "rest"
+area = [78, 53, 86, 63]
+shape = 160
+tone = 29.7
+hue = 2.4
+reason = "Home glyph: same colour, centre and y-band; Material Symbols (kit) and Material Icons (Flutter) draw different outlines."
+
+[[difference]]
+case = "switch_baseline_dark"
+shot = "selected"
+area = [52, 27, 85, 69]
+shape = 24
+tone = 23.8
+hue = 8.0
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "switch_baseline_dark"
+shot = "selected"
+area = [53, 37, 75, 59]
+shape = 25
+tone = 25.0
+hue = 2.0
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "checkbox_dpr1"
+shot = "selected"
+area = [26, 26, 70, 70]
+shape = 15
+tone = 15.0
+hue = 2.2
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "switch_dpr3"
+shot = "selected"
+area = [52, 36, 76, 60]
+shape = 34
+tone = 34.0
+hue = 34.0
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "switch_dpr3"
+shot = "selected"
+area = [53, 27, 85, 69]
+shape = 15
+tone = 15.0
+hue = 2.3
+reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
+
+[[difference]]
+case = "button_filled_keyboard"
+shot = "enter_50ms"
+area = [26, 29, 104, 67]
+shape = 25
+tone = 6.0
+hue = 2.9
+reason = "Keyboard activation splash at 50 ms: Flutter's fill is 5/255 lighter ((121,106,157) against (116,102,154)) and the sparkle speckles land elsewhere."
+
+[[difference]]
+case = "slider_keyboard"
+shot = "focus"
+area = [83, 27, 129, 72]
+shape = 11
+tone = 9.9
+hue = 4.6
+reason = "Thumb shadow: the halo matches within 3/255 at its outer edge, but the kit shadow reaches further into it above the thumb than Flutter's (as in the slider/rest entries)."
+
+[[difference]]
+case = "slider_keyboard"
+shot = "right"
+area = [95, 27, 140, 72]
+shape = 11
+tone = 9.9
+hue = 4.6
+reason = "Thumb shadow: the halo matches within 3/255 at its outer edge, but the kit shadow reaches further into it above the thumb than Flutter's (as in the slider/rest entries)."
+
+[[difference]]
+case = "slider_keyboard"
+shot = "left"
+area = [83, 27, 129, 72]
+shape = 11
+tone = 9.9
+hue = 4.6
+reason = "Thumb shadow: the halo matches within 3/255 at its outer edge, but the kit shadow reaches further into it above the thumb than Flutter's (as in the slider/rest entries)."
+
+[[difference]]
+case = "tabs_primary_keyboard"
+shot = "focus_second"
+area = [23, 23, 233, 72]
+shape = 23
+tone = 25.7
+hue = 6.3
+reason = "The kit does not move focus between tabs with Tab, so the first tab keeps focus and selection (#350)."
+
+[[difference]]
+case = "tabs_primary_keyboard"
+shot = "entered"
+area = [23, 23, 233, 73]
+shape = 162
+tone = 126.7
+hue = 50.0
+reason = "The kit does not move focus between tabs with Tab, so the first tab keeps focus and selection (#350)."
