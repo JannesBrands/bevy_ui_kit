@@ -26,6 +26,7 @@ use bevy::ui::{BorderRadius, Checkable, Checked, Val};
 use bevy::ui_widgets::{Button, ButtonPlugin, Checkbox, CheckboxPlugin, ValueChange};
 use bevy_a11y::AccessibilityNode;
 
+use bevy::color::Color;
 use bevy::picking::hover::PickingInteraction;
 use bevy_ui_cupertino::components::selection::{
     CHECKBOX_RADIUS_DP, CHECKBOX_SIZE_DP, CHECKBOX_TAP_TARGET_DP, CupertinoCheckbox,
@@ -33,6 +34,7 @@ use bevy_ui_cupertino::components::selection::{
     CupertinoControlPart, CupertinoSelectionPlugin, CupertinoWidgetStates,
 };
 use bevy_ui_cupertino::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
+use bevy_ui_cupertino::foundations::theme::{CupertinoTargetPlatform, CupertinoThemeData};
 use bevy_ui_cupertino::foundations::{
     CupertinoBgColor, CupertinoBorderColor, CupertinoFoundationsPlugin,
 };
@@ -40,7 +42,7 @@ use bevy_ui_cupertino::foundations::{
 use super::common::{
     bevy_driven_app, checkbox_state, node, selection_test_app, spawn_widget, tick,
 };
-use super::{activate, child_with, collect, collected, hit_data, key, pointer_at};
+use super::{activate, child_with, collect, collected, hit_data, key, pointer_at, press};
 
 // ── CupertinoCheckbox ────────────────────────────────────────────────
 
@@ -79,6 +81,66 @@ fn spawned_checkbox_uses_14dp_box_in_platform_default_target() {
         node(&app, indicator).border_radius,
         BorderRadius::all(Val::Px(CHECKBOX_RADIUS_DP))
     );
+}
+
+#[test]
+fn checkbox_tap_target_follows_runtime_theme_platform() {
+    // Flutter picks the tap target from the runtime
+    // `defaultTargetPlatform` (`checkbox.dart:440-449`): pinning the
+    // theme platform to iOS on this (desktop) host presents the
+    // 44 dp mobile target, and a desktop platform the 14 dp target.
+    let mut app = selection_test_app();
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .platform = Some(CupertinoTargetPlatform::Ios);
+    let mobile = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoCheckbox::unchecked().spawn(commands, parent, theme)
+    });
+    assert_eq!(node(&app, mobile).width, Val::Px(44.0));
+    assert_eq!(node(&app, mobile).height, Val::Px(44.0));
+
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .platform = Some(CupertinoTargetPlatform::Linux);
+    let desktop = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoCheckbox::unchecked().spawn(commands, parent, theme)
+    });
+    assert_eq!(node(&app, desktop).width, Val::Px(14.0));
+}
+
+#[test]
+fn checkbox_pressed_overlay_is_immediate_and_white_by_default() {
+    // Flutter: the lone tap recognizer wins its arena by default on
+    // pointer down (`gestures/arena.dart` `_resolveByDefault`), so
+    // the overlay paints immediately; and it is black only for an
+    // explicit light theme brightness — the default theme's
+    // brightness is null, so the overlay is white at 15 %
+    // (`checkbox.dart:646-648`, `theme.dart:24`).
+    let mut app = selection_test_app();
+    let checkbox = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoCheckbox::checked().spawn(commands, parent, theme)
+    });
+    app.update();
+    let indicator = child_with(&app, checkbox, CupertinoControlPart::CheckboxIndicator);
+    let fill = |app: &App| {
+        app.world()
+            .get::<CupertinoBgColor>(indicator)
+            .expect("indicator fill binding")
+            .0
+            .color
+    };
+    assert_eq!(fill(&app), Color::srgba_u8(0, 122, 255, 255));
+
+    press(&mut app, checkbox, 8.0);
+    tick(&mut app, Duration::from_millis(10));
+    let pressed = fill(&app).to_srgba();
+    assert!((pressed.red - 0.15).abs() < 0.01, "red {}", pressed.red);
+    assert!(
+        (pressed.green - 0.557).abs() < 0.01,
+        "green {}",
+        pressed.green
+    );
+    assert!((pressed.blue - 1.0).abs() < 0.01, "blue {}", pressed.blue);
 }
 
 #[test]
@@ -223,29 +285,23 @@ fn checkbox_paint_tables_by_state_and_appearance() {
     // Unchecked: white fill, default 209-grey border at 1 dp.
     let (fill, border, width) = binding(&app, unchecked);
     assert_eq!(fill, CupertinoColors::WHITE);
-    assert_eq!(
-        border.color,
-        bevy::color::Color::srgba_u8(209, 209, 214, 255)
-    );
+    assert_eq!(border.color, Color::srgba_u8(209, 209, 214, 255));
     assert_eq!(width, Val::Px(1.0));
     // Checked: default active fill (dark variant differs per Flutter).
     let (fill, border, width) = binding(&app, checked);
-    assert_eq!(fill.color, bevy::color::Color::srgba_u8(0, 122, 255, 255));
-    assert_eq!(
-        fill.dark_color,
-        bevy::color::Color::srgba_u8(50, 100, 215, 255)
-    );
+    assert_eq!(fill.color, Color::srgba_u8(0, 122, 255, 255));
+    assert_eq!(fill.dark_color, Color::srgba_u8(50, 100, 215, 255));
     assert_eq!(width, Val::Px(0.0));
     let _ = border;
     // Disabled checked: white at 50 % fill, disabled border.
     // Audit B4 deviation: alpha 64/255 instead of Flutter's 13/255 so
     // the border stays visible (>= 1.5 contrast) on a white card.
     let (fill, border, _) = binding(&app, disabled_checked);
-    assert_eq!(fill.color, bevy::color::Color::srgba(1.0, 1.0, 1.0, 0.5));
-    assert_eq!(border.color, bevy::color::Color::srgba_u8(0, 0, 0, 64));
+    assert_eq!(fill.color, Color::srgba(1.0, 1.0, 1.0, 0.5));
+    assert_eq!(border.color, Color::srgba_u8(0, 0, 0, 64));
     // Disabled unchecked: same disabled border table.
     let (_fill, border, width) = binding(&app, disabled_unchecked);
-    assert_eq!(border.color, bevy::color::Color::srgba_u8(0, 0, 0, 64));
+    assert_eq!(border.color, Color::srgba_u8(0, 0, 0, 64));
     assert_eq!(width, Val::Px(1.0));
 }
 
@@ -753,10 +809,10 @@ fn checkbox_label_builder_sets_the_accessibility_label() {
 
 #[test]
 fn checkbox_fill_color_property_resolves_widget_states() {
-    let selected = CupertinoDynamicColor::new(bevy::color::Color::srgba_u8(10, 20, 30, 255));
-    let hovered = CupertinoDynamicColor::new(bevy::color::Color::srgba_u8(40, 50, 60, 255));
-    let focused = CupertinoDynamicColor::new(bevy::color::Color::srgba_u8(70, 80, 90, 255));
-    let disabled = CupertinoDynamicColor::new(bevy::color::Color::srgba_u8(100, 110, 120, 128));
+    let selected = CupertinoDynamicColor::new(Color::srgba_u8(10, 20, 30, 255));
+    let hovered = CupertinoDynamicColor::new(Color::srgba_u8(40, 50, 60, 255));
+    let focused = CupertinoDynamicColor::new(Color::srgba_u8(70, 80, 90, 255));
+    let disabled = CupertinoDynamicColor::new(Color::srgba_u8(100, 110, 120, 128));
     let property = CupertinoCheckboxFillColor::fixed(CupertinoColors::WHITE)
         .with_selected(selected)
         .with_hovered(hovered)

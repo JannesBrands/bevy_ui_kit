@@ -80,23 +80,29 @@ mod wp28_1_directional;
 
 // ── Harness ───────────────────────────────────────────────────────────
 
-/// Finds the direct child of `root` carrying `part`.
+/// Finds the descendant of `root` carrying `part` (breadth-first, so
+/// direct children win; the switch thumb lives under the track clip
+/// node, one level down).
 fn child_with(app: &App, root: Entity, part: CupertinoControlPart) -> Entity {
-    let children = app
-        .world()
-        .entity(root)
-        .get::<Children>()
-        .expect("root with children");
-    children
-        .iter()
-        .copied()
-        .find(|child| {
-            app.world()
-                .entity(*child)
+    let mut frontier = vec![root];
+    while let Some(entity) = frontier.first().copied() {
+        frontier.remove(0);
+        let Some(children) = app.world().entity(entity).get::<Children>() else {
+            continue;
+        };
+        for child in children.iter().copied() {
+            if app
+                .world()
+                .entity(child)
                 .get::<CupertinoControlPart>()
                 .is_some_and(|candidate| *candidate == part)
-        })
-        .expect("child carrying the requested part")
+            {
+                return child;
+            }
+            frontier.push(child);
+        }
+    }
+    panic!("descendant carrying the requested part")
 }
 
 /// Builds a pointer at `x` on the logical 1280x720 surface.

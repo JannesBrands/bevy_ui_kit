@@ -174,6 +174,7 @@ impl CupertinoRadio {
             fill_color: self.fill_color,
             toggleable: self.toggleable,
             pressed: false,
+            pressed_overlay_color: super::super::shared::pressed_overlay_color(theme.brightness),
             progress: settled_toggleable(f32::from(u8::from(self.selected))),
         };
         let (ring_fill, ring_border, ring_border_width_seed, dot, dot_size, glyph_color) =

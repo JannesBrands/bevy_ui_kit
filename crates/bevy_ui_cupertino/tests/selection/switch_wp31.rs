@@ -31,8 +31,8 @@ use bevy_ui_cupertino::components::selection::{
     CupertinoSwitch, CupertinoSwitchState, CupertinoSwitchThumbIcon, CupertinoWidgetStates,
     SWITCH_DEFAULT_OUTLINE_WIDTH_DP, SWITCH_OFF_LABEL_COLOR, SWITCH_OFF_LABEL_PADDING_DP,
     SWITCH_OFF_LABEL_SIZE_DP, SWITCH_ON_LABEL_COLOR, SWITCH_ON_LABEL_PADDING_DP,
-    SWITCH_ON_LABEL_WIDTH_DP, SWITCH_THUMB_ICON_COLOR, SWITCH_TRACK_OFFSET_DP,
-    SWITCH_TRACK_WIDTH_DP,
+    SWITCH_ON_LABEL_WIDTH_DP, SWITCH_THUMB_ICON_COLOR, SWITCH_TRACK_HEIGHT_DP,
+    SWITCH_TRACK_OFFSET_DP, SWITCH_TRACK_WIDTH_DP,
 };
 use bevy_ui_cupertino::foundation::{DragStartBehavior, MouseCursor};
 use bevy_ui_cupertino::foundations::{
@@ -746,4 +746,39 @@ fn switch_wp31_mouse_cursor_drag_behavior_and_autofocus_are_stored() {
     assert_eq!(plain_state.drag_start_behavior, DragStartBehavior::Start);
     assert!(app.world().get::<EntityCursor>(plain).is_none());
     assert!(app.world().get::<AutoFocus>(plain).is_none());
+}
+
+#[test]
+fn switch_thumb_lives_under_track_clip_node() {
+    // Flutter clips the canvas to the track rect before painting the
+    // thumb shadow (`switch.dart` `_paintTrackWith` ends in
+    // `canvas.clipRRect(trackRRect)`): the kit thumb (with its
+    // BoxShadow) therefore sits under a track-sized clip node.
+    let mut app = selection_test_app();
+    let switch = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSwitch::new(false).spawn(commands, parent, theme)
+    });
+    app.update();
+    let thumb = child_with(&app, switch, CupertinoControlPart::SwitchThumb);
+    let mut ancestor = thumb;
+    let clip = loop {
+        let parent = app
+            .world()
+            .get::<bevy::ecs::hierarchy::ChildOf>(ancestor)
+            .map(|child_of| child_of.0)
+            .expect("thumb has a clip parent");
+        let part = app
+            .world()
+            .get::<CupertinoControlPart>(parent)
+            .copied()
+            .expect("ancestor carries a part");
+        if part == CupertinoControlPart::SwitchTrackClip {
+            break parent;
+        }
+        ancestor = parent;
+    };
+    let clip_node = node(&app, clip);
+    assert_eq!(clip_node.width, Val::Px(SWITCH_TRACK_WIDTH_DP));
+    assert_eq!(clip_node.height, Val::Px(SWITCH_TRACK_HEIGHT_DP));
+    assert_eq!(clip_node.overflow, bevy::ui::Overflow::clip());
 }

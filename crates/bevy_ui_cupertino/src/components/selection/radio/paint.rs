@@ -3,7 +3,6 @@
 
 use super::super::shared::{
     CupertinoControlPart, PartVisuals, apply_radio_checked_projection, blend_over_dynamic,
-    pressed_overlay_color,
 };
 use super::group::{CupertinoRadioGroup, CupertinoRadioGroupState, CupertinoRadioGroupTracker};
 use super::state::{
@@ -57,8 +56,8 @@ pub(super) fn radio_paint(
     } else {
         state.inactive_color
     };
-    let ring_fill = if state.pressed && !state.use_checkmark_style {
-        blend_over_dynamic(pressed_overlay_color(), ring_fill)
+    let ring_fill = if state.pressed_overlay_active() && !state.use_checkmark_style {
+        blend_over_dynamic(state.pressed_overlay_color, ring_fill)
     } else {
         ring_fill
     };

@@ -23,7 +23,7 @@
 
 use super::colors::{CupertinoBrightness, CupertinoColors, CupertinoDynamicColor};
 use super::text_theme::CupertinoTextThemeData;
-use super::theme::CupertinoThemeData;
+use super::theme::{CupertinoTargetPlatform, CupertinoThemeData};
 
 /// Theme specification with every field optional (Flutter's
 /// `NoDefaultCupertinoThemeData`, `cupertino/theme.dart:424-437`).
@@ -36,6 +36,9 @@ pub struct NoDefaultCupertinoThemeData {
     /// Brightness override; `None` follows the platform appearance
     /// (Flutter `brightness`, `cupertino/theme.dart:441`).
     pub brightness: Option<CupertinoBrightness>,
+    /// Target-platform override; `None` uses the compile target
+    /// (the kit's stand-in for Flutter's `defaultTargetPlatform`).
+    pub platform: Option<CupertinoTargetPlatform>,
     /// Primary accent colour; `None` defaults to
     /// `CupertinoColors::ACTIVE_BLUE` and derives the action text
     /// styles when no text theme is specified either.
@@ -65,6 +68,13 @@ impl NoDefaultCupertinoThemeData {
     #[must_use]
     pub const fn with_brightness(mut self, brightness: Option<CupertinoBrightness>) -> Self {
         self.brightness = brightness;
+        self
+    }
+
+    /// Returns the specification with [`Self::platform`] replaced.
+    #[must_use]
+    pub const fn with_platform(mut self, platform: Option<CupertinoTargetPlatform>) -> Self {
+        self.platform = platform;
         self
     }
 
@@ -167,6 +177,9 @@ impl NoDefaultCupertinoThemeData {
         if let Some(apply) = self.apply_theme_to_all {
             theme = theme.with_apply_theme_to_all(apply);
         }
+        if let Some(platform) = self.platform {
+            theme = theme.with_platform(platform);
+        }
         theme
     }
 }
@@ -182,6 +195,7 @@ impl CupertinoThemeData {
         let defaults = Self::default();
         NoDefaultCupertinoThemeData {
             brightness: self.brightness,
+            platform: self.platform,
             primary_color: (self.primary_color != defaults.primary_color)
                 .then_some(self.primary_color),
             primary_contrasting_color: (self.primary_contrasting_color

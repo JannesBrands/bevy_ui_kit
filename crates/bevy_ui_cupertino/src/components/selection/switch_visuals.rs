@@ -5,7 +5,9 @@
 use super::checkbox::{
     CupertinoStateColor, CupertinoStateNumber, CupertinoStateProperty, CupertinoWidgetStates,
 };
-use super::shared::{CupertinoControlPart, PartVisuals};
+use super::shared::{
+    CupertinoControlPart, PRESS_TIMEOUT_SECS, PartVisuals, fast_out_slow_in, press_deadline_reached,
+};
 use super::switch::{
     CupertinoSwitch, CupertinoSwitchState, SWITCH_THUMB_DIAMETER_DP, SWITCH_THUMB_INSET_DP,
     SWITCH_TRACK_HEIGHT_DP, SWITCH_TRACK_OFFSET_DP, SWITCH_TRACK_WIDTH_DP, switch_track_color_at,
@@ -86,6 +88,82 @@ impl CupertinoSwitchThumbIcon {
 }
 
 impl CupertinoSwitchState {
+    /// Current reaction (stretch) amount in `0.0..=1.0` for the current
+    /// animated position.
+    ///
+    /// Flutter's reaction is a `CurvedAnimation` over the reaction
+    /// controller with `Curves.fastOutSlowIn` and no reverse curve
+    /// (`widgets/toggleable.dart` `_reaction`): the same curve shapes
+    /// both directions applied to the raw controller value, so a
+    /// release from full reaction reads `fastOutSlowIn(raw)` as the
+    /// raw value falls — the segment form below (`1 - fos(1 - p)`
+    /// into the `from..to` span) reproduces that for uninterrupted
+    /// runs.
+    #[must_use]
+    pub fn reaction_value(&self) -> f32 {
+        let progress = self.reaction.progress();
+        let eased = if self.reaction.to >= self.reaction.from {
+            fast_out_slow_in(progress)
+        } else {
+            1.0 - fast_out_slow_in(1.0 - progress)
+        };
+        if self.reaction.is_complete() {
+            self.reaction.to
+        } else {
+            (self.reaction.to - self.reaction.from).mul_add(eased, self.reaction.from)
+        }
+    }
+
+    /// Starts the reaction towards `target` (`1.0` pressed, `0.0` released)
+    /// from the currently rendered reaction value, so retargeting never
+    /// jumps.
+    pub fn begin_reaction(&mut self, target: f32) {
+        self.reaction.from = self.reaction_value();
+        self.reaction.to = target;
+        self.reaction.elapsed_secs = 0.0;
+        self.reaction.completed =
+            self.reaction.from.total_cmp(&target) == std::cmp::Ordering::Equal;
+    }
+
+    /// Arms the tap-deadline delay for a fresh press: the reaction
+    /// starts only once [`PRESS_TIMEOUT_SECS`] elapses in
+    /// [`Self::advance`] (or a drag arena win calls
+    /// [`Self::start_press_reaction`] first).
+    pub(super) const fn arm_press_reaction(&mut self) {
+        self.press_secs = 0.0;
+        self.reaction_delay_pending = true;
+    }
+
+    /// Starts the press reaction now (tap deadline elapsed, or the
+    /// drag won the arena — Flutter's `_handleDragStart` forwards the
+    /// reaction controller, `switch.dart:632`).
+    pub(super) fn start_press_reaction(&mut self) {
+        if self.reaction_delay_pending {
+            self.reaction_delay_pending = false;
+            self.begin_reaction(1.0);
+        }
+    }
+
+    /// Disarms the tap-deadline delay without starting the reaction
+    /// (release/cancel before the deadline: Flutter forwards then
+    /// reverses the reaction controller in the same frame on the
+    /// arena-winning tap-up, so the thumb never stretches).
+    pub(super) const fn cancel_press_reaction(&mut self) {
+        self.reaction_delay_pending = false;
+        self.press_secs = 0.0;
+    }
+
+    /// Accrues held-press time towards the tap deadline; returns
+    /// `true` only on the frame the deadline elapses.
+    pub(super) fn accrue_press(&mut self, dt_secs: f32) -> bool {
+        if !self.reaction_delay_pending || !dt_secs.is_finite() || dt_secs <= 0.0 {
+            return false;
+        }
+        let before = self.press_secs;
+        self.press_secs += dt_secs;
+        before < PRESS_TIMEOUT_SECS && press_deadline_reached(self.press_secs)
+    }
+
     /// Widget states for this switch with `selected` forced
     /// (`CupertinoWidgetStates` passed to `trackOutlineColor`,
     /// `trackOutlineWidth`, and `thumbIcon` resolution).
@@ -172,6 +250,7 @@ impl CupertinoSwitchState {
 )]
 pub(super) fn paint_switch(
     children: &Children,
+    part_children: &Query<&Children>,
     state: &CupertinoSwitchState,
     rtl: bool,
     parts: &mut Query<PartVisuals<'_>>,
@@ -206,7 +285,19 @@ pub(super) fn paint_switch(
     let thumb_icon_color = thumb_icon
         .and_then(|icon| icon.color)
         .unwrap_or(SWITCH_THUMB_ICON_COLOR);
+    // The thumb (and its icon) live under the track clip node;
+    // expand its children into the paint targets (the clip node
+    // itself has no visuals).
+    let mut targets: Vec<Entity> = children.iter().copied().collect();
     for child in children.iter().copied() {
+        let is_clip = parts
+            .get(child)
+            .is_ok_and(|(part, ..)| *part == CupertinoControlPart::SwitchTrackClip);
+        if is_clip && let Ok(grandchildren) = part_children.get(child) {
+            targets.extend(grandchildren.iter().copied());
+        }
+    }
+    for child in targets {
         let Ok((
             part,
             node,
@@ -240,7 +331,7 @@ pub(super) fn paint_switch(
             }
             CupertinoControlPart::SwitchThumb => {
                 if let Some(mut node) = node {
-                    node.left = Val::Px(SWITCH_TRACK_OFFSET_DP + left);
+                    node.left = Val::Px(left);
                     node.width = Val::Px(width);
                 }
                 if let Some(mut binding) = binding {
@@ -282,13 +373,10 @@ pub(super) fn paint_switch(
                     } else {
                         Display::None
                     };
-                    node.left = Val::Px(
-                        (width - SWITCH_THUMB_ICON_SIZE_DP)
-                            .mul_add(0.5, SWITCH_TRACK_OFFSET_DP + left),
-                    );
+                    node.left = Val::Px((width - SWITCH_THUMB_ICON_SIZE_DP).mul_add(0.5, left));
                     node.top = Val::Px(
                         (SWITCH_THUMB_DIAMETER_DP - SWITCH_THUMB_ICON_SIZE_DP)
-                            .mul_add(0.5, SWITCH_TRACK_OFFSET_DP + SWITCH_THUMB_INSET_DP),
+                            .mul_add(0.5, SWITCH_THUMB_INSET_DP),
                     );
                 }
                 if let Some(mut text) = text
@@ -381,10 +469,11 @@ pub(super) fn spawn_switch_labels(
     ));
 }
 
-/// Spawns the optional thumb icon glyph child (`switch.dart:1334-1347`).
+/// Spawns the optional thumb icon glyph child (`switch.dart:1334-1347`)
+/// under the track clip node (`parent`), in clip-local coordinates.
 pub(super) fn spawn_switch_thumb_icon(
     commands: &mut Commands,
-    root: Entity,
+    parent: Entity,
     state: &CupertinoSwitchState,
     theme: &CupertinoThemeData,
 ) {
@@ -395,7 +484,7 @@ pub(super) fn spawn_switch_thumb_icon(
     let (thumb_left, thumb_width) = state.thumb_geometry_rtl(theme.direction.is_rtl());
     let icon_text = spawn_text(
         commands,
-        root,
+        parent,
         initial_icon.map_or("", |icon| icon.glyph),
         SWITCH_THUMB_ICON_SIZE_DP,
         FontWeight::NORMAL,
@@ -406,13 +495,10 @@ pub(super) fn spawn_switch_thumb_icon(
         CupertinoControlPart::SwitchThumbIcon,
         Node {
             position_type: PositionType::Absolute,
-            left: Val::Px(
-                (thumb_width - SWITCH_THUMB_ICON_SIZE_DP)
-                    .mul_add(0.5, SWITCH_TRACK_OFFSET_DP + thumb_left),
-            ),
+            left: Val::Px((thumb_width - SWITCH_THUMB_ICON_SIZE_DP).mul_add(0.5, thumb_left)),
             top: Val::Px(
                 (SWITCH_THUMB_DIAMETER_DP - SWITCH_THUMB_ICON_SIZE_DP)
-                    .mul_add(0.5, SWITCH_TRACK_OFFSET_DP + SWITCH_THUMB_INSET_DP),
+                    .mul_add(0.5, SWITCH_THUMB_INSET_DP),
             ),
             width: Val::Px(SWITCH_THUMB_ICON_SIZE_DP),
             height: Val::Px(SWITCH_THUMB_ICON_SIZE_DP),

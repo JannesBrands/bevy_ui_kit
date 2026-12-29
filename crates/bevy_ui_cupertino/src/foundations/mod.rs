@@ -50,7 +50,7 @@ pub use constants::{
     CUPERTINO_BUTTON_TINTED_OPACITY_DARK, CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT,
     CUPERTINO_FOCUS_COLOR_LIGHTNESS, CUPERTINO_FOCUS_COLOR_OPACITY,
     CUPERTINO_FOCUS_COLOR_SATURATION, CUPERTINO_FOCUS_HALO_WIDTH_DP,
-    CUPERTINO_MIN_INTERACTIVE_DIMENSION_DP,
+    CUPERTINO_MIN_INTERACTIVE_DIMENSION_DP, cupertino_button_default_press_slop,
 };
 pub use focus_halo::{
     CupertinoFocusHalo, CupertinoFocusHaloColor, CupertinoFocusHaloExactColor,
@@ -84,10 +84,11 @@ pub use text_scaler::CupertinoTextScaler;
 pub use theme::{
     CUPERTINO_SYSTEM_DISPLAY_FONT_FAMILY, CUPERTINO_SYSTEM_TEXT_FONT_FAMILY,
     CupertinoAppearanceSyncPlugin, CupertinoBgColor, CupertinoBorderColor, CupertinoIconColor,
-    CupertinoTextColor, CupertinoTextDecoration, CupertinoTextDecorationStyle,
-    CupertinoTextDirection, CupertinoTextShadow, CupertinoTextStyle, CupertinoTextThemeData,
-    CupertinoThemeData, CupertinoThemePlugin, sync_cupertino_brightness_from_window_system,
-    sync_cupertino_interface_level_system, sync_cupertino_primary_cascade_system,
+    CupertinoTargetPlatform, CupertinoTextColor, CupertinoTextDecoration,
+    CupertinoTextDecorationStyle, CupertinoTextDirection, CupertinoTextShadow, CupertinoTextStyle,
+    CupertinoTextThemeData, CupertinoThemeData, CupertinoThemePlugin,
+    sync_cupertino_brightness_from_window_system, sync_cupertino_interface_level_system,
+    sync_cupertino_primary_cascade_system,
 };
 
 /// Marker resource making [`CupertinoFoundationsPlugin`] idempotent.

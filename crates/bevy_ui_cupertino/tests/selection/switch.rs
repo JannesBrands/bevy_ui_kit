@@ -84,8 +84,8 @@ fn spawned_switch_lays_out_track_and_thumb() {
 
     let thumb = child_with(&app, switch, CupertinoControlPart::SwitchThumb);
     assert_eq!(node(&app, thumb).width, Val::Px(SWITCH_THUMB_DIAMETER_DP));
-    assert_eq!(node(&app, thumb).left, Val::Px(5.5));
-    assert_eq!(node(&app, thumb).top, Val::Px(5.5));
+    assert_eq!(node(&app, thumb).left, Val::Px(1.5));
+    assert_eq!(node(&app, thumb).top, Val::Px(1.5));
 }
 
 #[test]
@@ -210,8 +210,23 @@ fn switch_drag_toggles_and_stretches_thumb() {
     }
     assert_eq!(node(&app, thumb).width, Val::Px(SWITCH_THUMB_DIAMETER_DP));
 
-    // Halfway through the 300 ms reaction, `Curves.ease(0.5) ≈ 0.8024`, so
-    // the thumb has stretched by ~5.62 of its 7 dp extension.
+    // The tap recognizer's 100 ms deadline (`kPressTimeout`) gates
+    // the reaction: at 90 ms the thumb is still at rest.
+    tick(&mut app, Duration::from_millis(90));
+    {
+        let state = app
+            .world()
+            .entity(switch)
+            .get::<CupertinoSwitchState>()
+            .expect("switch state");
+        assert_eq!(state.reaction_value(), 0.0, "reaction before the deadline");
+        assert_eq!(state.thumb_geometry().1, SWITCH_THUMB_DIAMETER_DP);
+    }
+    // Past the deadline the 300 ms reaction runs: 150 ms after it
+    // starts (250 ms after the press) it is halfway,
+    // `Curves.fastOutSlowIn(0.5) ≈ 0.7756`, so the thumb has
+    // stretched by ~5.43 of its 7 dp extension.
+    tick(&mut app, Duration::from_millis(160));
     tick(&mut app, Duration::from_millis(150));
     {
         let state = app
@@ -220,19 +235,19 @@ fn switch_drag_toggles_and_stretches_thumb() {
             .get::<CupertinoSwitchState>()
             .expect("switch state");
         assert!(
-            (state.reaction_value() - 0.8024).abs() < 0.01,
-            "reaction at 150 ms: {}",
+            (state.reaction_value() - 0.7756).abs() < 0.01,
+            "reaction 150 ms after the deadline: {}",
             state.reaction_value()
         );
         assert!(
-            (state.thumb_geometry().1 - 7.0f32.mul_add(0.8024, 28.0)).abs() < 0.1,
-            "thumb width at 150 ms: {}",
+            (state.thumb_geometry().1 - 7.0f32.mul_add(0.7756, 28.0)).abs() < 0.1,
+            "thumb width 150 ms after the deadline: {}",
             state.thumb_geometry().1
         );
     }
     assert!(
-        (px(node(&app, thumb).width) - 7.0f32.mul_add(0.8024, 28.0)).abs() < 0.15,
-        "painted thumb width at 150 ms: {}",
+        (px(node(&app, thumb).width) - 7.0f32.mul_add(0.7756, 28.0)).abs() < 0.15,
+        "painted thumb width 150 ms after the deadline: {}",
         px(node(&app, thumb).width)
     );
 
@@ -760,7 +775,7 @@ fn spawned_rtl_switch_paints_thumb_mirrored() {
     let thumb = child_with(&app, off, CupertinoControlPart::SwitchThumb);
     assert_eq!(
         node(&app, thumb).left,
-        Val::Px(25.5),
+        Val::Px(21.5),
         "off rests right in RTL"
     );
 
@@ -772,7 +787,7 @@ fn spawned_rtl_switch_paints_thumb_mirrored() {
         CupertinoSwitch::new(true).spawn(commands, parent, theme)
     });
     let thumb = child_with(&app, on, CupertinoControlPart::SwitchThumb);
-    assert_eq!(node(&app, thumb).left, Val::Px(5.5), "on rests left in RTL");
+    assert_eq!(node(&app, thumb).left, Val::Px(1.5), "on rests left in RTL");
 
     // Pure state: the visual position mirrors around the animation.
     let mut state = CupertinoSwitchState::new(false);
@@ -894,7 +909,7 @@ fn switch_drag_below_threshold_neither_moves_thumb_nor_ticks() {
     // + thumb inset 1.5).
     tick(&mut app, Duration::from_millis(200));
     assert_eq!(switch_state(&app, switch).position_value(), 0.0);
-    assert_eq!(node(&app, thumb).left, Val::Px(5.5));
+    assert_eq!(node(&app, thumb).left, Val::Px(1.5));
 }
 
 #[test]

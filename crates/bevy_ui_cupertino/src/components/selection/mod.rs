@@ -39,6 +39,7 @@
 //! window, or asset server.
 
 mod checkbox;
+mod checkbox_paint;
 mod menu;
 mod radio;
 mod segmented;
@@ -59,9 +60,10 @@ pub use self::checkbox::{
     CHECKBOX_BORDER_DP, CHECKBOX_DEFAULT_ACTIVE_COLOR, CHECKBOX_DEFAULT_BORDER_COLOR,
     CHECKBOX_DEFAULT_CHECK_COLOR, CHECKBOX_DISABLED_BORDER_COLOR, CHECKBOX_DISABLED_CHECK_COLOR,
     CHECKBOX_FOCUS_HALO_INFLATE_DP, CHECKBOX_GLYPH_DP, CHECKBOX_PRESSED_OVERLAY_OPACITY,
-    CHECKBOX_RADIUS_DP, CHECKBOX_SIZE_DP, CHECKBOX_TAP_TARGET_DP, CupertinoCheckbox,
-    CupertinoCheckboxChanged, CupertinoCheckboxFillColor, CupertinoCheckboxState,
-    CupertinoStateColor, CupertinoStateNumber, CupertinoStateProperty, CupertinoWidgetStates,
+    CHECKBOX_RADIUS_DP, CHECKBOX_SIZE_DP, CHECKBOX_STROKE_DP, CHECKBOX_TAP_TARGET_DP,
+    CupertinoCheckbox, CupertinoCheckboxChanged, CupertinoCheckboxFillColor,
+    CupertinoCheckboxState, CupertinoStateColor, CupertinoStateNumber, CupertinoStateProperty,
+    CupertinoWidgetStates, checkbox_tap_target_dp,
 };
 pub use self::menu::{
     CupertinoMenuAnchor, CupertinoMenuAnchorState, CupertinoMenuCheckGlyph, CupertinoMenuOwner,

@@ -50,13 +50,12 @@
 //! wrote when the value has since become determinate without a `Checked`
 //! change to retrigger Bevy's observers).
 
+use super::checkbox_paint::{checkbox_paint, checkbox_stroke_placements, paint_checkbox};
 use super::shared::{
-    CupertinoControlPart, PartVisuals, advance_and_paint, blend_over_dynamic, find_control_part,
-    pressed_overlay_color, reduced_motion_scoped, selection_semantics_properties,
-    settled_toggleable, step_context, sync_accessibility_disabled, sync_disabled_surface,
-    sync_part_halo, sync_tab_stop_and_halo,
+    CupertinoControlPart, PartVisuals, advance_and_paint, find_control_part, pressed_overlay_color,
+    reduced_motion_scoped, selection_semantics_properties, settled_toggleable, step_context,
+    sync_accessibility_disabled, sync_disabled_surface, sync_part_halo, sync_tab_stop_and_halo,
 };
-use crate::components::shared::spawn_text;
 use crate::foundation::motion::{EasingCurve, TimedCurve};
 use crate::foundation::{UiMotionConfig, UiOpacity};
 use crate::foundations::colors::CupertinoThemeScope;
@@ -64,7 +63,7 @@ use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::constants::CUPERTINO_FOCUS_HALO_WIDTH_DP;
 use crate::foundations::theme::{
     CupertinoBgColor, CupertinoBorderColor, CupertinoFocusHalo, CupertinoFocusHaloColor,
-    CupertinoFocusHaloGeometry, CupertinoTextColor, CupertinoThemeData,
+    CupertinoFocusHaloGeometry, CupertinoThemeData,
 };
 use accesskit::Toggled;
 use bevy::color::Color;
@@ -77,16 +76,16 @@ use bevy::ecs::query::Has;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::InputFocus;
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::math::Rot2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerCancel, PointerPress, PointerRelease};
 use bevy::picking::hover::PickingInteraction;
 use bevy::picking::pointer::PointerButton;
-use bevy::prelude::{BackgroundColor, BorderColor, EntityEvent, TextColor};
-use bevy::text::{FontWeight, Justify, TextLayout};
+use bevy::prelude::{BackgroundColor, BorderColor, EntityEvent};
 use bevy::time::Time;
 use bevy::ui::{
-    AlignItems, BorderRadius, Checked, InteractionDisabled, JustifyContent, Node, PositionType,
-    UiRect, Val,
+    AlignItems, BorderRadius, Checked, Display, InteractionDisabled, JustifyContent, Node,
+    PositionType, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::{Activate, Checkbox, ValueChange};
 use bevy_ui_foundation::{ControlledOutcome, ControlledSync, SemanticsProperties, reconcile};
@@ -103,18 +102,32 @@ pub const CHECKBOX_SIZE_DP: f32 = 14.0;
 /// `1.0 − 3.5/2`) at the indicator's shape radius.
 pub const CHECKBOX_FOCUS_HALO_INFLATE_DP: f32 = 1.0;
 
-/// Default [`CupertinoCheckbox`] tap-target edge in logical pixels.
+/// Default [`CupertinoCheckbox`] tap-target edge for `platform` in
+/// logical pixels.
 ///
 /// Flutter's `effectiveSize` (`checkbox.dart:440-449`) is
 /// `kMinInteractiveDimensionCupertino` (44 dp) on mobile platforms
-/// and the 14 dp visual width (`CupertinoCheckbox.width`) on desktop.
-/// The builder's `tap_target_size` override keeps either value
-/// available on any platform.
-pub const CHECKBOX_TAP_TARGET_DP: f32 = if cfg!(any(target_os = "ios", target_os = "android")) {
-    44.0
-} else {
-    CHECKBOX_SIZE_DP
-};
+/// (iOS/Android/Fuchsia) and the 14 dp visual width
+/// (`CupertinoCheckbox.width`) on desktop. Widgets resolve this from
+/// the theme's effective target platform
+/// ([`CupertinoThemeData::effective_target_platform`]); the builder's
+/// `tap_target_size` override keeps either value available on any
+/// platform.
+#[must_use]
+pub const fn checkbox_tap_target_dp(
+    platform: crate::foundations::theme::CupertinoTargetPlatform,
+) -> f32 {
+    if platform.is_mobile() {
+        44.0
+    } else {
+        CHECKBOX_SIZE_DP
+    }
+}
+
+/// Compile-target default [`CupertinoCheckbox`] tap-target edge:
+/// [`checkbox_tap_target_dp`] for the compile-time platform.
+pub const CHECKBOX_TAP_TARGET_DP: f32 =
+    checkbox_tap_target_dp(crate::foundations::theme::CupertinoTargetPlatform::current());
 
 /// Corner radius of a [`CupertinoCheckbox`] in logical pixels.
 pub const CHECKBOX_RADIUS_DP: f32 = 4.0;
@@ -124,6 +137,10 @@ pub const CHECKBOX_BORDER_DP: f32 = 1.0;
 
 /// Font size of the checkbox glyph in logical pixels.
 pub const CHECKBOX_GLYPH_DP: f32 = 14.0;
+
+/// Stroke width of the check/dash mark in logical pixels
+/// (`_createStrokePaint` 2.0, `checkbox.dart:564`).
+pub const CHECKBOX_STROKE_DP: f32 = 2.0;
 
 /// Default selected fill (`_kDefaultFillColor`).
 ///
@@ -226,15 +243,6 @@ fn write_checked(commands: &mut Commands, entity: Entity, checked: bool) {
         commands.entity(entity).insert(Checked);
     } else {
         commands.entity(entity).remove::<Checked>();
-    }
-}
-
-/// Returns the checkbox glyph for a tri-state value.
-const fn checkbox_glyph(value: Option<bool>) -> &'static str {
-    match value {
-        Some(true) => "\u{2713}",
-        None => "\u{2212}",
-        Some(false) => "",
     }
 }
 
@@ -496,8 +504,16 @@ pub struct CupertinoCheckboxState {
     /// `InputFocus` by the step system).
     pub focused: bool,
     /// Whether the pointer is currently held on the checkbox (pressed
-    /// overlay is painted while held).
+    /// overlay is painted while held, see
+    /// [`Self::pressed_overlay_active`]).
     pub pressed: bool,
+    /// Concrete pressed-overlay colour for the current theme
+    /// brightness (Flutter picks black only for an explicit light
+    /// theme brightness, white otherwise — see the shared
+    /// `pressed_overlay_color` helper). Captured from the theme at
+    /// spawn and refreshed by the step system, like the switch's
+    /// `surface_color`.
+    pub pressed_overlay_color: CupertinoDynamicColor,
     /// Corner radius of the box (Flutter's `shape`, simplified to its
     /// radius; default 4 dp).
     pub shape_radius: f32,
@@ -532,6 +548,7 @@ impl CupertinoCheckboxState {
             hovered: false,
             focused: false,
             pressed: false,
+            pressed_overlay_color: pressed_overlay_color(None),
             shape_radius: CHECKBOX_RADIUS_DP,
             side_color: None,
             side_width: CHECKBOX_BORDER_DP,
@@ -539,7 +556,22 @@ impl CupertinoCheckboxState {
         }
     }
 
-    /// Advances the 200 ms fill animation and reports whether it changed.
+    /// Whether the pressed overlay paints.
+    ///
+    /// Flutter's lone tap recognizer wins its arena by default as
+    /// soon as the arena closes on pointer down
+    /// (`gestures/arena.dart` `_tryToResolveArena` schedules
+    /// `_resolveByDefault` for a single-member arena), so
+    /// `onTapDown` sets `downPosition` immediately — no
+    /// `kPressTimeout` wait (that deadline only gates recognizers
+    /// competing with others, like the switch's tap/drag trio).
+    #[must_use]
+    pub const fn pressed_overlay_active(&self) -> bool {
+        self.pressed
+    }
+
+    /// Advances the 200 ms fill animation and reports whether it
+    /// changed.
     #[must_use]
     pub fn advance(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         self.progress.step(dt_secs, reduced_motion)
@@ -666,97 +698,6 @@ impl Default for CupertinoCheckboxState {
     }
 }
 
-/// Binary paint table of a checkbox (`_CheckboxPainter.paint`,
-/// `checkbox.dart:604-643`).
-///
-/// The box paints from the *value* alone — no fill tween (the retained
-/// `progress` curve is timer-only) — with the state/appearance colour
-/// tables:
-///
-/// * fill: disabled → white at 50 %, selected → `active_color`,
-///   unchecked → `fill_color`;
-/// * border: an explicit `side_color` while unchecked, else
-///   transparent while selected-and-enabled, the disabled border
-///   while disabled, else the default 209-grey border;
-/// * glyph: transparent while unchecked, the disabled check colour
-///   while selected-and-disabled (unless `check_color` was set
-///   explicitly — the sentinel default detects that), else
-///   `check_color`.
-///
-/// A held pointer blends the pressed overlay over the fill.
-fn checkbox_paint(
-    state: &CupertinoCheckboxState,
-) -> (
-    CupertinoDynamicColor,
-    CupertinoDynamicColor,
-    f32,
-    CupertinoDynamicColor,
-) {
-    let selected = state.value != Some(false);
-    let mut fill = state.fill_color_for_states(state.widget_states());
-    if state.pressed {
-        fill = blend_over_dynamic(pressed_overlay_color(), fill);
-    }
-    let (border, border_width) = if !selected && let Some(side) = state.side_color {
-        (side, state.side_width)
-    } else if selected && !state.disabled {
-        (CupertinoDynamicColor::new(Color::NONE), 0.0)
-    } else if state.disabled {
-        (CHECKBOX_DISABLED_BORDER_COLOR, state.side_width)
-    } else {
-        (CHECKBOX_DEFAULT_BORDER_COLOR, state.side_width)
-    };
-    let glyph = if !selected {
-        CupertinoDynamicColor::new(Color::NONE)
-    } else if state.disabled && state.check_color == CHECKBOX_DEFAULT_CHECK_COLOR {
-        CHECKBOX_DISABLED_CHECK_COLOR
-    } else {
-        state.check_color
-    };
-    (fill, border, border_width, glyph)
-}
-
-/// Paints a checkbox indicator and glyph from its state.
-fn paint_checkbox(
-    children: &Children,
-    state: &CupertinoCheckboxState,
-    parts: &mut Query<PartVisuals<'_>>,
-) {
-    let glyph = checkbox_glyph(state.value);
-    // Binary paint (see `checkbox_paint`): value + pressed state only.
-    let (fill, border_color, border_width, glyph_color) = checkbox_paint(state);
-    for child in children.iter().copied() {
-        let Ok((part, node, _, _, background, border, text, _, text_color, _)) =
-            parts.get_mut(child)
-        else {
-            continue;
-        };
-        match *part {
-            CupertinoControlPart::CheckboxIndicator => {
-                if let Some(mut background) = background {
-                    background.0 = fill;
-                }
-                if let Some(mut border) = border {
-                    border.0 = border_color;
-                }
-                if let Some(mut node) = node {
-                    node.border = UiRect::all(Val::Px(border_width));
-                    node.border_radius = BorderRadius::all(Val::Px(state.shape_radius.max(0.0)));
-                }
-            }
-            CupertinoControlPart::CheckboxGlyph => {
-                if let Some(mut text) = text {
-                    glyph.clone_into(&mut text.0);
-                }
-                if let Some(mut text_color) = text_color {
-                    text_color.0 = glyph_color;
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
 /// Builder that configures and spawns a Cupertino checkbox widget.
 ///
 /// Carries the tri-state value, colours, shape and optional accessibility
@@ -773,7 +714,7 @@ pub struct CupertinoCheckbox {
     shape_radius: f32,
     side_color: Option<CupertinoDynamicColor>,
     side_width: f32,
-    tap_target_size: f32,
+    tap_target_size: Option<f32>,
     label: Option<String>,
 }
 
@@ -792,7 +733,7 @@ impl CupertinoCheckbox {
             shape_radius: CHECKBOX_RADIUS_DP,
             side_color: None,
             side_width: CHECKBOX_BORDER_DP,
-            tap_target_size: CHECKBOX_TAP_TARGET_DP,
+            tap_target_size: None,
             label: None,
         }
     }
@@ -885,11 +826,11 @@ impl CupertinoCheckbox {
 
     /// Sets the tap-target/layout size in logical pixels (Flutter's
     /// `tapTargetSize` simplified to a square), overriding the
-    /// platform default ([`CHECKBOX_TAP_TARGET_DP`]: 44 dp on
-    /// iOS/Android, 14 dp on desktop).
+    /// platform default ([`checkbox_tap_target_dp`] for the theme's
+    /// effective target platform: 44 dp on mobile, 14 dp on desktop).
     #[must_use]
     pub const fn tap_target_size(mut self, size: f32) -> Self {
-        self.tap_target_size = size;
+        self.tap_target_size = Some(size);
         self
     }
 
@@ -934,14 +875,19 @@ impl CupertinoCheckbox {
             hovered: false,
             focused: false,
             pressed: false,
+            pressed_overlay_color: pressed_overlay_color(theme.brightness),
             shape_radius: self.shape_radius,
             side_color: self.side_color,
             side_width: self.side_width,
             progress: settled_toggleable(if self.value == Some(false) { 0.0 } else { 1.0 }),
         };
+        let spawn_value = state.value;
         let halo_basis = state.active_state_fill_color();
         let (fill, border, border_width, glyph_color) = checkbox_paint(&state);
-        let tap_target = self.tap_target_size.max(CHECKBOX_SIZE_DP);
+        let tap_target = self
+            .tap_target_size
+            .unwrap_or_else(|| checkbox_tap_target_dp(theme.effective_target_platform()))
+            .max(CHECKBOX_SIZE_DP);
         let indicator_inset = (tap_target - CHECKBOX_SIZE_DP) * 0.5;
 
         // Last-agreed marker for the Bevy sync: adopt the spawned
@@ -1028,33 +974,49 @@ impl CupertinoCheckbox {
             indicator_commands.insert(CupertinoFocusHalo);
         }
 
-        let glyph = spawn_text(
-            commands,
-            root,
-            checkbox_glyph(self.value),
-            CHECKBOX_GLYPH_DP,
-            FontWeight::NORMAL,
-            glyph_color,
-            theme,
-        );
-        commands.entity(glyph).insert((
-            CupertinoControlPart::CheckboxGlyph,
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(indicator_inset),
-                top: Val::Px(indicator_inset),
-                width: Val::Px(CHECKBOX_SIZE_DP),
-                height: Val::Px(CHECKBOX_SIZE_DP),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                ..Node::default()
-            },
-            // `TextLayout` preserves the former selection `spawn_text`'s
-            // centred layout inside the glyph box.
-            TextLayout::justify(Justify::Center),
-            TextColor(theme.resolved_color(&glyph_color)),
-            CupertinoTextColor(glyph_color),
-        ));
+        // Flutter paints the check/dash as 2 dp stroke paths
+        // (`_drawCheck`/`_drawDash`, `checkbox.dart:606-628`): three
+        // rotated capsule rectangles over the indicator, shown by
+        // value in `paint_checkbox`.
+        let stroke_parts = [
+            CupertinoControlPart::CheckboxCheckShort,
+            CupertinoControlPart::CheckboxCheckLong,
+            CupertinoControlPart::CheckboxDash,
+        ];
+        for (part, (left, top, width, angle)) in
+            stroke_parts.into_iter().zip(checkbox_stroke_placements())
+        {
+            let visible = if part == CupertinoControlPart::CheckboxDash {
+                spawn_value.is_none()
+            } else {
+                spawn_value == Some(true)
+            };
+            commands.spawn((
+                part,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(indicator_inset + left),
+                    top: Val::Px(indicator_inset + top),
+                    width: Val::Px(width),
+                    height: Val::Px(CHECKBOX_STROKE_DP),
+                    border_radius: BorderRadius::all(Val::Px(CHECKBOX_STROKE_DP * 0.5)),
+                    display: if visible {
+                        Display::Flex
+                    } else {
+                        Display::None
+                    },
+                    ..Node::default()
+                },
+                UiTransform {
+                    rotation: Rot2::radians(angle),
+                    ..UiTransform::default()
+                },
+                BackgroundColor(theme.resolved_color(&glyph_color)),
+                CupertinoBgColor(glyph_color),
+                Pickable::IGNORE,
+                ChildOf(root),
+            ));
+        }
 
         commands
             .entity(root)
@@ -1459,6 +1421,17 @@ pub(super) fn step_cupertino_checkbox_system(
     };
     let theme_ref = theme.as_deref();
     let motion_ref = motion.as_deref();
+    // The pressed overlay keys on the theme's raw brightness field
+    // (Flutter), so a runtime brightness pin/unpin repaints it here.
+    if let Some(theme) = theme_ref {
+        let expected = pressed_overlay_color(theme.brightness);
+        for (_entity, mut state, children) in &mut checkboxes {
+            if state.pressed_overlay_color != expected {
+                state.pressed_overlay_color = expected;
+                paint_checkbox(children, &state, &mut parts);
+            }
+        }
+    }
     advance_and_paint(
         &mut checkboxes,
         &mut parts,
