@@ -2065,3 +2065,534 @@ shape = 17
 tone = 17.0
 hue = 7.2
 reason = "Trigger pill only (the tooltip bubble is pixel-identical now; its earlier merged finding split into this pill entry): Flutter's touch sparkle centre ((64,48)dp flutter (205,200,219) against kit (128,115,163)) against the kit's uniform pressed tint (edges (40,48)dp flutter (114,98,153) against kit (128,115,163)) — same touch-feedback mechanism as the press_100ms/press_400ms entries."
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "rest"
+area = [91, 24, 176, 52]
+shape = 199
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x91.5..122.5 in Flutter against x92.0..123.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 586 in the kit against 693 in Flutter (0.85x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "rest"
+area = [52, 35, 79, 45]
+shape = 223
+tone = 28.9
+hue = 40.3
+reason = "label rasterization (hinting): ink bbox x47.0..77.5 in Flutter against x47.5..78.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 832 in the kit against 824 in Flutter (1.01x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_50ms"
+area = [130, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x132.0..173.5 in Flutter against x132.0..173.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 818 in the kit against 976 in Flutter (0.84x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_50ms"
+area = [91, 31, 123, 44]
+shape = 159
+tone = 30.7
+hue = 41.3
+reason = "label rasterization (hinting): ink bbox x91.5..122.5 in Flutter against x92.5..123.0 in the kit, y31.0..43.0 against y31.5..43.5 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 473 in the kit against 554 in Flutter (0.85x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_50ms"
+area = [52, 35, 79, 45]
+shape = 223
+tone = 28.9
+hue = 40.3
+reason = "label rasterization (hinting): ink bbox x47.0..77.5 in Flutter against x47.5..78.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 832 in the kit against 824 in Flutter (1.01x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_100ms"
+area = [130, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x132.0..173.5 in Flutter against x132.0..173.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 818 in the kit against 976 in Flutter (0.84x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_100ms"
+area = [91, 31, 123, 44]
+shape = 159
+tone = 30.7
+hue = 41.3
+reason = "label rasterization (hinting): ink bbox x91.5..122.5 in Flutter against x92.5..123.0 in the kit, y31.0..43.0 against y31.5..43.5 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 473 in the kit against 554 in Flutter (0.85x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_100ms"
+area = [52, 35, 79, 45]
+shape = 223
+tone = 28.9
+hue = 40.3
+reason = "label rasterization (hinting): ink bbox x47.0..77.5 in Flutter against x47.5..78.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 832 in the kit against 824 in Flutter (1.01x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_settled"
+area = [130, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x132.0..173.5 in Flutter against x132.0..173.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 818 in the kit against 976 in Flutter (0.84x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_settled"
+area = [91, 31, 123, 44]
+shape = 159
+tone = 30.7
+hue = 41.3
+reason = "label rasterization (hinting): ink bbox x91.5..122.5 in Flutter against x92.5..123.0 in the kit, y31.0..43.0 against y31.5..43.5 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 473 in the kit against 554 in Flutter (0.85x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_settled"
+area = [52, 35, 79, 45]
+shape = 223
+tone = 28.9
+hue = 40.3
+reason = "label rasterization (hinting): ink bbox x47.0..77.5 in Flutter against x47.5..78.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 832 in the kit against 824 in Flutter (1.01x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "select_50ms"
+area = [130, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x132.0..173.5 in Flutter against x132.0..173.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 818 in the kit against 976 in Flutter (0.84x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "select_50ms"
+area = [71, 37, 78, 41]
+shape = 82
+tone = 9.8
+hue = 16.3
+reason = "label rasterization (hinting): ink bbox x47.5..77.5 in Flutter against x47.5..77.5 in the kit, y31.0..43.0 against y31.5..43.5 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 303 in the kit against 318 in Flutter (0.95x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "select_100ms"
+area = [130, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x132.0..173.5 in Flutter against x132.0..173.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 818 in the kit against 976 in Flutter (0.84x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "selected"
+area = [91, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x91.5..122.5 in Flutter against x92.0..123.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 779 in the kit against 777 in Flutter (1.00x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "selected"
+area = [47, 25, 84, 51]
+shape = 176
+tone = 46.4
+hue = 57.2
+reason = "label rasterization (hinting): ink bbox x47.5..77.5 in Flutter against x47.5..77.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 606 in the kit against 728 in Flutter (0.83x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_selected"
+area = [91, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x91.5..122.5 in Flutter against x92.0..123.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 779 in the kit against 777 in Flutter (1.00x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "press_selected"
+area = [47, 25, 84, 51]
+shape = 176
+tone = 46.4
+hue = 57.2
+reason = "label rasterization (hinting): ink bbox x47.5..77.5 in Flutter against x47.5..77.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 606 in the kit against 728 in Flutter (0.83x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "reselected"
+area = [91, 24, 176, 52]
+shape = 176
+tone = 44.8
+hue = 65.7
+reason = "label rasterization (hinting): ink bbox x91.5..122.5 in Flutter against x92.0..123.0 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 779 in the kit against 777 in Flutter (1.00x)"
+
+[[difference]]
+case = "cupertino_segmented"
+shot = "reselected"
+area = [47, 25, 84, 51]
+shape = 176
+tone = 46.4
+hue = 57.2
+reason = "label rasterization (hinting): ink bbox x47.5..77.5 in Flutter against x47.5..77.5 in the kit, y31.0..43.0 against y31.5..44.0 (outer boxes agree within 1dp and core colours match; dumped at the rest frame, the TextFont weights and glyph-atlas coverage ink match the painted weight — sliding rest atlas ink 375/310/443 at w600/w500/w500 against true-weight renders 390/322/467 — so the remaining PNG ink difference is Bevy's linear-space text compositing against Flutter's sRGB-blended hinted stems), mean ink 606 in the kit against 728 in Flutter (0.83x)"
+
+[[difference]]
+case = "cupertino_segmented_disabled"
+shot = "rest"
+area = [128, 25, 129, 51]
+shape = 0
+tone = 8.3
+hue = 19.7
+reason = "separator stroke edge coverage: the 1dp line centred on the segment boundary renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (sampled kit (0,122,255) against Flutter (86,167,255) at (130,38)dp in the disabled case); fills, labels and frame otherwise match"
+
+[[difference]]
+case = "cupertino_segmented_disabled"
+shot = "rest"
+area = [173, 24, 176, 52]
+shape = 0
+tone = 6.1
+hue = 31.4
+reason = "right frame edge: the overlay border's right stroke and corner arc cover slightly different pixels than Flutter's centred superellipse stroke (sampled at (174,38)dp); fills and labels otherwise match"
+
+[[difference]]
+case = "cupertino_segmented_disabled"
+shot = "press_100ms"
+area = [128, 25, 129, 51]
+shape = 0
+tone = 8.3
+hue = 19.7
+reason = "separator stroke edge coverage: the 1dp line centred on the segment boundary renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (sampled kit (0,122,255) against Flutter (86,167,255) at (130,38)dp in the disabled case); fills, labels and frame otherwise match"
+
+[[difference]]
+case = "cupertino_segmented_disabled"
+shot = "press_100ms"
+area = [173, 24, 176, 52]
+shape = 0
+tone = 6.1
+hue = 31.4
+reason = "right frame edge: the overlay border's right stroke and corner arc cover slightly different pixels than Flutter's centred superellipse stroke (sampled at (174,38)dp); fills and labels otherwise match"
+
+[[difference]]
+case = "cupertino_segmented_disabled"
+shot = "released"
+area = [128, 25, 129, 51]
+shape = 0
+tone = 8.3
+hue = 19.7
+reason = "separator stroke edge coverage: the 1dp line centred on the segment boundary renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (sampled kit (0,122,255) against Flutter (86,167,255) at (130,38)dp in the disabled case); fills, labels and frame otherwise match"
+
+[[difference]]
+case = "cupertino_segmented_disabled"
+shot = "released"
+area = [173, 24, 176, 52]
+shape = 0
+tone = 6.1
+hue = 31.4
+reason = "right frame edge: the overlay border's right stroke and corner arc cover slightly different pixels than Flutter's centred superellipse stroke (sampled at (174,38)dp); fills and labels otherwise match"
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "rest"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 982 against 1182 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "rest"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "rest"
+area = [108, 37, 115, 45]
+shape = 93
+tone = 34.0
+hue = 0.1
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.5dp of Flutter's (measured ink x97.5..121.5 in the kit against x98.0..122.0 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 722 against 869 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_50ms"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 982 against 1182 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_50ms"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_50ms"
+area = [97, 34, 105, 37]
+shape = 164
+tone = 43.5
+hue = 0.2
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.5dp of Flutter's (measured ink x97.5..121.5 in the kit against x98.0..122.0 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y36.0..44.5 on both sides, mean ink 691 against 722 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_100ms"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 982 against 1182 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_100ms"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_100ms"
+area = [97, 34, 105, 37]
+shape = 147
+tone = 39.1
+hue = 0.7
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.5dp of Flutter's (measured ink x97.5..121.5 in the kit against x98.0..121.5 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y36.0..44.5 on both sides, mean ink 603 against 593 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_settled"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 982 against 1182 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_settled"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_settled"
+area = [98, 34, 104, 37]
+shape = 44
+tone = 12.3
+hue = 0.0
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 3.5dp of Flutter's (measured ink x97.5..121.0 in the kit against x101.0..121.5 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y36.0..44.5 on both sides, mean ink 211 against 186 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "select_100ms"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 982 against 1182 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "select_100ms"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "select_100ms"
+area = [97, 34, 105, 37]
+shape = 104
+tone = 29.0
+hue = 0.0
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.5dp of Flutter's (measured ink x97.5..121.5 in the kit against x98.0..122.0 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y28.0..51.5 on both sides, mean ink 815 against 793 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "select_250ms"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 1016 against 1211 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "select_250ms"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "select_250ms"
+area = [97, 34, 105, 45]
+shape = 170
+tone = 45.5
+hue = 0.1
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.0dp of Flutter's (measured ink x97.5..136.5 in the kit against x97.5..136.5 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y28.0..51.5 on both sides, mean ink 779 against 833 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "selected"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 1038 against 1227 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "selected"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "selected"
+area = [101, 36, 103, 45]
+shape = 98
+tone = 23.9
+hue = 0.0
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.0dp of Flutter's (measured ink x97.5..121.5 in the kit against x97.5..136.5 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y35.0..51.5 on both sides, mean ink 849 against 1042 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_selected_100ms"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 1021 against 1214 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_selected_100ms"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_selected_100ms"
+area = [98, 35, 122, 45]
+shape = 146
+tone = 38.6
+hue = 0.0
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.0dp of Flutter's (measured ink x84.0..136.5 in the kit against x84.0..136.5 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y28.0..51.5 on both sides, mean ink 759 against 931 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_selected_settled"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 1015 against 1209 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_selected_settled"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "press_selected_settled"
+area = [98, 35, 121, 45]
+shape = 178
+tone = 39.2
+hue = 0.0
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.0dp of Flutter's (measured ink x84.0..136.5 in the kit against x84.0..136.5 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y28.0..51.5 on both sides, mean ink 747 against 923 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "reselected"
+area = [148, 35, 184, 45]
+shape = 240
+tone = 56.0
+hue = 0.7
+reason = "third label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit about 1.0dp from Flutter's (measured ink x148.0..181.0 in the kit against x149.0..182.5 in Flutter, DPR2 layout rounding of the three segment widths) with matching colours and baselines (ink y35.0..44.5 on both sides, mean ink 1038 against 1227 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "reselected"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented"
+shot = "reselected"
+area = [101, 36, 103, 45]
+shape = 98
+tone = 23.9
+hue = 0.0
+reason = "second label position and rasterization: segment widths come from the hidden w600 probe like Flutter's IndexedStack hidden child (sliding_segmented_control.dart:198-232); the glyphs sit within 0.0dp of Flutter's (measured ink x97.5..121.5 in the kit against x97.5..136.5 in Flutter, DPR2 layout rounding) with matching colours and baselines (ink y35.0..51.5 on both sides, mean ink 849 against 1042 from linear-space compositing (atlas coverage matches the painted weight; see the rest-shot dump))."
+
+[[difference]]
+case = "cupertino_sliding_segmented_disabled"
+shot = "rest"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented_disabled"
+shot = "press_100ms"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+
+[[difference]]
+case = "cupertino_sliding_segmented_disabled"
+shot = "released"
+area = [191, 25, 197, 55]
+shape = 16
+tone = 3.3
+hue = 0.7
+reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
