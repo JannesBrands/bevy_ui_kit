@@ -15,6 +15,7 @@ use super::common::shared::hit_data;
 use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
+use bevy::asset::{Assets, Handle};
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -22,7 +23,7 @@ use bevy::ecs::observer::On;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::events::{PointerCancel, PointerPress, PointerRelease};
 use bevy::picking::pointer::PointerButton;
-use bevy::text::{FontSize, FontWeight, TextFont};
+use bevy::text::{Font, FontSize, FontSource, FontWeight, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{BackgroundColor, JustifyContent, Node, Val};
 use bevy::ui_widgets::{Activate, Button};
@@ -39,7 +40,9 @@ use bevy_ui_cupertino::components::containment::{
     LIST_TILE_TITLE_TO_SUBTITLE_DP,
 };
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
+use bevy_ui_cupertino::foundations::font_registry::CupertinoFontRegistry;
 use bevy_ui_cupertino::foundations::icons::{CupertinoIcon, CupertinoIconGlyph};
+use bevy_ui_cupertino::foundations::theme::CupertinoIconColor;
 
 use super::common::{
     children_of, containment_test_app, descendants, descendants_with, find_descendant_with, theme,
@@ -143,6 +146,134 @@ fn list_tile_base_parts_and_geometry() {
         app.world().get::<CupertinoIconGlyph>(chevron).unwrap().0,
         CupertinoIcon::RightChevron
     );
+    // The chevron is a Flutter `Icon` at the text size: a square box
+    // of that size with the glyph centred in it, not a tight text
+    // box flush with the tile's right padding.
+    assert_eq!(
+        app.world().get::<Node>(chevron).unwrap().width,
+        Val::Px(theme(&app).text_theme.text.font_size)
+    );
+    assert_eq!(
+        app.world()
+            .get::<bevy::text::TextLayout>(chevron)
+            .unwrap()
+            .justify,
+        bevy::text::Justify::Center
+    );
+}
+
+#[test]
+fn list_tile_texts_bind_registry_font_when_spawned_after_startup() {
+    // The spawn-time builders carry no registry access, so tile
+    // texts spawn in the ambient font and the gated font sync binds
+    // the registered family on their first pass. The app updates
+    // before the spawn consume the startup theme change, so only
+    // the Added gate (not a theme edit) can project here.
+    let mut app = containment_test_app();
+    app.world_mut().init_resource::<Assets<Font>>();
+    let handle: Handle<Font> =
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+            ));
+    app.insert_resource(
+        CupertinoFontRegistry::new().with_system_fonts(handle.clone(), handle.clone()),
+    );
+    app.update();
+    app.update();
+    let tile = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoListTile::new("Wi-Fi")
+            .leading(CupertinoIcon::Wifi.glyph())
+            .subtitle("Home network")
+            .additional_info("On")
+            .trailing_chevron(true)
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    for role in [
+        CupertinoListTileTextRole::Title,
+        CupertinoListTileTextRole::Subtitle,
+        CupertinoListTileTextRole::AdditionalInfo,
+    ] {
+        let text = descendants_with::<CupertinoListTileText>(&app, tile)
+            .into_iter()
+            .find(|entity| {
+                app.world()
+                    .get::<CupertinoListTileText>(*entity)
+                    .unwrap()
+                    .role
+                    == role
+            })
+            .expect("tile text role");
+        assert_eq!(
+            app.world().get::<TextFont>(text).unwrap().font,
+            FontSource::Handle(handle.clone()),
+            "role {role:?} binds the registry font"
+        );
+    }
+    // A lone icon glyph in the leading slot spawns as an icon at
+    // Flutter's `Icon` fallback size (24 dp) in the primary colour,
+    // not at the title text size in the label colour.
+    let leading = find_descendant_with::<CupertinoListTileLeading>(&app, tile).unwrap();
+    let icon = descendants(&app, leading)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<CupertinoIconGlyph>(*entity)
+                .is_some_and(|glyph| glyph.0 == CupertinoIcon::Wifi)
+        })
+        .expect("leading wifi icon");
+    assert_eq!(
+        app.world().get::<TextFont>(icon).unwrap().font_size,
+        FontSize::Px(24.0)
+    );
+    assert_eq!(
+        app.world().get::<CupertinoIconColor>(icon).unwrap().0,
+        theme(&app).primary_color
+    );
+
+    // Idle frames stay write-free: no painted component of the
+    // settled tile (or its root state) changes tick afterwards.
+    let title_entity = descendants_with::<CupertinoListTileText>(&app, tile)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<CupertinoListTileText>(*entity)
+                .unwrap()
+                .role
+                == CupertinoListTileTextRole::Title
+        })
+        .unwrap();
+    let ticks = |app: &App| {
+        (
+            app.world()
+                .entity(title_entity)
+                .get_change_ticks::<TextFont>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(title_entity)
+                .get_change_ticks::<bevy::text::LetterSpacing>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(title_entity)
+                .get_change_ticks::<bevy::text::TextColor>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(tile)
+                .get_change_ticks::<CupertinoListTileRoot>()
+                .unwrap()
+                .changed,
+        )
+    };
+    let settled = ticks(&app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(settled, ticks(&app), "settled tile texts stay write-free");
 }
 
 #[test]

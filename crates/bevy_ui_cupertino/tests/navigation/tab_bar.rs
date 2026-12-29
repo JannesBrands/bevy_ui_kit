@@ -13,10 +13,12 @@
 
 use accesskit::Role;
 use bevy::app::App;
+use bevy::asset::{Assets, Handle};
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::ecs::query::With;
+use bevy::text::{Font, FontSize, FontSource, TextColor, TextFont};
 use bevy::ui::{InteractionDisabled, Node, Selected, Val};
 use bevy::ui_widgets::{
     Activate, Button as BevyButton, ControlOrientation, SelectedTab, Tab, TabActivation, TabList,
@@ -30,6 +32,7 @@ use bevy_ui_cupertino::components::navigation::{
 };
 use bevy_ui_cupertino::foundations::CupertinoFoundationsPlugin;
 use bevy_ui_cupertino::foundations::colors::{CupertinoBrightness, CupertinoColors};
+use bevy_ui_cupertino::foundations::font_registry::CupertinoFontRegistry;
 use bevy_ui_cupertino::foundations::icons::{CupertinoIcon, CupertinoIconGlyph};
 use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
 
@@ -56,6 +59,64 @@ fn tab_icon_glyph(app: &mut App, index: usize) -> CupertinoIcon {
         .iter(world)
         .find_map(|(icon, glyph)| (icon.index == index).then_some(glyph.0))
         .expect("tab icon")
+}
+
+#[test]
+fn tab_bar_labels_bind_registry_font_when_spawned_after_startup() {
+    // `navigation_test_app` already ran one update (consuming the
+    // startup theme change), so only the Added gate in the label
+    // font sync can bind the registered font to a bar spawned now.
+    let mut app = navigation_test_app();
+    app.world_mut().init_resource::<Assets<Font>>();
+    let handle: Handle<Font> =
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+            ));
+    app.insert_resource(
+        CupertinoFontRegistry::new().with_system_fonts(handle.clone(), handle.clone()),
+    );
+    // Settle any startup/registry echo through the theme sync so no
+    // scale input is pending when the bar spawns.
+    for _ in 0..6 {
+        app.update();
+    }
+    let bar = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoTabBar::new([
+            CupertinoTabItem::new(CupertinoIcon::Home, "Home"),
+            CupertinoTabItem::new(CupertinoIcon::Settings, "Settings"),
+        ])
+        .spawn(commands, parent, theme)
+    });
+    app.update();
+    app.update();
+    let mut query = app
+        .world_mut()
+        .query_filtered::<&TextFont, With<CupertinoTabItemLabel>>();
+    let fonts: Vec<FontSource> = query
+        .iter(app.world())
+        .map(|font| font.font.clone())
+        .collect();
+    assert_eq!(fonts.len(), 2);
+    assert!(
+        fonts
+            .iter()
+            .all(|font| font == &FontSource::Handle(handle.clone())),
+        "every tab label binds the registry font: {fonts:?}"
+    );
+    // The medium weight reaches the font (Flutter's
+    // `tabLabelTextStyle` is w500): the remaining thinness in the
+    // parity pictures is renderer coverage, not a lost weight.
+    let weights: Vec<bevy::text::FontWeight> =
+        query.iter(app.world()).map(|font| font.weight).collect();
+    assert!(
+        weights
+            .iter()
+            .all(|weight| *weight == bevy::text::FontWeight::MEDIUM),
+        "every tab label carries weight 500: {weights:?}"
+    );
+    let _ = bar;
 }
 
 #[test]

@@ -13,9 +13,10 @@
 )]
 
 use bevy::app::App;
-use bevy::color::Alpha;
+use bevy::asset::{Assets, Handle};
+use bevy::color::{Alpha, Color};
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::text::{FontSize, TextFont};
+use bevy::text::{Font, FontSize, FontSource, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{BackgroundColor, Display, FlexDirection, Node, PositionType, UiRect, Val};
 
@@ -34,6 +35,7 @@ use bevy_ui_cupertino::components::navigation::{
 use bevy_ui_cupertino::foundation::{
     IntoUiElement, ScrollAxis, ScrollView, ScrollViewState, UiOpacity,
 };
+use bevy_ui_cupertino::foundations::font_registry::CupertinoFontRegistry;
 use bevy_ui_cupertino::foundations::icons::{CupertinoIcon, CupertinoIconGlyph};
 use bevy_ui_cupertino::foundations::theme::{
     CupertinoBgColor, CupertinoTextDirection, CupertinoThemeData,
@@ -43,6 +45,47 @@ use super::common::{
     children_of, marker_count, navigation_test_app, single, spawn_widget, text_content,
     texts_under, tick,
 };
+
+#[test]
+fn navigation_bar_texts_bind_registry_font_when_spawned_after_startup() {
+    // `navigation_test_app` already ran one update (consuming the
+    // startup theme change), so only the Added gate in the title
+    // font sync can bind the registered font to a bar spawned now.
+    // The back-label projection rides the same pass.
+    let mut app = navigation_test_app();
+    app.world_mut().init_resource::<Assets<Font>>();
+    let handle: Handle<Font> =
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+            ));
+    app.insert_resource(
+        CupertinoFontRegistry::new().with_system_fonts(handle.clone(), handle.clone()),
+    );
+    // Settle any startup/registry echo through the theme sync so no
+    // scale input is pending when the bar spawns.
+    for _ in 0..6 {
+        app.update();
+    }
+    let _bar = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoNavigationBar::new("Settings")
+            .previous_page_title("Home")
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    app.update();
+    let title = single::<CupertinoNavBarTitle>(&mut app);
+    assert_eq!(
+        app.world().get::<TextFont>(title).unwrap().font,
+        FontSource::Handle(handle.clone())
+    );
+    let back_label = single::<CupertinoNavBarBackLabel>(&mut app);
+    assert_eq!(
+        app.world().get::<TextFont>(back_label).unwrap().font,
+        FontSource::Handle(handle)
+    );
+}
 
 #[test]
 fn navigation_bar_is_44_dp_with_a_translucent_fill_and_hairline() {
@@ -67,7 +110,17 @@ fn navigation_bar_is_44_dp_with_a_translucent_fill_and_hairline() {
         .entity(bar)
         .get::<CupertinoBgColor>()
         .expect("bar background binding");
-    assert_eq!(background.0, theme.bar_background_color);
+    // The default bar material is exact-solved against the scaffold
+    // (see `solved_bar_background`), so the binding carries the solved
+    // colour, whose blend over the scaffold lands on Flutter's blend.
+    assert_eq!(
+        background.0.color,
+        bevy_ui_cupertino::foundation::srgb_exact_color(
+            theme.resolved_color(&theme.bar_background_color),
+            theme.resolved_scaffold_background_color(),
+            theme.resolved_color(&theme.bar_background_color).alpha(),
+        )
+    );
     assert!(
         background.0.color.alpha() < 1.0,
         "the default bar fill is translucent"
@@ -342,6 +395,22 @@ fn navigation_bar_matches_flutter_slot_insets_and_back_chevron() {
             .font_size,
         FontSize::Px(NAV_BAR_BACK_ICON_SIZE_DP)
     );
+    // `_BackChevron` is a tight text box with 6 dp start / 2 dp end
+    // padding (`cupertino/nav_bar.dart:2363-2380`), not a centred
+    // 30 dp box: the glyph advance sets the width so the back label
+    // lands right after it. The kit margins are 0.5 dp narrower per
+    // side to absorb Bevy shaping's ~1dp wider advance for this
+    // glyph (measured ink/label positions in the parity pictures).
+    let chevron_node = app
+        .world()
+        .entity(chevron)
+        .get::<Node>()
+        .expect("chevron node");
+    assert_eq!(chevron_node.width, Val::Auto);
+    assert_eq!(
+        chevron_node.margin,
+        UiRect::new(Val::Px(5.5), Val::Px(1.5), Val::ZERO, Val::ZERO)
+    );
 }
 
 #[test]
@@ -596,7 +665,15 @@ fn scroll_link_lerps_scaffold_colour_to_bar_colour() {
     app.world_mut().flush();
     let theme = app.world().resource::<CupertinoThemeData>().clone();
     let scaffold_bg = theme.resolved_color(&theme.scaffold_background_color);
-    let bar_bg = theme.resolved_color(&theme.bar_background_color);
+    let bar_bg_raw = theme.resolved_color(&theme.bar_background_color);
+    let bar_bg = Color::Srgba(
+        bevy_ui_cupertino::foundation::srgb_exact_color(
+            bar_bg_raw,
+            scaffold_bg,
+            bar_bg_raw.alpha(),
+        )
+        .to_srgba(),
+    );
     let _page = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoPageScaffold::new()
             .navigation_bar(CupertinoSliverNavigationBar::new("Library").scroll_entity(scroller))
@@ -889,7 +966,15 @@ fn false_positive_cup_nav_05_scroll_under_lerp_matches_flutter_reference() {
     app.world_mut().flush();
     let theme = app.world().resource::<CupertinoThemeData>().clone();
     let scaffold_bg = theme.resolved_color(&theme.scaffold_background_color);
-    let bar_bg = theme.resolved_color(&theme.bar_background_color);
+    let bar_bg_raw = theme.resolved_color(&theme.bar_background_color);
+    let bar_bg = Color::Srgba(
+        bevy_ui_cupertino::foundation::srgb_exact_color(
+            bar_bg_raw,
+            scaffold_bg,
+            bar_bg_raw.alpha(),
+        )
+        .to_srgba(),
+    );
     let _page = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoPageScaffold::new()
             .navigation_bar(CupertinoSliverNavigationBar::new("Library").scroll_entity(scroller))

@@ -33,7 +33,9 @@ use bevy::text::Font;
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::{WindowPlugin, WindowResolution};
 
-use bevy_ui_cupertino::{CupertinoFontRegistry, CupertinoPlugin, CupertinoThemeData};
+use bevy_ui_cupertino::{
+    CupertinoFontRegistry, CupertinoIconFontOverride, CupertinoPlugin, CupertinoThemeData,
+};
 use bevy_ui_material::{
     BASELINE_SEED, Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3RippleSparkleSeed,
     Md3TargetPlatform, Md3TextFontOverride, Md3Theme, Md3VisualDensity, SPARKLE_CONSTANT_SEED,
@@ -48,6 +50,8 @@ pub(crate) struct FontHandles {
     pub(crate) inter: Handle<Font>,
     /// Material Symbols, for any icon a default widget paints.
     pub(crate) icons: Handle<Font>,
+    /// `CupertinoIcons`, for any Cupertino icon a default widget paints.
+    pub(crate) cupertino_icons: Handle<Font>,
 }
 
 /// Parsed command line.
@@ -183,11 +187,12 @@ fn build_app(
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
     .add_systems(Last, driver::drive);
 
-    let (inter, icons) = {
+    let (inter, icons, cupertino_icons) = {
         let asset_server = app.world().resource::<AssetServer>().clone();
         (
             asset_server.load("fonts/Inter-Variable.ttf"),
             asset_server.load("fonts/MaterialSymbolsRounded.ttf"),
+            asset_server.load("fonts/CupertinoIcons.ttf"),
         )
     };
     match system {
@@ -232,11 +237,15 @@ fn build_app(
                 )
                 .insert_resource(
                     CupertinoFontRegistry::new().with_system_fonts(inter.clone(), inter.clone()),
-                );
+                )
+                .insert_resource(CupertinoIconFontOverride(cupertino_icons.clone()));
         }
     }
-    app.world_mut()
-        .insert_resource(FontHandles { inter, icons });
+    app.world_mut().insert_resource(FontHandles {
+        inter,
+        icons,
+        cupertino_icons,
+    });
     app.world_mut().spawn(Camera2d);
     app.insert_resource(driver::DriverState::new(cases, out_dir));
     app

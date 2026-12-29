@@ -7,9 +7,7 @@
 use bevy::color::{Alpha as _, Color};
 
 use super::button::{CupertinoButton, CupertinoButtonVariant};
-use crate::foundations::colors::{
-    CupertinoBrightness, CupertinoDynamicColor, CupertinoUserInterfaceLevel,
-};
+use crate::foundations::colors::{CupertinoBrightness, CupertinoDynamicColor};
 use crate::foundations::theme::CupertinoThemeData;
 
 /// Re-solves `color`'s alpha quadrant by quadrant against the
@@ -31,28 +29,7 @@ pub(super) fn solved_against_scaffold(
     theme: &CupertinoThemeData,
     solve: impl Fn(Color, Color, CupertinoBrightness) -> Color,
 ) -> CupertinoDynamicColor {
-    use CupertinoBrightness::{Dark, Light};
-    use CupertinoUserInterfaceLevel::{Base, Elevated};
-    let scaffold = &theme.scaffold_background_color;
-    let quadrant = |brightness: CupertinoBrightness,
-                    high_contrast: bool,
-                    level: CupertinoUserInterfaceLevel| {
-        solve(
-            color.resolve(brightness, high_contrast, level),
-            scaffold.resolve(brightness, high_contrast, level),
-            brightness,
-        )
-    };
-    CupertinoDynamicColor {
-        color: quadrant(Light, false, Base),
-        dark_color: quadrant(Dark, false, Base),
-        high_contrast_color: quadrant(Light, true, Base),
-        dark_high_contrast_color: quadrant(Dark, true, Base),
-        elevated_color: quadrant(Light, false, Elevated),
-        dark_elevated_color: quadrant(Dark, false, Elevated),
-        high_contrast_elevated_color: quadrant(Light, true, Elevated),
-        dark_high_contrast_elevated_color: quadrant(Dark, true, Elevated),
-    }
+    color.solved_against_backdrop(&theme.scaffold_background_color, solve)
 }
 
 /// Returns the tinted background for `primary`: 18 % alpha in light mode and

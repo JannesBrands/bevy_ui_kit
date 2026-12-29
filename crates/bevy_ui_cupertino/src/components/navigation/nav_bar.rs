@@ -4,15 +4,18 @@
 use super::nav_bar_leading::{
     on_nav_search_section_press, spawn_back_button, spawn_cancel_button, spawn_search_cancel_button,
 };
+use super::nav_bar_middle::sync_nav_bar_middle_insets;
 use super::nav_bar_scroll::{CupertinoNavBarScrollLink, CupertinoNavBarSearchState};
+use super::shared::solved_bar_background;
 use super::{
-    AlignItems, BackgroundColor, ChildOf, Color, Commands, Component, CupertinoBgColor,
+    Added, AlignItems, BackgroundColor, ChildOf, Color, Commands, Component, CupertinoBgColor,
     CupertinoDynamicColor, CupertinoNavBarBottomMode, CupertinoNavBarLeadingKind,
     CupertinoThemeData, Entity, FlexDirection, HAIRLINE_DP, JustifyContent,
     NAV_BAR_BACK_BUTTON_WIDTH_DP, NAV_BAR_BORDER_COLOR, NAV_BAR_BOTTOM_PADDING_DP,
     NAV_BAR_EDGE_PADDING_DP, NAV_BAR_HEIGHT_DP, NAV_BAR_ICON_BOX_DP, NAV_BAR_LARGE_TITLE_HEIGHT_DP,
-    NAV_BAR_MIDDLE_SPACING_DP, NAV_BAR_SEARCH_FIELD_HEIGHT_DP, Node, Pickable, PositionType, Query,
-    Res, UiRect, Val, large_title_font_size, scaled_font_size, top_safe_area_node,
+    NAV_BAR_MIDDLE_SPACING_DP, NAV_BAR_SEARCH_FIELD_HEIGHT_DP, Node, ParamSet, Pickable,
+    PositionType, Query, Res, UiRect, Val, large_title_font_size, scaled_font_size,
+    top_safe_area_node,
 };
 use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_line_height, effective_text_style,
@@ -671,10 +674,18 @@ impl CupertinoNavigationBar {
         let scaffold_bg = self.page_scaffold_background;
         let automatic = self.automatic_background_visibility && scaffold_bg.is_some();
         let tinted = automatic && self.background_color.is_none();
+        // The default bar material takes the exact sRGB solve against
+        // the scaffold; an explicit host colour keeps its RGB (see
+        // `solved_bar_background`).
+        let bar_color = solved_bar_background(
+            &self.background_color.unwrap_or(theme.bar_background_color),
+            theme,
+            self.background_color.is_none(),
+        );
         let background = if tinted {
             scaffold_bg.unwrap_or(theme.bar_background_color)
         } else {
-            self.background_color.unwrap_or(theme.bar_background_color)
+            bar_color
         };
         let border = self.border_color.unwrap_or(NAV_BAR_BORDER_COLOR);
         let border_initial = if automatic {
@@ -682,8 +693,7 @@ impl CupertinoNavigationBar {
         } else {
             border
         };
-        let background_full_color =
-            theme.resolved_color(&self.background_color.unwrap_or(theme.bar_background_color));
+        let background_full_color = theme.resolved_color(&bar_color);
         let background_start_color = if automatic {
             theme.resolved_color(&scaffold_bg.unwrap_or(theme.bar_background_color))
         } else {
@@ -828,14 +838,16 @@ impl CupertinoNavigationBar {
         // Spawn-time middle-spacing approximation: Flutter's
         // `NavigationToolbar` keeps `middleSpacing` (6 dp) between
         // the middle and both slots (`cupertino/nav_bar.dart:1849`).
-        // Bevy has no slot widths at spawn, so slot widths are
-        // approximated from the known slot kinds: a user leading
-        // entity (16 dp inset + 32 dp box), the implied back button
-        // (50 dp tap target), trailing icon boxes (32 dp each plus
-        // the 8 dp column gap) plus their insets. Once layout has
-        // measured the real slot boxes, the post-layout sync in
+        // Bevy has no slot or title widths at spawn, so the middle is
+        // approximated centred between slot widths estimated from the
+        // configured slot kinds: a user leading entity (16 dp inset +
+        // 32 dp box), the implied back button (50 dp tap target),
+        // trailing icon boxes (32 dp each plus the 8 dp column gap)
+        // plus their insets. Once layout has measured the real slot,
+        // row, and title boxes, the post-layout sync in
         // `sync_cupertino_nav_bar_fonts_system` replaces these
-        // approximations with the measured widths (CUP-06).
+        // approximations with Flutter's centred-and-clamped insets
+        // (see `middle_insets_dp`, CUP-06).
         let leading_width = if self.leading.is_some() {
             NAV_BAR_EDGE_PADDING_DP + NAV_BAR_ICON_BOX_DP
         } else if !leading_kind.is_none_kind() {
@@ -1184,81 +1196,6 @@ fn spawn_nav_icon_box(commands: &mut Commands, parent: Entity) -> Entity {
         .id()
 }
 
-/// Logical (density-independent) width of a laid-out slot node:
-/// the physical `ComputedNode` size scaled by its
-/// `inverse_scale_factor`. `None` until a layout pass has run or
-/// for degenerate geometry, so callers keep their spawn-time
-/// approximation until a real measurement exists (CUP-06).
-fn measured_slot_width_dp(computed: &ComputedNode) -> Option<f32> {
-    let inverse = computed.inverse_scale_factor;
-    if !inverse.is_finite() || inverse <= 0.0 {
-        return None;
-    }
-    let width = computed.size().x * inverse;
-    (width.is_finite() && width > 0.0).then_some(width)
-}
-
-/// Post-layout middle-title inset sync (CUP-06).
-///
-/// Flutter's `NavigationToolbar` measures the leading/trailing slot boxes
-/// every layout pass and keeps `middleSpacing` (6 dp,
-/// `cupertino/nav_bar.dart:1849`) between the middle title and each slot.
-///
-/// The spawn code only approximates the slot widths from the configured slot
-/// kinds; this pass replaces the approximation with the measured
-/// `ComputedNode` widths once layout supplies them, and keeps the spawn values
-/// untouched until then (or whenever a slot measures to zero). Writes land
-/// only on divergence, so an idle bar stays untouched.
-///
-/// It rides `sync_cupertino_nav_bar_fonts_system` (the nav bar's registered
-/// `Update` pass in this module) rather than a new system, keeping the plugin
-/// registration untouched.
-fn sync_nav_bar_middle_insets(
-    is_rtl: bool,
-    mut middles: Query<(Entity, &mut Node), With<CupertinoNavBarMiddle>>,
-    row_children: &Query<&Children>,
-    parents: &Query<&ChildOf>,
-    leading_slots: &Query<&ComputedNode, With<CupertinoNavBarLeading>>,
-    trailing_slots: &Query<&ComputedNode, With<CupertinoNavBarTrailing>>,
-) {
-    // Physical side of the leading slot: left in LTR, right in RTL
-    // (the row itself is mirrored via `rtl_row_direction` at spawn).
-    let leading_is_left = !is_rtl;
-    for (entity, mut node) in &mut middles {
-        let Ok(row) = parents.get(entity).map(ChildOf::parent) else {
-            continue;
-        };
-        let Ok(children) = row_children.get(row) else {
-            continue;
-        };
-        for child in children {
-            if let Ok(computed) = leading_slots.get(*child)
-                && let Some(width) = measured_slot_width_dp(computed)
-            {
-                let expected = Val::Px(width + NAV_BAR_MIDDLE_SPACING_DP);
-                if leading_is_left {
-                    if node.left != expected {
-                        node.left = expected;
-                    }
-                } else if node.right != expected {
-                    node.right = expected;
-                }
-            } else if let Ok(computed) = trailing_slots.get(*child)
-                && let Some(width) = measured_slot_width_dp(computed)
-            {
-                let expected = Val::Px(width + NAV_BAR_MIDDLE_SPACING_DP);
-                if leading_is_left {
-                    if node.right != expected {
-                        node.right = expected;
-                    }
-                } else if node.left != expected {
-                    node.left = expected;
-                }
-            }
-        }
-    }
-}
-
 /// Live text scaling for nav-bar titles (C56, WP-3 gate).
 ///
 /// Each title resolves its scale through the subtree scalers: a scaffold-owned
@@ -1273,36 +1210,60 @@ pub(super) fn sync_cupertino_nav_bar_fonts_system(
     theme: Res<CupertinoThemeData>,
     registry: Option<Res<CupertinoFontRegistry>>,
     mut scale_inputs: TextScaleInputs<'_, '_>,
-    mut titles: Query<
-        (
-            Entity,
-            &mut TextFont,
-            Option<&mut LetterSpacing>,
-            Option<&mut CupertinoTextColor>,
-            Option<&mut TextColor>,
-        ),
-        With<CupertinoNavBarTitle>,
-    >,
-    mut large_titles: Query<
-        (
-            Entity,
-            &mut TextFont,
-            Option<&mut LetterSpacing>,
-            Option<&mut CupertinoTextColor>,
-            Option<&mut TextColor>,
-        ),
-        (
-            With<CupertinoNavBarLargeTitleText>,
-            Without<CupertinoNavBarTitle>,
-        ),
-    >,
+    // The three title queries share their components, so they ride
+    // one `ParamSet` (p0 middle, p1 large, p2 added-middle, p3
+    // added-large, p4 added-back-label, p5 back label); the slot
+    // measurements ride a second set for the middle-inset sync. That
+    // bundling also keeps this pass under the parameter limit.
+    mut titles: ParamSet<(
+        Query<
+            (
+                Entity,
+                &mut TextFont,
+                Option<&mut LetterSpacing>,
+                Option<&mut CupertinoTextColor>,
+                Option<&mut TextColor>,
+            ),
+            With<CupertinoNavBarTitle>,
+        >,
+        Query<
+            (
+                Entity,
+                &mut TextFont,
+                Option<&mut LetterSpacing>,
+                Option<&mut CupertinoTextColor>,
+                Option<&mut TextColor>,
+            ),
+            (
+                With<CupertinoNavBarLargeTitleText>,
+                Without<CupertinoNavBarTitle>,
+            ),
+        >,
+        Query<(), Added<CupertinoNavBarTitle>>,
+        Query<(), Added<CupertinoNavBarLargeTitleText>>,
+        Query<(), Added<CupertinoNavBarBackLabel>>,
+        Query<
+            (
+                Entity,
+                &mut TextFont,
+                Option<&mut LetterSpacing>,
+                Option<&mut CupertinoTextColor>,
+                Option<&mut TextColor>,
+            ),
+            With<CupertinoNavBarBackLabel>,
+        >,
+    )>,
     // CUP-06: the middle-inset measurement rides this registered
     // pass (see `sync_nav_bar_middle_insets`).
     middles: Query<(Entity, &mut Node), With<CupertinoNavBarMiddle>>,
     row_children: Query<&Children>,
     parents: Query<&ChildOf>,
-    leading_slots: Query<&ComputedNode, With<CupertinoNavBarLeading>>,
-    trailing_slots: Query<&ComputedNode, With<CupertinoNavBarTrailing>>,
+    mut slots: ParamSet<(
+        Query<&ComputedNode, With<CupertinoNavBarRow>>,
+        Query<&ComputedNode>,
+        Query<&ComputedNode, With<CupertinoNavBarLeading>>,
+        Query<&ComputedNode, With<CupertinoNavBarTrailing>>,
+    )>,
     mut commands: Commands,
 ) {
     sync_nav_bar_middle_insets(
@@ -1310,10 +1271,19 @@ pub(super) fn sync_cupertino_nav_bar_fonts_system(
         middles,
         &row_children,
         &parents,
-        &leading_slots,
-        &trailing_slots,
+        &mut slots,
     );
-    if !scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale())) {
+    // A freshly spawned title dues the pass even when no scale input
+    // changed since startup (the spawn itself carries no registry
+    // access, so the first pass is what binds the registered font).
+    let mut title_added = titles.p2().iter().next().is_some();
+    if !title_added {
+        title_added = titles.p3().iter().next().is_some();
+    }
+    if !title_added {
+        title_added = titles.p4().iter().next().is_some();
+    }
+    if !scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale())) && !title_added {
         return;
     }
     // WP-26-5 (CUP-F01/F02/F05): besides the size, every gated pass
@@ -1325,7 +1295,7 @@ pub(super) fn sync_cupertino_nav_bar_fonts_system(
     let bold_text = scale_inputs.bold_text();
     let letter_override = scale_inputs.letter_spacing_override();
     let line_override = scale_inputs.line_height_override();
-    for (entity, mut font, mut spacing, mut binding, mut color) in &mut titles {
+    for (entity, mut font, mut spacing, mut binding, mut color) in &mut titles.p0() {
         let scale = scale_inputs
             .factor(entity, &theme)
             .clamp(1.0, super::NAV_BAR_MAX_SCALE_FACTOR);
@@ -1344,7 +1314,7 @@ pub(super) fn sync_cupertino_nav_bar_fonts_system(
         let line_height = effective_line_height(&style, line_override);
         sync_text_style_decorations(&mut commands, entity, &style, &scoped_theme, line_height);
     }
-    for (entity, mut font, mut spacing, mut binding, mut color) in &mut large_titles {
+    for (entity, mut font, mut spacing, mut binding, mut color) in &mut titles.p1() {
         let scale = super::helpers::damped_scale_factor(scale_inputs.factor(entity, &theme));
         let scoped_theme = scale_inputs.theme_for(entity, &theme);
         let style = effective_text_style(&scoped_theme.text_theme.nav_large_title, &scoped_theme);
@@ -1355,6 +1325,30 @@ pub(super) fn sync_cupertino_nav_bar_fonts_system(
         write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
         if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
             project_text_color(binding, color, style_binding_color(&style), &scoped_theme);
+        }
+        let line_height = effective_line_height(&style, line_override);
+        sync_text_style_decorations(&mut commands, entity, &style, &scoped_theme, line_height);
+    }
+    // The implied back button's previous-title label binds the
+    // `navActionTextStyle` at the nav-clamped size, like the middle
+    // title (`cupertino/nav_bar.dart:2276,2291-2292`); its spawn
+    // carries no registry access, so this pass binds the font.
+    for (entity, mut font, mut spacing, mut binding, mut color) in &mut titles.p5() {
+        let scale = scale_inputs
+            .factor(entity, &theme)
+            .clamp(1.0, super::NAV_BAR_MAX_SCALE_FACTOR);
+        let scoped_theme = scale_inputs.theme_for(entity, &theme);
+        let style = effective_text_style(&scoped_theme.text_theme.nav_action, &scoped_theme);
+        let size = scaled_size_for_factor(style.font_size, scale);
+        crate::components::shared::write_font_size_if_changed(&mut font, size);
+        project_text_font(font.reborrow(), &style, bold_text, registry, None);
+        let tracking = LetterSpacing::Px(effective_letter_spacing(&style, letter_override));
+        write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
+        if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
+            let resolved_color = scoped_theme.resolved_color(&binding.0);
+            if color.0 != resolved_color {
+                color.0 = resolved_color;
+            }
         }
         let line_height = effective_line_height(&style, line_override);
         sync_text_style_decorations(&mut commands, entity, &style, &scoped_theme, line_height);

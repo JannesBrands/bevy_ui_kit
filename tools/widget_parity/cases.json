@@ -3165,6 +3165,130 @@
           ]
         }
       ]
+    },
+    {
+      "id": "cupertino_list_base",
+      "system": "cupertino",
+      "size": [
+        360,
+        200
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            180,
+            93
+          ]
+        },
+        {
+          "down": [
+            180,
+            93
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "press_50ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "press_settled"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_list_inset_grouped",
+      "system": "cupertino",
+      "size": [
+        360,
+        224
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            180,
+            72
+          ]
+        },
+        {
+          "down": [
+            180,
+            72
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "press_50ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "press_settled"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_navigation_bar",
+      "system": "cupertino",
+      "size": [
+        360,
+        120
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_tab_bar",
+      "system": "cupertino",
+      "size": [
+        360,
+        120
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            49
+          ]
+        },
+        {
+          "touch_up": [
+            180,
+            49
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "switch_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "selected"
+        }
+      ]
     }
   ]
 }

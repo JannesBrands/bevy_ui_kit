@@ -142,7 +142,11 @@ pub use self::sheet_state::{
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::observer::On;
 use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query};
+
+use self::list_section::sync_cupertino_list_section_fonts_system;
+use self::list_tile::sync_cupertino_list_tile_fonts_system;
 
 /// Marker resource making [`CupertinoContainmentPlugin`] idempotent.
 #[derive(Resource, Debug, Default)]
@@ -205,6 +209,12 @@ impl Plugin for CupertinoContainmentPlugin {
                 step_cupertino_action_sheets_system,
                 sync_cupertino_action_sheet_geometry_system,
                 sync_cupertino_hairline_thickness_system,
+                // Resolved text colours land before the theme colour
+                // sync so a binding change paints in the same frame.
+                sync_cupertino_list_tile_fonts_system
+                    .before(crate::foundations::theme::sync_cupertino_theme_colors_system),
+                sync_cupertino_list_section_fonts_system
+                    .before(crate::foundations::theme::sync_cupertino_theme_colors_system),
             ),
         )
         .init_resource::<CupertinoSheetStack>()

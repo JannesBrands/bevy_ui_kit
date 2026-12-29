@@ -60,6 +60,22 @@ void main() {
     await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    // Cupertino icons ask for the `CupertinoIcons` family (with the
+    // `cupertino_icons` package prefix on `IconData`s); load the same
+    // font file the kit side loads from the repo assets.
+    for (final String family in <String>[
+      'CupertinoIcons',
+      'packages/cupertino_icons/CupertinoIcons',
+    ]) {
+      await (FontLoader(family)..addFont(
+            Future<ByteData>.value(
+              ByteData.sublistView(
+                File('../../../assets/fonts/CupertinoIcons.ttf').readAsBytesSync(),
+              ),
+            ),
+          ))
+          .load();
+    }
   });
 
   final Map<String, Fault> allFaults = <String, Fault>{

@@ -8,8 +8,10 @@ use bevy::prelude::*;
 use bevy::text::{Font, FontSize, FontSource, FontWeight, LetterSpacing, TextFont};
 
 use bevy_ui_cupertino::{
-    CupertinoActivityIndicator, CupertinoButton, CupertinoCheckbox, CupertinoRadio,
-    CupertinoSwitch, CupertinoThemeData,
+    CupertinoActivityIndicator, CupertinoButton, CupertinoCheckbox, CupertinoColors, CupertinoIcon,
+    CupertinoListSection, CupertinoListTile, CupertinoNavigationBar, CupertinoPageScaffold,
+    CupertinoRadio, CupertinoSwitch, CupertinoTabBar, CupertinoTabItem, CupertinoThemeData,
+    CupertinoWidgetContent,
 };
 
 /// Spawns the Cupertino case widget as a child of the case root.
@@ -49,7 +51,7 @@ pub(crate) fn spawn_cupertino_widget(
                         theme.resolved_color(
                             &style
                                 .resolved_binding_color()
-                                .unwrap_or(bevy_ui_cupertino::CupertinoColors::LABEL),
+                                .unwrap_or(CupertinoColors::LABEL),
                         ),
                     ),
                     Node::default(),
@@ -104,7 +106,117 @@ pub(crate) fn spawn_cupertino_widget(
         "cupertino_activity_indicator" => {
             let _ = CupertinoActivityIndicator::new().spawn(commands, root, theme);
         }
+        // Flutter: CupertinoListSection with base CupertinoListTiles
+        // (leading Icon(CupertinoIcons.wifi/bluetooth), title, subtitle,
+        // additionalInfo and CupertinoListTileChevron trailing, onTap).
+        "cupertino_list_base" => {
+            let section = CupertinoListSection::new()
+                .header("Connectivity")
+                .row(
+                    CupertinoListTile::new("Wi-Fi")
+                        .leading(CupertinoIcon::Wifi.glyph())
+                        .subtitle("Home network")
+                        .additional_info("On")
+                        .trailing_chevron(true)
+                        .on_tap(true),
+                )
+                .row(
+                    CupertinoListTile::new("Bluetooth")
+                        .leading(CupertinoIcon::Bluetooth.glyph())
+                        .additional_info("Off")
+                        .trailing_chevron(true)
+                        .on_tap(true),
+                );
+            let _ = spawn_section_filled(commands, root, theme, &section);
+        }
+        // Flutter: CupertinoListSection.insetGrouped with notched
+        // CupertinoListTile.notched tiles in the same slots.
+        "cupertino_list_inset_grouped" => {
+            let section = CupertinoListSection::inset_grouped()
+                .footer("Changes apply immediately")
+                .row(
+                    CupertinoListTile::notched("General")
+                        .leading(CupertinoIcon::Settings.glyph())
+                        .subtitle("Software Update")
+                        .additional_info("On")
+                        .trailing_chevron(true)
+                        .on_tap(true),
+                )
+                .row(
+                    CupertinoListTile::notched("Privacy & Security")
+                        .leading(CupertinoIcon::Lock.glyph())
+                        .subtitle("Location, Tracking")
+                        .trailing_chevron(true)
+                        .on_tap(true),
+                );
+            let _ = spawn_section_filled(commands, root, theme, &section);
+        }
+        // Flutter: CupertinoPageScaffold(navigationBar:
+        // CupertinoNavigationBar(middle: Text('Settings'),
+        // previousPageTitle: 'Home', trailing: Icon(CupertinoIcons.plus)))
+        // on a route that can pop, so the implied back button shows.
+        // The kit trailing slot takes a pre-spawned entity: the same
+        // plus glyph at the slot's 32 dp icon size in the primary
+        // colour (Flutter's trailing `IconTheme` merge, size 32).
+        "cupertino_navigation_bar" => {
+            let trailing = CupertinoWidgetContent::icon(CupertinoIcon::Plus).spawn_into(
+                commands,
+                root,
+                theme,
+                32.0,
+                FontWeight::NORMAL,
+                0.0,
+                theme.primary_color,
+            );
+            let bar = CupertinoNavigationBar::new("Settings")
+                .previous_page_title("Home")
+                .trailing(trailing);
+            let _ = CupertinoPageScaffold::new()
+                .navigation_bar(bar)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoTabBar held by a StatefulBuilder, so a tap
+        // switches currentIndex; the kit bar switches its own state.
+        "cupertino_tab_bar" => {
+            let _ = CupertinoTabBar::new([
+                CupertinoTabItem::new(CupertinoIcon::Home, "Home")
+                    .active_icon(CupertinoIcon::HouseFill),
+                CupertinoTabItem::new(CupertinoIcon::Map, "Map")
+                    .active_icon(CupertinoIcon::MapFill),
+                CupertinoTabItem::new(CupertinoIcon::Bell, "Alerts")
+                    .active_icon(CupertinoIcon::BellFill),
+            ])
+            .spawn(commands, root, theme);
+        }
         _ => return false,
     }
     true
+}
+
+/// Spawns a list section inside a wrapper that fills the offered
+/// height with the section background colour.
+///
+/// Flutter's section `Column` takes the max height of its loose
+/// constraints, so the grouped background paints to the bottom of
+/// the case canvas; the kit section sizes to its content (stacked
+/// sections must not each claim the full height), so the harness
+/// supplies the filling wrapper a host page would.
+fn spawn_section_filled(
+    commands: &mut Commands<'_, '_>,
+    root: Entity,
+    theme: &CupertinoThemeData,
+    section: &CupertinoListSection,
+) -> Entity {
+    let wrapper = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                ..default()
+            },
+            BackgroundColor(theme.resolved_color(&CupertinoColors::SYSTEM_GROUPED_BACKGROUND)),
+            ChildOf(root),
+        ))
+        .id();
+    section.spawn(commands, wrapper, theme)
 }

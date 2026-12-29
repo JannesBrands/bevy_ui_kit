@@ -269,7 +269,7 @@ pub(super) fn solved_track_color_at(
 ) -> CupertinoDynamicColor {
     let exact = inactive == SWITCH_INACTIVE_TRACK;
     let lerped = switch_track_color_at(position, active, inactive);
-    let solve = |fg: Color, backdrop: Color| {
+    lerped.solved_against_backdrop(&surface, |fg, backdrop, _brightness| {
         // An opaque lerp result (the fully-on track) paints
         // identically over any backdrop; solving it would only
         // trade RGB for alpha that shifts off-scaffold.
@@ -281,26 +281,7 @@ pub(super) fn solved_track_color_at(
         } else {
             srgb_matched_color(fg, backdrop, fg.alpha())
         }
-    };
-    CupertinoDynamicColor {
-        color: solve(lerped.color, surface.color),
-        dark_color: solve(lerped.dark_color, surface.dark_color),
-        high_contrast_color: solve(lerped.high_contrast_color, surface.high_contrast_color),
-        dark_high_contrast_color: solve(
-            lerped.dark_high_contrast_color,
-            surface.dark_high_contrast_color,
-        ),
-        elevated_color: solve(lerped.elevated_color, surface.elevated_color),
-        dark_elevated_color: solve(lerped.dark_elevated_color, surface.dark_elevated_color),
-        high_contrast_elevated_color: solve(
-            lerped.high_contrast_elevated_color,
-            surface.high_contrast_elevated_color,
-        ),
-        dark_high_contrast_elevated_color: solve(
-            lerped.dark_high_contrast_elevated_color,
-            surface.dark_high_contrast_elevated_color,
-        ),
-    }
+    })
 }
 
 /// Paints the switch track/thumb colours, thumb geometry, track outline,

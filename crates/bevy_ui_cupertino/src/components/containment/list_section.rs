@@ -1,16 +1,27 @@
 //! List sections modelled on Flutter's `CupertinoListSection`.
+use super::form::CupertinoFormSectionRoot;
 use super::list_tile::CupertinoListTile;
 use super::shared::{
-    scaled, section_label_padding, spawn_grouped_section_rows, spawn_section_label_shell,
-    spawn_section_root, spawn_vertical_spacer,
+    scaled, section_label_padding, solved_against_group_backdrop, solved_on_backdrop,
+    spawn_grouped_section_rows, spawn_section_label_shell, spawn_section_root,
+    spawn_vertical_spacer,
+};
+use crate::components::shared::{
+    TextScaleInputs, effective_letter_spacing, effective_line_height, effective_text_style,
+    project_text_font, scaled_size_for_factor, sync_text_style_decorations,
+    write_font_size_if_changed, write_letter_spacing,
 };
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
-use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
+use crate::foundations::font_registry::CupertinoFontRegistry;
+use crate::foundations::theme::{CupertinoBgColor, CupertinoTextColor, CupertinoThemeData};
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::query::With;
 use bevy::ecs::system::Commands;
-use bevy::text::{FontWeight, LetterSpacing};
+use bevy::text::{FontWeight, LetterSpacing, TextColor, TextFont};
 use bevy::ui::{BackgroundColor, Overflow, UiRect, Val};
 
 // ---------------------------------------------------------------------------
@@ -512,6 +523,13 @@ impl CupertinoListSection {
             );
         }
 
+        // The default separator is a theme colour painted on the
+        // known grouped surface, so it takes the exact solve; an
+        // explicit host colour keeps its RGB (alpha-only solve).
+        let separator_color = solved_against_group_backdrop(
+            &self.resolved_separator_color(),
+            self.separator_color.is_none(),
+        );
         spawn_grouped_section_rows(
             commands,
             root,
@@ -519,7 +537,7 @@ impl CupertinoListSection {
             self.variant,
             self.resolved_margin(),
             self.resolved_divider_start(),
-            self.resolved_separator_color(),
+            separator_color,
             self.resolved_clip_behavior().overflow(),
             CupertinoListSectionRows {
                 variant: self.variant,
@@ -599,6 +617,13 @@ fn spawn_list_section_label(
                 .unwrap_or(CupertinoColors::LABEL),
         ),
     };
+    // Header/footer texts sit on the section background
+    // (`systemGroupedBackground`): a translucent theme colour there
+    // is exact-solved against it, like the tile texts.
+    let color = color.solved_against_backdrop(
+        &CupertinoColors::SYSTEM_GROUPED_BACKGROUND,
+        |fg, bg, _brightness| solved_on_backdrop(fg, bg, true),
+    );
     let text = spawn_section_label_shell(
         commands,
         parent,
@@ -619,4 +644,117 @@ fn spawn_list_section_label(
         LetterSpacing::Px(theme.text_theme.text.letter_spacing),
     ));
     text
+}
+
+/// The section root governing `entity` and whether it is a form
+/// section (form labels share the marker but their style merge
+/// differs), read-only.
+fn list_section_root_of(
+    entity: Entity,
+    parents: &bevy::ecs::system::Query<&ChildOf>,
+    roots: &mut bevy::ecs::system::ParamSet<(
+        bevy::ecs::system::Query<&CupertinoListSectionRoot>,
+        bevy::ecs::system::Query<&CupertinoFormSectionRoot>,
+    )>,
+) -> Option<(CupertinoListSectionVariant, bool)> {
+    let mut current = entity;
+    loop {
+        if let Ok(root) = roots.p0().get(current) {
+            return Some((root.variant, false));
+        }
+        if let Ok(root) = roots.p1().get(current) {
+            return Some((root.variant, true));
+        }
+        current = parents.get(current).ok().map(ChildOf::parent)?;
+    }
+}
+
+/// Live text scaling for section header/footer labels: projects the
+/// effective (scoped) theme `text` style — registry font, merges,
+/// tracking, decorations — onto every section label, list or form.
+/// Spawn uses the ambient font because a spawn-time builder has no
+/// registry access; this gated pass is what binds the registered
+/// family. Idle frames return unless a scale input (theme, media
+/// query, subtree scaler, scope, or the registry itself) changed,
+/// was removed, or a label was just spawned.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one gated pass: theme/registry/scale inputs plus the label and root queries it projects between"
+)]
+pub(super) fn sync_cupertino_list_section_fonts_system(
+    theme: bevy::ecs::system::Res<CupertinoThemeData>,
+    registry: Option<bevy::ecs::system::Res<CupertinoFontRegistry>>,
+    mut scale_inputs: TextScaleInputs<'_, '_>,
+    added_texts: bevy::ecs::system::Query<(), bevy::ecs::query::Added<CupertinoListSectionText>>,
+    mut texts: bevy::ecs::system::Query<
+        (
+            Entity,
+            &CupertinoListSectionText,
+            &mut TextFont,
+            Option<&mut LetterSpacing>,
+            Option<&mut CupertinoTextColor>,
+            Option<&mut TextColor>,
+        ),
+        With<CupertinoListSectionText>,
+    >,
+    mut roots: bevy::ecs::system::ParamSet<(
+        bevy::ecs::system::Query<&CupertinoListSectionRoot>,
+        bevy::ecs::system::Query<&CupertinoFormSectionRoot>,
+    )>,
+    parents: bevy::ecs::system::Query<&ChildOf>,
+    mut commands: Commands,
+) {
+    let dirty = scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale()));
+    let registry_changed = registry.as_ref().is_some_and(DetectChanges::is_changed);
+    let text_added = added_texts.iter().next().is_some();
+    if !dirty && !registry_changed && !text_added {
+        return;
+    }
+    let registry = registry.as_deref();
+    let bold_text = scale_inputs.bold_text();
+    let letter_override = scale_inputs.letter_spacing_override();
+    let line_override = scale_inputs.line_height_override();
+    for (entity, marker, mut font, mut spacing, mut binding, mut color) in &mut texts {
+        let Some((variant, is_form)) = list_section_root_of(entity, &parents, &mut roots) else {
+            continue;
+        };
+        let resolved = scale_inputs.factor(entity, &theme);
+        let scoped_theme = scale_inputs.theme_for(entity, &theme);
+        let mut style = scoped_theme.text_theme.text.clone();
+        let authored_size = if is_form {
+            // Form labels are 13pt with no tracking field
+            // (`cupertino/form_section.dart:206-230`).
+            style.letter_spacing = 0.0;
+            LIST_SECTION_HEADER_FONT_SIZE
+        } else {
+            match (variant, marker.role) {
+                (CupertinoListSectionVariant::Base, _) => LIST_SECTION_HEADER_FONT_SIZE,
+                (
+                    CupertinoListSectionVariant::InsetGrouped,
+                    CupertinoListSectionTextRole::Header,
+                ) => {
+                    style.font_weight = FontWeight::BOLD.0;
+                    LIST_SECTION_INSET_HEADER_FONT_SIZE
+                }
+                (
+                    CupertinoListSectionVariant::InsetGrouped,
+                    CupertinoListSectionTextRole::Footer,
+                ) => style.font_size,
+            }
+        };
+        let style = effective_text_style(&style, &scoped_theme);
+        let size = scaled_size_for_factor(authored_size, resolved);
+        write_font_size_if_changed(&mut font, size);
+        project_text_font(font.reborrow(), &style, bold_text, registry, None);
+        let tracking = LetterSpacing::Px(effective_letter_spacing(&style, letter_override));
+        write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
+        if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
+            let resolved_color = scoped_theme.resolved_color(&binding.0);
+            if color.0 != resolved_color {
+                color.0 = resolved_color;
+            }
+        }
+        let line_height = effective_line_height(&style, line_override);
+        sync_text_style_decorations(&mut commands, entity, &style, &scoped_theme, line_height);
+    }
 }
