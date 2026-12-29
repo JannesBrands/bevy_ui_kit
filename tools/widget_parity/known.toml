@@ -1026,7 +1026,7 @@ area = [23, 23, 73, 73]
 shape = 16
 tone = 22.2
 hue = 5.0
-reason = "Both fills are solid primary with no check drawn yet at 100 ms; only the still-visible press disc differs in tone: the disc is 40 dp on both sides now, but the kit pressed fade runs 200 ms (effects/state_layer.rs PRESSED_STATE_FADE_SECS) against Flutter's 100 ms reaction reverse (kRadialReactionDuration in toggleable.dart), so the kit disc is still stronger at this instant."
+reason = "Both fills are solid primary with no check drawn yet at 100 ms and the box matches; only the reaction disc outside the box differs in tone: kit (227,219,236) against Flutter (241,234,246) at (36,36) dp — the kit disc (ripple shader state layer plus splash on a 200 ms pressed fade, effects/state_layer.rs PRESSED_STATE_FADE_SECS) is stronger than Flutter's radial reaction paint reversing over 100 ms (kRadialReactionDuration, toggleable.dart) onto its hover disc."
 
 [[difference]]
 case = "radio"
@@ -1035,7 +1035,7 @@ area = [22, 22, 74, 74]
 shape = 46
 tone = 30.9
 hue = 7.3
-reason = "The press reaction disc tone differs (the disc is 40 dp, radius 20, on both sides now): the kit disc is paler grey where Flutter's radial reaction (radius 20, radio.dart splashRadius fallback kRadialReactionRadius) is darker here."
+reason = "The press reaction disc tone differs (the disc is 40 dp, radius 20, on both sides): kit (225,218,235) against Flutter (238,230,244) at the centre — the kit disc (ripple shader state layer plus splash) is darker than Flutter's radial reaction paint (radius 20, radio.dart splashRadius fallback kRadialReactionRadius; primary at 0.10 over the surface here)."
 
 [[difference]]
 case = "radio"
@@ -1044,7 +1044,7 @@ area = [23, 23, 73, 73]
 shape = 40
 tone = 40.0
 hue = 15.0
-reason = "The dot is near full size but paler and smaller than Flutter's at 180 ms (kit dot diameter and colour follow its eased progress in transition.rs) and the press disc still shows (40 dp on both sides now; kit fade 200 ms against Flutter's 100 ms reverse)."
+reason = "The dot centre now matches (kit (90,76,125) against Flutter (89,76,125) at (48,48) dp); only the reaction disc outside the ring differs in tone: kit (228,220,237) against Flutter (241,234,246) at (36,48) dp — the kit pressed fade runs 200 ms (effects/state_layer.rs) against Flutter's 100 ms reaction reverse (toggleable.dart), so the kit disc is still stronger at this instant."
 
 [[difference]]
 case = "checkbox"
@@ -1053,7 +1053,7 @@ area = [28, 28, 68, 68]
 shape = 23
 tone = 23.0
 hue = 5.0
-reason = "At 50 ms the kit box interior is still mostly unfilled (centre grey against Flutter's grey-primary fill): Flutter lerps the fill over the first 25 percent of the 200 ms run (checkbox.dart _colorAt) and is further along at the same instant; both sides use a 200 ms ease-in run (transition.rs CHECKBOX_TOGGLE_SECS), so the start offset cause is not known. The reaction disc (40 dp) now matches, so only the fill timing differs in this area."
+reason = "Fill timing and colour space now match (both runs are the 200 ms easeIn segment with the fill lerped over its first 25 percent in sRGB, checkbox.dart _colorAt, with the alpha re-solved so Bevy's linear blend lands on Flutter's sRGB blend over the surface); the centre still differs by about 10/255 — kit (155,149,163) against Flutter (165,158,174) at (48,48) dp — because the real backdrop under the box is the disc-over-surface composite, darker than the surface the alpha was solved against. The reaction disc (40 dp) matches in geometry."
 
 [[difference]]
 case = "checkbox"
@@ -1062,16 +1062,7 @@ area = [28, 28, 68, 68]
 shape = 170
 tone = 101.2
 hue = 58.0
-reason = "The check is smaller in the kit and the press disc still shows: the kit scales a font glyph from zero after the midpoint (checkbox_glyph_scale in toggles/common.rs), Flutter grows the painted check strokes over the whole run (checkbox.dart _drawCheck). The disc is 40 dp on both sides now; it still shows at 180 ms because the kit pressed fade runs 200 ms against Flutter's 100 ms reverse (toggleable.dart)."
-
-[[difference]]
-case = "checkbox"
-shot = "selected"
-area = [40, 42, 56, 54]
-shape = 170
-tone = 70.0
-hue = 56.9
-reason = "Only the check glyph differs (measured diff bbox is the glyph strokes only; box, border and disc colours and spans are identical): the kit paints a 14 dp font glyph (CHECK_GLYPH in toggles/common.rs) and Flutter paints the check as a 2 dp stroke path inside the 18 dp box (checkbox.dart _drawCheck/_markSquare), so the kit mark is smaller."
+reason = "The check is now the same 2 dp stroke path growing over the second half of the run (checkbox.dart _drawCheck, toggles/common.rs checkbox_mark_placements) and the box corner matches (101,85,143) at (43,43) dp; what differs is stroke-edge coverage along the drawn legs (kit (208,205,217) against Flutter (111,96,150) at (42,46) dp — Bevy rotated-rect coverage against Flutter path antialiasing) and the press disc still showing outside the box (kit (228,220,237) against Flutter (241,234,246) at (36,36) dp; kit pressed fade 200 ms against Flutter's 100 ms reaction reverse, toggleable.dart)."
 
 [[difference]]
 case = "checkbox"
@@ -1080,7 +1071,7 @@ area = [36, 42, 59, 54]
 shape = 170
 tone = 70.0
 hue = 56.9
-reason = "Only the check glyph and the disc tone inside the box differ (box geometry identical): the kit paints a 14 dp font glyph (CHECK_GLYPH in toggles/common.rs) and Flutter paints the check as a 2 dp stroke path (checkbox.dart _drawCheck), so the kit mark is smaller; the disc interior tone differs as in checkbox/press_100ms (kit (225,218,235) against Flutter (238,230,244) at the centre)."
+reason = "The check is now the same 2 dp stroke path (stroke core matches at (42,48) dp, (255,255,255) on both sides); what differs is stroke-edge coverage at the box centre (kit (227,225,232) against Flutter (219,215,229) at (48,48) dp) and the disc tone inside the box as in checkbox/press_100ms (kit (225,218,235) against Flutter (238,230,244) at the centre of the unselected press). Box geometry is identical."
 
 [[difference]]
 case = "checkbox"
@@ -1098,16 +1089,16 @@ area = [28, 28, 68, 68]
 shape = 76
 tone = 53.2
 hue = 31.8
-reason = "Border timing differs on the way back: Flutter's box is solid primary with no visible border at 100 ms (its side lerps from inactive to active over the first half of the run, checkbox.dart) where the kit box still shows the dark inactive border. The disc is 40 dp on both sides now (fade timing as in toggle_100ms). Both runs are nominally 200 ms; the timing offset cause is not known."
+reason = "Border and check timing now match on the way back: the centre is solid primary (101,85,143) on both sides with no check drawn, because Flutter's check colour resolves transparent while the value is already unchecked (checkbox_defaults_m3.g.dart checkColor) and the side is past its first-half lerp (checkbox.dart). What remains is the box-corner coverage (kit (102,86,143) against Flutter (151,139,178) at (39.5,41) dp, at the morphing box corner) and the reaction disc outside the box (kit (214,209,217) against Flutter (235,230,238) at (36,36) dp; kit pressed splash/fade still draining at 200 ms against Flutter's hover disc after the 100 ms reaction reverse)."
 
 [[difference]]
 case = "radio"
 shot = "toggle_50ms"
-area = [28, 28, 68, 68]
-shape = 93
-tone = 16.0
+area = [27, 27, 69, 69]
+shape = 84
+tone = 22.3
 hue = 5.0
-reason = "The kit dot is almost invisible at 50 ms (its diameter and colour follow the eased progress in transition.rs) where Flutter's ring is already mixing toward primary with a visible dot point. Both runs are 200 ms ease-in/out (RADIO_TOGGLE_SECS against toggleable.dart); the progress offset cause is not known."
+reason = "Ring colour and timing now match (both sides measure (36,32,42) on the ring at (42,42) dp, the onSurface-to-primary lerp at easeIn(0.25) under the hovered pointer); what differs is centre-pixel coverage of the 0.84 dp dot (9 dp dot at easeIn(0.25)): kit (42,39,48) against Flutter (126,121,132) at (48,48) dp — Bevy UI quad coverage of a 1.7-device-pixel dot is near full where Flutter's circle coverage at the centre pixels is about half, over disc backdrops that also differ (kit (226,218,235) against Flutter (241,234,246) at (42,48) dp)."
 
 [[difference]]
 case = "radio"
@@ -1116,7 +1107,7 @@ area = [28, 28, 68, 68]
 shape = 142
 tone = 66.3
 hue = 5.0
-reason = "The centre dot differs at 100 ms: Flutter's dot centre measures (52,45,67) while the kit dot (diameter and colour follow the eased progress in transition.rs) is still smaller and paler. Both runs are nominally 200 ms; the offset cause is not known."
+reason = "The dot centre now matches exactly ((52,45,67) at (48,48) dp on both sides, the onSurface-to-primary lerp at easeIn(0.5) under the hovered pointer); what differs is edge coverage of the dot and ring strokes (dot edge kit (52,45,67) against Flutter (116,110,128) at (47.5,46.5) dp; ring edge kit (125,119,134) against Flutter (75,68,89) at (44.5,39.5) dp — Bevy UI quad coverage against Flutter circle/stroke antialiasing) and the disc tone at the ring extremes (kit (227,219,236) against Flutter (241,234,246) at (36,48) dp)."
 
 [[difference]]
 case = "switch"
@@ -1125,7 +1116,7 @@ area = [23, 35, 66, 61]
 shape = 141
 tone = 141.0
 hue = 1.2
-reason = "Pressed thumb shape differs: at 100 ms into the press the kit morphs the thumb toward the 34x22 transitional rectangle (switch_pressed_size in switch/mod.rs, driven by the press reaction; measured dark span 28..61.5 dp) while Flutter keeps a circular thumb (measured dark span 36..51.5 dp, the resting 16 dp thumb centred at 44 dp; the Material thumb size follows the position TweenSequence and pressedThumbRadius is a circle radius, switch.dart). The 40 dp disc at the thumb centre and the thumb centre now match."
+reason = "Pressed thumb shape now matches: the thumb stays the resting 16 dp circle at 100 ms (measured dark span kit 36..52 dp against Flutter 36.5..51.5 dp, centred at 44 dp) because Flutter's tap recognizer fires onTapDown only at its 100 ms press deadline (kPressTimeout, gestures/constants.dart) and the pressed-radius circle (switch.dart pressedThumbRadius) grows only after that; the 34x22 transitional size appears only mid-travel in the position TweenSequence. What remains is the disc tone over the track right of the thumb (kit (193,188,196) against Flutter (214,209,217) at (54,48) dp; ripple shader state layer plus splash against Flutter's radial reaction paint)."
 
 [[difference]]
 case = "switch"
@@ -1134,7 +1125,7 @@ area = [27, 28, 82, 68]
 shape = 126
 tone = 84.0
 hue = 43.0
-reason = "At this instant the kit colours are already at the selected end (solid primary track, lavender thumb) where Flutter is mid-lerp: the kit lerps track and thumb colours by its clamped easeOutBack progress (transition.rs switch colour channel), Flutter lerps them over a separate easeOut/easeIn colour animation (switch.dart _colorAnimation). Track fill (52x32), thumb inset and disc now match."
+reason = "Track and thumb colours now follow the separate easeOut/easeIn colour animation over the raw 300 ms controller (switch.dart _colorAnimation) and measure identical at (54,48) and (70,48) dp ((137,130,149) on both sides); what remains is the thumb colour edge (kit (178,168,197) against Flutter (172,161,193) at (40,48) dp), the disc boundary at the track's left end (kit (160,153,170) against Flutter (125,119,134) at (35,61) dp) and the disc bottom edge (kit (129,122,141) against Flutter (114,107,126) at (54,62) dp) — ripple-shader disc paint against Flutter's radial reaction rasterisation. Track fill (52x32) and thumb inset match."
 
 [[difference]]
 case = "switch"
@@ -1143,7 +1134,7 @@ area = [28, 27, 86, 69]
 shape = 100
 tone = 63.4
 hue = 29.4
-reason = "At 150 ms the kit is already at the selected colours (solid primary track, lavender thumb) where Flutter is mid-lerp (grey-lavender track and thumb): kit colours follow its clamped easeOutBack progress (transition.rs switch colour channel), Flutter's follow the separate easeOut/easeIn colour animation (switch.dart _colorAnimation). Track fill, thumb inset and disc now match."
+reason = "Track and thumb colours now follow the separate colour animation and measure identical at (54,48) dp ((188,178,205) thumb) and (40,40) dp ((137,124,168) track) on both sides; what remains is the outline stroke rows at the track's top and bottom edges (kit (119,108,146) against Flutter (107,97,132) at (54,33) dp — the lerped outline colour alpha blended in linear space over the fill against Flutter's sRGB stroke, plus stroke-edge coverage at the track ends, kit (169,160,183) against Flutter (130,120,150) at (32.5,36.5) dp). Track fill and thumb inset match."
 
 [[difference]]
 case = "switch"
@@ -1152,7 +1143,7 @@ area = [44, 29, 83, 67]
 shape = 8
 tone = 8.9
 hue = 10.0
-reason = "Only the disc tint over the track and at the disc edge differs (geometry identical: disc spans and sampled surface colours match, e.g. (44,48) dp on the track): kit (98,77,145) against Flutter (101,85,143) over the primary track and (233,226,240) against (241,234,246) at the disc top edge, differences at most 8/255 from the ripple shader backdrop conversion (it assumes the surface behind the disc, switch/mod.rs disc node) and edge rasterisation."
+reason = "Only the disc/thumb edge region differs now (interior colours identical: (101,85,143) track at (44,48) dp and (233,221,255) thumb at (60,40) dp on both sides): the largest samples sit at the thumb edge and disc boundary (kit (166,154,194) against Flutter (126,111,165) at (73,55.5) dp — thumb-edge coverage against Flutter's circle rasterisation, plus the ripple shader disc tint over the track from its backdrop conversion, switch/mod.rs disc node)."
 
 [[difference]]
 case = "switch"
@@ -1161,7 +1152,7 @@ area = [39, 29, 84, 68]
 shape = 136
 tone = 136.0
 hue = 24.0
-reason = "Pressed thumb shape differs: the kit morphs the selected thumb toward the 34x22 transitional rectangle on press (switch_pressed_size in switch/mod.rs) while Flutter keeps the circular 24 dp thumb at 100 ms into the press (thumbSize follows the position TweenSequence; pressedThumbRadius is a circle radius, switch.dart). Track fill, 40 dp disc and thumb colour (primaryContainer on both sides) now match."
+reason = "Pressed thumb shape now matches: Flutter keeps the circular 24 dp thumb at 100 ms into the press because the reaction starts only at the tap recognizer's 100 ms deadline, and the kit thumb measures the same span/colour ((233,221,255) at (64,48) dp on both sides). What remains is the thumb-edge/disc boundary region (largest sample kit (148,137,177) against Flutter (101,85,143) at (55,58.5) dp, just outside the thumb's lower-left edge — edge coverage plus disc tint over the primary track). Track fill and 40 dp disc geometry match."
 
 [[difference]]
 case = "switch"
@@ -1170,7 +1161,7 @@ area = [21, 27, 85, 69]
 shape = 109
 tone = 97.0
 hue = 46.0
-reason = "On the way back at 150 ms the kit still shows the selected colours (solid primary track, lavender thumb at the right) where Flutter is mid-lerp (grey-lavender track, dark thumb at the left): kit colours follow the clamped flipped easeOutBack progress (transition.rs), which stays near 1 mid-run, against Flutter's separate colour animation. Track fill, thumb inset and disc now match."
+reason = "Colours now follow the separate colour animation on the way back and the track/thumb centres match ((123,117,134) against (124,117,134) at (44,48) dp); what remains is the disc tint over the track and at its edges (kit (160,152,174) against Flutter (176,168,191) at (54,48) dp; kit (172,167,178) against Flutter (206,200,210) at (34,35) dp above the track's left end — ripple shader disc paint against Flutter's radial reaction). Track fill and thumb inset match."
 
 [[difference]]
 case = "slider_disabled"
@@ -1548,7 +1539,7 @@ area = [43, 36, 53, 38]
 shape = 8
 tone = 6.1
 hue = 0.8
-reason = "Disc top-edge rasterisation above the box: sampled colours differ by up to 9/255 (at (49.5,37.5) dp kit (222,216,224) against Flutter (230,225,232)); box position, size and disc geometry are identical here (disc extent y=28..67.5 dp on both sides; same mechanism as the bottom-edge entry)."
+reason = "Disc top-edge rasterisation above the box: sampled colours differ by up to 8/255 (at (48,37) dp kit (223,217,225) against Flutter (230,225,232)); box position, size and disc geometry are identical here (disc extent y=28..67.5 dp on both sides; same mechanism as the bottom-edge entry)."
 
 [[difference]]
 case = "radio"
@@ -1566,7 +1557,7 @@ area = [50, 29, 55, 31]
 shape = 3
 tone = 3.5
 hue = 0.9
-reason = "Press disc edge above the thumb: sampled (54,30.5) dp kit (233,227,235) against Flutter (249,243,251), at most 16/255; thumb and track geometry as in the switch/press_100ms entry, only the disc boundary above the thumb differs (the kit disc edge row is stronger there)."
+reason = "Press disc edge above the thumb: sampled (54,30.5) dp kit (245,239,247) against Flutter (249,243,251), at most 6/255; thumb and track geometry as in the switch/press_100ms entry, only the disc boundary above the thumb differs (the kit disc edge row is stronger there)."
 
 [[difference]]
 case = "switch"
@@ -1575,16 +1566,7 @@ area = [50, 65, 55, 67]
 shape = 3
 tone = 3.4
 hue = 0.8
-reason = "Press disc edge below the thumb: sampled (54,65) dp kit (233,227,235) against Flutter (251,245,253), at most 18/255; thumb and track geometry as in the switch/press_100ms entry, only the disc boundary below the thumb differs (the kit disc edge row is stronger there)."
-
-[[difference]]
-case = "switch"
-shot = "press_selected_100ms"
-area = [48, 27, 59, 32]
-shape = 15
-tone = 9.5
-hue = 4.8
-reason = "Press disc edge above the selected thumb: sampled (55.5,28.5) dp kit (239,232,245) against Flutter surface (253,247,255), at most 15/255; thumb and track geometry as in the switch/press_selected_100ms entry, only the fading disc boundary above the thumb differs."
+reason = "Press disc edge below the thumb: sampled (54,65) dp kit (245,239,247) against Flutter (251,245,253), at most 6/255; thumb and track geometry as in the switch/press_100ms entry, only the disc boundary below the thumb differs (the kit disc edge row is stronger there)."
 
 [[difference]]
 case = "slider"

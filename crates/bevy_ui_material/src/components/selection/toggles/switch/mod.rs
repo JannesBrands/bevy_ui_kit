@@ -4,10 +4,11 @@ mod theme_methods;
 mod thumb_paint;
 
 pub(super) use thumb_paint::{
-    SWITCH_ROOT_WIDTH_DP, SWITCH_TRACK_HEIGHT_DP, SWITCH_TRACK_LEFT_DP, SWITCH_TRACK_WIDTH_DP,
-    switch_default_thumb_token, switch_disc_left, switch_icon_color, switch_icon_color_at_progress,
-    switch_pressed_size, switch_thumb_diameter, switch_thumb_icon, switch_thumb_icon_for_progress,
-    switch_thumb_margin, switch_thumb_margin_for,
+    SWITCH_ROOT_WIDTH_DP, SWITCH_THUMB_PRESSED_RADIUS_DP, SWITCH_TRACK_HEIGHT_DP,
+    SWITCH_TRACK_LEFT_DP, SWITCH_TRACK_WIDTH_DP, switch_default_thumb_token, switch_disc_left,
+    switch_icon_color, switch_icon_color_at_progress, switch_thumb_diameter, switch_thumb_icon,
+    switch_thumb_icon_for_progress, switch_thumb_margin, switch_thumb_margin_for,
+    switch_thumb_size,
 };
 
 use super::common::{
@@ -179,6 +180,15 @@ pub(in crate::components::selection) struct Md3SwitchThumb;
 /// the thumb among the root's children (`transition.rs`).
 #[derive(Component)]
 pub(in crate::components::selection) struct Md3SwitchTrack;
+
+/// Marker for the track outline child of a rendered switch.
+///
+/// Flutter fills the track `RRect` and then strokes the outline inset
+/// over the fill (`_paintTrackWith`, `switch.dart:1712-1749`); Bevy
+/// fills a node's background only inside its border box, so the
+/// outline is its own transparent-centred sibling over the fill.
+#[derive(Component)]
+pub(in crate::components::selection) struct Md3SwitchTrackOutline;
 
 /// Builder for a Material Design 3 switch.
 ///
@@ -515,16 +525,11 @@ impl Md3Switch {
                     top: Val::Px((tap_dp - SWITCH_TRACK_HEIGHT_DP) / 2.0),
                     width: Val::Px(SWITCH_TRACK_WIDTH_DP),
                     height: Val::Px(SWITCH_TRACK_HEIGHT_DP),
-                    // Flutter fills the whole track RRect and strokes the
-                    // outline inset over it (`_paintTrackWith`); Bevy fills
-                    // the background only inside the border box, so a
-                    // transparent outline (the selected state) must take
-                    // zero border width or the fill shrinks to 48x28 dp.
-                    border: UiRect::all(Val::Px(if outline_color == Color::NONE {
-                        0.0
-                    } else {
-                        outline_width
-                    })),
+                    // The outline strokes over the fill on its own
+                    // sibling node (see `Md3SwitchTrackOutline`); the
+                    // fill node itself takes no border so it spans
+                    // the whole 52x32 track.
+                    border: UiRect::all(Val::Px(0.0)),
                     border_radius: BorderRadius::all(Val::Px(SWITCH_TRACK_HEIGHT_DP / 2.0)),
                     justify_content: JustifyContent::FlexStart,
                     align_items: AlignItems::Center,
@@ -545,9 +550,17 @@ impl Md3Switch {
                 .entity(track)
                 .insert(ThemeBackgroundColor::new(track_token));
         }
-        if let Some(token) = theme_outline_token {
-            commands.entity(track).insert(ThemeBorderColor::new(token));
-        }
+        // The outline sibling over the fill (see the marker docs),
+        // spawned after the track so it paints above the fill and
+        // below the reaction disc and thumb.
+        thumb_paint::spawn_track_outline(
+            commands,
+            entity,
+            tap_dp,
+            outline_width,
+            outline_color,
+            theme_outline_token,
+        );
 
         if state.checked {
             commands.entity(entity).insert((Md3Selected, Checked));
@@ -679,7 +692,11 @@ pub(in crate::components::selection) struct SwitchVisuals<'w, 's> {
             &'static mut BackgroundColor,
             &'static mut BorderColor,
         ),
-        (Without<Md3SwitchThumb>, Without<Md3ToggleReactionDisc>),
+        (
+            Without<Md3SwitchThumb>,
+            Without<Md3ToggleReactionDisc>,
+            Without<Md3SwitchTrackOutline>,
+        ),
     >,
     pub(super) thumbs: Query<
         'w,
@@ -689,7 +706,7 @@ pub(in crate::components::selection) struct SwitchVisuals<'w, 's> {
             &'static mut BackgroundColor,
             Option<&'static Children>,
         ),
-        With<Md3SwitchThumb>,
+        (With<Md3SwitchThumb>, Without<Md3SwitchTrackOutline>),
     >,
     pub(super) thumb_icons: Query<
         'w,
@@ -706,8 +723,19 @@ pub(in crate::components::selection) struct SwitchVisuals<'w, 's> {
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
     pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) track_markers: Query<'w, 's, (), With<Md3SwitchTrack>>,
-    pub(super) reaction_discs:
-        Query<'w, 's, &'static mut Node, (With<Md3ToggleReactionDisc>, Without<Md3SwitchThumb>)>,
+    pub(super) outline_markers: Query<'w, 's, (), With<Md3SwitchTrackOutline>>,
+    pub(super) outlines:
+        Query<'w, 's, (&'static mut Node, &'static mut BorderColor), With<Md3SwitchTrackOutline>>,
+    pub(super) reaction_discs: Query<
+        'w,
+        's,
+        &'static mut Node,
+        (
+            With<Md3ToggleReactionDisc>,
+            Without<Md3SwitchThumb>,
+            Without<Md3SwitchTrackOutline>,
+        ),
+    >,
     pub(super) tabs: Query<'w, 's, (), With<bevy::input_focus::tab_navigation::TabIndex>>,
     pub(super) styles: Query<'w, 's, &'static Md3SwitchStyleProperties>,
     pub(super) list_tile_rows: Query<'w, 's, &'static super::common::Md3ListTileControlRow>,
@@ -856,24 +884,29 @@ impl SwitchVisuals<'_, '_> {
 
         // The painted track is the `Md3SwitchTrack` child among the root's
         // children; the padded root box itself carries no background/border.
+        // The outline strokes over the fill on its own sibling (see
+        // `Md3SwitchTrackOutline`): the resolved outline width rides
+        // the style properties, and the fill node takes no border.
+        let outline_width = self.styles.get(entity).map_or(2.0, |style| {
+            if style.outline_width_dp > 0.0 && style.outline_width_dp.is_finite() {
+                style.outline_width_dp
+            } else {
+                2.0
+            }
+        });
+        let outline_entity = children
+            .iter()
+            .copied()
+            .find(|child| self.outline_markers.contains(*child));
         let track = children
             .iter()
             .copied()
             .find(|child| self.track_markers.contains(*child));
         if let Some(track) = track
-            && let Ok((mut node, mut background, mut border)) = self.tracks.get_mut(track)
+            && let Ok((mut node, mut background, _border)) = self.tracks.get_mut(track)
         {
             node.justify_content = JustifyContent::FlexStart;
-            // The resolved outline width rides the style properties so a
-            // transparent outline can zero the border width (full-bleed
-            // fill, see the spawn) and a later opaque outline restore it.
-            let outline_width = self.styles.get(entity).map_or(2.0, |style| {
-                if style.outline_width_dp > 0.0 && style.outline_width_dp.is_finite() {
-                    style.outline_width_dp
-                } else {
-                    2.0
-                }
-            });
+            node.border = UiRect::all(Val::Px(0.0));
             if disabled {
                 // Disabled defaults (see the spawn path): the direct colours
                 // carry the 12 %/38 % alphas the theme tokens cannot express.
@@ -887,35 +920,38 @@ impl SwitchVisuals<'_, '_> {
                             StateLayerTokens::DISABLED_CONTAINER,
                         )
                     };
-                    // WP-1/S4: selected > disabled for the outline.
-                    *border = BorderColor::all(if checked {
-                        Color::NONE
-                    } else {
-                        disabled_container_color(scheme)
-                    });
-                    node.border = UiRect::all(Val::Px(if checked { 0.0 } else { outline_width }));
                 }
-                commands
-                    .entity(track)
-                    .remove::<(ThemeBackgroundColor, ThemeBorderColor)>();
+                commands.entity(track).remove::<ThemeBackgroundColor>();
             } else {
                 if let Some(scheme) = scheme {
                     background.0 = scheme.color(track_token);
                 }
-                *border = BorderColor::all(outline_color);
-                node.border = UiRect::all(Val::Px(if outline_color == Color::NONE {
-                    0.0
-                } else {
-                    outline_width
-                }));
                 commands
                     .entity(track)
                     .insert(ThemeBackgroundColor::new(track_token));
+            }
+        }
+        if let Some(outline) = outline_entity
+            && let Ok((mut outline_node, mut outline_border)) = self.outlines.get_mut(outline)
+        {
+            outline_node.border = UiRect::all(Val::Px(outline_width));
+            if disabled {
+                if let Some(scheme) = scheme {
+                    // WP-1/S4: selected > disabled for the outline.
+                    *outline_border = BorderColor::all(if checked {
+                        Color::NONE
+                    } else {
+                        disabled_container_color(scheme)
+                    });
+                }
+                commands.entity(outline).remove::<ThemeBorderColor>();
+            } else {
+                *outline_border = BorderColor::all(outline_color);
                 if checked && !error {
-                    commands.entity(track).remove::<ThemeBorderColor>();
+                    commands.entity(outline).remove::<ThemeBorderColor>();
                 } else {
                     commands
-                        .entity(track)
+                        .entity(outline)
                         .insert(ThemeBorderColor::new(outline_token));
                 }
             }
@@ -1219,11 +1255,12 @@ pub fn md_switch(
 mod tests {
     use super::{
         switch_default_thumb_token, switch_icon_color, switch_icon_color_at_progress,
-        switch_pressed_size, switch_thumb_icon_for_progress,
+        switch_thumb_icon_for_progress, switch_thumb_margin_for, switch_thumb_size,
     };
     use crate::core::interaction::Md3InteractionState;
     use crate::foundations::color::SemanticToken;
     use crate::foundations::theme::Md3Theme;
+    use bevy::ui::Val;
 
     #[test]
     fn default_thumb_token_follows_hover_focus_press() {
@@ -1303,14 +1340,41 @@ mod tests {
     }
 
     #[test]
-    fn pressed_thumb_is_transitional_rectangle() {
-        // WP-3/S3 simplified rectangle: resting square, pressed 34x22.
-        assert_eq!(switch_pressed_size(0.0, false, 0.0), (16.0, 16.0));
-        assert_eq!(switch_pressed_size(0.0, false, 1.0), (34.0, 22.0));
-        assert_eq!(
-            switch_pressed_size(1.0, true, 1.0),
-            (24.0, 24.0),
-            "icon thumbs keep their square size"
+    fn thumb_size_follows_the_position_tween_sequence() {
+        // Flutter's forward sequence on the raw controller
+        // (`switch.dart:1553-1569`): inactive circle, the 34x22
+        // transitional rectangle at the 11 % joint, active circle.
+        assert_eq!(switch_thumb_size(0.0, true, 8.0, 12.0), (16.0, 16.0));
+        assert_eq!(switch_thumb_size(0.11, true, 8.0, 12.0), (34.0, 22.0));
+        assert_eq!(switch_thumb_size(0.83, true, 8.0, 12.0), (24.0, 24.0));
+        assert_eq!(switch_thumb_size(1.0, true, 8.0, 12.0), (24.0, 24.0));
+        // Reverse sequence (`switch.dart:1571-1587`): constant
+        // inactive for the first 17 %, transitional at 89 %.
+        assert_eq!(switch_thumb_size(0.0, false, 8.0, 12.0), (16.0, 16.0));
+        assert_eq!(switch_thumb_size(0.17, false, 8.0, 12.0), (16.0, 16.0));
+        assert_eq!(switch_thumb_size(0.89, false, 8.0, 12.0), (34.0, 22.0));
+        assert_eq!(switch_thumb_size(1.0, false, 8.0, 12.0), (24.0, 24.0));
+        // Icon thumbs use the 24 dp radius at both ends.
+        assert_eq!(switch_thumb_size(0.0, true, 12.0, 12.0), (24.0, 24.0));
+        assert_eq!(switch_thumb_size(1.0, true, 12.0, 12.0), (24.0, 24.0));
+    }
+
+    #[test]
+    fn thumb_margin_centres_travel_on_the_track_radius() {
+        // `_computeThumbPaintOffset` (`switch.dart:1696-1710`): the
+        // centre sits one track radius (16 dp) from the track edge at
+        // both ends of the 20 dp inner travel.
+        let off = switch_thumb_margin_for(0.0, (16.0, 16.0), false);
+        assert_eq!(off.left, Val::Px(12.0));
+        let on = switch_thumb_margin_for(1.0, (24.0, 24.0), false);
+        assert_eq!(on.left, Val::Px(28.0));
+        // The easeOutBack overshoot carries past the on inset.
+        let past = switch_thumb_margin_for(1.09, (24.0, 24.0), false);
+        assert!(
+            matches!(past.left, Val::Px(left) if (left - 20.0_f32.mul_add(0.09, 28.0)).abs() < 1e-4)
         );
+        // RTL mirrors the visual position.
+        let rtl_on = switch_thumb_margin_for(1.0, (24.0, 24.0), true);
+        assert_eq!(rtl_on.left, Val::Px(8.0));
     }
 }
