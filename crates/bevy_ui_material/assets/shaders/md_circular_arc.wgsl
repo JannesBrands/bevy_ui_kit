@@ -1,21 +1,24 @@
 //! Circular arc shader for `Md3CircularArcMaterial`.
 //!
-//! Draws a stroked circular arc with square caps and, when the arrowhead
-//! radius is positive, a filled triangular arrowhead at the arc end.
-//! Angles are radians clockwise from `+x` in screen space (y down). The
-//! arc is the centreline band between its angular ends, plus a square-cap
-//! rectangle at each end in the endpoint tangent/normal frame: the cap
-//! edge is a straight line perpendicular to the tangent, half a stroke
-//! past the centreline endpoint, so the arc spans exactly
-//! `start - cap` to `start + sweep + cap`. For a near-zero sweep only a
-//! stroke-by-stroke square remains.
+//! Draws a stroked circular arc with square, butt or round caps and, when
+//! the arrowhead radius is positive, a filled triangular arrowhead at the
+//! arc end. Angles are radians clockwise from `+x` in screen space (y
+//! down). The arc is the centreline band between its angular ends:
+//! square caps add a rectangle at each end in the endpoint tangent/normal
+//! frame whose outer edge is a straight line perpendicular to the tangent,
+//! half a stroke past the centreline endpoint, so the arc spans exactly
+//! `start - cap` to `start + sweep + cap` (for a near-zero sweep only a
+//! stroke-by-stroke square remains); butt caps add nothing; round caps add
+//! a half-stroke disc at each centreline endpoint. Distances are SDFs
+//! antialiased over one screen pixel (`fwidth`), so the single quad paints
+//! one continuous stroke with no seams to blend twice.
 //!
 //! Uniform layout (keep the Rust struct in sync):
 //! ```text
 //!  0  colour                      vec4<f32>  16 B
 //! 16  start_sweep_radius_stroke   vec4<f32>  16 B (start, sweep, radius_dp, stroke_dp)
 //! 32  arrow_size                  vec4<f32>  16 B (arrowhead_radius_dp, node_size_dp, 0, 0)
-//! 48  padding                     vec4<f32>  16 B
+//! 48  padding                     vec4<f32>  16 B (0, 0, cap_mode, 0; 0 square, 1 butt, 2 round)
 //! 64  total                       64 B
 //! ```
 
@@ -107,22 +110,31 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         }
         var arc_d = max(band, tang);
 
+        // Cap mode rides in padding.z (0 square — the refresh default —
+        // 1 butt, 2 round). Square adds the endpoint rectangles, round
+        // adds endpoint discs, butt adds nothing (flat radial cap edges
+        // from the sector band alone).
+        let cap_mode = material.padding.z;
         let u0 = vec2<f32>(cos(start), sin(start));
-        let t0 = vec2<f32>(-u0.y, u0.x);
         let q0 = p - u0 * radius;
-        let r0 = rect_sdf(
-            vec2<f32>(dot(q0, t0), dot(q0, u0)),
-            vec2<f32>(half_stroke, half_stroke),
-        );
         let end = start + sweep;
         let u1 = vec2<f32>(cos(end), sin(end));
-        let t1 = vec2<f32>(-u1.y, u1.x);
         let q1 = p - u1 * radius;
-        let r1 = rect_sdf(
-            vec2<f32>(dot(q1, t1), dot(q1, u1)),
-            vec2<f32>(half_stroke, half_stroke),
-        );
-        arc_d = min(arc_d, min(r0, r1));
+        if (cap_mode < 0.5) {
+            let t0 = vec2<f32>(-u0.y, u0.x);
+            let r0 = rect_sdf(
+                vec2<f32>(dot(q0, t0), dot(q0, u0)),
+                vec2<f32>(half_stroke, half_stroke),
+            );
+            let t1 = vec2<f32>(-u1.y, u1.x);
+            let r1 = rect_sdf(
+                vec2<f32>(dot(q1, t1), dot(q1, u1)),
+                vec2<f32>(half_stroke, half_stroke),
+            );
+            arc_d = min(arc_d, min(r0, r1));
+        } else if (cap_mode > 1.5) {
+            arc_d = min(arc_d, min(length(q0) - half_stroke, length(q1) - half_stroke));
+        }
         d = arc_d;
     }
 

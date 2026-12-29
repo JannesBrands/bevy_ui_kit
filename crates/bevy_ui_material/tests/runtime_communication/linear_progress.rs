@@ -3,7 +3,7 @@ use super::common::{
     test_app_with_raised_clamp,
 };
 
-use super::{EPS, active_wave_dot_count, wave_head_dot_geometry};
+use super::{EPS, active_wave_dot_count, arc_paints, wave_head_dot_geometry};
 
 use bevy::app::App;
 use bevy::color::Color;
@@ -257,7 +257,7 @@ fn progress_color_overrides_survive_theme_sync() {
         "overridden fill carries no theme binding"
     );
 
-    // Determinate circular: ticks + stop dot keep overrides.
+    // Determinate circular: the arc layer + stop dot keep overrides.
     let ring = spawn_widget(&mut app, |commands, parent, theme| {
         Md3ProgressIndicator::circular()
             .determinate(0.5)
@@ -275,28 +275,13 @@ fn progress_color_overrides_survive_theme_sync() {
         "circular stop keeps its override after theme sync"
     );
     assert!(world.get::<ThemeBackgroundColor>(ring_stop).is_none());
-    let ring_children: Vec<Entity> = world
-        .get::<Children>(ring)
-        .into_iter()
-        .flatten()
-        .copied()
-        .collect();
-    let ticks: Vec<Entity> = ring_children
-        .into_iter()
-        .filter(|child| *child != ring_stop)
-        .collect();
-    assert_eq!(ticks.len(), 48, "determinate circular tick count");
-    for tick in &ticks {
-        assert_eq!(
-            world.get::<BackgroundColor>(*tick).map(|c| c.0),
-            Some(fill_color),
-            "circular tick keeps its override after theme sync"
-        );
-        assert!(
-            world.get::<ThemeBackgroundColor>(*tick).is_none(),
-            "overridden tick carries no theme binding"
-        );
-    }
+    let paints = arc_paints(&app, ring);
+    assert_eq!(paints.len(), 1, "one continuous determinate arc layer");
+    assert_eq!(
+        paints[0].color_override,
+        Some(fill_color),
+        "arc layer keeps its colour override after theme sync"
+    );
 }
 
 #[test]

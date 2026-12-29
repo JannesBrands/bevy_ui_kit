@@ -37,12 +37,14 @@ use common::{
     click_pointer as common_click_pointer, current_theme, observe_activate, observe_dismissed, px,
 };
 
+use bevy_ui_material::Md3CircularArcPaint;
+
 use std::time::Duration;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
-use bevy::prelude::{BackgroundColor, Node, Visibility};
+use bevy::prelude::{BackgroundColor, Node};
 use bevy::time::TimeUpdateStrategy;
 
 use bevy_ui_material::components::communication::indicators::Md3ProgressWaveDot;
@@ -71,21 +73,26 @@ fn push(app: &mut App, snackbar: Md3Snackbar) -> u64 {
         .push(snackbar)
 }
 
-/// Counts the visible ticks that paint a determinate circular arc.
+/// Returns the arc paints of a circular ring in spawn order (the
+/// inactive-track layer first when present, then the primary arc layer).
 ///
-/// A determinate ring paints one tick per `1 / 48` of the sweep; the sync
-/// system switches the remaining ticks to [`Visibility::Hidden`].
-fn visible_arc_ticks(app: &App, ring: Entity) -> usize {
+/// The ring paints each span as one continuous shader layer, so tests
+/// read the painted start/sweep/caps from [`Md3CircularArcPaint`] instead
+/// of counting tick nodes.
+fn arc_paints(app: &App, ring: Entity) -> Vec<Md3CircularArcPaint> {
     app.world()
         .get::<Children>(ring)
         .into_iter()
         .flatten()
-        .filter(|child| {
-            app.world()
-                .get::<Visibility>(**child)
-                .is_some_and(|visibility| *visibility == Visibility::Inherited)
-        })
-        .count()
+        .filter_map(|child| app.world().get::<Md3CircularArcPaint>(*child).copied())
+        .collect()
+}
+
+/// Returns the primary arc layer's sweep in radians (the last paint).
+fn arc_sweep(app: &App, ring: Entity) -> f32 {
+    arc_paints(app, ring)
+        .last()
+        .map_or(0.0, |paint| paint.sweep_radians)
 }
 
 /// Returns `(left, top, width, height)` of the wavy head dot below `track`.

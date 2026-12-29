@@ -58,7 +58,7 @@ use bevy::math::Vec2;
 use bevy::picking::hover::{Hovered, PickingInteraction};
 use bevy::prelude::Visibility;
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, BorderColor, Node, UiRect, UiSystems, UiTransform, Val};
+use bevy::ui::{BackgroundColor, BorderColor, Node, UiRect, UiSystems, Val};
 use bevy_ui_foundation::UiOpacity;
 use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_foundation::input::{
@@ -69,13 +69,15 @@ use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::theme::{Md3Theme, ThemeBorderColor};
 
+use crate::effects::circular_arc::{Md3ArcCapMode, Md3CircularArcPaint};
+
 use indicators::{
-    CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode,
-    Md3ProgressRingNode, Md3ProgressRuntimeRegistered, Md3ProgressTrackSegmentNode,
-    Md3ProgressTrackTick, animate_indeterminate_rings_system, apply_arc_tick_geometry,
-    arc_cap_extension_radians, arc_tick_geometry_for_interval, circular_arc_border_with_stroke,
-    linear_track_segment_insets, mirror_progress_segment, progress_fill_segment,
-    sync_circular_wave_dots_system, sync_loading_paint_system, sync_progress_wave_nodes_system,
+    Md3ProgressArcLayer, Md3ProgressEndStopNode, Md3ProgressFillNode, Md3ProgressRingNode,
+    Md3ProgressRuntimeRegistered, Md3ProgressTrackLayer, Md3ProgressTrackSegmentNode,
+    animate_indeterminate_rings_system, circular_arc_border_with_stroke,
+    linear_track_segment_insets, mirror_progress_segment, progress_arc_paint,
+    progress_fill_segment, sync_circular_wave_dots_system, sync_loading_paint_system,
+    sync_progress_arc_layer_node, sync_progress_wave_nodes_system,
 };
 
 pub use avatar::{
@@ -516,12 +518,12 @@ fn sync_progress_fill_nodes_system(
 ///
 /// Indeterminate rings keep the documented three-quarter border arc, which
 /// the `PostUpdate` indeterminate painter clears again before layout; their
-/// ticks are painted by that painter, not here.
+/// arc layer is painted by that painter, not here.
 ///
-/// Determinate rings hide or reveal their [`Md3ProgressArcTick`] children so
-/// the painted sweep follows the real value instead of the old quarter-turn
-/// approximation, and their [`Md3ProgressTrackTick`] children paint the
-/// inactive track past the value.
+/// Determinate rings rewrite their continuous arc layer so the painted
+/// sweep follows the real value instead of the old quarter-turn
+/// approximation, and their track layer paints the inactive track past
+/// the value.
 ///
 /// The markers are internal to
 /// [`Md3ProgressIndicator::spawn`](indicators::Md3ProgressIndicator::spawn), so
@@ -543,26 +545,24 @@ fn sync_progress_ring_nodes_system(
         With<Md3ProgressRingNode>,
     >,
     states: Query<&Md3ProgressState>,
-    mut ticks: Query<
+    mut arc_layers: Query<
         (
             &ChildOf,
-            &Md3ProgressArcTick,
-            &mut Visibility,
+            &Md3ProgressArcLayer,
+            &mut Md3CircularArcPaint,
             &mut Node,
-            &mut UiTransform,
         ),
         bevy::ecs::query::Without<Md3ProgressRingNode>,
     >,
-    mut track_ticks: Query<
+    mut track_layers: Query<
         (
             &ChildOf,
-            &Md3ProgressTrackTick,
-            &mut Visibility,
+            &Md3ProgressTrackLayer,
+            &mut Md3CircularArcPaint,
             &mut Node,
-            &mut UiTransform,
         ),
         (
-            bevy::ecs::query::Without<Md3ProgressArcTick>,
+            bevy::ecs::query::Without<Md3ProgressArcLayer>,
             bevy::ecs::query::Without<Md3ProgressRingNode>,
         ),
     >,
@@ -593,7 +593,7 @@ fn sync_progress_ring_nodes_system(
             commands.entity(entity).remove::<ThemeBorderColor>();
         } else if !dynamic_paint && theme_border.is_none() && state.is_indeterminate() {
             // Only the indeterminate ring binds the primary role; determinate
-            // rings paint their arc through tick children instead.
+            // rings paint their arc through the arc layer instead.
             commands
                 .entity(entity)
                 .try_insert(ThemeBorderColor::new(state.indicator_paint_token()));
@@ -611,91 +611,83 @@ fn sync_progress_ring_nodes_system(
         }
     }
 
-    for (child, tick, mut visibility, mut node, mut transform) in &mut ticks {
+    for (child, _layer, mut paint, mut node) in &mut arc_layers {
         let Ok(state) = states.get(child.parent()) else {
             continue;
         };
         if state.is_indeterminate() {
-            // The PostUpdate indeterminate painter owns these ticks. Hiding
-            // them here (a determinate lookup sees no value) would erase the
-            // whole arc on every frame the painter has not run yet.
+            // The PostUpdate indeterminate painter owns this layer.
+            // Overwriting it here (a determinate lookup sees no value)
+            // would erase the whole arc on every frame the painter has
+            // not run yet.
             continue;
         }
-        // Trim each tick to the exact painted interval: the post-2023 track
-        // gap shortens the arc at its end (`circular_visible_fraction`), the
-        // 2023 style's butt cap starts exactly at the top, and the post-2023
-        // round cap extends by half the stroke (painted flat; see
-        // `arc_cap_extension_radians`). Interior ticks keep their full cell.
-        let radius = state.effective_centreline_radius_dp();
-        let stroke = state.effective_stroke_width_dp();
-        let cap = arc_cap_extension_radians(radius, stroke, !state.year2023);
-        let end = state
+        // The post-2023 track gap shortens the arc at its end
+        // (`circular_visible_fraction`); caps follow Flutter (butt in the
+        // 2023 style, round post-2023).
+        let cap_mode = if state.year2023 {
+            Md3ArcCapMode::Butt
+        } else {
+            Md3ArcCapMode::Round
+        };
+        let sweep = state
             .circular_visible_fraction()
             .map_or(0.0, |fraction| fraction * std::f32::consts::TAU);
-        let visible = apply_ring_tick_interval(
+        let expected = progress_arc_paint(
             state,
-            tick.index,
-            -cap,
-            end + cap,
-            &mut node,
-            &mut transform,
+            0.0,
+            sweep,
+            cap_mode,
+            state.indicator_paint_token(),
+            state.color_override,
         );
-        set_tick_visibility(&mut visibility, visible);
+        apply_arc_layer_paint(state, &mut paint, &mut node, expected);
     }
 
-    for (child, tick, mut visibility, mut node, mut transform) in &mut track_ticks {
+    for (child, _layer, mut paint, mut node) in &mut track_layers {
         let Ok(state) = states.get(child.parent()) else {
             continue;
         };
         // The inactive track paints only past the value (the gap span
-        // between the shortened arc end and the value stays unpainted),
-        // trimmed to start exactly at the value angle; indeterminate rings
-        // never paint a track.
-        let start = state
-            .value()
-            .map_or(0.0, |value| value * std::f32::consts::TAU);
-        let visible = state.circular_track_active()
-            && apply_ring_tick_interval(
-                state,
-                tick.index,
-                start,
-                std::f32::consts::TAU,
-                &mut node,
-                &mut transform,
-            );
-        set_tick_visibility(&mut visibility, visible);
+        // between the shortened arc end and the value stays unpainted);
+        // an inactive track collapses to a zero sweep; indeterminate
+        // rings never paint a track.
+        let value = state.value().unwrap_or(0.0);
+        let sweep = if state.circular_track_active() {
+            f32::mul_add(value, -std::f32::consts::TAU, std::f32::consts::TAU)
+        } else {
+            0.0
+        };
+        let expected = progress_arc_paint(
+            state,
+            value * std::f32::consts::TAU,
+            sweep,
+            Md3ArcCapMode::Butt,
+            state.track_paint_token(),
+            state.track_color_override,
+        );
+        apply_arc_layer_paint(state, &mut paint, &mut node, expected);
     }
 }
 
-/// Trims one ring tick to `[interval_start, interval_end]` and reports
-/// whether the tick's cell intersects the interval.
-fn apply_ring_tick_interval(
+/// Writes one arc layer's paint and node geometry when the expected
+/// paint differs, so a settled ring causes no per-frame writes.
+fn apply_arc_layer_paint(
     state: &Md3ProgressState,
-    index: usize,
-    interval_start: f32,
-    interval_end: f32,
+    paint: &mut Md3CircularArcPaint,
     node: &mut Node,
-    transform: &mut UiTransform,
-) -> bool {
+    expected: Md3CircularArcPaint,
+) {
+    if *paint == expected {
+        return;
+    }
+    *paint = expected;
     let centre = Vec2::splat(
         state
             .effective_size_dp()
             .mul_add(0.5, state.effective_circular_track_padding_dp()),
     );
-    let geometry = arc_tick_geometry_for_interval(
-        index,
-        CIRCULAR_PROGRESS_SEGMENTS,
-        interval_start,
-        interval_end,
-        centre,
-        state.effective_centreline_radius_dp(),
-        state.effective_stroke_width_dp(),
-    );
-    let visible = geometry.is_some();
-    if let Some(geometry) = &geometry {
-        apply_arc_tick_geometry(node, transform, geometry);
-    }
-    visible
+    sync_progress_arc_layer_node(node, centre, paint);
 }
 
 /// Syncs one ring's accessibility role/range with its mode, like the
@@ -727,18 +719,6 @@ fn sync_ring_a11y_meta(meta: &mut Md3A11yMeta, state: &Md3ProgressState) {
     }
     if meta.numeric_max != max {
         meta.numeric_max = max;
-    }
-}
-
-/// Writes a tick's visibility flag only when it changes.
-fn set_tick_visibility(visibility: &mut Visibility, visible: bool) {
-    let next = if visible {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    };
-    if *visibility != next {
-        *visibility = next;
     }
 }
 

@@ -47,6 +47,36 @@ pub struct Md3CircularArcShaderHandle(pub Option<Handle<Shader>>);
 /// Process-wide shader handle consumed by `UiMaterial::fragment_shader`.
 static MD3_CIRCULAR_ARC_SHADER: Mutex<Option<Handle<Shader>>> = Mutex::new(None);
 
+/// Stroke-cap style of a painted arc, mirroring Flutter's `StrokeCap`.
+///
+/// Square caps extend half a stroke past each endpoint with a flat edge,
+/// butt caps end flush at the endpoints, round caps add a semicircle
+/// (`progress_indicator.dart:754-763`). The WGSL dispatch value rides in
+/// the material's padding block.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Md3ArcCapMode {
+    /// Flat cap extended half a stroke past each end (Flutter's
+    /// indeterminate 2023 default and the refresh indicator's cap).
+    #[default]
+    Square,
+    /// Flush flat cap at each end (Flutter's determinate 2023 default).
+    Butt,
+    /// Semicircular cap (Flutter's post-2023 default).
+    Round,
+}
+
+impl Md3ArcCapMode {
+    /// WGSL dispatch value stored in `padding.z`.
+    #[must_use]
+    pub const fn as_f32(self) -> f32 {
+        match self {
+            Self::Square => 0.0,
+            Self::Butt => 1.0,
+            Self::Round => 2.0,
+        }
+    }
+}
+
 /// Painted arc values in plain components, readable without a GPU.
 ///
 /// Angles are radians clockwise from `+x` in screen space (y down).
@@ -68,12 +98,19 @@ pub struct Md3CircularArcPaint {
     pub node_size_dp: f32,
     /// Optional opaque background the arc is mixed over.
     ///
-    /// When set, the material colour is the background/primary mix in sRGB
+    /// When set, the material colour is the background/arc mix in sRGB
     /// at the paint alpha, drawn at full alpha: Bevy blends in linear
     /// space while Flutter blends in sRGB, so mixing on the CPU over the
     /// known background reproduces Flutter's faded colour. When `None`,
-    /// the primary colour is drawn with the paint alpha instead.
+    /// the arc colour is drawn with the paint alpha instead.
     pub background_token: Option<SemanticToken>,
+    /// Stroke-cap style at both arc ends.
+    pub cap_mode: Md3ArcCapMode,
+    /// Semantic colour role painted when no override is set.
+    pub token: SemanticToken,
+    /// Explicit arc colour; wins over [`Self::token`] (its alpha scales
+    /// the painted alpha).
+    pub color_override: Option<bevy::color::Color>,
 }
 
 impl Default for Md3CircularArcPaint {
@@ -87,6 +124,9 @@ impl Default for Md3CircularArcPaint {
             stroke_dp: 2.5,
             node_size_dp: 28.0,
             background_token: None,
+            cap_mode: Md3ArcCapMode::Square,
+            token: SemanticToken::Primary,
+            color_override: None,
         }
     }
 }
@@ -132,7 +172,7 @@ impl Md3CircularArcMaterial {
                 paint.stroke_dp,
             ),
             arrow_size: Vec4::new(paint.arrowhead_radius_dp, paint.node_size_dp, 0.0, 0.0),
-            padding: Vec4::ZERO,
+            padding: Vec4::new(0.0, 0.0, paint.cap_mode.as_f32(), 0.0),
         }
     }
 }
@@ -181,17 +221,22 @@ fn arc_colour(
     let scheme = resolve_scheme(&effective, scheme_cache);
     let ancestor = effective_opacity_of(entity, &scoped_theme.parents, opacities);
     let paint_alpha = paint.alpha.clamp(0.0, 1.0);
+    // The painted base colour: an explicit override wins over the token
+    // role (the refresh indicator paints the default primary).
+    let base = paint
+        .color_override
+        .unwrap_or_else(|| scheme.color(paint.token));
     // With a background token, mix background and primary in sRGB at the
     // paint alpha on the CPU and draw opaque (times ancestor opacity):
     // the GPU blends in linear space, which would wash the faded arc out.
     paint.background_token.map_or_else(
         || {
-            let mut colour = scheme.primary.to_linear();
+            let mut colour = base.to_linear();
             colour.alpha *= paint_alpha * ancestor;
             colour
         },
         |token| {
-            let foreground = scheme.primary.to_srgba();
+            let foreground = base.to_srgba();
             let background = scheme.color(token).to_srgba();
             let weight = paint_alpha * foreground.alpha;
             let mixed = Srgba {
@@ -300,6 +345,7 @@ pub fn update_md3_circular_arc_materials_system(
                 .abs()
                 .max_element()
                 <= f32::EPSILON
+            && (existing.padding - expected.padding).abs().max_element() <= f32::EPSILON
         {
             continue;
         }

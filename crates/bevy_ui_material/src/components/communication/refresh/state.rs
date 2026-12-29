@@ -339,6 +339,7 @@ impl Md3RefreshIndicatorState {
             stroke_dp: REFRESH_RING_STROKE_DP,
             node_size_dp: REFRESH_ARC_NODE_DP,
             background_token: Some(SemanticToken::Surface),
+            ..Md3CircularArcPaint::default()
         }
     }
 

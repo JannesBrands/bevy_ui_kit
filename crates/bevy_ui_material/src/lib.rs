@@ -325,12 +325,12 @@ pub use core::layout::{Md3LayoutSpec, Md3MeasuredSize, Md3ScrollViewport, Md3Vir
 pub use core::states::{Md3Disabled, Md3Focused, Md3Pressed, Md3Selected};
 pub use effects::{
     DEFAULT_CORNER_RADIUS_PX, DEFAULT_WAVE_AMPLITUDE, DRAGGED_STATE_ALPHA, HOVER_STATE_FADE_SECS,
-    INK_WELL_FOCUS_ALPHA, INK_WELL_HOVER_ALPHA, Md3BaseElevation, Md3CircularArcMaterial,
-    Md3CircularArcPaint, Md3FilledPolygonMaterial, Md3FilledPolygonPaint, Md3HighlightChannel,
-    Md3MaxSplashes, Md3ResolvedStateTint, Md3RippleMaterial, Md3RippleSparkleSeed,
-    Md3RippleSplashAlpha, Md3RippleState, Md3ShapeMorphMaterial, Md3ShapeMorphState,
-    Md3SplashFactory, Md3StackedHighlights, Md3StateLayerFade, PRESSED_STATE_ALPHA,
-    PRESSED_STATE_FADE_SECS, SHAPE_MORPH_DURATION_SECS, SPARKLE_CONSTANT_SEED,
+    INK_WELL_FOCUS_ALPHA, INK_WELL_HOVER_ALPHA, Md3ArcCapMode, Md3BaseElevation,
+    Md3CircularArcMaterial, Md3CircularArcPaint, Md3FilledPolygonMaterial, Md3FilledPolygonPaint,
+    Md3HighlightChannel, Md3MaxSplashes, Md3ResolvedStateTint, Md3RippleMaterial,
+    Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3ShapeMorphMaterial,
+    Md3ShapeMorphState, Md3SplashFactory, Md3StackedHighlights, Md3StateLayerFade,
+    PRESSED_STATE_ALPHA, PRESSED_STATE_FADE_SECS, SHAPE_MORPH_DURATION_SECS, SPARKLE_CONSTANT_SEED,
     morph_shape_shader_id,
 };
 pub use foundations::breakpoints::{

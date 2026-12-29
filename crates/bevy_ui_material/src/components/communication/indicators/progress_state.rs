@@ -403,7 +403,7 @@ impl Md3ProgressState {
     /// Returns the circular sweep angle in radians.
     ///
     /// Determinate indicators return their value scaled to a full turn; the
-    /// spawned ring paints that fraction with `Md3ProgressArcTick` steps
+    /// spawned ring paints that fraction as one continuous arc layer
     /// rather than quantising it to border quarters. Indeterminate indicators
     /// use a three-quarter arc.
     #[must_use]
@@ -417,7 +417,7 @@ impl Md3ProgressState {
     /// Returns the `(start, sweep)` of the indeterminate circular arc.
     ///
     /// Both angles are radians clockwise from the top of the ring, matching the
-    /// `Md3ProgressArcTick` layout. The mapping ports Flutter's
+    /// arc layer layout. The mapping ports Flutter's
     /// `_CircularProgressIndicatorPainter`:
     ///
     /// * `head` grows with `Interval(0.0..0.5, fastOutSlowIn)`,
