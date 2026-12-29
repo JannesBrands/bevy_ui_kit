@@ -45,13 +45,18 @@ use super::tooltip_state::{
 /// Computes the foundation portal placement of a tooltip surface.
 ///
 /// The surface is a child of its trigger and an [`OverlayPortal`] anchored
-/// to it: centred on the anchor, below its bottom edge when `prefer_below`
-/// (gap = the vertical offset), above its top edge otherwise.
+/// to it, centred on the anchor. Flutter's `positionDependentBox`
+/// (`painting/geometry.dart:42-72`) measures `verticalOffset` from the
+/// trigger's *centre* (the target is `childSize.center` in
+/// `raw_tooltip.dart`), so the communication sync re-anchors this placement
+/// every frame with the centre-based offset from
+/// [`tooltip_portal_main_axis_offset`](super::tooltip_portal_main_axis_offset);
+/// the placement computed here (offset from the anchor edge) only covers
+/// the frames before the anchor's laid-out size is known.
 ///
 /// The portal positioning system writes the absolute `left`/`top`; with
 /// [`OverlayFlipToFit`] the side flips when the preferred side does not fit
-/// inside the viewport (Flutter's `positionDependentBox`,
-/// `painting/geometry.dart:42-72`).
+/// inside the viewport (Flutter's `positionDependentBox`).
 fn tooltip_anchor_placement(prefer_below: bool, vertical_offset_dp: f32) -> OverlayAnchorPlacement {
     let offset = positive_or(vertical_offset_dp, 0.0);
     let (side, main_axis_offset) = if prefer_below {
@@ -433,10 +438,11 @@ impl Md3Tooltip {
     /// desktop (`false`) paints `24 dp` / `8 dp` / `12 sp`.
     ///
     /// An explicit choice always wins over the theme hint
-    /// ([`Md3Theme::preferred_touch_profile`](crate::foundations::theme::Md3Theme::preferred_touch_profile));
-    /// without one, the hint decides and the fallback stays desktop. The
-    /// crate never detects the host platform. The expressive rich surface
-    /// keeps its own sizes either way.
+    /// ([`Md3Theme::preferred_touch_profile`](crate::foundations::theme::Md3Theme::preferred_touch_profile)
+    /// when set); without a hint, the theme's effective target platform
+    /// decides, mirroring Flutter's `ThemeData.platform` switch — mobile
+    /// platforms paint the touch profile, desktop platforms the desktop
+    /// one. The expressive rich surface keeps its own sizes either way.
     #[must_use]
     pub const fn touch_profile(mut self, touch: bool) -> Self {
         self.touch_profile = Some(touch);
@@ -635,8 +641,9 @@ impl Md3Tooltip {
     ///
     /// The surface is an [`OverlayPortal`] child of `parent`, anchored to
     /// it (centred, below it by default or above it when
-    /// [`Self::prefer_below`] is false) with the
-    /// [`Md3TooltipState::vertical_offset_dp`] gap.
+    /// [`Self::prefer_below`] is false) at the
+    /// [`Md3TooltipState::vertical_offset_dp`] from the trigger's centre,
+    /// like Flutter's `positionDependentBox`.
     ///
     /// The foundation portal system writes its absolute `left`/`top`,
     /// flipping to the opposite side and clamping with the effective viewport
@@ -714,8 +721,15 @@ impl Md3Tooltip {
             .flip_to_fit
             .then(|| OverlayFlipToFit::new(state.effective_flip_margin_dp()));
         // Profile resolution happens once at spawn (theme snapshot
-        // contract): explicit builder choice wins over the theme hint.
-        let resolved_touch = state.effective_touch_profile(theme.preferred_touch_profile);
+        // contract): explicit builder choice wins, then the theme hint,
+        // then the effective target platform — Flutter derives the profile
+        // from `ThemeData.platform` (`material/tooltip.dart` ›
+        // `_getDefaultTooltipHeight` platform switch).
+        let resolved_touch = state.effective_touch_profile(
+            theme
+                .preferred_touch_profile
+                .or_else(|| Some(theme.effective_target_platform().uses_touch_profile())),
+        );
         let constraint_min_width = state.min_width_dp.map_or(Val::Auto, Val::Px);
         let constraint_max_width = state.max_width_dp.map_or(Val::Auto, Val::Px);
         let constraint_min_height = state.min_height_dp.map_or(Val::Auto, Val::Px);
@@ -750,9 +764,13 @@ impl Md3Tooltip {
         } else {
             TOOLTIP_DESKTOP_FONT_SIZE_SP
         };
-        let plain_text_token = state
-            .text_token_override
-            .unwrap_or(SemanticToken::InverseOnSurface);
+        // Plain message colour: Flutter's default is bodyMedium in
+        // white (light) / black (dark), not a scheme role; a token
+        // override replaces it and keeps the theme binding.
+        let plain_text_color = state.text_token_override.map_or_else(
+            || Md3TooltipState::text_color(&scheme),
+            |token| scheme.color(token),
+        );
         let rich_text_token = state
             .text_token_override
             .unwrap_or(SemanticToken::OnSurfaceVariant);
@@ -900,6 +918,7 @@ impl Md3Tooltip {
             let plain_paint = state
                 .background_color_override
                 .unwrap_or_else(|| Md3TooltipState::plain_background_color(&scheme));
+            let plain_text_token_override = state.text_token_override;
             let mut entity = commands.spawn((
                 state,
                 Md3TooltipSurface,
@@ -950,18 +969,20 @@ impl Md3Tooltip {
             }
             let entity = entity.id();
 
-            commands.spawn((
+            let mut text_entity = commands.spawn((
                 Text::new(plain_message),
                 TextFont {
                     font_size: FontSize::Px(theme.scaled_sp(plain_font_size_sp)),
                     ..TextFont::default()
                 },
-                TextColor(scheme.color(plain_text_token)),
-                ThemeTextColor::new(plain_text_token),
+                TextColor(plain_text_color),
                 ThemeTypography::new(plain_typography),
                 Pickable::IGNORE,
                 ChildOf(entity),
             ));
+            if let Some(token) = plain_text_token_override {
+                text_entity.insert(ThemeTextColor::new(token));
+            }
 
             entity
         }

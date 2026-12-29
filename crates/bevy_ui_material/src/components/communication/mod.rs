@@ -56,17 +56,18 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::math::Vec2;
 use bevy::picking::hover::{Hovered, PickingInteraction};
-use bevy::prelude::Visibility;
+use bevy::prelude::{TextColor, Visibility};
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, BorderColor, Node, UiRect, UiSystems, Val};
+use bevy::ui::{BackgroundColor, BorderColor, ComputedNode, Node, UiRect, UiSystems, Val};
 use bevy_ui_foundation::UiOpacity;
-use bevy_ui_foundation::display::BaseBackgroundColor;
+use bevy_ui_foundation::display::{BaseBackgroundColor, BaseTextColor};
 use bevy_ui_foundation::input::{
     AnchorAlign, AnchorSide, OverlayAnchorPlacement, OverlayFlipToFit, OverlayPortal,
 };
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::interaction::Md3InteractionState;
+use crate::foundations::state_layer::{srgb_blended_color, srgb_matched_alpha};
 use crate::foundations::theme::{Md3Theme, ThemeBorderColor};
 
 use crate::effects::circular_arc::{Md3ArcCapMode, Md3CircularArcPaint};
@@ -107,7 +108,7 @@ pub use feedback::{
     TOOLTIP_DESKTOP_MIN_HEIGHT_DP, TOOLTIP_ENTER_FADE_SECS, TOOLTIP_EXIT_FADE_SECS,
     TOOLTIP_LIGHT_BACKGROUND, TOOLTIP_TOUCH_FONT_SIZE_SP, TOOLTIP_TOUCH_HORIZONTAL_PADDING_DP,
     TOOLTIP_TOUCH_MIN_HEIGHT_DP, TOOLTIP_VERTICAL_PADDING_DP, TOOLTIP_VIEWPORT_MARGIN_DP,
-    dismiss_all_tooltips, fast_out_slow_in, resolve_touch_profile,
+    dismiss_all_tooltips, fast_out_slow_in, resolve_touch_profile, tooltip_portal_main_axis_offset,
 };
 pub use indicators::{
     CIRCULAR_PROGRESS_SIZE_2024_DP, CIRCULAR_PROGRESS_SIZE_DP, CIRCULAR_PROGRESS_STROKE_DP,
@@ -1024,10 +1025,17 @@ fn sync_tooltip_flip_marker(
 /// the translucent colour survives both theme sync (which would otherwise
 /// restore the opaque `inverseSurface` token the action bubbles bind) and
 /// `UiOpacity` propagation (which derives the painted alpha from the base).
+/// The written colours are sRGB-matched against the scheme surface (see
+/// `matched_tooltip_paint`), because Bevy blends in linear space where
+/// Flutter blends in sRGB.
 ///
 /// An explicit `background_color_override` replaces the default paint on
 /// either variant. Rich surfaces without an override keep their
 /// `SurfaceContainer` binding untouched.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one cohesive sync pass over surfaces, portal placements and bubble paints"
+)]
 fn sync_tooltip_nodes_system(
     mut commands: Commands,
     theme: Option<Res<Md3Theme>>,
@@ -1046,10 +1054,23 @@ fn sync_tooltip_nodes_system(
     mut backgrounds: Query<(&mut BackgroundColor, Option<&mut BaseBackgroundColor>)>,
     mut portals: Query<&mut OverlayPortal>,
     mut flips: Query<&mut OverlayFlipToFit>,
+    computed_nodes: Query<&ComputedNode>,
+    mut text_colors: Query<(&mut TextColor, Option<&mut BaseTextColor>)>,
 ) {
-    // `(bubble entity, painted base colour, effective fade)` collected while
-    // the surface query is borrowed and applied afterwards.
-    let mut repaints: Vec<(Entity, bevy::color::Color, f32)> = Vec::new();
+    // `(bubble entity, painted base colour, effective fade, backdrop)`
+    // collected while the surface query is borrowed and applied afterwards.
+    // The backdrop is the scheme surface a tooltip sits on in a plain
+    // scaffold, against which the bubble paint is sRGB-matched below.
+    let backdrop = theme.as_ref().map(|theme| theme.color_scheme().surface);
+    // Plain message colour without a token override (Flutter's
+    // white/black default): repainted onto the message text when the
+    // brightness flips, like the bubble fill below.
+    let plain_text_color = theme
+        .as_ref()
+        .map(|theme| Md3TooltipState::text_color(&theme.color_scheme()));
+    let mut text_repaints: Vec<Entity> = Vec::new();
+    let mut repaints: Vec<(Entity, bevy::color::Color, f32, Option<bevy::color::Color>)> =
+        Vec::new();
     for (entity, _, mut visibility, mut opacity, _node, own_state, parent) in &mut surfaces {
         // Surfaces spawned as trigger bubbles (action tooltips) carry no
         // state of their own: resolve the nearest ancestor's tooltip state.
@@ -1088,17 +1109,30 @@ fn sync_tooltip_nodes_system(
             // `left`/`top`, flipping and clamping inside the viewport.
             // Holder surfaces (action tooltips) keep the position their
             // spawner authored.
-            let offset = positive_or(state.vertical_offset_dp, 0.0);
-            let (side, main_axis_offset) = if state.prefer_below {
-                (AnchorSide::Below, offset)
-            } else {
-                (AnchorSide::Above, -offset)
-            };
+            let anchor_entity = parent.map(ChildOf::parent);
+            // Flutter measures `verticalOffset` from the trigger centre
+            // (`positionDependentBox`, target = childSize.center), while
+            // the portal placement measures from the anchor edge: convert
+            // with the anchor's laid-out height. Before layout resolves
+            // (height 0) the plain edge gap stands.
+            let anchor_height = anchor_entity
+                .and_then(|anchor| computed_nodes.get(anchor).ok())
+                .map_or(0.0, |computed| {
+                    positive_or(computed.size().y * computed.inverse_scale_factor, 0.0)
+                });
+            let main_axis_offset = tooltip_portal_main_axis_offset(
+                state.prefer_below,
+                state.vertical_offset_dp,
+                anchor_height,
+            );
             let desired = OverlayAnchorPlacement::new()
-                .side(side)
+                .side(if state.prefer_below {
+                    AnchorSide::Below
+                } else {
+                    AnchorSide::Above
+                })
                 .align(AnchorAlign::Center)
                 .offset(Vec2::new(0.0, main_axis_offset));
-            let anchor_entity = parent.map(ChildOf::parent);
             if let Ok(mut portal) = portals.get_mut(entity) {
                 if portal.anchor != anchor_entity {
                     portal.anchor = anchor_entity;
@@ -1114,6 +1148,15 @@ fn sync_tooltip_nodes_system(
                 state.effective_flip_margin_dp(),
                 &mut flips,
             );
+            if !state.is_rich()
+                && state.text_token_override.is_none()
+                && plain_text_color.is_some()
+                && let Ok(text_children) = children.get(entity)
+            {
+                for &child in text_children {
+                    text_repaints.push(child);
+                }
+            }
         }
         // Rich surfaces keep their token binding unless a background
         // override owns the paint; plain surfaces repaint the Flutter
@@ -1129,16 +1172,28 @@ fn sync_tooltip_nodes_system(
         if own_state.is_some() {
             // `Md3Tooltip::spawn` plain surface: the surface itself is the
             // bubble; its own UiOpacity carries the fade.
-            repaints.push((entity, paint, state.fade));
+            repaints.push((entity, paint, state.fade, backdrop));
         } else if let Ok(bubble_children) = children.get(entity) {
             // Action-tooltip holder: repaint its painted bubble child(ren).
             // The holder's UiOpacity carries the fade into the bubble.
             for &child in bubble_children {
-                repaints.push((child, paint, state.fade));
+                repaints.push((child, paint, state.fade, backdrop));
             }
         }
     }
-    for (target, paint, fade) in repaints {
+    for (target, paint, fade, backdrop) in repaints {
+        // Solve the paint against the backdrop when one is known: Bevy
+        // blends in linear space, Flutter in sRGB, so the nominal
+        // `paint.alpha() * fade` fill paints visibly paler than Flutter's
+        // result (measured (125,123,125) against (112,112,112) for the
+        // grey-700 bubble at fade 1). The base carries the solved fill
+        // colour with its alpha pre-divided by the fade, so a later
+        // opacity-propagation pass (`base_alpha * fade`) re-derives the
+        // same matched fill.
+        let (base_paint, next) = backdrop.map_or_else(
+            || (paint, paint.with_alpha(paint.alpha() * fade)),
+            |backdrop| matched_tooltip_paint(paint, backdrop, fade),
+        );
         // Write the authored base in place when present: a deferred insert
         // would land after opacity propagation has already re-derived the
         // fill from the stale base (dark-mode switch would paint one frame
@@ -1147,13 +1202,12 @@ fn sync_tooltip_nodes_system(
         if let Ok((mut fill, base)) = backgrounds.get_mut(target) {
             match base {
                 Some(mut base) => {
-                    if base.0 != paint {
-                        base.0 = paint;
+                    if base.0 != base_paint {
+                        base.0 = base_paint;
                     }
                 }
                 None => needs_insert = true,
             }
-            let next = paint.with_alpha(paint.alpha() * fade);
             if fill.0 != next {
                 fill.0 = next;
             }
@@ -1161,7 +1215,81 @@ fn sync_tooltip_nodes_system(
             continue;
         }
         if needs_insert {
-            commands.entity(target).insert(BaseBackgroundColor(paint));
+            commands
+                .entity(target)
+                .insert(BaseBackgroundColor(base_paint));
         }
     }
+    if let Some(desired) = plain_text_color {
+        for target in text_repaints {
+            let mut needs_insert = false;
+            if let Ok((mut text_color, base)) = text_colors.get_mut(target) {
+                if text_color.0 != desired {
+                    text_color.0 = desired;
+                }
+                match base {
+                    Some(mut base) => {
+                        if base.0 != desired {
+                            base.0 = desired;
+                        }
+                    }
+                    None => needs_insert = true,
+                }
+            } else {
+                continue;
+            }
+            if needs_insert {
+                commands.entity(target).insert(BaseTextColor(desired));
+            }
+        }
+    }
+}
+
+/// Solves a tooltip bubble paint (authored base, painted fill) so Bevy's
+/// linear blend over `backdrop` lands on Flutter's sRGB blend of `paint`
+/// at `paint.alpha() * fade`, at every fade step.
+///
+/// Flutter paints the bubble through a `FadeTransition`: effective alpha
+/// `authored * fade`, composited in sRGB over the backdrop. Bevy blends
+/// in linear space, and the opacity propagation derives the fill as
+/// `base_alpha * fade`, so the returned base carries the solved fill
+/// colour with its alpha pre-divided by `fade` (clamped to 1, with the
+/// fill colour re-solved per channel when the clamp binds). At fade 0
+/// the authored paint is returned unchanged with a transparent fill.
+fn matched_tooltip_paint(
+    paint: bevy::color::Color,
+    backdrop: bevy::color::Color,
+    fade: f32,
+) -> (bevy::color::Color, bevy::color::Color) {
+    let fade = fade.clamp(0.0, 1.0);
+    if !fade.is_finite() || fade <= 0.0 {
+        return (paint, paint.with_alpha(0.0));
+    }
+    let nominal_alpha = paint.alpha() * fade;
+    let target = srgb_blended_color(paint, backdrop, nominal_alpha).to_linear();
+    let backdrop_linear = backdrop.to_linear();
+    let base_alpha = (srgb_matched_alpha(paint, backdrop, nominal_alpha) / fade).clamp(0.0, 1.0);
+    let fill_alpha = base_alpha * fade;
+    let to_srgb = |linear: f32| {
+        let linear = linear.clamp(0.0, 1.0);
+        if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055f32
+                .mul_add(linear.powf(1.0 / 2.4), -0.055)
+                .clamp(0.0, 1.0)
+        }
+    };
+    let fill = if fill_alpha > 1e-4 {
+        let keep = 1.0 - fill_alpha;
+        bevy::color::Color::srgb(
+            to_srgb(f32::mul_add(-keep, backdrop_linear.red, target.red) / fill_alpha),
+            to_srgb(f32::mul_add(-keep, backdrop_linear.green, target.green) / fill_alpha),
+            to_srgb(f32::mul_add(-keep, backdrop_linear.blue, target.blue) / fill_alpha),
+        )
+        .with_alpha(fill_alpha)
+    } else {
+        paint.with_alpha(fill_alpha)
+    };
+    (fill.with_alpha(base_alpha), fill)
 }

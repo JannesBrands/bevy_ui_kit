@@ -595,45 +595,63 @@ fn plain_tooltip_paints_flutter_grey_alpha_and_repaints_on_dark() {
     pump(&mut app, 0.2);
     assert!(tooltip_state(&app, tooltip).is_visible());
 
-    let fill = app
-        .world()
-        .entity(tooltip)
-        .get::<BackgroundColor>()
-        .expect("plain tooltip fill")
-        .0
-        .to_srgba();
-    assert_close(
-        fill.red,
+    // The fill is sRGB-matched against the scheme surface (Bevy blends
+    // in linear space, Flutter in sRGB), so assert the painted result:
+    // the linear blend of the fill over the surface must land on
+    // Flutter's sRGB blend of the nominal decoration colour at 0xE6
+    // alpha over that surface. (The nominal authored paint itself is
+    // pinned at spawn, at fade 0, in `flutter_parity_communication`.)
+    let assert_painted = |app: &App, nominal_srgb: f32, msg: &str| {
+        let scheme = current_theme(app).color_scheme();
+        let fill = app
+            .world()
+            .entity(tooltip)
+            .get::<BackgroundColor>()
+            .expect("plain tooltip fill")
+            .0;
+        let fill_linear = fill.to_linear();
+        let surface_linear = scheme.surface.to_linear();
+        let surface_srgb = scheme.surface.to_srgba();
+        let alpha = fill.to_srgba().alpha;
+        let nominal_alpha = 0xE6 as f32 / 255.0;
+        let painted = |fg: f32, bg: f32| alpha.mul_add(fg - bg, bg);
+        let expected = bevy::color::Color::srgb(
+            nominal_alpha.mul_add(nominal_srgb - surface_srgb.red, surface_srgb.red),
+            nominal_alpha.mul_add(nominal_srgb - surface_srgb.green, surface_srgb.green),
+            nominal_alpha.mul_add(nominal_srgb - surface_srgb.blue, surface_srgb.blue),
+        )
+        .to_linear();
+        assert_close(
+            painted(fill_linear.red, surface_linear.red),
+            expected.red,
+            0.004,
+            msg,
+        );
+        assert_close(
+            painted(fill_linear.green, surface_linear.green),
+            expected.green,
+            0.004,
+            msg,
+        );
+        assert_close(
+            painted(fill_linear.blue, surface_linear.blue),
+            expected.blue,
+            0.004,
+            msg,
+        );
+    };
+    assert_painted(
+        &app,
         0x61 as f32 / 255.0,
-        EPS,
-        "light bubble red (grey 700)",
-    );
-    assert_close(fill.green, 0x61 as f32 / 255.0, EPS, "light bubble green");
-    assert_close(fill.blue, 0x61 as f32 / 255.0, EPS, "light bubble blue");
-    assert_close(
-        fill.alpha,
-        0xE6 as f32 / 255.0,
-        EPS,
-        "light bubble alpha 0.9",
+        "light bubble blends to Flutter's grey-700 result over the surface",
     );
 
     app.world_mut().resource_mut::<Md3Theme>().system_is_dark = true;
     pump(&mut app, 0.02);
-    let fill = app
-        .world()
-        .entity(tooltip)
-        .get::<BackgroundColor>()
-        .expect("plain tooltip fill")
-        .0
-        .to_srgba();
-    assert_close(fill.red, 1.0, EPS, "dark bubble red (white)");
-    assert_close(fill.green, 1.0, EPS, "dark bubble green");
-    assert_close(fill.blue, 1.0, EPS, "dark bubble blue");
-    assert_close(
-        fill.alpha,
-        0xE6 as f32 / 255.0,
-        EPS,
-        "dark bubble alpha 0.9",
+    assert_painted(
+        &app,
+        1.0,
+        "dark bubble blends to Flutter's white result over the dark surface",
     );
 }
 
@@ -964,11 +982,12 @@ fn tooltip_portal_centers_flips_and_clamps_in_layout() {
     );
     let rect = laid_out_rect(&app, tooltip);
     assert!(rect.height() > 0.0, "tooltip has laid-out height: {rect:?}");
-    // Flipped above: the bubble bottom sits the 24 dp gap above the
-    // anchor top (560 - 24 = 536), instead of overflowing below.
+    // Flipped above: the bubble bottom sits the 24 dp vertical offset
+    // above the anchor centre (centre 570 - 24 = 546, Flutter's
+    // centre-based `positionDependentBox`), instead of overflowing below.
     assert_close(
         rect.max.y,
-        536.0,
+        546.0,
         1.5,
         "tooltip flipped above the bottom-edge anchor",
     );

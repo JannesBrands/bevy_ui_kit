@@ -77,15 +77,14 @@ pub const TOOLTIP_TOUCH_FONT_SIZE_SP: f32 = 14.0;
 pub const TOOLTIP_VIEWPORT_MARGIN_DP: f32 = 10.0;
 
 /// Resolves the effective plain-tooltip profile from an explicit
-/// per-tooltip choice and the host theme hint.
+/// per-tooltip choice and a caller-supplied hint.
 ///
-/// Flutter derives the profile from `TargetPlatform`
+/// Flutter derives the profile from `ThemeData.platform`
 /// (`material/tooltip.dart:426-448`: desktop `24 dp`/`8 dp`/`12 sp`, mobile
-/// `32 dp`/`16 dp`/`14 sp`); Bevy exposes no platform source, so resolution
-/// is `explicit > theme_hint > desktop`.
-///
-/// The theme hint is
-/// [`Md3Theme::preferred_touch_profile`](crate::foundations::theme::Md3Theme::preferred_touch_profile).
+/// `32 dp`/`16 dp`/`14 sp`), so the spawn path passes the host hint
+/// ([`Md3Theme::preferred_touch_profile`](crate::foundations::theme::Md3Theme::preferred_touch_profile)
+/// when set, else the effective target platform's touch profile) as
+/// `theme_hint`; resolution is `explicit > theme_hint > desktop`.
 #[must_use]
 pub const fn resolve_touch_profile(explicit: Option<bool>, theme_hint: Option<bool>) -> bool {
     match explicit {
@@ -94,6 +93,34 @@ pub const fn resolve_touch_profile(explicit: Option<bool>, theme_hint: Option<bo
             Some(touch) => touch,
             None => false,
         },
+    }
+}
+
+/// Returns the portal main-axis offset that places a tooltip surface at
+/// Flutter's `verticalOffset` from the trigger's centre, expressed in the
+/// foundation portal's edge-based terms.
+///
+/// Flutter's `positionDependentBox` (`painting/geometry.dart:42-72`) takes
+/// the target's *centre* (`raw_tooltip.dart` builds it from
+/// `childSize.center(Offset.zero)`): below, the surface top sits at
+/// `centre + vertical_offset`; above, its bottom sits at
+/// `centre - vertical_offset`. The foundation anchor placement instead
+/// measures from the anchor's bottom (`Below`) or top (`Above`) edge, so
+/// the offset handed to it is `vertical_offset - anchor_height / 2` below
+/// and `anchor_height / 2 - vertical_offset` above. A zero or invalid
+/// anchor height keeps the plain edge gap until layout resolves.
+#[must_use]
+pub const fn tooltip_portal_main_axis_offset(
+    prefer_below: bool,
+    vertical_offset_dp: f32,
+    anchor_height_dp: f32,
+) -> f32 {
+    let offset = positive_or(vertical_offset_dp, 0.0);
+    let half_height = positive_or(anchor_height_dp, 0.0) * 0.5;
+    if prefer_below {
+        offset - half_height
+    } else {
+        half_height - offset
     }
 }
 
@@ -696,8 +723,13 @@ impl Md3TooltipState {
             self.touch_hold = true;
             self.visible_elapsed_secs = 0.0;
         } else {
+            // Flutter `_handlePressUp` schedules the dismiss with
+            // `touchDelay` directly (`raw_tooltip.dart:762-767`): a zero
+            // touch delay reverses at once. The `exitDuration`
+            // (`dismissDelay`) applies only to mouse exit
+            // (`_handleMouseExit`), never to the touch path.
             self.touch_hold = false;
-            self.exit_pending_secs = self.exit_duration_secs;
+            self.exit_pending_secs = 0.0;
             self.visible = false;
         }
     }
@@ -705,10 +737,12 @@ impl Md3TooltipState {
     /// Advances the post-release touch hold and returns the new visibility.
     ///
     /// While [`Self::touch_hold`] is set, elapsed time counts toward
-    /// [`Self::show_duration_secs`]; reaching it hides the tooltip softly
-    /// (the exit delay and fade run through [`Self::advance_fade`]). Outside
-    /// a touch hold this is a no-op returning the current visibility, so the
-    /// drive system may call it every frame.
+    /// [`Self::show_duration_secs`]; reaching it hides the tooltip and the
+    /// exit fade starts immediately through [`Self::advance_fade`]:
+    /// Flutter's `_handlePressUp` schedules the reverse after `touchDelay`
+    /// with no further `dismissDelay` (that delay is mouse-exit only, see
+    /// [`Self::end_hover`]). Outside a touch hold this is a no-op returning
+    /// the current visibility, so the drive system may call it every frame.
     #[must_use]
     pub const fn advance_touch_hold(&mut self, delta_secs: f32) -> bool {
         if !self.touch_hold {
@@ -725,7 +759,9 @@ impl Md3TooltipState {
             self.touch_hold = false;
             self.visible = false;
             self.visible_elapsed_secs = 0.0;
-            self.exit_pending_secs = self.exit_duration_secs;
+            // No exit delay on the touch path (see the doc above): the
+            // reverse fade starts on this frame.
+            self.exit_pending_secs = 0.0;
         }
         self.visible
     }
@@ -814,12 +850,22 @@ impl Md3TooltipState {
         Self::surface_color(scheme)
     }
 
-    /// Resolves the title and body text role.
+    /// Resolves the plain tooltip message colour.
     ///
-    /// This is the `inverseOnSurface` role of the plain tooltip surface.
+    /// Flutter's default plain text style is `bodyMedium` recoloured
+    /// `Colors.white` in light brightness and `Colors.black` in dark
+    /// (`material/tooltip.dart` › `TooltipState.build`), not a scheme
+    /// role: painting the `inverseOnSurface` token instead measured
+    /// (253,247,255) against Flutter's (255,255,255) in the parity test.
+    /// An explicit text token override (see
+    /// [`Self::text_token_override`]) replaces this default at spawn.
     #[must_use]
     pub const fn text_color(scheme: &Md3ColorScheme) -> Color {
-        scheme.inverse_on_surface
+        if scheme.is_dark {
+            Color::BLACK
+        } else {
+            Color::WHITE
+        }
     }
 
     /// Resolves the supporting text role.
