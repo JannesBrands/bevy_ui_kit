@@ -856,6 +856,44 @@ fn search_view_default_background_survives_typed_query_update() {
     );
 }
 
+/// The typed query in the open view's header paints `onSurface`
+/// like the closed bar's query (the header `SearchBar` text style
+/// resolves through the same content role), not the placeholder
+/// `onSurfaceVariant` it spawned with while empty. The editor
+/// subtree lives under the panel while expanded, so the visual
+/// sync must paint the panel root as well as the bar root.
+#[test]
+fn expanded_search_query_text_paints_on_surface() {
+    let mut app = test_app();
+    let search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new().full_screen(true).spawn(parent, theme)
+    });
+    settle(&mut app);
+    click_pointer(&mut app, search);
+    settle(&mut app);
+    type_text(&mut app, "Ada");
+    settle(&mut app);
+    // The editor lives in the panel subspace while expanded, so the
+    // query text is found globally rather than under the search root.
+    let query = {
+        let mut query_query = app
+            .world_mut()
+            .query_filtered::<Entity, bevy::ecs::query::With<Md3SearchQueryText>>();
+        query_query.iter(app.world()).next().expect("query text")
+    };
+    assert_eq!(
+        component::<ThemeTextColor>(&app, query).0,
+        SemanticToken::OnSurface,
+        "expanded query text token is onSurface once typed"
+    );
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    assert_eq!(
+        component::<bevy::text::TextColor>(&app, query).0,
+        scheme.color(SemanticToken::OnSurface),
+        "expanded query glyphs paint the onSurface colour"
+    );
+}
+
 /// The search query and its hint carry the `bodyLarge` tracking
 /// (0.5 sp, `typography.dart:2109`; both styles default to
 /// `bodyLarge`, `search_anchor.dart:1903-1908`), on the spans and
