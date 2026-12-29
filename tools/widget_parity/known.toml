@@ -1984,3 +1984,84 @@ shape = 103
 tone = 53.4
 hue = 56.0
 reason = "Rasterization: the active 'Map' label agrees in measured position (x341-379px both, y122-139px both) and weight (500 asserted in the tab-bar unit test) and tint; summed label-row ink differs by 11% (386 kit vs 432 Flutter) from 10pt stem coverage alone."
+
+[[difference]]
+case = "tooltip_long_press"
+shot = "press_100ms"
+area = [25, 28, 105, 68]
+shape = 77
+tone = 42.4
+hue = 18.4
+reason = "Trigger-button touch feedback before any tooltip shows (the tooltip is correctly absent on both sides at 100ms): Flutter's InkSparkle stays local to the touch point (centre (64,48)dp flutter (201,195,215) while the pill edge (40,48)dp is still the base (101,85,143)), but the kit tints the whole pill with its pressed state layer ((40,48)dp kit (121,107,157), (90,48)dp kit (133,120,166))."
+
+[[difference]]
+case = "tooltip_long_press"
+shot = "press_400ms"
+area = [26, 29, 104, 67]
+shape = 7
+tone = 7.0
+hue = 1.0
+reason = "Trigger pill at the end of the touch press: the uniform pressed tint now matches within 7/255 ((40,48)dp flutter (128,116,163) against kit (135,122,168)); the remaining difference is the touch-sparkle centre ((64,48)dp flutter (210,206,223) against kit (135,122,168), over few pixels) and pill-rim coverage. No tooltip on either side yet (long-press timeout 500ms)."
+
+[[difference]]
+case = "tooltip_long_press"
+shot = "released_100ms"
+area = [26, 29, 104, 67]
+shape = 8
+tone = 8.0
+hue = 3.0
+reason = "Trigger pill 100ms after release: the kit still tints the pill uniformly ((40,48)dp kit (109,94,149) against flutter base (102,86,144)) while Flutter's touch sparkle lingers only at the centre ((64,48)dp flutter (201,195,216) against kit (109,94,149), over few pixels); the remaining shape-8 difference is pill-rim coverage."
+
+[[difference]]
+case = "badge_small"
+shot = "rest"
+area = [39, 40, 57, 57]
+shape = 180
+tone = 180.0
+hue = 2.0
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ. The badge dot itself matches (66,30)dp is pill colour on both sides and (63,27)dp samples (186,26,26) on both."
+
+[[difference]]
+case = "badge_count"
+shot = "rest"
+area = [39, 40, 57, 57]
+shape = 180
+tone = 180.0
+hue = 2.0
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ. The count pill itself matches: no finding outside the glyph area, and (63,27)dp samples the error colour (186,26,26) on both sides."
+
+[[difference]]
+case = "badge_count_overflow"
+shot = "rest"
+area = [39, 40, 57, 57]
+shape = 180
+tone = 180.0
+hue = 2.0
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ. The 999+ pill itself matches: no finding outside the glyph area."
+
+[[difference]]
+case = "tooltip_plain"
+shot = "hover_50ms"
+area = [23, 73, 107, 103]
+shape = 32
+tone = 22.9
+hue = 2.0
+reason = "Mid-enter-fade bubble: geometry and fade timing match (identical bbox x21..108, y72..104 at full opacity, and the full-opacity hover/exit_delay shots have no finding), and the fill is within 5/255 ((30,76)dp flutter (188,184,189) against kit (193,188,194) — the sRGB-matched fill saturates at black inside the solve because opacity propagation caps its alpha at the fade). The visible difference is the message text: Flutter's FadeTransition composites bubble and text as one layer over the surface (text core (253,250,255) at (38,83)dp), while the kit's opacity propagation dims the text alpha over the bubble fill (core (224,222,225)); with alpha capped at the fade, no authored text colour can reach the layer result over the darker bubble."
+
+[[difference]]
+case = "tooltip_plain"
+shot = "exit_150ms"
+area = [23, 73, 107, 103]
+shape = 32
+tone = 22.9
+hue = 2.0
+reason = "Mid-exit-fade bubble, mirroring hover_50ms: fill within 5/255 ((30,76)dp flutter (188,184,189) against kit (193,188,194)) with identical geometry and timing (100ms exit delay plus 50ms of the 75ms reverse on both sides), but the message text dims over the bubble fill in the kit (core (224,222,225)) where Flutter composites bubble+text as one FadeTransition layer over the surface (core (253,250,255) at (38,83)dp); opacity propagation caps the text alpha at the fade, so the layer result is unreachable over the darker bubble."
+
+[[difference]]
+case = "tooltip_long_press"
+shot = "press_600ms"
+area = [25, 28, 105, 68]
+shape = 17
+tone = 17.0
+hue = 7.2
+reason = "Trigger pill only (the tooltip bubble is pixel-identical now; its earlier merged finding split into this pill entry): Flutter's touch sparkle centre ((64,48)dp flutter (205,200,219) against kit (128,115,163)) against the kit's uniform pressed tint (edges (40,48)dp flutter (114,98,153) against kit (128,115,163)) — same touch-feedback mechanism as the press_100ms/press_400ms entries."

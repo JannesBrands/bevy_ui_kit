@@ -168,7 +168,8 @@ fn plain_tooltip_spawns_flutter_desktop_surface() {
         .expect("tooltip label");
     assert_eq!(
         text_token(&app, label),
-        Some(SemanticToken::InverseOnSurface)
+        None,
+        "no token override: Flutter's plain default is white/black text,          not a scheme role (material/tooltip.dart TooltipState.build)"
     );
 }
 
@@ -259,7 +260,15 @@ fn tooltip_plain_surface_color_matches_spawn() {
     );
     assert_eq!(
         Md3TooltipState::text_color(&scheme),
-        scheme.inverse_on_surface
+        Color::WHITE,
+        "light plain tooltip text is Colors.white, not a scheme role"
+    );
+    let mut dark_scheme = scheme;
+    dark_scheme.is_dark = true;
+    assert_eq!(
+        Md3TooltipState::text_color(&dark_scheme),
+        Color::BLACK,
+        "dark plain tooltip text is Colors.black"
     );
 }
 
@@ -268,7 +277,8 @@ fn tooltip_plain_surface_color_matches_spawn() {
 /// `_getDefaultFontSize` (`material/tooltip.dart:421-445`) paint `32 dp`
 /// minimum height, `16 dp` horizontal padding and `14 sp` text on
 /// Android/iOS, against `24 dp` / `8 dp` / `12 sp` on desktop. The crate
-/// opts in with `touch_profile` instead of sniffing the host OS.
+/// resolves the profile from the theme's effective target platform
+/// (Flutter's `ThemeData.platform`), with explicit opt-in/out winning.
 #[test]
 fn plain_tooltip_touch_profile_matches_flutter_mobile_defaults() {
     use bevy::text::{FontSize, TextFont};
@@ -302,7 +312,8 @@ fn plain_tooltip_touch_profile_matches_flutter_mobile_defaults() {
     );
     assert_eq!(
         text_token(&app, label),
-        Some(SemanticToken::InverseOnSurface)
+        None,
+        "no token override: Flutter's plain default is white/black text,          not a scheme role (material/tooltip.dart TooltipState.build)"
     );
 
     // Desktop stays the default profile: no explicit choice (`None`) and
@@ -316,9 +327,9 @@ fn plain_tooltip_touch_profile_matches_flutter_mobile_defaults() {
 }
 
 /// Ports the platform-auto profile (`material/tooltip.dart:426-448`):
-/// Flutter reads `TargetPlatform`, Bevy has no such source, so the host
-/// theme hint (`Md3Theme::preferred_touch_profile`) fills that role and an
-/// explicit per-tooltip choice always wins over it.
+/// Flutter reads `ThemeData.platform`; the kit resolves explicit choice,
+/// then the host hint (`Md3Theme::preferred_touch_profile`), then the
+/// theme's effective target platform.
 #[test]
 fn plain_tooltip_profile_resolves_explicit_over_theme_hint_over_desktop() {
     use bevy_ui_material::Md3Theme;
@@ -356,6 +367,52 @@ fn plain_tooltip_profile_resolves_explicit_over_theme_hint_over_desktop() {
     assert_eq!(tooltip_state(&app, explicit).touch_profile, Some(false));
     assert_px(node(&app, explicit).min_height, 24.0);
     assert_px(node(&app, explicit).padding.left, 8.0);
+}
+
+/// With no explicit choice and no theme hint, the effective target
+/// platform decides the profile, exactly like Flutter's
+/// `ThemeData.platform` switch (`material/tooltip.dart:426-448`): an
+/// Android theme paints the touch surface, a desktop platform the
+/// desktop surface, and both a hint and an explicit choice still win.
+#[test]
+fn plain_tooltip_profile_falls_back_to_the_effective_platform() {
+    use bevy_ui_material::{Md3TargetPlatform, Md3Theme};
+
+    let mut app = test_app_with_communication();
+    app.world_mut()
+        .resource_mut::<Md3Theme>()
+        .set_platform(Some(Md3TargetPlatform::Android));
+
+    let mobile = spawn_widget_frame(&mut app, |commands, parent, active_theme| {
+        Md3Tooltip::plain("Save").spawn(commands, parent, active_theme)
+    });
+    assert_eq!(
+        tooltip_state(&app, mobile).touch_profile,
+        None,
+        "the state stays tri-state; resolution happens at spawn"
+    );
+    assert_px(node(&app, mobile).min_height, 32.0);
+    assert_px(node(&app, mobile).padding.left, 16.0);
+
+    // An explicit desktop choice still beats the Android platform.
+    let explicit = spawn_widget_frame(&mut app, |commands, parent, active_theme| {
+        Md3Tooltip::plain("Save")
+            .touch_profile(false)
+            .spawn(commands, parent, active_theme)
+    });
+    assert_px(node(&app, explicit).min_height, 24.0);
+    assert_px(node(&app, explicit).padding.left, 8.0);
+
+    // A desktop platform paints the desktop profile with no hint at all.
+    let mut app = test_app_with_communication();
+    app.world_mut()
+        .resource_mut::<Md3Theme>()
+        .set_platform(Some(Md3TargetPlatform::Linux));
+    let desktop = spawn_widget_frame(&mut app, |commands, parent, active_theme| {
+        Md3Tooltip::plain("Save").spawn(commands, parent, active_theme)
+    });
+    assert_px(node(&app, desktop).min_height, 24.0);
+    assert_px(node(&app, desktop).padding.left, 8.0);
 }
 
 /// Ports `Tooltip.constraints` / `Tooltip.margin`

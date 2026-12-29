@@ -318,6 +318,25 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ),
     );
   },
+  'tooltip_plain': (_) => Tooltip(
+    message: 'Favorite',
+    child: FilledButton(onPressed: () {}, child: const Text('Save')),
+  ),
+  'tooltip_long_press': (_) => Tooltip(
+    message: 'Favorite',
+    child: FilledButton(onPressed: () {}, child: const Text('Save')),
+  ),
+  'badge_small': (_) => Badge(
+    child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+  ),
+  'badge_count': (_) => Badge.count(
+    count: 12,
+    child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+  ),
+  'badge_count_overflow': (_) => Badge.count(
+    count: 1000,
+    child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+  ),
 };
 
 /// A [NavigationBar] whose selection follows the taps, like an app would

@@ -99,6 +99,18 @@ impl Md3TargetPlatform {
         }
     }
 
+    /// Returns `true` when Flutter's platform-keyed tooltip defaults
+    /// select the mobile (touch) profile on this platform: `32 dp`
+    /// minimum height, `16 dp` horizontal padding and `14 sp` text on
+    /// Android/Fuchsia/iOS, against `24 dp` / `8 dp` / `12 sp` on the
+    /// desktop platforms (`material/tooltip.dart` ›
+    /// `_getDefaultTooltipHeight` / `_getDefaultPadding` /
+    /// `_getDefaultFontSize` switch on `TargetPlatform`).
+    #[must_use]
+    pub const fn uses_touch_profile(self) -> bool {
+        matches!(self, Self::Android | Self::Fuchsia | Self::Ios)
+    }
+
     /// Returns the canonical persisted string.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

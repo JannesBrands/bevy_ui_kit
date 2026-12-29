@@ -434,7 +434,8 @@ fn tooltip_and_snackbar_use_their_semantic_roles() {
     );
     assert_eq!(
         bevy_ui_material::components::communication::Md3TooltipState::text_color(&scheme),
-        scheme.inverse_on_surface
+        Color::WHITE,
+        "light plain tooltip text is Colors.white, not inverseOnSurface"
     );
     assert_eq!(
         bevy_ui_material::components::communication::Md3SnackbarEntry::container_color(&scheme),

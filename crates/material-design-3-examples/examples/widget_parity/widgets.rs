@@ -11,10 +11,11 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, PositionType, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Card, Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction,
-    Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar, Md3NavigationRail,
-    Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot,
-    Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Switch, Md3TextField, Md3Theme, TypeScaleToken,
+    Md3Badge, Md3Card, Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3Dialog,
+    Md3DialogAction, Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar,
+    Md3NavigationRail, Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger,
+    Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Switch, Md3TextField,
+    Md3Theme, Md3Tooltip, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::navigation::destinations::Md3TabSpec,
     components::navigation::{Md3NavigationDestination, Md3Tabs},
@@ -541,6 +542,29 @@ pub(crate) fn spawn_widget(
                 .value(0.25)
                 .range_end(0.75)
                 .spawn(commands, root, theme);
+        }
+        // Flutter: Tooltip(message: 'Favorite', child: FilledButton(
+        // onPressed: () {}, child: Text('Save'))) for the hover case
+        // and the same wrapped button for the long-press case. The kit
+        // tooltip surface anchors to the filled button entity.
+        "tooltip_plain" | "tooltip_long_press" => {
+            let button = md_filled_button(commands, root, theme, "Save");
+            let _ = Md3Tooltip::plain("Favorite").spawn(commands, button, theme);
+        }
+        // Flutter: Badge(child: IconButton(...)), Badge.count(count: 12,
+        // child: ...) and Badge.count(count: 1000, child: ...) over the
+        // same icon button; the badge overlays the button entity.
+        "badge_small" => {
+            let button = md_icon_button(commands, root, theme, Md3IconId::Favorite);
+            let _ = Md3Badge::small().spawn(commands, button, theme);
+        }
+        "badge_count" => {
+            let button = md_icon_button(commands, root, theme, Md3IconId::Favorite);
+            let _ = Md3Badge::count(12).spawn(commands, button, theme);
+        }
+        "badge_count_overflow" => {
+            let button = md_icon_button(commands, root, theme, Md3IconId::Favorite);
+            let _ = Md3Badge::count(1000).spawn(commands, button, theme);
         }
         _ => return false,
     }

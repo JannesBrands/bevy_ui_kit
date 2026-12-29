@@ -356,6 +356,35 @@ final Map<String, Fault> faults = <String, Fault>{
   // have: the comparison is symmetric, so a kit missing such a line (for
   // example a divider) is the same case turned around.
   'box_line_1dp': Fault('control_shadow', (_) => _linedBox()),
+  'tooltip_missing': Fault(
+    'tooltip_plain',
+    (_) => FilledButton(onPressed: () {}, child: const Text('Save')),
+    shot: 'hover',
+  ),
+  'tooltip_long_press_missing': Fault(
+    'tooltip_long_press',
+    (_) => FilledButton(onPressed: () {}, child: const Text('Save')),
+    shot: 'press_600ms',
+  ),
+  'badge_small_missing': Fault(
+    'badge_small',
+    (_) => IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+  ),
+  'badge_count_wrong': Fault(
+    'badge_count',
+    (_) => Badge.count(
+      count: 3,
+      child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+    ),
+  ),
+  'badge_overflow_not_capped': Fault(
+    'badge_count_overflow',
+    (_) => Badge.count(
+      count: 1000,
+      maxCount: 9999,
+      child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+    ),
+  ),
 };
 
 Widget _insetChip(BuildContext context) {

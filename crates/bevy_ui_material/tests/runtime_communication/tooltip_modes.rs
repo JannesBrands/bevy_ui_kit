@@ -412,6 +412,147 @@ fn tooltip_prefer_below_and_vertical_offset_position_surface() {
     );
 }
 
+/// Flutter's `positionDependentBox` measures `verticalOffset` from the
+/// trigger centre (`painting/geometry.dart:42-72`; the target is
+/// `childSize.center` in `raw_tooltip.dart`), not from the trigger's
+/// edge. On a 48 dp trigger the default 24 dp offset therefore puts the
+/// surface flush with the bottom edge below (portal offset 0), and a
+/// 10 dp offset above converts to a +14 top-edge placement. The sync
+/// converts with the anchor's laid-out height.
+#[test]
+fn tooltip_vertical_offset_is_measured_from_trigger_centre() {
+    use bevy::math::Vec2;
+    use bevy::ui::ComputedNode;
+    use bevy_ui_foundation::input::{AnchorSide, OverlayPortal};
+    use bevy_ui_material::components::communication::tooltip_portal_main_axis_offset;
+
+    // Pure conversion (edge-based portal offset from a centre-based gap).
+    assert_close(
+        tooltip_portal_main_axis_offset(true, 24.0, 48.0),
+        0.0,
+        EPS,
+        "below: centre + 24dp is flush with a 48dp trigger's bottom edge",
+    );
+    assert_close(
+        tooltip_portal_main_axis_offset(false, 10.0, 48.0),
+        14.0,
+        EPS,
+        "above: centre - 10dp converted to the top-edge placement",
+    );
+    assert_close(
+        tooltip_portal_main_axis_offset(true, 24.0, 0.0),
+        24.0,
+        EPS,
+        "no laid-out anchor height keeps the plain edge gap",
+    );
+
+    let mut app = test_app_with_raised_clamp();
+    let below = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Tooltip::plain("Below").spawn(commands, parent, theme)
+    });
+    let above = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Tooltip::plain("Above")
+            .prefer_below(false)
+            .with_vertical_offset(10.0)
+            .spawn(commands, parent, theme)
+    });
+    for entity in [below, above] {
+        let trigger = app
+            .world()
+            .entity(entity)
+            .get::<ChildOf>()
+            .expect("surface parent")
+            .parent();
+        app.world_mut().entity_mut(trigger).insert(ComputedNode {
+            size: Vec2::new(80.0, 48.0),
+            ..ComputedNode::default()
+        });
+    }
+    pump(&mut app, 0.0);
+    let below_placement = app
+        .world()
+        .entity(below)
+        .get::<OverlayPortal>()
+        .expect("below portal")
+        .anchor_placement
+        .expect("below placement");
+    assert_eq!(below_placement.side, AnchorSide::Below);
+    assert_close(
+        below_placement.offset.y,
+        0.0,
+        EPS,
+        "below: the default 24dp offset from the centre is flush with the 48dp trigger's bottom edge",
+    );
+    let above_placement = app
+        .world()
+        .entity(above)
+        .get::<OverlayPortal>()
+        .expect("above portal")
+        .anchor_placement
+        .expect("above placement");
+    assert_eq!(above_placement.side, AnchorSide::Above);
+    assert_close(
+        above_placement.offset.y,
+        14.0,
+        EPS,
+        "above: 24dp half-height minus the 10dp offset from the centre",
+    );
+}
+
+/// The touch path must not wait out `exitDuration` after `showDuration`:
+/// Flutter's `_handlePressUp` schedules the reverse after `touchDelay`
+/// directly (`raw_tooltip.dart:762-767`); the dismiss delay applies only
+/// to mouse exit (`_handleMouseExit`). Measured in the widget parity
+/// test, the extra 100ms left the kit bubble painted at release+1600ms
+/// where Flutter was done.
+#[test]
+fn touch_hold_exit_fades_immediately_without_exit_delay() {
+    let mut tooltip = Md3Tooltip::plain("Info").with_long_press_delay(0.0).build();
+    assert!(tooltip.advance_long_press(0.01), "long press shows");
+    tooltip.advance_fade(1.0, false);
+    assert_close(tooltip.raw_fade_progress(), 1.0, EPS, "fully entered");
+    tooltip.end_long_press();
+    assert!(tooltip.touch_hold, "release holds for the touch delay");
+    assert!(
+        !tooltip.advance_touch_hold(1.5),
+        "hidden once the 1.5s touch delay elapses"
+    );
+    assert_eq!(
+        tooltip.exit_pending_secs, 0.0,
+        "no exit delay is queued on the touch path"
+    );
+    tooltip.advance_fade(0.0375, false);
+    assert_close(
+        tooltip.raw_fade_progress(),
+        0.5,
+        EPS,
+        "the 75ms reverse is already half done 37.5ms after the touch delay",
+    );
+    tooltip.advance_fade(0.0375, false);
+    assert!(
+        !tooltip.is_painted(),
+        "exit completes 75ms after the touch delay"
+    );
+
+    // A zero show duration reverses on release, also with no exit delay.
+    let mut instant = Md3Tooltip::plain("Info")
+        .with_long_press_delay(0.0)
+        .with_show_duration(0.0)
+        .build();
+    assert!(instant.advance_long_press(0.01), "long press shows");
+    instant.advance_fade(1.0, false);
+    instant.end_long_press();
+    assert!(!instant.is_visible(), "zero touch delay hides on release");
+    assert_eq!(instant.exit_pending_secs, 0.0);
+    instant.advance_fade(0.0375, false);
+    assert_close(
+        instant.raw_fade_progress(),
+        0.5,
+        EPS,
+        "the reverse starts on the release frame",
+    );
+}
+
 /// Flutter requests feedback only when a tap/long press *creates* the
 /// tooltip and `enableFeedback` is true (`Feedback.forTap` /
 /// `Feedback.forLongPress`, `widgets/raw_tooltip.dart:736-760`); hover

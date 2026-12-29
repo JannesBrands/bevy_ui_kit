@@ -360,10 +360,14 @@ pub struct Md3Theme {
     /// padding / `12 sp` text, mobile platforms (Android/iOS/Fuchsia) paint
     /// `32 dp` / `16 dp` / `14 sp` (`material/tooltip.dart:426-448`).
     ///
-    /// Bevy exposes no pointer-kind/`TargetPlatform` source, so — like
+    /// Bevy exposes no pointer-kind source, so — like
     /// [`Self::system_is_dark`] — the host owns this hint: `Some(true)` asks
-    /// for the touch profile, `Some(false)` for the desktop profile, and
-    /// the default `None` keeps the desktop profile.
+    /// for the touch profile, `Some(false)` for the desktop profile. The
+    /// default `None` defers to the effective target platform
+    /// ([`Self::effective_target_platform`]), mirroring Flutter's
+    /// `ThemeData.platform` switch in the tooltip defaults; hosts that pin
+    /// a platform (or compile for Android/iOS) therefore get the mobile
+    /// profile without setting this hint.
     ///
     /// An explicit per-tooltip `touch_profile` always wins over this hint.
     pub preferred_touch_profile: Option<bool>,

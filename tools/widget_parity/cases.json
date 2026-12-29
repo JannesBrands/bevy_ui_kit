@@ -3289,6 +3289,156 @@
           "shot": "selected"
         }
       ]
+    },
+    {
+      "id": "tooltip_plain",
+      "size": [
+        176,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            64,
+            48
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "hover_50ms"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "hover"
+        },
+        {
+          "move": [
+            168,
+            136
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "exit_delay"
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "exit_150ms"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "gone"
+        }
+      ]
+    },
+    {
+      "id": "tooltip_long_press",
+      "size": [
+        176,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            64,
+            48
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_100ms"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "press_400ms"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "shot": "press_600ms"
+        },
+        {
+          "touch_up": [
+            64,
+            48
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "released_100ms"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "shot": "exit_1600ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "gone"
+        }
+      ]
+    },
+    {
+      "id": "badge_small",
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "badge_count",
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "badge_count_overflow",
+      "size": [
+        120,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
     }
   ]
 }
