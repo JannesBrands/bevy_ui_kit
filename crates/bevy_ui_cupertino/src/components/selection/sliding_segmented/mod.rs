@@ -47,7 +47,10 @@ use observers::{
     on_sliding_segment_group_value_change, on_sliding_segment_press, on_sliding_segment_release,
 };
 pub(super) use paint::{SlidingSegmentContentVisuals, paint_sliding_segments};
-pub use paint::{SlidingSegmentMeasureProbe, SlidingSegmentPulse, sliding_segment_momentary_pulse};
+pub use paint::{
+    SlidingSegmentMeasureProbe, SlidingSegmentPulse, SlidingSegmentThumbSpring,
+    sliding_segment_momentary_pulse,
+};
 use paint::{settled_opacity_tween, sliding_segment_spring};
 
 /// Corner radius of a [`CupertinoSlidingSegmentedControl`] track
@@ -140,90 +143,17 @@ pub const SLIDING_SEGMENTED_CONTENT_PRESSED_MIN_OPACITY: f32 = 0.2;
 /// `sliding_segmented_control.dart:98`).
 pub const SLIDING_SEGMENTED_OPACITY_ANIMATION_SECS: f32 = 0.470;
 
+/// Duration of the highlight weight animation (200 ms).
+///
+/// Flutter's `AnimatedDefaultTextStyle` lerps the segment weight
+/// between w500 and w600 over `_kHighlightAnimationDuration` with
+/// `Curves.ease` (`sliding_segmented_control.dart:100,205-214`).
+pub const SLIDING_SEGMENTED_WEIGHT_ANIMATION_SECS: f32 = 0.200;
+
 /// Peak content scale of a momentary press
 /// (`_kMaxThumbScaleForMomentary`, 1.05 —
 /// `sliding_segmented_control.dart:55-57`).
 pub const SLIDING_SEGMENTED_MOMENTARY_MAX_SCALE: f32 = 1.05;
-///   animation stops") while keeping the current thumb rect so the
-///   switch never jumps (CUP-61).
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub struct SlidingSegmentThumbSpring {
-    /// Spring driving the thumb's left edge (logical pixels).
-    pub left: SpringScalar,
-    /// Spring driving the thumb's width (logical pixels).
-    pub width: SpringScalar,
-}
-
-impl SlidingSegmentThumbSpring {
-    /// Creates a settled spring at the given rect.
-    #[must_use]
-    pub fn new(left: f32, width: f32) -> Self {
-        let spring = |initial: f32| {
-            SpringScalar::new(initial).with_params(
-                SLIDING_SEGMENTED_SPRING_STIFFNESS,
-                SLIDING_SEGMENTED_SPRING_DAMPING,
-            )
-        };
-        Self {
-            left: spring(left),
-            width: spring(width),
-        }
-    }
-
-    /// Current thumb left edge.
-    #[must_use]
-    pub const fn left_value(&self) -> f32 {
-        self.left.value
-    }
-
-    /// Current thumb width.
-    #[must_use]
-    pub const fn width_value(&self) -> f32 {
-        self.width.value
-    }
-
-    /// Retargets the spring from the current rect with zero velocity
-    /// (Flutter's `animateWith` starts a new simulation at rest).
-    pub const fn set_target(&mut self, left: f32, width: f32) {
-        self.left.set_target_from_rest(left);
-        self.width.set_target_from_rest(width);
-    }
-
-    /// Pins the spring at a rect with zero velocity (used while the thumb
-    /// follows a pointer drag directly).
-    pub const fn set_current(&mut self, left: f32, width: f32) {
-        self.left.value = left;
-        self.left.target = left;
-        self.left.reset_velocity();
-        self.width.value = width;
-        self.width.target = width;
-        self.width.reset_velocity();
-    }
-
-    /// Returns `true` when both axes are settled at their targets.
-    #[must_use]
-    pub fn is_settled(&self) -> bool {
-        self.left.is_settled() && self.width.is_settled()
-    }
-
-    /// Advances both axes by `dt_secs` (analytically exact). Under
-    /// reduced motion the spring snaps to its targets.
-    #[must_use]
-    pub fn step(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
-        if reduced_motion {
-            let left_changed = self.left.step(0.0, true);
-            let width_changed = self.width.step(0.0, true);
-            return left_changed || width_changed;
-        }
-        if !dt_secs.is_finite() || dt_secs <= 0.0 {
-            return false;
-        }
-        let left_changed = self.left.step(dt_secs, false);
-        let width_changed = self.width.step(dt_secs, false);
-        left_changed || width_changed
-    }
-}
-
 /// Runtime state of a [`CupertinoSlidingSegmentedControl`].
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
@@ -341,6 +271,13 @@ pub struct CupertinoSlidingSegmentedControlState {
     /// mirroring Flutter's `TweenSequence` pressure pulse
     /// (`sliding_segmented_control.dart:157-178`).
     pub content_pulses: Vec<SlidingSegmentPulse>,
+    /// Per-segment highlight weight tweens (parallel to `values`):
+    /// w500 at rest, w600 while highlighted, easing between the two
+    /// over [`SLIDING_SEGMENTED_WEIGHT_ANIMATION_SECS`] (Flutter's
+    /// `AnimatedDefaultTextStyle` weight lerp,
+    /// `sliding_segmented_control.dart:205-214`). Settled tweens
+    /// write nothing at rest, so the step stays idle.
+    pub content_weights: Vec<TimedCurve>,
     /// Per-separator opacity tweens (one per boundary): `1.0` at
     /// rest, easing to `0.0` over the full
     /// [`SLIDING_SEGMENTED_ANIMATION_SECS`] duration while either
@@ -665,6 +602,41 @@ impl CupertinoSlidingSegmentedControlState {
             .map_or(1.0, |spring| spring.value)
     }
 
+    /// Highlight-weight target of segment `index`: w600 while the
+    /// segment is highlighted (and not momentary), w500 otherwise
+    /// (Flutter's `shouldHighlightContent`,
+    /// `sliding_segmented_control.dart:128,208-210`).
+    fn content_weight_target(&self, index: usize) -> f32 {
+        if self.highlighted_index() == Some(index) && !self.is_momentary {
+            f32::from(SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT)
+        } else {
+            f32::from(SLIDING_SEGMENTED_FONT_WEIGHT)
+        }
+    }
+
+    /// Current highlight weight of segment `index` as a `FontWeight`
+    /// value (rounded from the tween; the instantaneous target when
+    /// the index has no tween, e.g. a hand-built state).
+    #[must_use]
+    pub fn content_weight_at(&self, index: usize) -> u16 {
+        let value = self
+            .content_weights
+            .get(index)
+            .map_or_else(|| self.content_weight_target(index), TimedCurve::value);
+        let rounded = value.round();
+        if rounded.is_finite() && rounded > 0.0 {
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "rounded and clamped into the 1..=1000 FontWeight range below"
+            )]
+            let weight = rounded.min(1000.0) as u16;
+            weight.max(1)
+        } else {
+            SLIDING_SEGMENTED_FONT_WEIGHT
+        }
+    }
+
     /// Current fade opacity of separator `index` (the boundary after
     /// segment `index`; `1.0` when the index has no tween).
     #[must_use]
@@ -766,6 +738,17 @@ impl CupertinoSlidingSegmentedControlState {
                 // Controller semantics: Flutter's explicit-duration
                 // `animateTo` ignores the remaining fraction and always
                 // runs the full 412 ms duration (CUP-62).
+                tween.set_target(target);
+            }
+            changed |= tween.step(dt_secs, reduced_motion);
+        }
+        // Highlight weight (Flutter's `AnimatedDefaultTextStyle`
+        // lerp): implicit-widget semantics — a full-duration restart
+        // from the current weight on highlight change.
+        for index in 0..self.content_weights.len() {
+            let target = self.content_weight_target(index);
+            let tween = &mut self.content_weights[index];
+            if !tween.targets_same(target) {
                 tween.set_target(target);
             }
             changed |= tween.step(dt_secs, reduced_motion);
@@ -1041,6 +1024,18 @@ impl CupertinoSlidingSegmentedControl {
                 .map(|_| sliding_segment_spring(1.0))
                 .collect(),
             content_pulses: vec![SlidingSegmentPulse::settled(); segment_count],
+            content_weights: (0..segment_count)
+                .map(|index| {
+                    settled_opacity_tween(
+                        if selected_index == Some(index) && !self.is_momentary {
+                            f32::from(SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT)
+                        } else {
+                            f32::from(SLIDING_SEGMENTED_FONT_WEIGHT)
+                        },
+                        SLIDING_SEGMENTED_WEIGHT_ANIMATION_SECS,
+                    )
+                })
+                .collect(),
             separator_opacities,
             scaffold_color: theme.scaffold_background_color,
             momentary_press_emitted: false,
@@ -1566,6 +1561,7 @@ mod tests {
             content_opacities: Vec::new(),
             content_scales: Vec::new(),
             content_pulses: Vec::new(),
+            content_weights: Vec::new(),
             separator_opacities: Vec::new(),
             scaffold_color: CupertinoColors::SYSTEM_BACKGROUND,
             momentary_press_emitted: false,

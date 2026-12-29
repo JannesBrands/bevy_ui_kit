@@ -11,8 +11,7 @@ use super::super::segmented_shared::{
 };
 use super::super::shared::{CupertinoControlPart, PartVisuals};
 use super::{
-    CupertinoSlidingSegmentedControlState, SLIDING_SEGMENTED_FONT_WEIGHT,
-    SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT, SLIDING_SEGMENTED_MOMENTARY_MAX_SCALE,
+    CupertinoSlidingSegmentedControlState, SLIDING_SEGMENTED_MOMENTARY_MAX_SCALE,
     SLIDING_SEGMENTED_SEPARATOR_COLOR, SLIDING_SEGMENTED_SEPARATOR_INSET_DP,
     SLIDING_SEGMENTED_SEPARATOR_WIDTH_DP, SLIDING_SEGMENTED_SPRING_DAMPING,
     SLIDING_SEGMENTED_SPRING_STIFFNESS, SLIDING_SEGMENTED_VERTICAL_PADDING_DP,
@@ -230,12 +229,9 @@ pub(in crate::components::selection) fn paint_sliding_segments(
                         opacity.0 = 1.0;
                     }
                     if let Some(mut font) = font {
-                        let weight = if Some(index) == highlighted && !state.is_momentary {
-                            SLIDING_SEGMENTED_HIGHLIGHTED_FONT_WEIGHT
-                        } else {
-                            SLIDING_SEGMENTED_FONT_WEIGHT
-                        };
-                        font.weight = FontWeight(weight);
+                        // The animated highlight weight (w500..w600
+                        // lerp, settled at the target at rest).
+                        font.weight = FontWeight(state.content_weight_at(index));
                     }
                 }
             }
@@ -328,5 +324,85 @@ impl SlidingSegmentPulse {
         self.progress = sliding_segment_spring(0.0);
         self.progress.set_target_from_rest(1.0);
         self.active = true;
+    }
+}
+
+///   animation stops") while keeping the current thumb rect so the
+///   switch never jumps (CUP-61).
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct SlidingSegmentThumbSpring {
+    /// Spring driving the thumb's left edge (logical pixels).
+    pub left: SpringScalar,
+    /// Spring driving the thumb's width (logical pixels).
+    pub width: SpringScalar,
+}
+
+impl SlidingSegmentThumbSpring {
+    /// Creates a settled spring at the given rect.
+    #[must_use]
+    pub fn new(left: f32, width: f32) -> Self {
+        let spring = |initial: f32| {
+            SpringScalar::new(initial).with_params(
+                SLIDING_SEGMENTED_SPRING_STIFFNESS,
+                SLIDING_SEGMENTED_SPRING_DAMPING,
+            )
+        };
+        Self {
+            left: spring(left),
+            width: spring(width),
+        }
+    }
+
+    /// Current thumb left edge.
+    #[must_use]
+    pub const fn left_value(&self) -> f32 {
+        self.left.value
+    }
+
+    /// Current thumb width.
+    #[must_use]
+    pub const fn width_value(&self) -> f32 {
+        self.width.value
+    }
+
+    /// Retargets the spring from the current rect with zero velocity
+    /// (Flutter's `animateWith` starts a new simulation at rest).
+    pub const fn set_target(&mut self, left: f32, width: f32) {
+        self.left.set_target_from_rest(left);
+        self.width.set_target_from_rest(width);
+    }
+
+    /// Pins the spring at a rect with zero velocity (used while the thumb
+    /// follows a pointer drag directly).
+    pub const fn set_current(&mut self, left: f32, width: f32) {
+        self.left.value = left;
+        self.left.target = left;
+        self.left.reset_velocity();
+        self.width.value = width;
+        self.width.target = width;
+        self.width.reset_velocity();
+    }
+
+    /// Returns `true` when both axes are settled at their targets.
+    #[must_use]
+    pub fn is_settled(&self) -> bool {
+        self.left.is_settled() && self.width.is_settled()
+    }
+
+    /// Advances both axes by `dt_secs` (analytically exact). Under
+    /// reduced motion the spring snaps to its targets.
+    #[must_use]
+    pub fn step(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
+        if reduced_motion {
+            let left_changed = self.left.step(0.0, true);
+            let width_changed = self.width.step(0.0, true);
+            return left_changed || width_changed;
+        }
+        if !dt_secs.is_finite() || dt_secs <= 0.0 {
+            return false;
+        }
+        let left_changed = self.left.step(dt_secs, false);
+        let width_changed = self.width.step(dt_secs, false);
+        left_changed || width_changed
     }
 }

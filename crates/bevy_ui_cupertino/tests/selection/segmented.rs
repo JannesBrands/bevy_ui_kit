@@ -412,7 +412,14 @@ fn sliding_segmented_labels_follow_the_selection() {
     let segment = child_with(&app, control, CupertinoControlPart::SlidingSegment(20));
     activate(&mut app, segment);
 
-    // The emphasis moved with the selection (repainted, not just thumb).
+    // The emphasis lerps to the new selection over 200 ms (Flutter's
+    // `AnimatedDefaultTextStyle`): at zero elapsed time the weights
+    // have not moved yet…
+    assert_eq!(label_weight(&app, 10), 600);
+    assert_eq!(label_weight(&app, 20), 500);
+    assert_eq!(label_weight(&app, 30), 500);
+    // …and settle on the new selection after the lerp.
+    tick(&mut app, Duration::from_millis(250));
     assert_eq!(label_weight(&app, 10), 500);
     assert_eq!(label_weight(&app, 20), 600);
     assert_eq!(label_weight(&app, 30), 500);
@@ -588,9 +595,10 @@ fn sliding_segmented_drag_commits_only_on_release() {
         "no change event before release"
     );
     let _ = thumb;
-    // The highlighted label already reflects the drag target: the
-    // inherited theme text colour (linear-encoded in the theme) at
-    // the w600 highlight weight.
+    // The highlighted label is heading for the drag target: the
+    // inherited theme text colour (linear-encoded in the theme),
+    // with the weight lerping toward w600 over 200 ms (at zero
+    // elapsed time it still reads w500; see the settle below).
     let seg30 = child_with(&app, control, CupertinoControlPart::SlidingSegment(30));
     assert_eq!(
         app.world()
@@ -609,7 +617,19 @@ fn sliding_segmented_drag_commits_only_on_release() {
             .expect("label font")
             .weight
             .0,
-        600
+        500,
+        "weight lerp has not advanced at zero elapsed time"
+    );
+    tick(&mut app, Duration::from_millis(250));
+    assert_eq!(
+        app.world()
+            .entity(seg30)
+            .get::<bevy::text::TextFont>()
+            .expect("label font")
+            .weight
+            .0,
+        600,
+        "highlight weight settles at w600 after the lerp"
     );
 
     release_at(&mut app, control, 120.0);
