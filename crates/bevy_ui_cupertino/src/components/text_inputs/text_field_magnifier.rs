@@ -665,18 +665,19 @@ mod tests {
         assert_eq!(magnifier.in_out.to, 1.0, "show target is on");
 
         // Settle the 150 ms in/out: opacity 1, display Flex, loupe
-        // at gesture stack (72, 17) -> top-left (32, -56.5).
+        // at gesture stack (72, 17) -> top-left (31, -57.5) at the
+        // effective 6dp inset (authored 7 less the 1dp border).
         step_ms(&mut app, 200);
         let node = app.world().get::<Node>(loupe).unwrap().clone();
         assert_eq!(node.display, Display::Flex);
-        assert_eq!(node.left, Val::Px(32.0));
-        assert_eq!(node.top, Val::Px(-56.5));
+        assert_eq!(node.left, Val::Px(31.0));
+        assert_eq!(node.top, Val::Px(-57.5));
         assert_eq!(app.world().get::<UiOpacity>(loupe).unwrap().0, 1.0);
         assert_eq!(
             app.world().get::<UiTransform>(loupe).unwrap().translation,
             Val2::px(0.0, 0.0)
         );
-        // Clone offset: padding 7 - focal (40, 49.75) - loupe origin.
+        // Clone offset: effective padding 6 - focal (40, 49.75).
         let content_node = app.world().get::<Node>(content).unwrap().clone();
         assert_eq!(content_node.left, Val::Px(-65.0));
         assert_eq!(content_node.top, Val::Px(13.75));

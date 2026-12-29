@@ -203,7 +203,9 @@ fn multiline_height_grows_between_min_lines_and_max_lines() {
     // never below `minLines`. A 17 pt body at 1.2 line height = 20.4,
     // plus the 7 dp padding on both sides.
     let line_height = 17.0_f32 * 1.2;
-    let padding = 14.0_f32;
+    // Effective insets are the authored 14 less the 1dp border (at
+    // this app's scale factor 1.0).
+    let padding = 12.0_f32;
     let cases: [(&str, Option<usize>, Option<usize>, f32, bool); 4] = [
         ("one", None, None, 1.0, false),
         ("one\ntwo", None, None, 2.0, false),
@@ -273,7 +275,9 @@ fn empty_lines_keep_real_caret_and_handle_geometry() {
 
     let caret = find_marker::<CupertinoTextFieldCaret>(&mut app, field);
     let caret_node = app.world().get::<Node>(caret).expect("caret node");
-    let expected_caret_top = padding + third_line.top;
+    // Effective top inset (authored 7 - 1 border) plus the caret
+    // centering offset ((line - (line + 2)) / 2 = -1).
+    let expected_caret_top = padding - 1.0 - 1.0 + third_line.top;
     match caret_node.top {
         Val::Px(top) => assert!(
             (top - expected_caret_top).abs() < 0.5,
@@ -310,14 +314,14 @@ fn empty_lines_keep_real_caret_and_handle_geometry() {
     // Start endpoint is the bottom of line 0 (padding + first line
     // bottom); the left handle anchors at its box bottom (top =
     // endpoint - height).
-    let expected_start_top = padding + first_line.top + first_line.height - handle_height;
+    let expected_start_top = padding - 1.0 + first_line.top + first_line.height - handle_height;
     assert!(
         (start_top - expected_start_top).abs() < 0.5,
         "start handle top {start_top} vs {expected_start_top}"
     );
     // End endpoint is the bottom of line 2; the right handle anchors
     // one line height below its top (Flutter `boxes.bottom` endpoint).
-    let expected_end_top = padding + third_line.top + third_line.height - third_line.height;
+    let expected_end_top = padding - 1.0 + third_line.top + third_line.height - third_line.height;
     assert!(
         (end_top - expected_end_top).abs() < 0.5,
         "end handle top {end_top} vs {expected_end_top} (empty line counted)"

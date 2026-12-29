@@ -31,6 +31,8 @@ use common::spawn_widget;
 
 #[path = "containment/alerts.rs"]
 mod alerts;
+#[path = "containment/alerts_press_corners.rs"]
+mod alerts_press_corners;
 #[path = "containment/alerts_wp28.rs"]
 mod alerts_wp28;
 #[path = "containment/alerts_wp29.rs"]

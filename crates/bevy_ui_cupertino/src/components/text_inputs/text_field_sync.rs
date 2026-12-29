@@ -8,17 +8,19 @@ use super::text_field_paint::{
     CupertinoTextFieldSpanKind, CupertinoTextFieldValueSpan, value_text_segments,
 };
 use super::{
-    BackgroundColor, BorderColor, ChildOf, Color, Commands, CupertinoColors,
+    BackgroundColor, BorderColor, ChildOf, Color, Commands, ComputedNode, CupertinoColors,
     CupertinoNativeTextInput, CupertinoSearchTextFieldIcon, CupertinoSearchTextFieldRoot,
     CupertinoTextColor, CupertinoTextFieldAccessibilityLabel, CupertinoTextFieldAutofocusRequest,
-    CupertinoTextFieldClearButton, CupertinoTextFieldLocalizedClearLabel,
-    CupertinoTextFieldPlaceholderText, CupertinoTextFieldPrefixText, CupertinoTextFieldState,
-    CupertinoTextFieldSuffixText, CupertinoTextFieldSurface, CupertinoTextFieldValueText,
-    CupertinoThemeData, Display, Entity, FocusCause, FontSize, InputFocus, Node, Pickable, Query,
-    Res, ResMut, SEARCH_FIELD_MAX_PREFIX_ICON_SIZE_DP, SystemParam, TEXT_FIELD_BACKGROUND_COLOR,
+    CupertinoTextFieldBorderWidth, CupertinoTextFieldClearButton,
+    CupertinoTextFieldLocalizedClearLabel, CupertinoTextFieldPlaceholderText,
+    CupertinoTextFieldPrefixText, CupertinoTextFieldState, CupertinoTextFieldSuffixText,
+    CupertinoTextFieldSurface, CupertinoTextFieldValueText, CupertinoThemeData, Display, Entity,
+    FocusCause, FontSize, InputFocus, Node, Pickable, Query, Res, ResMut,
+    SEARCH_FIELD_MAX_PREFIX_ICON_SIZE_DP, SystemParam, TEXT_FIELD_BACKGROUND_COLOR,
     TEXT_FIELD_BORDER_COLOR, TEXT_FIELD_CLEAR_ICON_SIZE_DP, TEXT_FIELD_DISABLED_BACKGROUND_COLOR,
-    TEXT_SELECTION_HIGHLIGHT_ALPHA, TabIndex, Text, TextColor, TextFont, TextLayout, Val,
-    text_field_semantics, text_justify,
+    TEXT_SELECTION_HIGHLIGHT_ALPHA, TabIndex, Text, TextColor, TextFont, TextLayout, UiRect, Val,
+    hairline_width_dp, solved_alpha_on_backdrop, solved_exact_on_backdrop, text_field_semantics,
+    text_justify,
 };
 use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_text_style, project_text_font,
@@ -173,6 +175,8 @@ pub fn sync_text_field_visuals_system(
             &mut BorderColor,
             &mut Node,
             Option<&mut CupertinoBgColor>,
+            Option<&CupertinoTextFieldBorderWidth>,
+            &ComputedNode,
         ),
         (
             Without<CupertinoTextFieldClearButton>,
@@ -398,9 +402,78 @@ pub fn sync_text_field_visuals_system(
         }
     }
 
-    for (surface, search_root, mut background, mut border, mut surface_node, binding) in
-        &mut surfaces
+    for (
+        surface,
+        search_root,
+        mut background,
+        mut border,
+        mut surface_node,
+        binding,
+        authored_border,
+        computed,
+    ) in &mut surfaces
     {
+        // Flutter's width-0 default side paints as a one-physical-
+        // pixel hairline (`cupertino/text_field.dart`), so an
+        // authored zero resolves at the node's scale factor;
+        // explicit widths and borderless/search surfaces keep
+        // theirs. Compared every frame, written only on a
+        // difference (a window scale change is not a dirty owner).
+        let expected_border_width = match authored_border {
+            Some(width) if width.0 == 0.0 => hairline_width_dp(computed.inverse_scale_factor),
+            Some(width) => width.0,
+            None => 0.0,
+        };
+        let old_border_width = match surface_node.border.top {
+            Val::Px(value) => value.max(0.0),
+            _ => 0.0,
+        };
+        let expected_border_rect = UiRect::all(Val::Px(expected_border_width));
+        if surface_node.border != expected_border_rect {
+            surface_node.border = expected_border_rect;
+        }
+        // Flutter's decoration border paints inside the box edge
+        // without insetting the padded content; Bevy's border-box
+        // layout insets content by the border on every side (text
+        // measured the border width right and low). When the
+        // resolved border width changes (first layout, or a window
+        // scale change), shift the content insets by the delta so
+        // the authored padding measures from the outer edge, as in
+        // Flutter — queued once per change, never per frame.
+        if authored_border.is_some()
+            && (expected_border_width - old_border_width).abs() > f32::EPSILON
+        {
+            let owner = surface.owner;
+            let delta = expected_border_width - old_border_width;
+            commands.queue(move |world: &mut bevy::ecs::world::World| {
+                use super::text_field_stack::CupertinoTextFieldStackPadding;
+                let mut stacks = world.query::<(
+                    &mut CupertinoTextFieldStackPadding,
+                    &super::CupertinoTextFieldStack,
+                )>();
+                for (mut padding, stack) in stacks.iter_mut(world) {
+                    if stack.owner == owner {
+                        padding.left = (padding.left - delta).max(0.0);
+                        padding.right = (padding.right - delta).max(0.0);
+                        padding.top = (padding.top - delta).max(0.0);
+                        padding.bottom = (padding.bottom - delta).max(0.0);
+                    }
+                }
+                let mut values = world.query::<(&mut Node, &CupertinoTextFieldValueText)>();
+                for (mut node, marker) in values.iter_mut(world) {
+                    if marker.owner == owner {
+                        shrink_padding(&mut node.padding, delta);
+                    }
+                }
+                let mut placeholders =
+                    world.query::<(&mut Node, &CupertinoTextFieldPlaceholderText)>();
+                for (mut node, marker) in placeholders.iter_mut(world) {
+                    if marker.owner == owner {
+                        shrink_padding(&mut node.padding, delta);
+                    }
+                }
+            });
+        }
         if !dirty_owners.contains(&surface.owner) {
             continue;
         }
@@ -445,12 +518,23 @@ pub fn sync_text_field_visuals_system(
         }
         // C57: the border colour is focus-invariant; only the
         // background changes for a disabled default decoration.
+        // The translucent border blends over the field surface in
+        // Flutter's sRGB compositing; solve it against that surface
+        // (the 0x33 default measured 231 against Flutter's 204
+        // unsolved) — exact for the theme default, alpha-only for
+        // an explicit host colour.
+        let border_backdrop = state
+            .background_color
+            .unwrap_or(TEXT_FIELD_BACKGROUND_COLOR);
         let expected_border = if surface.borderless {
             Color::NONE
         } else if let Some(color) = state.border_color {
-            theme.resolved_color(&color)
+            theme.resolved_color(&solved_alpha_on_backdrop(&color, &border_backdrop))
         } else {
-            theme.resolved_color(&TEXT_FIELD_BORDER_COLOR)
+            theme.resolved_color(&solved_exact_on_backdrop(
+                &TEXT_FIELD_BORDER_COLOR,
+                &border_backdrop,
+            ))
         };
         if border.top != expected_border {
             *border = BorderColor::all(expected_border);
@@ -1103,4 +1187,17 @@ pub fn sync_text_field_accessibility_system(
         // from the role + disabled/read-only flags (WP-5/A-07,
         // WP-9/T28).
     }
+}
+
+/// Shrinks every side of `padding` by `delta` (clamped at zero),
+/// for the border-inset compensation queued by the surface pass.
+fn shrink_padding(padding: &mut UiRect, delta: f32) {
+    let shrink = |value: Val| match value {
+        Val::Px(px) => Val::Px((px - delta).max(0.0)),
+        other => other,
+    };
+    padding.left = shrink(padding.left);
+    padding.right = shrink(padding.right);
+    padding.top = shrink(padding.top);
+    padding.bottom = shrink(padding.bottom);
 }

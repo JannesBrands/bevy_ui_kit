@@ -17,6 +17,7 @@ use accesskit::Role;
 use bevy::app::App;
 use bevy::asset::AssetId;
 use bevy::camera::NormalizedRenderTarget;
+use bevy::color::Alpha;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -44,12 +45,13 @@ use bevy_ui_cupertino::components::text_inputs::{
     CupertinoTextFormFieldRowState, CupertinoTextSelectionActionKind,
     CupertinoTextSelectionToolbar, CupertinoTextSelectionToolbarButton,
     CupertinoTextSelectionToolbarState, CupertinoValidatorId, SEARCH_FIELD_BORDER_RADIUS_DP,
-    SEARCH_FIELD_PADDING_X_DP, SEARCH_FIELD_PADDING_Y_DP, TEXT_FIELD_BORDER_COLOR,
-    TEXT_FIELD_BORDER_RADIUS_DP, TEXT_FIELD_BORDER_WIDTH_DP, TEXT_FIELD_DISABLED_BACKGROUND_COLOR,
-    TEXT_FIELD_MIN_HEIGHT_DP, TEXT_FIELD_PADDING_DP, TEXT_SELECTION_TOOLBAR_ANCHOR_GAP_DP,
-    TEXT_SELECTION_TOOLBAR_ARROW_HEIGHT_DP, TEXT_SELECTION_TOOLBAR_BUTTON_HEIGHT_DP,
-    TEXT_SELECTION_TOOLBAR_BUTTON_PADDING_X_DP, TEXT_SELECTION_TOOLBAR_BUTTON_PADDING_Y_DP,
-    TEXT_SELECTION_TOOLBAR_TEXT_COLOR, ios_caret_opacity_at, validate_text,
+    SEARCH_FIELD_PADDING_X_DP, SEARCH_FIELD_PADDING_Y_DP, TEXT_FIELD_BACKGROUND_COLOR,
+    TEXT_FIELD_BORDER_COLOR, TEXT_FIELD_BORDER_RADIUS_DP, TEXT_FIELD_BORDER_WIDTH_DP,
+    TEXT_FIELD_DISABLED_BACKGROUND_COLOR, TEXT_FIELD_MIN_HEIGHT_DP, TEXT_FIELD_PADDING_DP,
+    TEXT_SELECTION_TOOLBAR_ANCHOR_GAP_DP, TEXT_SELECTION_TOOLBAR_ARROW_HEIGHT_DP,
+    TEXT_SELECTION_TOOLBAR_BUTTON_HEIGHT_DP, TEXT_SELECTION_TOOLBAR_BUTTON_PADDING_X_DP,
+    TEXT_SELECTION_TOOLBAR_BUTTON_PADDING_Y_DP, TEXT_SELECTION_TOOLBAR_TEXT_COLOR,
+    ios_caret_opacity_at, solved_exact_on_backdrop, validate_text,
 };
 use bevy_ui_cupertino::foundation::{AutovalidateMode, UiOpacity};
 use bevy_ui_cupertino::foundations::colors::{
@@ -120,9 +122,11 @@ fn text_field_matches_cupertino_geometry() {
     );
 
     let border = component_of::<BorderColor>(&app, surface);
+    // The border colour is exact-solved against the field surface
+    // (white in light): 0x33 black lands on 204 grey, not 231.
     assert_eq!(
         border.top,
-        TEXT_FIELD_BORDER_COLOR.resolve(
+        solved_exact_on_backdrop(&TEXT_FIELD_BORDER_COLOR, &TEXT_FIELD_BACKGROUND_COLOR).resolve(
             CupertinoBrightness::Light,
             false,
             CupertinoUserInterfaceLevel::Base
@@ -196,7 +200,10 @@ fn focus_leaves_the_border_unchanged_and_disabled_fields_reject_focus() {
     let theme = current_theme(&app);
     assert_eq!(
         component_of::<BorderColor>(&app, surface).top,
-        theme.resolved_color(&TEXT_FIELD_BORDER_COLOR)
+        theme.resolved_color(&solved_exact_on_backdrop(
+            &TEXT_FIELD_BORDER_COLOR,
+            &TEXT_FIELD_BACKGROUND_COLOR
+        ))
     );
     assert!(component_of::<CupertinoTextFieldState>(&app, root).focused);
 
@@ -208,7 +215,7 @@ fn focus_leaves_the_border_unchanged_and_disabled_fields_reject_focus() {
     app.update();
     assert_eq!(
         component_of::<BorderColor>(&app, surface).top,
-        TEXT_FIELD_BORDER_COLOR.resolve(
+        solved_exact_on_backdrop(&TEXT_FIELD_BORDER_COLOR, &TEXT_FIELD_BACKGROUND_COLOR).resolve(
             CupertinoBrightness::Dark,
             false,
             CupertinoUserInterfaceLevel::Base
@@ -232,8 +239,11 @@ fn focus_leaves_the_border_unchanged_and_disabled_fields_reject_focus() {
         .expect("disabled surface");
     assert_eq!(
         component_of::<BorderColor>(&app, disabled_surface).top,
-        current_theme(&app).resolved_color(&TEXT_FIELD_BORDER_COLOR),
-        "disabled keeps the same border colour; only the background changes"
+        current_theme(&app).resolved_color(&solved_exact_on_backdrop(
+            &TEXT_FIELD_BORDER_COLOR,
+            &TEXT_FIELD_BACKGROUND_COLOR
+        )),
+        "disabled keeps the same (surface-solved) border colour; only the background changes"
     );
     assert_eq!(
         background_of(&app, disabled_surface),
@@ -418,9 +428,15 @@ fn search_field_matches_geometry_and_filters_live() {
 
     app.update();
     let theme = current_theme(&app);
+    // The tertiary fill is exact-solved against the scaffold at
+    // spawn (see the WP-14 decoration-stability test).
+    let solved_fill = CupertinoColors::TERTIARY_SYSTEM_FILL
+        .solved_against_backdrop(&theme.scaffold_background_color, |fg, bg, _brightness| {
+            bevy_ui_cupertino::foundation::srgb_exact_color(fg, bg, fg.alpha())
+        });
     assert_eq!(
         background_of(&app, root),
-        theme.resolved_color(&CupertinoColors::TERTIARY_SYSTEM_FILL)
+        theme.resolved_color(&solved_fill)
     );
 
     app.world_mut()
@@ -1057,4 +1073,55 @@ fn form_row_label_becomes_the_field_accessibility_label() {
     assert_eq!(node.role(), Role::TextInput);
     assert_eq!(node.label(), Some("Email"));
     assert_eq!(node.placeholder(), Some("you@example.com"));
+}
+
+/// Flutter's width-0 default side (`_kDefaultRoundedBorderSide`)
+/// paints as a one-physical-pixel hairline: after the visual sync
+/// the surface border resolves at the node's scale factor (1.0 dp
+/// in this headless app), while an explicit width is kept.
+#[test]
+fn text_field_default_border_paints_hairline_after_sync() {
+    let mut app = text_inputs_test_app();
+    let _root = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoTextField::new()
+            .placeholder("Name")
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let surface = single::<CupertinoTextFieldSurface>(&mut app);
+    assert_eq!(
+        node_of(&app, surface).border,
+        UiRect::all(Val::Px(1.0)),
+        "authored width 0 paints the physical hairline"
+    );
+    let settled = app
+        .world()
+        .entity(surface)
+        .get_change_ticks::<Node>()
+        .unwrap()
+        .changed;
+    app.update();
+    assert_eq!(
+        settled,
+        app.world()
+            .entity(surface)
+            .get_change_ticks::<Node>()
+            .unwrap()
+            .changed,
+        "idle frames must not rewrite the border"
+    );
+
+    let mut app = text_inputs_test_app();
+    let _root = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoTextField::new()
+            .border_width(2.0)
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let surface = single::<CupertinoTextFieldSurface>(&mut app);
+    assert_eq!(
+        node_of(&app, surface).border,
+        UiRect::all(Val::Px(2.0)),
+        "explicit border widths paint verbatim"
+    );
 }

@@ -15,6 +15,7 @@
 use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
+use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
@@ -192,7 +193,14 @@ fn search_background_is_stable_across_focus_and_disabled() {
     // decoration colour (`search_field.dart:525-530`).
     let mut app = text_inputs_test_app();
     let theme = current_theme(&app);
-    let expected = theme.resolved_color(&CupertinoColors::TERTIARY_SYSTEM_FILL);
+    // WP-14/C50 updated: the translucent tertiary fill is
+    // exact-solved against the scaffold at spawn (Flutter's sRGB
+    // blend over white lands on 239 grey, not the linear 244).
+    let solved_fill = CupertinoColors::TERTIARY_SYSTEM_FILL
+        .solved_against_backdrop(&theme.scaffold_background_color, |fg, bg, _brightness| {
+            bevy_ui_cupertino::foundation::srgb_exact_color(fg, bg, fg.alpha())
+        });
+    let expected = theme.resolved_color(&solved_fill);
     let root = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoSearchTextField::new().spawn(commands, parent, theme)
     });

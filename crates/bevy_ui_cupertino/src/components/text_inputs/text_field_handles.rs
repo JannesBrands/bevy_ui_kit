@@ -541,10 +541,12 @@ mod tests {
 
         let start_node = app.world().get::<Node>(start_handle).unwrap().clone();
         assert_eq!(start_node.display, Display::Flex);
-        // Left anchor (6, 30.5) on endpoint (7+20, 7+20): the ball
-        // hangs 10.5 above the line top (y = 27 − 30.5 = −3.5).
-        assert_eq!(start_node.left, Val::Px(21.0));
-        assert_eq!(start_node.top, Val::Px(-3.5));
+        // Left anchor (6, 30.5) on endpoint (6+20, 6+20) (the
+        // effective inset is 6 at scale 1: the 1dp hairline border
+        // comes off the authored 7dp padding): the ball hangs
+        // 10.5 above the line top (y = 26 − 30.5 = −4.5).
+        assert_eq!(start_node.left, Val::Px(20.0));
+        assert_eq!(start_node.top, Val::Px(-4.5));
         assert_eq!(start_node.width, Val::Px(12.0));
         assert_eq!(start_node.height, Val::Px(30.5));
         assert_eq!(
@@ -557,10 +559,10 @@ mod tests {
 
         let end_node = app.world().get::<Node>(end_handle).unwrap().clone();
         assert_eq!(end_node.display, Display::Flex);
-        // Right anchor (6, 20) on endpoint (7+60, 27): the flipped
-        // handle starts at the line top (y=7), ball below the line.
-        assert_eq!(end_node.left, Val::Px(61.0));
-        assert_eq!(end_node.top, Val::Px(7.0));
+        // Right anchor (6, 20) on endpoint (6+60, 26): the flipped
+        // handle starts at the line top (y=6), ball below the line.
+        assert_eq!(end_node.left, Val::Px(60.0));
+        assert_eq!(end_node.top, Val::Px(6.0));
         assert_eq!(
             app.world()
                 .get::<UiTransformComponent>(end_handle)
@@ -667,12 +669,12 @@ mod tests {
             .set(root, bevy::input_focus::FocusCause::Navigated);
         app.update();
 
-        // RTL boundaries mirror to x=90 (grapheme 2) and x=50
-        // (grapheme 6); start is flipped (top = line top), end is
-        // upright (top = line top − 10.5).
+        // RTL boundaries mirror to x=89 (grapheme 2) and x=49
+        // (grapheme 6) at the effective 6dp inset; start is flipped
+        // (top = line top), end is upright (top = line top − 10.5).
         let start_node = app.world().get::<Node>(start_handle).unwrap().clone();
-        assert_eq!(start_node.left, Val::Px(91.0));
-        assert_eq!(start_node.top, Val::Px(7.0));
+        assert_eq!(start_node.left, Val::Px(90.0));
+        assert_eq!(start_node.top, Val::Px(6.0));
         assert_eq!(
             app.world()
                 .get::<UiTransformComponent>(start_handle)
@@ -681,8 +683,8 @@ mod tests {
             Rot2::radians(core::f32::consts::PI)
         );
         let end_node = app.world().get::<Node>(end_handle).unwrap().clone();
-        assert_eq!(end_node.left, Val::Px(51.0));
-        assert_eq!(end_node.top, Val::Px(-3.5));
+        assert_eq!(end_node.left, Val::Px(50.0));
+        assert_eq!(end_node.top, Val::Px(-4.5));
         assert_eq!(
             app.world()
                 .get::<UiTransformComponent>(end_handle)

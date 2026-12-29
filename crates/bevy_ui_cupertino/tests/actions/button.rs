@@ -464,24 +464,26 @@ fn press_fade_uses_ease_in_out_cubic_emphasized() {
     );
     assert_eq!(promoted.pending_target_opacity(), None);
 
-    // Halfway through the release leg (t = 0.5): easeOutCubic(0.5)
-    // ≈ 0.8751 composed under decelerate ≈ 0.9844, so the opacity is
-    // 0.4 + 0.6 * 0.9844 ≈ 0.9906.
+    // Halfway through the release leg (t = 0.5): the controller
+    // value is 1 - easeOutCubic(0.5) ≈ 0.1249, shaped by the outer
+    // decelerate (≈ 0.234), so the opacity is
+    // 1 - 0.6 * 0.234 ≈ 0.859 — the decelerate shapes the value,
+    // not the leg progress.
     tick(&mut app, Duration::from_millis(90));
     let restored = button_state(&app, button).opacity;
-    let expected_release_mid = (1.0 - CUPERTINO_BUTTON_PRESSED_OPACITY).mul_add(
-        EasingCurve::Decelerate.ease(EasingCurve::EaseOutCubic.ease(0.5)),
-        CUPERTINO_BUTTON_PRESSED_OPACITY,
+    let expected_release_mid = (CUPERTINO_BUTTON_PRESSED_OPACITY - 1.0).mul_add(
+        EasingCurve::Decelerate.ease(1.0 - EasingCurve::EaseOutCubic.ease(0.5)),
+        1.0,
     );
     assert_close(
         restored,
         expected_release_mid,
         1e-5,
-        "decelerate-composed release mid",
+        "decelerate(value) release mid",
     );
     assert!(
-        (restored - 0.9906).abs() < 0.01,
-        "decelerate-composed release midpoint opacity: {restored}"
+        (restored - 0.859).abs() < 0.01,
+        "decelerate(value) release midpoint opacity: {restored}"
     );
     tick(&mut app, Duration::from_millis(90));
     assert_close(button_state(&app, button).opacity, 1.0, 1e-5, "restored");
@@ -498,9 +500,51 @@ fn press_fade_uses_ease_in_out_cubic_emphasized() {
     tap_up(&mut app, button);
     tick(&mut app, Duration::from_millis(90));
     let restored = button_state(&app, button).opacity;
+    let expected_unqueued = (CUPERTINO_BUTTON_PRESSED_OPACITY - 1.0).mul_add(
+        EasingCurve::Decelerate.ease(1.0 - EasingCurve::EaseOutCubic.ease(0.5)),
+        1.0,
+    );
+    assert_close(
+        restored,
+        expected_unqueued,
+        1e-5,
+        "unqueued release decelerates the controller value",
+    );
+}
+
+/// A quick tap (release before the press fade advances) finishes
+/// the 120 ms press fade-out first, then runs the 180 ms release
+/// leg: at 150 ms after the tap the label is still well faded,
+/// matching Flutter's `_animate` early-return + completion re-check.
+#[test]
+fn quick_tap_finishes_press_fade_before_release_fade() {
+    let mut app = actions_test_app();
+    let parent = root(&mut app);
+    let button = spawn_button(&mut app, parent, CupertinoButton::new("Quick"));
+    app.update();
+
+    tap_down(&mut app, button);
+    tap_up(&mut app, button);
+    let queued = button_state(&app, button);
+    assert_eq!(
+        queued.pending_target_opacity(),
+        Some(1.0),
+        "the release target queues behind the press fade"
+    );
+
+    // 150 ms after the tap: press leg (120 ms) done, release leg
+    // 30 ms in (t = 1/6): controller value 1 - easeOutCubic(1/6),
+    // rendered through the outer decelerate.
+    tick(&mut app, Duration::from_millis(150));
+    let opacity = button_state(&app, button).opacity;
+    let expected = (CUPERTINO_BUTTON_PRESSED_OPACITY - 1.0).mul_add(
+        EasingCurve::Decelerate.ease(1.0 - EasingCurve::EaseOutCubic.ease(30.0 / 180.0)),
+        1.0,
+    );
+    assert_close(opacity, expected, 1e-5, "quick-tap opacity at 150 ms");
     assert!(
-        (restored - 0.9906).abs() < 0.01,
-        "decelerate-composed release midpoint opacity: {restored}"
+        opacity < 0.75,
+        "quick tap is still faded at 150 ms (was {opacity} with per-leg composition)"
     );
 }
 

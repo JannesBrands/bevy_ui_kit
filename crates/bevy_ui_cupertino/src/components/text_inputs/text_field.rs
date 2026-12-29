@@ -14,18 +14,18 @@ use super::text_field_stack::{
     spawn_text_field_stack, val_px,
 };
 use super::{
-    Activate, AlignItems, BackgroundColor, BorderColor, BorderRadius, CARET_WIDTH_DP,
-    CLEAR_BUTTON_COLOR, ChildOf, Color, Commands, Component, CupertinoClearButtonMode,
-    CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoKeyboardType,
-    CupertinoOverlayVisibilityMode, CupertinoSearchSuffixTapped, CupertinoTextAlign,
-    CupertinoTextCapitalization, CupertinoTextColor, CupertinoTextDirection,
+    Activate, AlignItems, BackgroundColor, BorderColor, BorderRadius, CARET_HEIGHT_BONUS_DP,
+    CARET_WIDTH_DP, CLEAR_BUTTON_COLOR, ChildOf, Color, Commands, Component,
+    CupertinoClearButtonMode, CupertinoColors, CupertinoDynamicColor, CupertinoIcon,
+    CupertinoKeyboardType, CupertinoOverlayVisibilityMode, CupertinoSearchSuffixTapped,
+    CupertinoTextAlign, CupertinoTextCapitalization, CupertinoTextColor, CupertinoTextDirection,
     CupertinoTextFieldState, CupertinoTextInputAction, CupertinoThemeData, Display, Entity,
     FlexDirection, FocusCause, FontSize, InputFocus, Justify, JustifyContent, Node, On, Pickable,
     PointerClick, PositionType, Query, ResMut, TEXT_FIELD_BACKGROUND_COLOR,
     TEXT_FIELD_BORDER_COLOR, TEXT_FIELD_BORDER_RADIUS_DP, TEXT_FIELD_BORDER_WIDTH_DP,
     TEXT_FIELD_CLEAR_BUTTON_PADDING_DP, TEXT_FIELD_CLEAR_ICON_SIZE_DP,
     TEXT_FIELD_LINE_HEIGHT_FACTOR, TEXT_FIELD_PADDING_DP, TEXT_FIELD_PREFIX_BOX_DP, TabIndex, Text,
-    TextColor, TextFont, TextLayout, UiOpacity, UiRect, Val,
+    TextColor, TextFont, TextLayout, UiOpacity, UiRect, Val, solved_exact_on_backdrop,
 };
 use crate::components::actions::button_semantics;
 use crate::components::shared::spawn_icon_text;
@@ -53,6 +53,16 @@ pub struct CupertinoTextFieldSurface {
     /// (`CupertinoTextField.borderless`).
     pub borderless: bool,
 }
+
+/// Authored border width of a bordered text-field surface, in dp.
+///
+/// Flutter's default side width is 0 (`_kDefaultRoundedBorderSide`,
+/// `cupertino/text_field.dart`), which paints as a hairline of one
+/// physical pixel; the visual sync turns an authored zero into that
+/// hairline at the node's scale factor and leaves explicit widths
+/// untouched.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct CupertinoTextFieldBorderWidth(pub f32);
 
 /// Value [`Text`] child of a text field or search field.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -963,7 +973,15 @@ impl CupertinoTextField {
         let surface = commands
             .spawn((
                 surface_node,
-                BorderColor::all(theme.resolved_color(&TEXT_FIELD_BORDER_COLOR)),
+                BorderColor::all(
+                    theme.resolved_color(&solved_exact_on_backdrop(
+                        &TEXT_FIELD_BORDER_COLOR,
+                        &self
+                            .state
+                            .background_color
+                            .unwrap_or(TEXT_FIELD_BACKGROUND_COLOR),
+                    )),
+                ),
                 BackgroundColor(theme.resolved_color(&TEXT_FIELD_BACKGROUND_COLOR)),
                 CupertinoTextFieldSurface {
                     owner: root,
@@ -972,6 +990,11 @@ impl CupertinoTextField {
                 ChildOf(root),
             ))
             .id();
+        if !self.borderless {
+            commands
+                .entity(surface)
+                .insert(CupertinoTextFieldBorderWidth(border_width));
+        }
         commands
             .entity(surface)
             .observe(on_text_field_click)
@@ -1034,8 +1057,23 @@ impl CupertinoTextField {
                 state: &self.state,
                 font_size_dp,
                 justify,
-                padding: UiRect::all(Val::Px(TEXT_FIELD_PADDING_DP)),
-                placeholder_color: CupertinoColors::PLACEHOLDER_TEXT,
+                // Bevy's border-box layout insets content by the
+                // border; Flutter measures the padding from the
+                // outer edge, so an explicit border width comes off
+                // the content insets here (the resolved hairline
+                // case is compensated by the visual sync instead).
+                padding: UiRect::all(Val::Px((TEXT_FIELD_PADDING_DP - border_width).max(0.0))),
+                // The translucent placeholder blends over the field
+                // background in Flutter's sRGB compositing; solve
+                // it against that surface (white measured 220
+                // against Flutter's 197 unsolved).
+                placeholder_color: solved_exact_on_backdrop(
+                    &CupertinoColors::PLACEHOLDER_TEXT,
+                    &self
+                        .state
+                        .background_color
+                        .unwrap_or(TEXT_FIELD_BACKGROUND_COLOR),
+                ),
             },
         );
         // WP-14/F7: expose the value scroll view as the
@@ -1088,7 +1126,18 @@ impl CupertinoTextField {
                 UiRect::horizontal(Val::Px(TEXT_FIELD_CLEAR_BUTTON_PADDING_DP)),
                 theme,
                 CupertinoIcon::ClearThickCircled,
-                CLEAR_BUTTON_COLOR,
+                // The translucent clear glyph blends over the field
+                // surface (or the scaffold when borderless).
+                solved_exact_on_backdrop(
+                    &CLEAR_BUTTON_COLOR,
+                    &(if self.borderless {
+                        theme.scaffold_background_color
+                    } else {
+                        self.state
+                            .background_color
+                            .unwrap_or(TEXT_FIELD_BACKGROUND_COLOR)
+                    }),
+                ),
                 self.clear_button_label
                     .as_deref()
                     .unwrap_or(CLEAR_BUTTON_ACCESSIBILITY_LABEL),
@@ -1122,9 +1171,13 @@ pub(super) fn spawn_caret(
     font_size_dp: f32,
     padding: UiRect,
 ) -> Entity {
+    // iOS prototype height (`_computeCaretPrototype`): the explicit
+    // cursor height or the preferred line height, plus 2 dp; the
+    // caret-scroll pass re-derives it from the laid-out line height.
     let height_dp = state
         .cursor_height_dp
-        .unwrap_or(font_size_dp * TEXT_FIELD_LINE_HEIGHT_FACTOR);
+        .unwrap_or(font_size_dp * TEXT_FIELD_LINE_HEIGHT_FACTOR)
+        .mul_add(1.0, CARET_HEIGHT_BONUS_DP);
     let width_dp = positive_or(state.cursor_width_dp, CARET_WIDTH_DP);
     let color = state.cursor_color.map_or_else(
         || theme.resolved_primary_color(),

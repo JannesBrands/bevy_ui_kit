@@ -22,8 +22,8 @@ use super::{
     SEARCH_FIELD_PREFIX_INSET_DP, SEARCH_FIELD_SUFFIX_INSET_DP, TEXT_FIELD_LINE_HEIGHT_FACTOR,
     TabIndex, TextLayout, UiRect, Val, on_text_field_activate, on_text_field_click,
     on_text_field_magnifier_cancel, on_text_field_magnifier_drag_end, on_text_field_pointer_drag,
-    on_text_field_pointer_press, on_text_field_secondary_press, spawn_clear_button,
-    text_field_semantics, text_justify,
+    on_text_field_pointer_press, on_text_field_secondary_press, solved_alpha_on_backdrop,
+    solved_exact_on_backdrop, spawn_clear_button, text_field_semantics, text_justify,
 };
 use crate::components::shared::spawn_icon_text;
 use accesskit::Role;
@@ -414,6 +414,26 @@ impl CupertinoSearchTextField {
             .mul_add(1.0, 2.0 * SEARCH_FIELD_PADDING_Y_DP)
             .max(1.0);
         let root_direction = self.state.resolved_text_direction(theme.direction);
+        // The translucent tertiary fill, placeholder and item icons
+        // blend over the scaffold / field surface in Flutter's sRGB
+        // compositing; Bevy blends in linear space (the fill showed
+        // 244 against Flutter's 239, the placeholder ink ~30% pale),
+        // so the defaults are exact-solved against their backdrops
+        // and explicit host colours keep their RGB alpha-matched.
+        let scaffold = &theme.scaffold_background_color;
+        let solved_background = if self.background_color == CupertinoColors::TERTIARY_SYSTEM_FILL {
+            solved_exact_on_backdrop(&self.background_color, scaffold)
+        } else {
+            solved_alpha_on_backdrop(&self.background_color, scaffold)
+        };
+        let effective_background = solved_background.blend_over(*scaffold);
+        let solved_item_color = if self.item_color == CupertinoColors::SECONDARY_LABEL {
+            solved_exact_on_backdrop(&self.item_color, &effective_background)
+        } else {
+            solved_alpha_on_backdrop(&self.item_color, &effective_background)
+        };
+        let solved_placeholder_color =
+            solved_exact_on_backdrop(&CupertinoColors::SECONDARY_LABEL, &effective_background);
         let root = commands
             .spawn((
                 Node {
@@ -424,8 +444,8 @@ impl CupertinoSearchTextField {
                     border_radius: BorderRadius::all(Val::Px(self.border_radius_dp)),
                     ..Node::default()
                 },
-                CupertinoBgColor(self.background_color),
-                BackgroundColor(theme.resolved_color(&self.background_color)),
+                CupertinoBgColor(solved_background),
+                BackgroundColor(theme.resolved_color(&solved_background)),
                 CupertinoSearchTextFieldRoot,
                 // WP-7 follow-up: query arrow keys stay with the search
                 // field while focus is inside it (foundation keyboard
@@ -496,7 +516,7 @@ impl CupertinoSearchTextField {
             root,
             self.prefix_icon,
             scaled_item_size,
-            self.item_color,
+            solved_item_color,
             theme,
         );
         commands.entity(icon).insert((
@@ -535,7 +555,7 @@ impl CupertinoSearchTextField {
                     Val::Px(SEARCH_FIELD_PADDING_X_DP),
                     Val::Px(SEARCH_FIELD_PADDING_Y_DP),
                 ),
-                placeholder_color: CupertinoColors::SECONDARY_LABEL,
+                placeholder_color: solved_placeholder_color,
             },
         );
         commands
@@ -556,7 +576,7 @@ impl CupertinoSearchTextField {
             ),
             theme,
             self.suffix_icon,
-            self.item_color,
+            solved_item_color,
             CLEAR_BUTTON_ACCESSIBILITY_LABEL,
             true,
         );

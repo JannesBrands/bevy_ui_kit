@@ -205,7 +205,8 @@ fn wp31_spawned_per_edge_padding_drives_caret_reveal() {
         ..ComputedNode::default()
     });
     // Park the caret mid-value (grapheme 50 -> glyph x 400, plus
-    // the 7 px start inset = 407 in content coordinates).
+    // the effective 6 px start inset = 406 in content coordinates;
+    // the authored 7 less the 1dp border inset at scale 1).
     app.world_mut()
         .get_mut::<CupertinoTextFieldState>(root)
         .expect("state")
@@ -215,15 +216,15 @@ fn wp31_spawned_per_edge_padding_drives_caret_reveal() {
         .set(root, bevy::input_focus::FocusCause::Navigated);
     app.update();
 
-    // reveal_end = 407 + caret 2 + derived padding 60 = 469;
-    // desired offset = 469 - viewport 200 = 269 (the default
-    // padding 20 would reveal at 229 instead).
+    // reveal_end = 406 + caret 2 + derived padding 60 = 468;
+    // desired offset = 468 - viewport 200 = 268 (the default
+    // padding 20 would reveal at 228 instead).
     let scroll_state = app
         .world()
         .get::<ScrollViewState>(scroll)
         .expect("scroll state");
-    assert_eq!(scroll_state.offset.x, 269.0);
-    assert_eq!(scroll_state.content_extent.x, 814.0);
+    assert_eq!(scroll_state.offset.x, 268.0);
+    assert_eq!(scroll_state.content_extent.x, 812.0);
     assert_eq!(scroll_state.viewport_extent.x, 200.0);
 }
 

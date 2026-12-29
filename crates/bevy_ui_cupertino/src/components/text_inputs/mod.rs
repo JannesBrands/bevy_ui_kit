@@ -88,8 +88,8 @@ use bevy::text::{FontSize, Justify, TextColor, TextFont, TextLayout};
 use bevy::time::Time;
 use bevy::ui::widget::Text;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderColor, BorderRadius, Display, FlexDirection, JustifyContent,
-    Node, PositionType, UiRect, UiTransform, Val, Val2,
+    AlignItems, BackgroundColor, BorderColor, BorderRadius, ComputedNode, Display, FlexDirection,
+    JustifyContent, Node, PositionType, UiRect, UiTransform, Val, Val2,
 };
 use bevy::ui_widgets::Activate;
 use bevy_ui_foundation::{EasingCurve, TimedCurve, UiOpacity};
@@ -126,12 +126,12 @@ mod toolbar_lifecycle;
 
 use self::a11y_text_actions::handle_cupertino_text_action_requests;
 pub use self::constants::{
-    CARET_BLINK_CYCLE_SECS, CARET_HEIGHT_DP, CARET_WIDTH_DP, CLEAR_BUTTON_COLOR,
-    SEARCH_FIELD_BORDER_RADIUS_DP, SEARCH_FIELD_HEIGHT_DP, SEARCH_FIELD_ICON_SIZE_DP,
-    SEARCH_FIELD_MAX_PREFIX_ICON_SIZE_DP, SEARCH_FIELD_PADDING_X_DP, SEARCH_FIELD_PADDING_Y_DP,
-    SEARCH_FIELD_PREFIX_INSET_DP, SEARCH_FIELD_SUFFIX_INSET_DP, TEXT_FIELD_BACKGROUND_COLOR,
-    TEXT_FIELD_BORDER_COLOR, TEXT_FIELD_BORDER_RADIUS_DP, TEXT_FIELD_BORDER_WIDTH_DP,
-    TEXT_FIELD_CLEAR_BUTTON_PADDING_DP, TEXT_FIELD_CLEAR_ICON_SIZE_DP,
+    CARET_BLINK_CYCLE_SECS, CARET_HEIGHT_BONUS_DP, CARET_HEIGHT_DP, CARET_WIDTH_DP,
+    CLEAR_BUTTON_COLOR, SEARCH_FIELD_BORDER_RADIUS_DP, SEARCH_FIELD_HEIGHT_DP,
+    SEARCH_FIELD_ICON_SIZE_DP, SEARCH_FIELD_MAX_PREFIX_ICON_SIZE_DP, SEARCH_FIELD_PADDING_X_DP,
+    SEARCH_FIELD_PADDING_Y_DP, SEARCH_FIELD_PREFIX_INSET_DP, SEARCH_FIELD_SUFFIX_INSET_DP,
+    TEXT_FIELD_BACKGROUND_COLOR, TEXT_FIELD_BORDER_COLOR, TEXT_FIELD_BORDER_RADIUS_DP,
+    TEXT_FIELD_BORDER_WIDTH_DP, TEXT_FIELD_CLEAR_BUTTON_PADDING_DP, TEXT_FIELD_CLEAR_ICON_SIZE_DP,
     TEXT_FIELD_DISABLED_BACKGROUND_COLOR, TEXT_FIELD_FONT_SIZE_DP, TEXT_FIELD_LINE_HEIGHT_FACTOR,
     TEXT_FIELD_MIN_HEIGHT_DP, TEXT_FIELD_PADDING_DP, TEXT_FIELD_PREFIX_BOX_DP,
     TEXT_MAGNIFIER_ABOVE_FOCAL_POINT_DP, TEXT_MAGNIFIER_BORDER_WIDTH_DP,
@@ -159,7 +159,7 @@ pub use self::constants::{
     TEXT_SELECTION_TOOLBAR_LETTER_SPACING_DP, TEXT_SELECTION_TOOLBAR_PRESSED_COLOR,
     TEXT_SELECTION_TOOLBAR_RADIUS_DP, TEXT_SELECTION_TOOLBAR_SCREEN_PADDING_DP,
     TEXT_SELECTION_TOOLBAR_TEXT_COLOR, TEXT_SELECTION_TOOLBAR_TRANSITION_SECS, hairline_width_dp,
-    ios_caret_opacity_at,
+    ios_caret_opacity_at, solved_alpha_on_backdrop, solved_exact_on_backdrop,
 };
 use self::form_field::on_text_submitted_validate;
 pub use self::form_field::{
@@ -206,10 +206,10 @@ use self::text_field::{
     text_field_semantics, text_justify,
 };
 pub use self::text_field::{
-    CupertinoTextField, CupertinoTextFieldCaret, CupertinoTextFieldClearButton,
-    CupertinoTextFieldPlaceholderText, CupertinoTextFieldPrefixText, CupertinoTextFieldRoot,
-    CupertinoTextFieldSuffixText, CupertinoTextFieldSurface, CupertinoTextFieldValueText,
-    CupertinoTextFormFieldLink,
+    CupertinoTextField, CupertinoTextFieldBorderWidth, CupertinoTextFieldCaret,
+    CupertinoTextFieldClearButton, CupertinoTextFieldPlaceholderText, CupertinoTextFieldPrefixText,
+    CupertinoTextFieldRoot, CupertinoTextFieldSuffixText, CupertinoTextFieldSurface,
+    CupertinoTextFieldValueText, CupertinoTextFormFieldLink,
 };
 pub use self::text_field_handles::{
     CupertinoSelectionHandleKind, CupertinoTextFieldSelectionHandle,

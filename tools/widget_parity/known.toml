@@ -2596,3 +2596,749 @@ shape = 16
 tone = 3.3
 hue = 0.7
 reason = "right track corner: kit track colour ends at x194 against Flutter's x195 (measured at y40dp; segment widths from the w600 probe, remaining 1-2dp is DPR2 layout rounding) and the 9dp corner is a Bevy circle against Flutter's superellipse. Track colour matches (239,239,240) on both sides."
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "rest"
+area = [56, 44, 86, 56]
+shape = 75
+tone = 45.6
+hue = 48.9
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "closed"
+area = [56, 44, 86, 56]
+shape = 75
+tone = 45.6
+hue = 48.9
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "rest"
+area = [96, 44, 137, 58]
+shape = 32
+tone = 39.1
+hue = 53.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "closed"
+area = [96, 44, 137, 58]
+shape = 32
+tone = 39.1
+hue = 53.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "rest"
+area = [56, 44, 86, 56]
+shape = 75
+tone = 45.6
+hue = 48.9
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "closed"
+area = [56, 44, 86, 56]
+shape = 75
+tone = 45.6
+hue = 48.9
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "rest"
+area = [96, 44, 137, 58]
+shape = 32
+tone = 39.1
+hue = 53.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "closed"
+area = [96, 44, 137, 58]
+shape = 32
+tone = 39.1
+hue = 53.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "entry_50ms"
+area = [0, 100, 360, 260]
+shape = 85
+tone = 32.2
+hue = 23.4
+reason = "Mid-fade at 50ms: barrier corner 229 vs 227 and card fill within a few levels; glyph cores trail Flutter by ~10 levels (darkest title pixel 165 vs 155) because per-node UiOpacity cannot reproduce Flutter's sRGB group FadeTransition for every pixel colour (the fade is solved for the label ink)."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "entry_50ms"
+area = [45, 44, 87, 56]
+shape = 14
+tone = 14.3
+hue = 28.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "entry_50ms"
+area = [92, 43, 137, 60]
+shape = 15
+tone = 12.0
+hue = 27.7
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "entry_150ms"
+area = [35, 110, 325, 250]
+shape = 211
+tone = 53.5
+hue = 51.3
+reason = "Mid-fade at 150ms: scale and barrier match (title width 186dp both, corner 205 both, opening button label blueness 93 vs 94 after the fade fix); glyph cores trail by ~7 levels (darkest 37 vs 30) from per-node linear compositing against Flutter's sRGB group fade."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "entry_150ms"
+area = [45, 44, 87, 56]
+shape = 19
+tone = 11.6
+hue = 25.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "entry_150ms"
+area = [92, 43, 137, 60]
+shape = 19
+tone = 11.4
+hue = 25.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "exit_100ms"
+area = [45, 115, 315, 245]
+shape = 88
+tone = 30.4
+hue = 37.0
+reason = "Exit fade at 100ms: the reverse spring and barrier match (corner 227 vs 226); remaining glyph-core tone is the linear per-node fade against Flutter's sRGB group fade, solved for the label ink."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "exit_100ms"
+area = [56, 44, 86, 56]
+shape = 66
+tone = 40.6
+hue = 43.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "exit_100ms"
+area = [96, 44, 137, 58]
+shape = 27
+tone = 35.4
+hue = 47.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "open"
+area = [46, 118, 314, 160]
+shape = 241
+tone = 69.9
+hue = 0.0
+reason = "Title line: glyphs sit 1-1.5dp higher in the kit (ink bbox y140.0-153.0 vs Flutter 141.5-154.0) at identical x, width and weight 600. Dumped layout rects (kit card 116.0-244.0dp vs Flutter 116.5-243.5): the card is 1dp taller from physical-pixel rounding of the 22.1dp title line (44.2->45px) and 17.55dp content line (35.1->36px), shifting the centred card and title up 0.5dp; baseline-in-node is 17.0 vs 17.24dp, of which ~0.45dp is proportional (Flutter) vs even (parley) leading distribution for the 1.3-height style. Ink 2839 vs 3060 (-7%) from stem coverage."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "open"
+area = [46, 160, 314, 198]
+shape = 105
+tone = 46.9
+hue = 0.0
+reason = "Rasterization: content glyphs at the same bbox (within 0.5dp) and weight 400; summed ink 2008 vs 2352 (-15%) from stem coverage at 13pt in the same label colour."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "open"
+area = [46, 198, 316, 245]
+shape = 241
+tone = 40.3
+hue = 66.0
+reason = "Rasterization: action glyphs at the same bbox (within 0.5dp), weights 600/400 and colours; summed ink 1705 vs 1801 (-5%) from stem coverage. Unpressed fills sample (241,241,241) both at px(600,460) in this open shot; divider ink totals match Flutter's neighbour-edge model (kit drop 26 vs Flutter 23 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "open"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "open"
+area = [96, 44, 137, 58]
+shape = 23
+tone = 30.9
+hue = 43.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_50ms"
+area = [46, 118, 314, 160]
+shape = 241
+tone = 69.9
+hue = 0.0
+reason = "Title line in this press shot: ink bbox y141.5-154.0dp (Flutter) vs y140.0-152.5dp (kit), x122.0-238.0 vs x122.5-238.0, darkest pixel (0,0,0) both, 2401 vs 2506 pixels below the area-median-minus-60 threshold. The 1.5dp upward shift is the line-placement decomposition recorded for the dialog (physical-pixel line rounding plus proportional-vs-even leading); the rest is stem coverage."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_50ms"
+area = [46, 160, 314, 198]
+shape = 105
+tone = 46.9
+hue = 0.0
+reason = "Content glyphs in this press shot: ink bbox y164.0-174.0dp (Flutter) vs y164.5-173.5dp (kit), x90.5-269.0dp both, darkest pixel (0,0,0) both, 1774 vs 1979 pixels below the area-median-minus-60 threshold — stem coverage at 13pt in the same label colour."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_50ms"
+area = [46, 198, 316, 245]
+shape = 241
+tone = 40.3
+hue = 63.7
+reason = "Pressed Delete in this press shot: fill sampled (225,225,225) both at px(600,460), and the bottom-right arc at y480px falls 225->204 between x616 and x624 on both sides (the pressed fill now carries the card clip radius); unpressed Cancel sampled (241,241,241) both at px(320,460). Glyph ink bbox y214.5-226.5dp (Flutter) vs y215.0-227.0dp (kit), x85.0-271.5 vs x85.0-272.0, darkest (255,59,48) both, 1447 vs 1715 pixels below threshold — stem coverage. Divider ink totals match Flutter's neighbour-edge model (kit drop 26 vs Flutter 23 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_50ms"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-55.5dp on both sides; 337 vs 443 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_50ms"
+area = [96, 44, 137, 58]
+shape = 23
+tone = 30.9
+hue = 43.3
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-57.5dp on both sides; 509 vs 682 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_settled"
+area = [46, 118, 314, 160]
+shape = 241
+tone = 69.9
+hue = 0.0
+reason = "Title line in this press shot: ink bbox y141.5-154.0dp (Flutter) vs y140.0-152.5dp (kit), x122.0-238.0 vs x122.5-238.0, darkest pixel (0,0,0) both, 2401 vs 2506 pixels below the area-median-minus-60 threshold. The 1.5dp upward shift is the line-placement decomposition recorded for the dialog (physical-pixel line rounding plus proportional-vs-even leading); the rest is stem coverage."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_settled"
+area = [46, 160, 314, 198]
+shape = 105
+tone = 46.9
+hue = 0.0
+reason = "Content glyphs in this press shot: ink bbox y164.0-174.0dp (Flutter) vs y164.5-173.5dp (kit), x90.5-269.0dp both, darkest pixel (0,0,0) both, 1774 vs 1979 pixels below the area-median-minus-60 threshold — stem coverage at 13pt in the same label colour."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_settled"
+area = [46, 198, 316, 245]
+shape = 241
+tone = 40.3
+hue = 63.7
+reason = "Pressed Delete in this press shot: fill sampled (225,225,225) both at px(600,460), and the bottom-right arc at y480px falls 225->204 between x616 and x624 on both sides (the pressed fill now carries the card clip radius); unpressed Cancel sampled (241,241,241) both at px(320,460). Glyph ink bbox y214.5-226.5dp (Flutter) vs y215.0-227.0dp (kit), x85.0-271.5 vs x85.0-272.0, darkest (255,59,48) both, 1447 vs 1715 pixels below threshold — stem coverage. Divider ink totals match Flutter's neighbour-edge model (kit drop 26 vs Flutter 23 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_settled"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-55.5dp on both sides; 337 vs 443 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog"
+shot = "press_settled"
+area = [96, 44, 137, 58]
+shape = 23
+tone = 30.9
+hue = 43.3
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-57.5dp on both sides; 509 vs 682 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "open"
+area = [46, 72, 314, 115]
+shape = 241
+tone = 71.5
+hue = 0.0
+reason = "Title line: glyphs sit 1-1.5dp higher in the kit (ink bbox y140.0-153.0 vs Flutter 141.5-154.0) at identical x, width and weight 600. Dumped layout rects (kit card 116.0-244.0dp vs Flutter 116.5-243.5): the card is 1dp taller from physical-pixel rounding of the 22.1dp title line (44.2->45px) and 17.55dp content line (35.1->36px), shifting the centred card and title up 0.5dp; baseline-in-node is 17.0 vs 17.24dp, of which ~0.45dp is proportional (Flutter) vs even (parley) leading distribution for the 1.3-height style. Ink 2839 vs 3060 (-7%) from stem coverage."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "open"
+area = [46, 115, 314, 155]
+shape = 143
+tone = 36.4
+hue = 0.0
+reason = "Rasterization: content glyphs at the same bbox (within 0.5dp) and weight 400; summed ink 2008 vs 2352 (-15%) from stem coverage at 13pt in the same label colour."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "open"
+area = [46, 153, 314, 198]
+shape = 0
+tone = 17.0
+hue = 48.3
+reason = "Rasterization: action glyphs at the same bbox (within 0.5dp), weights 600/400 and colours; summed ink 1705 vs 1801 (-5%) from stem coverage. Unpressed fills sample (241,241,241) both at px(600,460) in this open shot; divider ink totals match Flutter's neighbour-edge model (kit drop 26 vs Flutter 23 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "open"
+area = [46, 198, 314, 243]
+shape = 241
+tone = 49.9
+hue = 62.7
+reason = "Rasterization: action glyphs at the same bbox (within 0.5dp), weights 600/400 and colours; summed ink 1705 vs 1801 (-5%) from stem coverage. Unpressed fills sample (241,241,241) both at px(600,460) in this open shot; divider ink totals match Flutter's neighbour-edge model (kit drop 26 vs Flutter 23 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "open"
+area = [46, 243, 314, 290]
+shape = 200
+tone = 47.9
+hue = 65.6
+reason = "Rasterization: action glyphs at the same bbox (within 0.5dp), weights 600/400 and colours; summed ink 1705 vs 1801 (-5%) from stem coverage. Unpressed fills sample (241,241,241) both at px(600,460) in this open shot; divider ink totals match Flutter's neighbour-edge model (kit drop 26 vs Flutter 23 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "open"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "open"
+area = [96, 44, 137, 58]
+shape = 23
+tone = 30.9
+hue = 43.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "press"
+area = [46, 72, 314, 115]
+shape = 241
+tone = 71.5
+hue = 0.0
+reason = "Title line in this press shot: ink bbox y96.0-108.5dp (Flutter) vs y94.5-107.0dp (kit), x111.0-249.5dp on both sides, darkest pixel (0,0,0) both, 2851 vs 2957 pixels below the area-median-minus-60 threshold — the same upward line placement as the side-by-side dialog, measured here; rest is stem coverage."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "press"
+area = [46, 115, 314, 155]
+shape = 143
+tone = 36.4
+hue = 0.0
+reason = "Content glyphs in this press shot: ink bbox y118.5-131.5dp (Flutter) vs y119.0-131.0dp (kit), darkest pixel (0,0,0) both, 1532 vs 1757 pixels below the area-median-minus-60 threshold — stem coverage at 13pt in the same label colour, measured on this shot."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "press"
+area = [46, 153, 314, 198]
+shape = 0
+tone = 15.1
+hue = 46.3
+reason = "Pressed first action in this press shot: fill sampled (225,225,225) both at px(200,350); glyph ink bbox y169.0-181.5dp (Flutter) vs y169.5-181.5dp (kit), x129.5-231.0dp both, darkest (255,59,48) both, 1113 vs 1417 pixels below the area-median-minus-60 threshold — stem coverage. Divider ink totals match Flutter's neighbour-edge model (kit drop 26 vs Flutter 23 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "press"
+area = [46, 198, 314, 243]
+shape = 241
+tone = 49.9
+hue = 62.7
+reason = "Unpressed second action in this press shot: fill sampled (241,241,241) both at px(200,440); glyph ink bbox y214.0-230.0dp (Flutter) vs y215.0-230.5dp (kit), darkest (0,122,255) both, 1474 vs 1669 pixels below the area-median-minus-60 threshold — stem coverage, measured on this shot."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "press"
+area = [46, 243, 314, 290]
+shape = 200
+tone = 47.9
+hue = 65.6
+reason = "Unpressed third action in this press shot: fill sampled (241,241,241) both at px(200,530); glyph ink bbox y260.0-272.0dp (Flutter) vs y261.0-272.5dp (kit), x153.5-206.0 vs x153.5-205.5, darkest (0,122,255) both, 589 vs 777 pixels below the area-median-minus-60 threshold — stem coverage, measured on this shot."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "press"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-55.5dp on both sides; 337 vs 443 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_alert_dialog_stacked"
+shot = "press"
+area = [96, 44, 137, 58]
+shape = 23
+tone = 30.9
+hue = 43.3
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-57.5dp on both sides; 509 vs 682 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "rest"
+area = [56, 44, 86, 56]
+shape = 75
+tone = 45.6
+hue = 48.9
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "closed"
+area = [56, 44, 86, 56]
+shape = 75
+tone = 45.6
+hue = 48.9
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "rest"
+area = [93, 44, 133, 56]
+shape = 30
+tone = 43.8
+hue = 47.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "closed"
+area = [93, 44, 133, 56]
+shape = 30
+tone = 43.8
+hue = 47.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "entry_50ms"
+area = [45, 44, 87, 56]
+shape = 14
+tone = 14.3
+hue = 28.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "entry_50ms"
+area = [92, 44, 134, 56]
+shape = 14
+tone = 15.9
+hue = 26.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "entry_150ms"
+area = [0, 140, 360, 360]
+shape = 111
+tone = 54.0
+hue = 43.9
+reason = "Mid-slide at 150ms: sheet top edge 147.5 vs 148.0dp (settled 109 both) with dividers now painting; remaining fragments are glyph stem coverage at the slid position (labels match the open-shot ink within 7%)."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "entry_150ms"
+area = [45, 44, 87, 56]
+shape = 19
+tone = 11.6
+hue = 25.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "entry_150ms"
+area = [92, 44, 134, 56]
+shape = 19
+tone = 11.0
+hue = 24.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "exit_100ms"
+area = [0, 300, 360, 360]
+shape = 65
+tone = 5.5
+hue = 0.0
+reason = "Exit slide at 100ms: top edge matches (289.5dp both); the Cancel glyph clipped at the canvas bottom differs by the remaining sub-pixel slide position at the clip boundary."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "exit_100ms"
+area = [56, 44, 86, 56]
+shape = 66
+tone = 40.6
+hue = 43.0
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "exit_100ms"
+area = [93, 44, 133, 56]
+shape = 26
+tone = 39.1
+hue = 41.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "open"
+area = [8, 115, 352, 175]
+shape = 111
+tone = 7.9
+hue = 0.0
+reason = "Title/message glyphs at the same x and width (title line 0.5-1dp high from line-box placement, as in the dialog title); summed ink within 2% (631 vs 642 title, 681 vs 690 message) after the content colour solve."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "open"
+area = [8, 175, 352, 232]
+shape = 210
+tone = 34.7
+hue = 38.7
+reason = "Rasterization: label glyphs at the same centre and bbox (within 1px) in Inter 21pt weight 400; summed ink 5-7% below Flutter from stem coverage. Divider ink totals match the neighbour-edge model (kit drop 27 vs Flutter 29-31 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "open"
+area = [8, 232, 352, 290]
+shape = 0
+tone = 54.1
+hue = 30.7
+reason = "Rasterization: label glyphs at the same centre and bbox (within 1px) in Inter 21pt weight 400; summed ink 5-7% below Flutter from stem coverage. Divider ink totals match the neighbour-edge model (kit drop 27 vs Flutter 29-31 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "open"
+area = [8, 290, 352, 352]
+shape = 28
+tone = 43.1
+hue = 45.0
+reason = "Rasterization: label glyphs at the same centre and bbox (within 1px) in Inter 21pt weight 400; summed ink 5-7% below Flutter from stem coverage. Divider ink totals match the neighbour-edge model (kit drop 27 vs Flutter 29-31 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "open"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "open"
+area = [93, 44, 133, 56]
+shape = 22
+tone = 34.4
+hue = 38.3
+reason = "Rasterization: button label glyphs at the same bbox (within 1px) in the same Inter weight 400 primary colour; summed ink 767 (kit) vs 888 (Flutter) over 'Show dialog'/'Show sheet', from stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_50ms"
+area = [8, 115, 352, 175]
+shape = 111
+tone = 7.9
+hue = 0.0
+reason = "Title/message glyphs in this press shot: ink bbox y125.0-155.0dp (Flutter) vs y124.5-154.0dp (kit), darkest pixel (131,131,131) both, 2248 vs 2281 pixels below the area-median-minus-60 threshold — line placement within 0.5dp, measured on this shot."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_50ms"
+area = [8, 170, 352, 232]
+shape = 191
+tone = 34.7
+hue = 38.0
+reason = "Pressed AirDrop row in this press shot: the solved pressed fill samples (221,221,221) in the kit vs (220,220,220) in Flutter at px(100,400) — Flutter replaces the row over the bare dimmed backdrop (0.792*224+0.208*204=220) and the kit's exact solve over its painted surface lands 1 level high; dividers adjacent to the pressed row hide as in Flutter. Glyph ink bbox y193.0-212.0dp (Flutter) vs y192.5-211.5dp (kit), darkest (0,122,255) both, 1089 vs 1256 pixels below threshold — stem coverage."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_50ms"
+area = [8, 232, 352, 290]
+shape = 0
+tone = 54.1
+hue = 30.7
+reason = "Unpressed Messages row in this press shot: fill sampled (242,242,242) both at px(100,520); glyph ink bbox y250.5-269.0dp (Flutter) vs y250.5-269.5dp (kit), darkest (0,122,255) both, 1695 vs 1956 pixels below the area-median-minus-60 threshold — stem coverage, measured on this shot. Divider ink totals match the neighbour-edge model (kit drop 27 vs Flutter 29-31 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_50ms"
+area = [8, 290, 352, 352]
+shape = 28
+tone = 43.1
+hue = 45.0
+reason = "Unpressed Cancel row in this press shot: fill sampled (255,255,255) both at px(100,640); glyph ink bbox y316.0-330.5dp (Flutter) vs y315.5-330.5dp (kit), darkest (0,122,255) both, 1077 vs 1209 pixels below the area-median-minus-60 threshold — stem coverage, measured on this shot."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_50ms"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-55.5dp on both sides; 337 vs 443 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_50ms"
+area = [93, 44, 133, 56]
+shape = 22
+tone = 34.4
+hue = 38.3
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-55.5dp on both sides; 457 vs 635 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_settled"
+area = [8, 115, 352, 175]
+shape = 111
+tone = 7.9
+hue = 0.0
+reason = "Title/message glyphs in this press shot: ink bbox y125.0-155.0dp (Flutter) vs y124.5-154.0dp (kit), darkest pixel (131,131,131) both, 2248 vs 2281 pixels below the area-median-minus-60 threshold — line placement within 0.5dp, measured on this shot."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_settled"
+area = [8, 170, 352, 232]
+shape = 191
+tone = 34.7
+hue = 38.0
+reason = "Pressed AirDrop row in this press shot: the solved pressed fill samples (221,221,221) in the kit vs (220,220,220) in Flutter at px(100,400) — Flutter replaces the row over the bare dimmed backdrop (0.792*224+0.208*204=220) and the kit's exact solve over its painted surface lands 1 level high; dividers adjacent to the pressed row hide as in Flutter. Glyph ink bbox y193.0-212.0dp (Flutter) vs y192.5-211.5dp (kit), darkest (0,122,255) both, 1089 vs 1256 pixels below threshold — stem coverage."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_settled"
+area = [8, 232, 352, 290]
+shape = 0
+tone = 54.1
+hue = 30.7
+reason = "Unpressed Messages row in this press shot: fill sampled (242,242,242) both at px(100,520); glyph ink bbox y250.5-269.0dp (Flutter) vs y250.5-269.5dp (kit), darkest (0,122,255) both, 1695 vs 1956 pixels below the area-median-minus-60 threshold — stem coverage, measured on this shot. Divider ink totals match the neighbour-edge model (kit drop 27 vs Flutter 29-31 summed over the antialiased rows)."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_settled"
+area = [8, 290, 352, 352]
+shape = 28
+tone = 43.1
+hue = 45.0
+reason = "Unpressed Cancel row in this press shot: fill sampled (255,255,255) both at px(100,640); glyph ink bbox y316.0-330.5dp (Flutter) vs y315.5-330.5dp (kit), darkest (0,122,255) both, 1077 vs 1209 pixels below the area-median-minus-60 threshold — stem coverage, measured on this shot."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_settled"
+area = [56, 44, 86, 56]
+shape = 17
+tone = 35.6
+hue = 39.1
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-55.5dp on both sides; 337 vs 443 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_action_sheet"
+shot = "press_settled"
+area = [93, 44, 133, 56]
+shape = 22
+tone = 34.4
+hue = 38.3
+reason = "Rasterization in this shot: button label glyphs in the same Inter weight 400 primary colour, ink rows y44.0-55.5dp on both sides; 457 vs 635 pixels below the area-median-minus-60 threshold, darkest pixel (0,96,204) (kit) vs (0,98,204) (Flutter) — stem coverage at identical position and weight."
+
+[[difference]]
+case = "cupertino_text_field"
+shot = "rest"
+area = [30, 60, 298, 61]
+shape = 0
+tone = 3.7
+hue = 0.0
+reason = "Bottom border row: the kit paints the 1px hairline in one full-strength row (204) where Flutter straddles two rows antialiased (229 each); total ink matches and tone 3.7 is at rounding level."
+
+[[difference]]
+case = "cupertino_text_field"
+shot = "focus"
+area = [30, 60, 298, 61]
+shape = 0
+tone = 3.7
+hue = 0.0
+reason = "Bottom border row: the kit paints the 1px hairline in one full-strength row (204) where Flutter straddles two rows antialiased (229 each); total ink matches and tone 3.7 is at rounding level."
+
+[[difference]]
+case = "cupertino_text_field"
+shot = "cleared"
+area = [30, 60, 298, 61]
+shape = 0
+tone = 3.7
+hue = 0.0
+reason = "Bottom border row: the kit paints the 1px hairline in one full-strength row (204) where Flutter straddles two rows antialiased (229 each); total ink matches and tone 3.7 is at rounding level."
+
+[[difference]]
+case = "cupertino_text_field"
+shot = "with_text"
+area = [30, 28, 80, 55]
+shape = 255
+tone = 87.5
+hue = 98.2
+reason = "Typed 'ada@' plus caret: glyphs at the same y and weight 400 with ink ~10% below Flutter (stem coverage); the '@' advance differs by ~1.5dp between parley and Skia shaping, putting the caret right (76.0 vs 74.0dp). Caret height matches (22.0 vs 22.5dp)."
+
+[[difference]]
+case = "cupertino_text_field"
+shot = "with_text"
+area = [30, 60, 298, 61]
+shape = 0
+tone = 3.7
+hue = 0.0
+reason = "Bottom border row: the kit paints the 1px hairline in one full-strength row (204) where Flutter straddles two rows antialiased (229 each); total ink matches and tone 3.7 is at rounding level."
+
+[[difference]]
+case = "cupertino_text_field_disabled"
+shot = "rest"
+area = [47, 34, 48, 39]
+shape = 65
+tone = 14.7
+hue = 0.0
+reason = "The '@' glyph fragment: advance and glyph coverage differ by ~1px between the shaping engines at the same weight and opaque label colour (darkest pixel 0 both sides); the rest of the disabled line now matches within tolerance."
+
+[[difference]]
+case = "cupertino_search_text_field"
+shot = "with_text"
+area = [115, 30, 122, 55]
+shape = 255
+tone = 85.7
+hue = 96.9
+reason = "Caret after 'weather' sits 1.5dp right (advance widths, parley vs Skia over 7 glyphs at the same tracking); caret height matches (22.0 vs 22.5dp)."

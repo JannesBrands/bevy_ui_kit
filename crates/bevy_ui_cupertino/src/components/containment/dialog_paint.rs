@@ -5,8 +5,9 @@
 use super::dialog::{
     CupertinoAlertDialogBarrier, CupertinoAlertDialogDismissed, CupertinoAlertDialogState,
 };
-use super::shared::step_timing;
+use super::shared::{modal_dimmed_scaffold, step_timing};
 use crate::foundations::theme::CupertinoThemeData;
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::{Commands, Query, Res};
@@ -37,7 +38,29 @@ use bevy_ui_foundation::{UiMotionConfig, UiOpacity};
     clippy::too_many_arguments,
     reason = "the spring paint reads the same root/barrier/surface queries the step system owns"
 )]
+/// The `UiOpacity` whose linear blend lands on Flutter's sRGB
+/// `FadeTransition` result at `progress` for the dialog's dark
+/// label ink over the barrier-dimmed scaffold backdrop.
+///
+/// Per-node opacity cannot reproduce a group fade for every pixel
+/// colour at once; the label (the high-contrast ink) is the
+/// representative, as in the button fade solve — at partial
+/// progress the pale card fill follows within a few levels while
+/// unsolved glyph cores measured 99 against Flutter's 30.
+fn solved_dialog_fade(progress: f32, theme: Option<&CupertinoThemeData>) -> f32 {
+    let nominal = progress.clamp(0.0, 1.0);
+    if nominal <= 0.0 || nominal >= 1.0 {
+        return nominal;
+    }
+    let Some(theme) = theme else {
+        return nominal;
+    };
+    let backdrop = theme.resolved_color(&modal_dimmed_scaffold(theme, false));
+    bevy_ui_foundation::srgb_matched_alpha(Color::BLACK, backdrop, nominal)
+}
+
 fn paint_dialog_springs(
+    theme: Option<&CupertinoThemeData>,
     dialogs: &mut Query<(Entity, &mut CupertinoAlertDialogState, &mut BackgroundColor)>,
     barriers: &Query<&CupertinoAlertDialogBarrier>,
     root_tabs: &Query<Option<&TabGroup>>,
@@ -54,7 +77,11 @@ fn paint_dialog_springs(
         if background.0 != barrier {
             background.0 = barrier;
         }
-        painted.push((state.surface, state.scale(), state.opacity()));
+        painted.push((
+            state.surface,
+            state.scale(),
+            solved_dialog_fade(state.opacity(), theme),
+        ));
         // Presented mode only: the barrier wrapper is the root's
         // parent carrying the barrier marker. Inline previews have
         // no wrapper and skip the interaction shutdown entirely.
@@ -122,6 +149,7 @@ pub fn paint_cupertino_dialog_springs_system(
 ) {
     let (dt, reduced_motion) = step_timing(time.as_deref(), theme.as_deref(), motion.as_deref());
     paint_dialog_springs(
+        theme.as_deref(),
         &mut dialogs,
         &barriers,
         &root_tabs,

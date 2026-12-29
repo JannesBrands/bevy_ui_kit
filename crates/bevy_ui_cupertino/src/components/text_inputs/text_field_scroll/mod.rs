@@ -55,11 +55,11 @@ use super::text_field_stack::{
     reserved_line_count, value_scroll_node_matches,
 };
 use super::{
-    BackgroundColor, CARET_WIDTH_DP, Color, CupertinoColors, CupertinoTextFieldCaret,
-    CupertinoTextFieldScrollView, CupertinoTextFieldStack, CupertinoTextFieldState,
-    CupertinoTextFieldValueText, CupertinoThemeData, Display, Entity, Node, PositionType, Query,
-    Res, TEXT_FIELD_LINE_HEIGHT_FACTOR, Text, TextColor, TextFont, TextLayout, UiOpacity,
-    UiTransform, Val, With, Without,
+    BackgroundColor, CARET_HEIGHT_BONUS_DP, CARET_WIDTH_DP, Color, CupertinoColors,
+    CupertinoTextFieldCaret, CupertinoTextFieldScrollView, CupertinoTextFieldStack,
+    CupertinoTextFieldState, CupertinoTextFieldValueText, CupertinoThemeData, Display, Entity,
+    Node, PositionType, Query, Res, TEXT_FIELD_LINE_HEIGHT_FACTOR, Text, TextColor, TextFont,
+    TextLayout, UiOpacity, UiTransform, Val, With, Without,
 };
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::system::Commands;
@@ -212,6 +212,10 @@ struct CaretScrollSnapshot {
     scroll_padding_dp: f32,
     caret_width_dp: f32,
     line_height_dp: f32,
+    /// Painted caret height: the explicit cursor height or the
+    /// preferred line height, plus the iOS prototype bonus
+    /// (`rendering/editable.dart` `_computeCaretPrototype`).
+    caret_height_dp: f32,
     reserved_lines: usize,
     /// Multiline viewport bounds (TXT-27/TXT-29): `expands` keeps the
     /// zero-basis fill shape, regular multiline grows with content up
@@ -353,7 +357,13 @@ fn update_scroll_view(
 /// insets from the left at the caret glyph boundary minus the scroll
 /// offset, and the top inset subtracts the vertical multiline scroll offset.
 fn caret_insets(snapshot: &CaretScrollSnapshot, scroll_offset: Vec2) -> (Val, Val, Val) {
-    let top = Val::Px(snapshot.padding_top + snapshot.glyph.line_top_dp - scroll_offset.y);
+    // Flutter centres the iOS caret within the full line height
+    // (`getLocalRectForCaret`, iOS branch): the prototype is taller
+    // than the line by the bonus, so its top sits half the excess
+    // above the line top.
+    let glyph_height = snapshot.glyph.height_or(snapshot.line_height_dp);
+    let centered_top = snapshot.glyph.line_top_dp + (glyph_height - snapshot.caret_height_dp) / 2.0;
+    let top = Val::Px(snapshot.padding_top + centered_top - scroll_offset.y);
     if !snapshot.glyph.has_glyphs {
         match snapshot.justify {
             Justify::Right | Justify::End => {
@@ -510,6 +520,13 @@ fn build_snapshot(
         focused: state.focused,
         scroll_padding_dp: positive_or(state.scroll_padding_dp, 0.0),
         caret_width_dp: positive_or(state.cursor_width_dp, CARET_WIDTH_DP),
+        caret_height_dp: {
+            let line = laid_line_height.unwrap_or(fallback_line_height);
+            state
+                .cursor_height_dp
+                .unwrap_or(line)
+                .mul_add(1.0, CARET_HEIGHT_BONUS_DP)
+        },
         line_height_dp: laid_line_height.unwrap_or(fallback_line_height),
         reserved_lines: reserved_line_count(state),
         expands: state.expands,
@@ -772,6 +789,18 @@ pub(super) fn sync_text_field_caret_scroll_system(
         }
         if node.bottom != Val::Auto {
             node.bottom = Val::Auto;
+        }
+        // Epsilon-guarded: the laid-out line height is derived
+        // through float metrics that can jitter in the last bits
+        // between frames, and an unconditional write would dirty
+        // the node every idle frame.
+        let expected_height = snapshot.caret_height_dp.max(0.0);
+        let current_height = match node.height {
+            Val::Px(px) => px,
+            _ => f32::NEG_INFINITY,
+        };
+        if (current_height - expected_height).abs() > 0.01 {
+            node.height = Val::Px(expected_height);
         }
     }
 
@@ -1084,10 +1113,12 @@ mod tests {
         let caret = find_one::<CupertinoTextFieldCaret>(&mut app);
         let caret_node = app.world().get::<UiNode>(caret).unwrap().clone();
         assert_eq!(caret_node.position_type, PositionType::Absolute);
-        // TEXT_FIELD_PADDING_DP = 7 (`EdgeInsets.all(7.0)` default):
-        // the caret is at the text start, not behind the placeholder.
-        assert_eq!(caret_node.left, Val::Px(7.0));
-        assert_eq!(caret_node.top, Val::Px(7.0));
+        // TEXT_FIELD_PADDING_DP = 7 (`EdgeInsets.all(7.0)` default),
+        // less the 1dp hairline border inset at scale 1: the caret
+        // is at the text start (effective inset 6), not behind the
+        // placeholder, centred on the line (top = 6 − 1 bonus).
+        assert_eq!(caret_node.left, Val::Px(6.0));
+        assert_eq!(caret_node.top, Val::Px(5.0));
 
         // The placeholder is an absolute underlay on the same slot:
         // sibling of the caret under the stack, inset to all edges.
@@ -1134,11 +1165,12 @@ mod tests {
         let caret = find_one::<CupertinoTextFieldCaret>(&mut app);
         let caret_node = app.world().get::<UiNode>(caret).unwrap().clone();
         assert_eq!(caret_node.position_type, PositionType::Absolute);
-        // TEXT_FIELD_PADDING_DP = 7 on every side: the caret hugs the
-        // right inset (the RTL text start), not the left edge.
-        assert_eq!(caret_node.right, Val::Px(7.0));
+        // Effective inset 6 (authored 7 less the 1dp border at
+        // scale 1) on every side: the caret hugs the right inset
+        // (the RTL text start), not the left edge.
+        assert_eq!(caret_node.right, Val::Px(6.0));
         assert_eq!(caret_node.left, Val::Auto);
-        assert_eq!(caret_node.top, Val::Px(7.0));
+        assert_eq!(caret_node.top, Val::Px(5.0));
     }
 
     /// C05: a long single-line value does not wrap; the horizontal
@@ -1187,23 +1219,24 @@ mod tests {
         app.update();
 
         let state = app.world().get::<ScrollViewState>(scroll).unwrap();
-        // Content 814, viewport 200: max offset 614 (the inflated
-        // caret rect [787, 829] would want 629; the legal clamp wins,
-        // as in Flutter's `ScrollPosition` range).
-        assert_eq!(state.offset.x, 614.0);
-        assert_eq!(state.content_extent.x, 814.0);
+        // Content 812 (insets are the effective 6dp at scale 1),
+        // viewport 200: max offset 612 (the inflated caret rect
+        // would want more; the legal clamp wins, as in Flutter's
+        // `ScrollPosition` range).
+        assert_eq!(state.offset.x, 612.0);
+        assert_eq!(state.content_extent.x, 812.0);
         assert_eq!(state.viewport_extent.x, 200.0);
         assert_eq!(
             app.world().get::<ScrollPosition>(scroll).unwrap().0.x,
-            614.0
+            612.0
         );
 
         // Caret sits at the revealed end position in the slot:
-        // start inset 7 + glyph end 800 - scroll 614 = 193.
+        // start inset 6 + glyph end 800 - scroll 612 = 194.
         let caret = find_one::<CupertinoTextFieldCaret>(&mut app);
         assert_eq!(
             app.world().get::<UiNode>(caret).unwrap().left,
-            Val::Px(193.0)
+            Val::Px(194.0)
         );
 
         // No wrap on the single line.
@@ -1220,7 +1253,7 @@ mod tests {
             app.world().get::<ScrollViewState>(scroll).unwrap().offset.x,
             0.0
         );
-        assert_eq!(app.world().get::<UiNode>(caret).unwrap().left, Val::Px(7.0));
+        assert_eq!(app.world().get::<UiNode>(caret).unwrap().left, Val::Px(6.0));
     }
 
     /// WP-28-1/TXT-04 rest: multiline fields keep wrapping and now
@@ -1265,11 +1298,12 @@ mod tests {
             app.world().get::<TextLayout>(value).unwrap().linebreak,
             LineBreak::WordBoundary
         );
-        // Stack reserves height for the insets (2*7) + one line (20.4
-        // at the default 17 pt body) even before layout exists.
+        // Stack reserves height for the effective insets (2*6 at
+        // scale 1, the authored 2*7 less the border inset) + one
+        // line (20.4 at the default 17pt body).
         let caret = find_one::<CupertinoTextFieldCaret>(&mut app);
         let stack = app.world().get::<ChildOf>(caret).unwrap().parent();
         let stack_node = app.world().get::<UiNode>(stack).unwrap().clone();
-        assert_eq!(stack_node.min_height, Val::Px(14.0 + 20.4));
+        assert_eq!(stack_node.min_height, Val::Px(12.0 + 20.4));
     }
 }

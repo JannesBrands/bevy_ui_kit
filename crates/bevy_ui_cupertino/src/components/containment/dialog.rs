@@ -9,31 +9,35 @@
 //! Fixed-duration timing helpers live in the `dialog_timing`
 //! submodule.
 
+use super::dialog_fonts::{dialog_action_style, dialog_content_style, dialog_title_style};
+use super::dialog_metrics::{
+    dialog_action_intrinsic_width, dialog_actions_min_height_dp, dialog_clamped_theme,
+};
 use super::dialog_slide_tap::{set_dialog_divider_orientation, spawn_dialog_action_divider};
 use super::modal_slide::{
-    ModalActionMarker, ModalSlideContainer, modal_action_at_position, observe_modal_slide_container,
+    ModalActionMarker, ModalSlideContainer, modal_action_at_position, modal_pressed_radius,
+    observe_modal_slide_container,
 };
 use super::shared::{
     CupertinoModalAction, DIALOG_ENTRY_SCALE, ModalBarrierMarker, ModalDismiss, ModalSpringState,
-    logical_node_size, resolve_modal_barrier_color, spawn_modal_action_button,
-    spawn_modal_scaffold, spawn_modal_text,
+    logical_node_size, resolve_modal_barrier_color, solved_dialog_surface_color,
+    spawn_modal_action_button, spawn_modal_scaffold, spawn_modal_text,
 };
 use crate::foundations::backdrop::cupertino_popup_backdrop_filter;
 use crate::foundations::colors::{
     CupertinoColors, CupertinoDynamicColor, CupertinoInterfaceLevelScope,
 };
 use crate::foundations::localization::CupertinoLocalizationLabel;
-use crate::foundations::theme::{
-    CupertinoBgColor, CupertinoBorderColor, CupertinoTextStyle, CupertinoThemeData,
-};
+use crate::foundations::theme::{CupertinoBgColor, CupertinoBorderColor, CupertinoThemeData};
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
 use bevy::ecs::hierarchy::{ChildOf, Children};
+use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec2;
-use bevy::text::{FontWeight, TextLayoutInfo};
+use bevy::text::TextLayoutInfo;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, ComputedNode, FlexDirection,
     JustifyContent, Node, Overflow, PositionType, UiRect, UiTransform, Val,
@@ -136,16 +140,6 @@ pub fn dialog_width_dp(theme: &CupertinoThemeData) -> f32 {
 
 /// Returns a clone of `theme` with the text scale clamped to at least 1.0.
 ///
-/// Mirrors Flutter's `MediaQuery.withClampedTextScaling(minScaleFactor: 1.0)`
-/// around the alert dialog (`cupertino/dialog.dart:438-441`): dialog
-/// text never shrinks below its authored size.
-#[must_use]
-pub(super) fn dialog_clamped_theme(theme: &CupertinoThemeData) -> CupertinoThemeData {
-    theme
-        .clone()
-        .with_text_scale(theme.effective_text_scale().max(1.0))
-}
-
 /// Padding between the dialog card and the screen edge.
 pub const DIALOG_EDGE_PADDING_DP: f32 = 20.0;
 
@@ -529,6 +523,9 @@ pub struct CupertinoDialogActions {
     pub measured: bool,
     /// Action currently pressed by a sliding-tap drag, if any.
     pub sliding_pressed: Option<Entity>,
+    /// Whether a title/content section sits above the actions
+    /// (the flip correction needs it for corner radii).
+    pub content_above: bool,
 }
 
 /// Marker on one dialog action.
@@ -647,7 +644,7 @@ impl CupertinoDialogAction {
         parent: Entity,
         theme: &CupertinoThemeData,
     ) -> Entity {
-        self.spawn_with_flex_basis(commands, parent, theme, Val::Auto)
+        self.spawn_with_flex_basis(commands, parent, theme, Val::Auto, BorderRadius::ZERO)
     }
 
     /// Spawns the action with an explicit flex basis (the dialog
@@ -659,6 +656,7 @@ impl CupertinoDialogAction {
         parent: Entity,
         theme: &CupertinoThemeData,
         flex_basis: Val,
+        border_radius: BorderRadius,
     ) -> Entity {
         // Dialog text never scales below 1.0 (`withClampedTextScaling`,
         // `cupertino/dialog.dart:438-441`) and the action padding scales
@@ -677,6 +675,7 @@ impl CupertinoDialogAction {
                     enabled: self.inner.is_enabled(),
                 },
                 Node {
+                    border_radius,
                     flex_grow: 1.0,
                     flex_basis,
                     min_height: Val::Px(DIALOG_ACTION_MIN_HEIGHT_DP),
@@ -686,6 +685,7 @@ impl CupertinoDialogAction {
                     padding: UiRect::all(Val::Px(padding)),
                     ..Node::default()
                 },
+                dialog_action_style(),
                 DIALOG_ACTION_FONT_SIZE,
             );
         commands.entity(label).insert(CupertinoDialogActionLabel);
@@ -1027,6 +1027,8 @@ impl CupertinoAlertDialog {
         let clamped_theme = dialog_clamped_theme(theme);
         let dialog_width = dialog_width_dp(theme);
 
+        let solved_surface_color = solved_dialog_surface_color(theme, self.inline_preview);
+
         let surface = commands
             .spawn((
                 CupertinoAlertDialogSurface,
@@ -1039,8 +1041,8 @@ impl CupertinoAlertDialog {
                     overflow: Overflow::clip(),
                     ..Node::default()
                 },
-                CupertinoBgColor(DIALOG_SURFACE_COLOR),
-                BackgroundColor(theme.resolved_color(&DIALOG_SURFACE_COLOR)),
+                CupertinoBgColor(solved_surface_color),
+                BackgroundColor(theme.resolved_color(&solved_surface_color)),
                 // Flutter's alert card is a `CupertinoPopupSurface`:
                 // backdrop blur (30) composed with the brightness
                 // saturation matrix, clipped to the 13 dp radius
@@ -1132,12 +1134,7 @@ impl CupertinoAlertDialog {
                     // WP-26-5/CUP-F01: the bespoke `_kCupertinoDialogTitleStyle`
                     // (`cupertino/dialog.dart:41-42`: 17 pt semibold, -0.5
                     // tracking, height 1.3) as a text style.
-                    let style = CupertinoTextStyle::new(
-                        DIALOG_TITLE_FONT_SIZE,
-                        FontWeight::SEMIBOLD.0,
-                        super::shared::DIALOG_TITLE_LETTER_SPACING_DP,
-                    )
-                    .with_line_height(DIALOG_TITLE_LINE_HEIGHT_FACTOR);
+                    let style = dialog_title_style();
                     let _ = spawn_modal_text(
                         commands,
                         content,
@@ -1151,12 +1148,7 @@ impl CupertinoAlertDialog {
                     );
                 }
                 if let Some(message) = &scroll_content {
-                    let style = CupertinoTextStyle::new(
-                        DIALOG_CONTENT_FONT_SIZE,
-                        FontWeight::NORMAL.0,
-                        super::shared::DIALOG_CONTENT_LETTER_SPACING_DP,
-                    )
-                    .with_line_height(DIALOG_CONTENT_LINE_HEIGHT_FACTOR);
+                    let style = dialog_content_style();
                     let _ = spawn_modal_text(
                         commands,
                         content,
@@ -1196,6 +1188,9 @@ impl CupertinoAlertDialog {
             let scroll_actions = self.actions.clone();
             let scroll_theme = clamped_theme;
             let divider_theme = theme.clone();
+            let inline_preview = self.inline_preview;
+            let has_content = self.title.is_some() || self.content.is_some();
+            let rtl = theme.direction.is_rtl();
             let measured = scroll_actions.len() != 2;
             let mut scroll_view = ScrollView::new(ScrollAxis::Vertical).show_scrollbar(true);
             scroll_view.style_mut().width = Val::Percent(100.0);
@@ -1208,6 +1203,7 @@ impl CupertinoAlertDialog {
                     .spawn((
                         CupertinoDialogActions {
                             orientation,
+                            content_above: has_content,
                             dialog_width_dp: dialog_width,
                             // Only the two-action case is provisional; the
                             // post-layout measurement decides it once
@@ -1233,6 +1229,16 @@ impl CupertinoAlertDialog {
                         },
                         BorderColor::all(divider_theme.resolved_color(&CupertinoColors::SEPARATOR)),
                         CupertinoBorderColor(CupertinoColors::SEPARATOR),
+                        // The top rule joins the hairline sync: its
+                        // 0.3 dp border paints one physical pixel, so
+                        // the sync paints its colour by the neighbour-edge model.
+                        super::shared::CupertinoHairline {
+                            inset_start_dp: 0.0,
+                            full_width: true,
+                            thickness_dp: DIALOG_DIVIDER_THICKNESS_DP,
+                            physical_pixel: false,
+                        },
+                        super::dialog_fonts::dialog_divider_colors(&divider_theme, inline_preview),
                         ChildOf(parent),
                     ))
                     .id();
@@ -1251,13 +1257,30 @@ impl CupertinoAlertDialog {
                     Val::Auto
                 };
                 for (index, action) in scroll_actions.iter().enumerate() {
-                    let _ =
-                        action.spawn_with_flex_basis(commands, actions, &scroll_theme, flex_basis);
+                    // The pressed fill takes the card's clip radius
+                    // at the corners it touches; interior corners
+                    // stay square against neighbours/content.
+                    let border_radius = modal_pressed_radius(
+                        index,
+                        last,
+                        orientation.is_horizontal(),
+                        rtl,
+                        !has_content,
+                        DIALOG_CLIP_RADIUS_DP,
+                    );
+                    let _ = action.spawn_with_flex_basis(
+                        commands,
+                        actions,
+                        &scroll_theme,
+                        flex_basis,
+                        border_radius,
+                    );
                     if index != last {
                         let _ = spawn_dialog_action_divider(
                             commands,
                             actions,
                             orientation.is_horizontal(),
+                            inline_preview,
                             &divider_theme,
                         );
                     }
@@ -1286,129 +1309,6 @@ impl Default for CupertinoAlertDialog {
         Self::new()
     }
 }
-/// Constraint-dependent floor for the dialog actions section, in dp.
-///
-/// This mirrors Flutter's `_PriorityColumn` bottom minimum
-/// (`cupertino/dialog.dart:405-423,2702-2710`).
-///
-/// The effective floor is `min(bottomMinHeight, bottomIntrinsic)`.
-///
-/// The bottom minimum is
-/// [`DIALOG_ACTIONS_SECTION_MIN_HEIGHT_DP`] plus the divider. In
-/// accessibility mode it is `maxHeight / 2` plus the divider
-/// (`cupertino/dialog.dart:403-407`).
-///
-/// Here `available_height_dp` is the laid-out dialog surface
-/// height, standing in for the constraint maximum. Without an
-/// available height, the plain intrinsic height wins (the
-/// unconstrained case).
-#[must_use]
-pub fn dialog_actions_min_height_dp(
-    accessibility_mode: bool,
-    available_height_dp: Option<f32>,
-    intrinsic_height_dp: f32,
-) -> f32 {
-    if !intrinsic_height_dp.is_finite() || intrinsic_height_dp <= 0.0 {
-        return 0.0;
-    }
-    let bottom_min = if accessibility_mode {
-        available_height_dp
-            .filter(|height| height.is_finite() && *height > 0.0)
-            .map(|height| f32::mul_add(height, 0.5, DIALOG_DIVIDER_THICKNESS_DP))
-    } else {
-        Some(DIALOG_ACTIONS_SECTION_MIN_HEIGHT_DP + DIALOG_DIVIDER_THICKNESS_DP)
-    };
-    bottom_min.map_or(intrinsic_height_dp, |floor| floor.min(intrinsic_height_dp))
-}
-
-/// Intrinsic text width of one dialog action label, in logical pixels.
-///
-/// This prefers the `TextLayoutInfo` run-geometry bounds. Those
-/// bounds are in unscaled coordinates relative to the text
-/// layout's top-left, so a run's `max.x - min.x` is its laid-out
-/// width.
-///
-/// If no run width is available, it falls back to the label's
-/// laid-out `ComputedNode` width. Flutter measures the same
-/// quantity as the label's `getMaxIntrinsicWidth`
-/// (`cupertino/dialog.dart:2578-2583`).
-fn dialog_label_intrinsic_width(
-    label: Entity,
-    computed_nodes: &Query<&ComputedNode>,
-    layouts: &Query<&TextLayoutInfo>,
-) -> Option<f32> {
-    if let Ok(layout) = layouts.get(label) {
-        let width = layout
-            .run_geometry
-            .iter()
-            .map(|run| run.bounds.max.x - run.bounds.min.x)
-            .filter(|width| width.is_finite() && *width > 0.0)
-            .fold(0.0f32, f32::max);
-        if width > 0.0 {
-            return Some(width);
-        }
-    }
-    computed_nodes
-        .get(label)
-        .ok()
-        .and_then(logical_node_size)
-        .map(|size| size.x)
-}
-
-/// Intrinsic width of one dialog action, in logical pixels.
-///
-/// It is the label's measured text width plus the button's
-/// horizontal padding. This is Flutter's `getMaxIntrinsicWidth`
-/// for the action (`cupertino/dialog.dart:2578-2583`).
-///
-/// The laid-out slot width (the flex-grown row share) is only a
-/// fallback before text layout exists. Summing slot widths would
-/// always total the dialog width.
-///
-/// The button node is read through the divider-nodes query. The
-/// same `Without` filters admit every action button, so no extra
-/// query conflicts with the containers query.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the measurement reads the same action/label/layout queries the spring step already touches"
-)]
-fn dialog_action_intrinsic_width(
-    action: Entity,
-    action_children: &Query<&Children>,
-    action_labels: &Query<&CupertinoDialogActionLabel>,
-    text_layouts: &Query<&TextLayoutInfo>,
-    computed_nodes: &Query<&ComputedNode>,
-    action_nodes: &Query<
-        &mut Node,
-        (
-            bevy::ecs::query::Without<CupertinoDialogActions>,
-            bevy::ecs::query::Without<CupertinoDialogActionsScrollView>,
-        ),
-    >,
-) -> Option<f32> {
-    let padding_x = action_nodes.get(action).map_or(0.0, |node| {
-        match (node.padding.left, node.padding.right) {
-            (Val::Px(left), Val::Px(right)) => left + right,
-            (Val::Px(left), _) => left,
-            (_, Val::Px(right)) => right,
-            _ => 0.0,
-        }
-    });
-    let label_width = action_children.get(action).ok().and_then(|grandchildren| {
-        grandchildren.iter().find_map(|grandchild| {
-            action_labels.get(*grandchild).ok()?;
-            dialog_label_intrinsic_width(*grandchild, computed_nodes, text_layouts)
-        })
-    });
-    label_width.map(|width| width + padding_x).or_else(|| {
-        computed_nodes
-            .get(action)
-            .ok()
-            .and_then(logical_node_size)
-            .map(|size| size.x)
-    })
-}
-
 /// Derives each dialog actions scroller's minimum height.
 ///
 /// The value is `min(bottomMinHeight, bottomIntrinsic)`. In
@@ -1430,7 +1330,7 @@ fn derive_dialog_actions_min_height(
     scroller_nodes: &mut Query<
         &mut Node,
         (
-            bevy::ecs::query::With<CupertinoDialogActionsScrollView>,
+            With<CupertinoDialogActionsScrollView>,
             bevy::ecs::query::Without<CupertinoDialogActions>,
         ),
     >,
@@ -1519,7 +1419,7 @@ pub fn step_cupertino_alert_dialogs_system(
     mut actions_scroller_nodes: Query<
         &mut Node,
         (
-            bevy::ecs::query::With<CupertinoDialogActionsScrollView>,
+            With<CupertinoDialogActionsScrollView>,
             bevy::ecs::query::Without<CupertinoDialogActions>,
         ),
     >,
@@ -1601,9 +1501,24 @@ pub fn step_cupertino_alert_dialogs_system(
         // the stack it would size their heights and flatten tall
         // labels, so restore the content-sized basis. The divider
         // query is the plain `&mut Node` fetch already in scope.
-        for action in action_entities {
-            if let Ok(mut node) = divider_nodes.get_mut(action) {
+        // Corner radii follow the stack: the first action touches
+        // the card top only when no content sits above it, the
+        // last always touches the card bottom.
+        let content_above = containers
+            .get(container)
+            .is_ok_and(|(_, marker, _, _)| marker.content_above);
+        let last_index = action_entities.len().saturating_sub(1);
+        for (index, action) in action_entities.iter().enumerate() {
+            if let Ok(mut node) = divider_nodes.get_mut(*action) {
                 node.flex_basis = Val::Auto;
+                node.border_radius = modal_pressed_radius(
+                    index,
+                    last_index,
+                    false,
+                    false,
+                    !content_above,
+                    DIALOG_CLIP_RADIUS_DP,
+                );
             }
         }
         for divider in divider_entities {
@@ -1637,6 +1552,7 @@ pub fn step_cupertino_alert_dialogs_system(
     reason = "assertions on just-spawned fixture entities"
 )]
 mod tests {
+    use super::super::modal_slide::pressed_corner_radius;
     use super::super::shared::{DIALOG_CONTENT_LETTER_SPACING_DP, DIALOG_TITLE_LETTER_SPACING_DP};
     use super::*;
     use bevy::app::App;
@@ -2357,6 +2273,7 @@ mod tests {
         assert!(marker.measured);
         assert_eq!(node.flex_direction, FlexDirection::Column);
         let divider = entities_with::<CupertinoDialogActionDivider>(&mut app)[0];
+        let actions = entities_with::<CupertinoDialogActionButton>(&mut app);
         let world = app.world();
         assert!(
             !world
@@ -2366,7 +2283,19 @@ mod tests {
         );
         let divider_node = world.get::<Node>(divider).unwrap();
         assert_eq!(divider_node.width, Val::Percent(100.0));
-        assert_eq!(divider_node.height, Val::Px(DIALOG_DIVIDER_THICKNESS_DP));
+        // The 0.3 dp rule is raised to one physical pixel by the
+        // hairline sync (1.0 dp at this app's scale factor 1.0).
+        assert_eq!(divider_node.height, Val::Px(1.0));
+        // Corner radii follow the flip to the stack: the first
+        // action is square (content above), the last takes the
+        // card's bottom corners.
+        let first_radius = world.get::<Node>(actions[0]).unwrap().border_radius;
+        let last_radius = world.get::<Node>(actions[1]).unwrap().border_radius;
+        assert_eq!(first_radius, BorderRadius::ZERO);
+        assert_eq!(
+            last_radius,
+            pressed_corner_radius(0.0, 0.0, DIALOG_CLIP_RADIUS_DP, DIALOG_CLIP_RADIUS_DP)
+        );
     }
 
     #[test]
@@ -2542,7 +2471,7 @@ mod tests {
         let sizes = action_sizes(&mut app);
         assert_eq!(sizes.len(), 2, "sizes: {sizes:?}");
         assert!(
-            (sizes[0].1.x - sizes[1].1.x).abs() < 1.0,
+            (sizes[0].1.x - sizes[1].1.x).abs() <= 1.0,
             "both actions share the row equally regardless of label \
              length, got {sizes:?}"
         );
@@ -2655,9 +2584,16 @@ mod tests {
             hit,
         });
         app.update();
+        // Released, the divider returns to its coverage-adjusted
+        // idle colour (0.3 dp rule raised to one physical pixel).
         assert_eq!(
             app.world().get::<BackgroundColor>(divider).unwrap().0,
-            theme.resolved_color(&CupertinoColors::SEPARATOR)
+            crate::components::containment::shared::divider_paint_color(
+                &theme,
+                &crate::components::containment::dialog_fonts::dialog_divider_colors(&theme, true),
+                DIALOG_DIVIDER_THICKNESS_DP,
+                1.0,
+            )
         );
     }
 

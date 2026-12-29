@@ -41,10 +41,10 @@
 use std::collections::HashSet;
 
 use crate::foundation::{
-    AppInteractionUiExt, EasingCurve, GestureActivated, GestureDetector, GestureLongPressed,
+    AppInteractionUiExt, GestureActivated, GestureDetector, GestureLongPressed,
     GestureSecondaryTapped, GestureState, GestureTapCancelled, GestureTapDown, GestureTapUp,
-    IntoUiElement, K_TOUCH_SLOP, OverlayPortal, OverlayPortalBuilder, Styled, TimedCurve,
-    UiMotionConfig, UiOpacity, handle_overlay_escape_system,
+    IntoUiElement, K_TOUCH_SLOP, OverlayPortal, OverlayPortalBuilder, Styled, UiMotionConfig,
+    UiOpacity, handle_overlay_escape_system,
 };
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::icons::{CupertinoIcon, CupertinoIconGlyph};
@@ -82,6 +82,7 @@ use bevy::ui::{
 };
 
 mod button;
+mod button_fade;
 mod button_pointer;
 mod button_solve;
 mod button_sync;
@@ -102,9 +103,9 @@ pub use self::button::{
     CUPERTINO_BUTTON_SMALL_PADDING_HORIZONTAL_DP, CUPERTINO_BUTTON_SMALL_PADDING_VERTICAL_DP,
     CUPERTINO_BUTTON_TAP_MOVE_SLOP_DP, CupertinoActivated, CupertinoButton,
     CupertinoButtonAlignment, CupertinoButtonFocusChanged, CupertinoButtonLabel,
-    CupertinoButtonLongPress, CupertinoButtonPendingFade, CupertinoButtonSize,
-    CupertinoButtonState, CupertinoButtonVariant,
+    CupertinoButtonLongPress, CupertinoButtonSize, CupertinoButtonVariant,
 };
+pub use self::button_fade::{CupertinoButtonPendingFade, CupertinoButtonState};
 pub use self::button_sync::sync_cupertino_button_fonts_system;
 pub use self::context_menu::{
     CUPERTINO_CONTEXT_MENU_ACTION_HEIGHT_DP, CUPERTINO_CONTEXT_MENU_ANIMATION_OPENS_AT,
