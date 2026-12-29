@@ -228,9 +228,10 @@ pub struct CupertinoSwitchState {
     /// endpoints so a mid-run reversal keeps its curve (and never
     /// jumps) while a run started from an end stop selects afresh.
     pub(super) curve_direction: Option<AnimationStatus>,
-    /// Thumb reaction (stretch) animation, 300 ms: `Curves.ease` forward,
-    /// `Curves.ease.flipped` in reverse. The stored curve is a plain timer;
-    /// [`Self::reaction_value`] applies the Flutter shaping to its progress.
+    /// Thumb reaction (stretch) animation, 300 ms: `Curves.fastOutSlowIn`
+    /// in both directions (Flutter's `_reaction` has no reverse curve).
+    /// The stored curve is a plain timer; [`Self::reaction_value`]
+    /// applies the Flutter shaping to its progress.
     pub reaction: TimedCurve,
     /// Raw controller value captured when the current drag started
     /// (kept for parity diagnostics; the drag hysteresis itself
@@ -285,6 +286,18 @@ pub struct CupertinoSwitchState {
     /// not been painted yet (WP-29-1/ANIM-15): the resume step repaints
     /// even when only the reaction curve moved while muted.
     pub(super) muted_accrual_pending: bool,
+    /// Seconds the current press has been held towards the tap
+    /// deadline (`kPressTimeout`): Flutter's tap recognizer delivers
+    /// `onTapDown` — and the toggleable forwards the reaction
+    /// controller — only once the 100 ms deadline elapses
+    /// (`gestures/tap.dart` `didExceedDeadline`), so the thumb stays
+    /// at rest through the `press_50ms`/`press_100ms` recordings. A
+    /// drag arena win starts the reaction earlier
+    /// ([`Self::start_press_reaction`]).
+    pub(super) press_secs: f32,
+    /// Whether the current press is still waiting for its tap
+    /// deadline before the reaction starts.
+    pub(super) reaction_delay_pending: bool,
     /// Track colour when off.
     pub inactive_track_color: CupertinoDynamicColor,
     /// Thumb colour when on (Flutter's `thumbColor`, default white).
@@ -360,6 +373,8 @@ impl CupertinoSwitchState {
             apply_theme: None,
             active_track_color_from_theme: false,
             muted_accrual_pending: false,
+            press_secs: 0.0,
+            reaction_delay_pending: false,
             inactive_track_color: SWITCH_INACTIVE_TRACK,
             active_thumb_color: CupertinoColors::WHITE,
             inactive_thumb_color: CupertinoColors::WHITE,
@@ -375,24 +390,6 @@ impl CupertinoSwitchState {
             thumb_icon: None,
             mouse_cursor: None,
             drag_start_behavior: DragStartBehavior::Start,
-        }
-    }
-
-    /// Current reaction (stretch) amount in `0.0..=1.0` for the current
-    /// animated position: `Curves.ease` while reacting in, the flipped
-    /// curve while releasing.
-    #[must_use]
-    pub fn reaction_value(&self) -> f32 {
-        let progress = self.reaction.progress();
-        let eased = if self.reaction.to >= self.reaction.from {
-            flutter_ease(progress)
-        } else {
-            1.0 - flutter_ease(1.0 - progress)
-        };
-        if self.reaction.is_complete() {
-            self.reaction.to
-        } else {
-            (self.reaction.to - self.reaction.from).mul_add(eased, self.reaction.from)
         }
     }
 
@@ -503,17 +500,6 @@ impl CupertinoSwitchState {
         )
     }
 
-    /// Starts the reaction towards `target` (`1.0` pressed, `0.0` released)
-    /// from the currently rendered reaction value, so retargeting never
-    /// jumps.
-    pub fn begin_reaction(&mut self, target: f32) {
-        self.reaction.from = self.reaction_value();
-        self.reaction.to = target;
-        self.reaction.elapsed_secs = 0.0;
-        self.reaction.completed =
-            self.reaction.from.total_cmp(&target) == std::cmp::Ordering::Equal;
-    }
-
     /// Drives the absolute position controller towards `on`.
     ///
     /// `forward()` runs from anywhere below `1.0`, `reverse()` from
@@ -582,8 +568,16 @@ impl CupertinoSwitchState {
         while self.position.take_status_change().is_some() {}
         self.sync_curve_direction();
         let reaction_changed = self.reaction.step(dt_secs, reduced_motion);
+        // Tap deadline: the reaction forwards only once the press
+        // has been held 100 ms (`kPressTimeout`). Starting it after
+        // this frame's reaction step keeps the deadline frame itself
+        // unstretched, like Flutter's ticker first tick.
+        let deadline_reached = self.accrue_press(dt_secs);
+        if deadline_reached {
+            self.start_press_reaction();
+        }
         let resume_paint = std::mem::take(&mut self.muted_accrual_pending);
-        position_changed || reaction_changed || resume_paint
+        position_changed || reaction_changed || deadline_reached || resume_paint
     }
 
     /// Accrues muted animation time while the entity sits under a
@@ -592,8 +586,18 @@ impl CupertinoSwitchState {
     /// wall clock running without writing or painting anything, and the
     /// resume step jumps to the accrued position/reaction in one frame.
     pub fn advance_muted(&mut self, dt_secs: f32, reduced_motion: bool) {
-        if self.position.status().is_animating() || !self.reaction.is_complete() {
+        if self.position.status().is_animating()
+            || !self.reaction.is_complete()
+            || self.reaction_delay_pending
+        {
             self.muted_accrual_pending = true;
+        }
+        // The tap deadline accrues muted too (Flutter's deadline
+        // timer is not ticker-gated); a muted crossing starts the
+        // reaction before its muted accrual below, so the resume
+        // frame paints the accrued stretch.
+        if self.accrue_press(dt_secs) {
+            self.start_press_reaction();
         }
         let was_muted = self.position.muted;
         self.position.muted = true;
@@ -995,12 +999,35 @@ impl CupertinoSwitch {
 
         spawn_switch_labels(commands, root, &state, theme);
 
+        // Flutter clips the canvas to the track rect before painting
+        // the thumb (and its shadow): the thumb subtree therefore
+        // lives under a track-sized clip node so the shadow never
+        // falls outside the track (`_paintTrackWith` ends in
+        // `canvas.clipRRect(trackRRect)`, `switch.dart:1348`).
+        let clip = commands
+            .spawn((
+                CupertinoControlPart::SwitchTrackClip,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(SWITCH_TRACK_OFFSET_DP),
+                    top: Val::Px(SWITCH_TRACK_OFFSET_DP),
+                    width: Val::Px(SWITCH_TRACK_WIDTH_DP),
+                    height: Val::Px(SWITCH_TRACK_HEIGHT_DP),
+                    border_radius: BorderRadius::all(Val::Px(SWITCH_TRACK_HEIGHT_DP * 0.5)),
+                    overflow: bevy::ui::Overflow::clip(),
+                    ..Node::default()
+                },
+                Pickable::IGNORE,
+                ChildOf(root),
+            ))
+            .id();
+
         commands.spawn((
             CupertinoControlPart::SwitchThumb,
             Node {
                 position_type: PositionType::Absolute,
-                left: Val::Px(SWITCH_TRACK_OFFSET_DP + thumb_left),
-                top: Val::Px(SWITCH_TRACK_OFFSET_DP + SWITCH_THUMB_INSET_DP),
+                left: Val::Px(thumb_left),
+                top: Val::Px(SWITCH_THUMB_INSET_DP),
                 width: Val::Px(thumb_width),
                 height: Val::Px(SWITCH_THUMB_DIAMETER_DP),
                 border: UiRect::all(Val::Px(SWITCH_THUMB_BORDER_DP)),
@@ -1017,9 +1044,9 @@ impl CupertinoSwitch {
                 flutter_box_shadow(Color::srgba_u8(0, 0, 0, 15), Vec2::new(0.0, 3.0), 1.0, 0.0),
             ]),
             Pickable::IGNORE,
-            ChildOf(root),
+            ChildOf(clip),
         ));
-        spawn_switch_thumb_icon(commands, root, &state, theme);
+        spawn_switch_thumb_icon(commands, clip, &state, theme);
 
         commands
             .entity(root)
@@ -1107,6 +1134,7 @@ fn on_switch_activate(
         Option<&mut ControlledSync<bool>>,
     )>,
     mut parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
     mut commands: Commands,
 ) {
     let entity = activate.entity;
@@ -1128,6 +1156,7 @@ fn on_switch_activate(
     let _ = state.toggle();
     paint_switch(
         children,
+        &part_children,
         &state,
         text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl(),
         &mut parts,
@@ -1178,6 +1207,7 @@ fn on_switch_value_changed(
         Option<&mut ControlledSync<bool>>,
     )>,
     mut parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
     mut commands: Commands,
 ) {
     let entity = change.source;
@@ -1191,6 +1221,7 @@ fn on_switch_value_changed(
         state.dragged = false;
         paint_switch(
             children,
+            &part_children,
             &state,
             text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl(),
             &mut parts,
@@ -1203,6 +1234,7 @@ fn on_switch_value_changed(
     }
     paint_switch(
         children,
+        &part_children,
         &state,
         text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl(),
         &mut parts,
@@ -1232,6 +1264,7 @@ fn on_switch_pointer_press(
     parents: Query<&ChildOf>,
     mut switches: Query<(&mut CupertinoSwitchState, &Children)>,
     mut parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
 ) {
     if press.button != PointerButton::Primary {
         return;
@@ -1248,9 +1281,12 @@ fn on_switch_pointer_press(
     state.drag_start_position = state.position.value();
     state.drag_value = state.value;
     state.drag_fraction = 0.0;
-    state.begin_reaction(1.0);
+    // Flutter forwards the reaction only at the tap deadline
+    // (`kPressTimeout`) or on a drag arena win — not at press.
+    state.arm_press_reaction();
     paint_switch(
         children,
+        &part_children,
         &state,
         text_direction_scoped(press.entity, theme.as_deref(), &scopes, &parents).is_rtl(),
         &mut parts,
@@ -1355,6 +1391,7 @@ pub(super) fn step_cupertino_switch_system(
         Option<&PickingInteraction>,
     )>,
     mut parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
     part_kinds: Query<&CupertinoControlPart>,
     part_halos: Query<(
         Option<&CupertinoFocusHaloColor>,
@@ -1517,6 +1554,7 @@ pub(super) fn step_cupertino_switch_system(
         {
             paint_switch(
                 children,
+                &part_children,
                 &state,
                 text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl(),
                 &mut parts,

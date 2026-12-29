@@ -3,7 +3,7 @@
 use crate::foundation::UiMotionConfig;
 use crate::foundation::UiOpacity;
 use crate::foundation::motion::{EasingCurve, TimedCurve};
-use crate::foundations::colors::{CupertinoDynamicColor, CupertinoThemeScope};
+use crate::foundations::colors::{CupertinoBrightness, CupertinoDynamicColor, CupertinoThemeScope};
 use crate::foundations::scope::{scoped_direction_or, scoped_reduced_motion_or};
 use crate::foundations::theme::{
     CupertinoBgColor, CupertinoBorderColor, CupertinoFocusHalo, CupertinoTextColor,
@@ -26,6 +26,27 @@ use bevy_ui_foundation::numeric::positive_or;
 /// Duration of the toggleable (checkbox/radio) position animation
 /// (`_kToggleDuration`, 200 ms in `toggleable.dart`).
 pub const TOGGLEABLE_ANIMATION_SECS: f32 = 0.2;
+
+/// Tap-recognizer press timeout in seconds (`kPressTimeout`, 100 ms
+/// in `gestures/constants.dart:14`): `onTapDown` — and with it every
+/// toggleable press reaction (`_handleTapDown` in
+/// `widgets/toggleable.dart`, which sets `downPosition` and forwards
+/// the reaction controller) — fires only once this deadline elapses
+/// while the pointer stays down, or when the tap wins the arena on
+/// release, whichever comes first (`gestures/tap.dart`,
+/// `BaseTapGestureRecognizer.didExceedDeadline`).
+pub(super) const PRESS_TIMEOUT_SECS: f32 = 0.1;
+
+/// Whether accrued press time reached [`PRESS_TIMEOUT_SECS`].
+///
+/// The accrual sums 10 ms frame deltas in `f32`, landing a hair
+/// under the exact deadline (10 × 0.01 = 0.09999999); Flutter's
+/// fake clock sums integer microseconds and fires the deadline
+/// timer at exactly 100 ms, so a 1µs tolerance keeps the nominal
+/// 100 ms frame on the reached side.
+pub(super) const fn press_deadline_reached(secs: f32) -> bool {
+    secs + 1e-6 >= PRESS_TIMEOUT_SECS
+}
 
 // ── Easing / colour helpers ────────────────────────────────────────────
 //
@@ -278,14 +299,31 @@ pub(super) fn blend_over_dynamic(
     foreground.blend_over(background)
 }
 
-/// Pressed overlay colour shared by the toggleables: black at 15 % in
-/// light mode, white at 15 % in dark mode (`_kPressedOverlayOpacity`,
-/// `checkbox.dart:43` / `radio.dart:51`).
-pub(super) const fn pressed_overlay_color() -> CupertinoDynamicColor {
-    CupertinoDynamicColor::with_dark(
-        bevy::color::Color::srgba(0.0, 0.0, 0.0, 0.15),
-        bevy::color::Color::srgba(1.0, 1.0, 1.0, 0.15),
-    )
+/// Pressed overlay colour shared by the toggleables
+/// (`_kPressedOverlayOpacity` 0.15, `checkbox.dart:43` /
+/// `radio.dart:51`).
+///
+/// Flutter picks the overlay from the theme's raw `brightness`
+/// field, not the resolved appearance: black only when
+/// `brightness == Brightness.light`, white otherwise
+/// (`checkbox.dart:646-648`, `radio.dart:542-544`). The default
+/// cupertino theme leaves `brightness` null (`theme.dart:24`, the
+/// `_kDefaultTheme` brightness), so the default appearance paints
+/// the white overlay even in light mode — invisible over the white
+/// unselected fill, lightening the blue selected fill to
+/// `(38, 142, 255)`. The colour is therefore concrete (never a
+/// dark/light dynamic pair): hosts pinning
+/// [`CupertinoThemeData::brightness`] to `Some(Light)` get the black
+/// overlay Flutter paints for that theme.
+pub(super) const fn pressed_overlay_color(
+    theme_brightness: Option<CupertinoBrightness>,
+) -> CupertinoDynamicColor {
+    match theme_brightness {
+        Some(CupertinoBrightness::Light) => {
+            CupertinoDynamicColor::new(bevy::color::Color::srgba(0.0, 0.0, 0.0, 0.15))
+        }
+        _ => CupertinoDynamicColor::new(bevy::color::Color::srgba(1.0, 1.0, 1.0, 0.15)),
+    }
 }
 
 /// Applies a radio-style exclusive selection to Bevy's `Checked`
@@ -361,6 +399,12 @@ pub(crate) use crate::components::shared::reduced_motion;
 pub enum CupertinoControlPart {
     /// The switch track.
     SwitchTrack,
+    /// The switch track-shaped clip node carrying the thumb (and its
+    /// icon): Flutter clips the canvas to the track rect before
+    /// painting the thumb shadow (`switch.dart`, `_paintTrackWith`
+    /// ends in `canvas.clipRRect(trackRRect)`), so the shadow never
+    /// falls outside the track.
+    SwitchTrackClip,
     /// The switch thumb.
     SwitchThumb,
     /// The switch's in-track "on" (`|`) label (`switch.dart:1204-1208`).
@@ -373,6 +417,15 @@ pub enum CupertinoControlPart {
     CheckboxIndicator,
     /// The checkbox check/dash glyph.
     CheckboxGlyph,
+    /// Short leg of the checkbox check stroke (`_drawCheck` first
+    /// segment, `checkbox.dart:606-613`).
+    CheckboxCheckShort,
+    /// Long leg of the checkbox check stroke (`_drawCheck` second
+    /// segment, `checkbox.dart:614-618`).
+    CheckboxCheckLong,
+    /// Indeterminate checkbox dash stroke (`_drawDash`,
+    /// `checkbox.dart:622-628`).
+    CheckboxDash,
     /// The radio ring.
     RadioRing,
     /// The radio dot (dot style).

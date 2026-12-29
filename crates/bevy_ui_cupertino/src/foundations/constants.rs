@@ -106,18 +106,31 @@ pub const CUPERTINO_BUTTON_MIN_SIZE_DP: f32 = 44.0;
 /// in logical pixels (`kCupertinoButtonTapMoveSlop`, `constants.dart:94`).
 pub const CUPERTINO_BUTTON_TAP_MOVE_SLOP_DP: f32 = 70.0;
 
-/// Platform default Cupertino button tap-move slop in logical pixels.
+/// Platform default Cupertino button tap-move slop for `platform`
+/// in logical pixels.
 ///
 /// Flutter's `CupertinoButton.tapMoveSlop()` (`button.dart:301-308`):
-/// 70 dp on iOS/Android, 0 (exact bounds) on every other platform.
-/// Builders keep an explicit override, so hosts can pin either
+/// 70 dp on iOS/Android/Fuchsia, 0 (exact bounds) on every other
+/// platform. Widgets resolve this from the theme's effective target
+/// platform ([`super::theme::CupertinoThemeData::effective_target_platform`]);
+/// builders keep an explicit override, so hosts can pin either
 /// behaviour on any platform.
-pub const CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP: f32 =
-    if cfg!(any(target_os = "ios", target_os = "android")) {
+#[must_use]
+pub const fn cupertino_button_default_press_slop(
+    platform: super::theme::CupertinoTargetPlatform,
+) -> f32 {
+    if platform.is_mobile() {
         CUPERTINO_BUTTON_TAP_MOVE_SLOP_DP
     } else {
         0.0
-    };
+    }
+}
+
+/// Compile-target default Cupertino button tap-move slop in logical
+/// pixels: [`cupertino_button_default_press_slop`] for
+/// [`super::theme::CupertinoTargetPlatform::current`].
+pub const CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP: f32 =
+    cupertino_button_default_press_slop(super::theme::CupertinoTargetPlatform::current());
 
 #[cfg(test)]
 mod tests {
@@ -166,7 +179,7 @@ mod tests {
             (CUPERTINO_BUTTON_TAP_MOVE_SLOP_DP, 70.0),
             (
                 CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP,
-                if cfg!(any(target_os = "ios", target_os = "android")) {
+                if crate::foundations::theme::CupertinoTargetPlatform::current().is_mobile() {
                     70.0
                 } else {
                     0.0

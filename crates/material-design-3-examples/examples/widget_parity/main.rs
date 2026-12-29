@@ -33,9 +33,7 @@ use bevy::text::Font;
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::{WindowPlugin, WindowResolution};
 
-use bevy_ui_cupertino::{
-    CupertinoBrightness, CupertinoFontRegistry, CupertinoPlugin, CupertinoThemeData,
-};
+use bevy_ui_cupertino::{CupertinoFontRegistry, CupertinoPlugin, CupertinoThemeData};
 use bevy_ui_material::{
     BASELINE_SEED, Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3RippleSparkleSeed,
     Md3TargetPlatform, Md3TextFontOverride, Md3Theme, Md3VisualDensity, SPARKLE_CONSTANT_SEED,
@@ -217,15 +215,20 @@ fn build_app(
                 .insert_resource(Md3IconFontOverride::new(icons.clone()));
         }
         DesignSystem::Cupertino => {
-            // The Flutter side records the default Cupertino theme in
-            // light appearance on iOS; pin light so the host window's
-            // own appearance cannot flip the run. Cupertino's default
-            // text styles name `CupertinoSystemText` /
+            // The Flutter side records the default Cupertino theme
+            // (brightness unset, following the light test platform)
+            // on iOS; mirror both: leave `brightness` at `None` so
+            // raw-brightness-keyed paints (the pressed overlays) see
+            // the same unset field Flutter sees, and pin the target
+            // platform to iOS so mobile tap targets apply on this
+            // desktop host. Cupertino's default text styles name
+            // `CupertinoSystemText` /
             // `CupertinoSystemDisplay`; register the same Inter file
             // the Flutter side loads under those names.
             app.add_plugins(CupertinoPlugin)
                 .insert_resource(
-                    CupertinoThemeData::default().with_brightness(CupertinoBrightness::Light),
+                    CupertinoThemeData::default()
+                        .with_platform(bevy_ui_cupertino::CupertinoTargetPlatform::Ios),
                 )
                 .insert_resource(
                     CupertinoFontRegistry::new().with_system_fonts(inter.clone(), inter.clone()),

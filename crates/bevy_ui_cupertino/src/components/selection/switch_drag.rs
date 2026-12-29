@@ -49,6 +49,7 @@ pub(super) fn on_switch_pointer_drag(
     config: Option<Res<GestureConfig>>,
     mut switches: Query<(&mut CupertinoSwitchState, &Children)>,
     mut parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
     mut commands: Commands,
     space: PointerSpace,
 ) {
@@ -91,6 +92,10 @@ pub(super) fn on_switch_pointer_drag(
     .hit;
     if distance.x.abs() > hit_slop {
         state.dragged = true;
+        // The drag arena win forwards the reaction controller
+        // (`_handleDragStart`, `switch.dart:632`), ahead of the tap
+        // deadline.
+        state.start_press_reaction();
     }
 
     // Anchor: Flutter compares the transient drag value against the
@@ -115,13 +120,14 @@ pub(super) fn on_switch_pointer_drag(
         // latch the token even under an oversized custom slop
         // config whose gate the crossing travel has not passed.
         state.dragged = true;
+        state.start_press_reaction();
         state.animate_position_to(new_drag_value);
         state.drag_value = new_drag_value;
         commands.trigger(CupertinoHapticRequested::new(
             entity,
             CupertinoHapticKind::Light,
         ));
-        paint_switch(children, &state, rtl, &mut parts);
+        paint_switch(children, &part_children, &state, rtl, &mut parts);
     }
 }
 
@@ -164,6 +170,7 @@ fn finish_switch_press(
         Option<&mut ControlledSync<bool>>,
     )>,
     mut parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
     mut commands: Commands,
 ) {
     let Ok((mut state, children, mut accessibility, sync)) = switches.get_mut(entity) else {
@@ -174,6 +181,7 @@ fn finish_switch_press(
     }
     let rtl = text_direction_scoped(entity, theme, &scopes, &parents).is_rtl();
     state.pressed = false;
+    state.cancel_press_reaction();
     state.begin_reaction(0.0);
     // Commit gate (CUP-01): the drag commits only when its proposed
     // value diverged from the press-start value *and* the committed
@@ -192,7 +200,7 @@ fn finish_switch_press(
         // the native click activation) or the drag ended back on the
         // start value: animate to the committed end stop only.
         state.animate_to_value();
-        paint_switch(children, &state, rtl, &mut parts);
+        paint_switch(children, &part_children, &state, rtl, &mut parts);
     } else {
         // `set_value` retargets the position controller (already
         // running towards this stop since the threshold crossing)
@@ -203,7 +211,7 @@ fn finish_switch_press(
         // `switch.dart:651-656`) ticks at commit time.
         let committed = state.drag_value;
         let _ = state.set_value(committed);
-        paint_switch(children, &state, rtl, &mut parts);
+        paint_switch(children, &part_children, &state, rtl, &mut parts);
         write_checked(&mut commands, entity, committed);
         if let Some(mut sync) = sync {
             sync.adopt(committed);
@@ -235,6 +243,7 @@ pub(super) fn on_switch_pointer_release(
         Option<&mut ControlledSync<bool>>,
     )>,
     parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
     commands: Commands,
 ) {
     if release.button != PointerButton::Primary {
@@ -251,6 +260,7 @@ pub(super) fn on_switch_pointer_release(
         true,
         switches,
         parts,
+        part_children,
         commands,
     );
 }
@@ -270,6 +280,7 @@ pub(super) fn on_switch_pointer_drag_end(
         Option<&mut ControlledSync<bool>>,
     )>,
     parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
     commands: Commands,
 ) {
     if end.button != PointerButton::Primary {
@@ -285,6 +296,7 @@ pub(super) fn on_switch_pointer_drag_end(
         false,
         switches,
         parts,
+        part_children,
         commands,
     );
 }
@@ -298,6 +310,7 @@ pub(super) fn on_switch_pointer_cancel(
     parents: Query<&ChildOf>,
     mut switches: Query<(&mut CupertinoSwitchState, &Children)>,
     mut parts: Query<PartVisuals<'_>>,
+    part_children: Query<&Children>,
 ) {
     let Ok((mut state, children)) = switches.get_mut(cancel.entity) else {
         return;
@@ -306,6 +319,7 @@ pub(super) fn on_switch_pointer_cancel(
         return;
     }
     state.pressed = false;
+    state.cancel_press_reaction();
     state.begin_reaction(0.0);
     state.drag_value = state.value;
     state.drag_fraction = 0.0;
@@ -315,6 +329,7 @@ pub(super) fn on_switch_pointer_cancel(
     state.animate_to_value();
     paint_switch(
         children,
+        &part_children,
         &state,
         text_direction_scoped(cancel.entity, theme.as_deref(), &scopes, &parents).is_rtl(),
         &mut parts,

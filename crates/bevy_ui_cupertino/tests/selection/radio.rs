@@ -26,10 +26,52 @@ use bevy_ui_cupertino::components::selection::{
     CupertinoRadioState, RADIO_OUTER_DIAMETER_DP, RADIO_SIZE_DP,
 };
 
+use bevy::color::Color;
+use bevy_ui_cupertino::foundations::CupertinoBgColor;
+
 use super::common::{node, px, selection_test_app, spawn_widget, theme, tick};
-use super::{activate, child_with, collect, collected};
+use super::{activate, child_with, collect, collected, press};
 
 // ── CupertinoRadio ───────────────────────────────────────────────────
+
+#[test]
+fn radio_pressed_overlay_is_immediate_and_white_by_default() {
+    // Flutter: the lone tap recognizer wins its arena by default on
+    // pointer down (`gestures/arena.dart` `_resolveByDefault`), so
+    // the overlay paints immediately; and it is black only for an
+    // explicit light theme brightness — the default theme's
+    // brightness is null, so the overlay is white at 15 %
+    // (`radio.dart:542-544`, `theme.dart:24`): invisible over the
+    // white unselected fill, lightening the blue selected ring to
+    // (38, 142, 255).
+    let mut app = selection_test_app();
+    let radio = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoRadio::new(0)
+            .selected(true)
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let ring = child_with(&app, radio, CupertinoControlPart::RadioRing);
+    let fill = |app: &App| {
+        app.world()
+            .get::<CupertinoBgColor>(ring)
+            .expect("ring fill binding")
+            .0
+            .color
+    };
+    assert_eq!(fill(&app), Color::srgba_u8(0, 122, 255, 255));
+
+    press(&mut app, radio, 8.0);
+    tick(&mut app, Duration::from_millis(10));
+    let pressed = fill(&app).to_srgba();
+    assert!((pressed.red - 0.15).abs() < 0.01, "red {}", pressed.red);
+    assert!(
+        (pressed.green - 0.557).abs() < 0.01,
+        "green {}",
+        pressed.green
+    );
+    assert!((pressed.blue - 1.0).abs() < 0.01, "blue {}", pressed.blue);
+}
 
 #[test]
 fn radio_selects_once_and_emits_value() {

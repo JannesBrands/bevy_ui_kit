@@ -89,6 +89,73 @@ pub use super::text_scaler::CupertinoTextScaler;
 
 use super::text_scaler::sanitize_text_scale;
 
+/// Target platform for runtime platform-split behaviour, mirroring
+/// Flutter's `TargetPlatform` (`foundation/platform.dart`).
+///
+/// Flutter resolves platform-split behaviour (the checkbox tap target,
+/// `checkbox.dart:440-449`; the button tap-move slop, `button.dart:301-308`)
+/// from the runtime `defaultTargetPlatform`, which a host can simulate
+/// (Flutter tests pin it per test). The kit has no global platform
+/// value, so hosts pin it on the theme instead
+/// ([`CupertinoThemeData::platform`]); `None` uses the compile target
+/// ([`Self::current`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CupertinoTargetPlatform {
+    /// Android.
+    Android,
+    /// Fuchsia.
+    Fuchsia,
+    /// iOS.
+    #[default]
+    Ios,
+    /// Linux.
+    Linux,
+    /// macOS.
+    MacOs,
+    /// Windows.
+    Windows,
+}
+
+impl CupertinoTargetPlatform {
+    /// Every platform in stable declaration order.
+    pub const ALL: [Self; 6] = [
+        Self::Android,
+        Self::Fuchsia,
+        Self::Ios,
+        Self::Linux,
+        Self::MacOs,
+        Self::Windows,
+    ];
+
+    /// The platform this binary was compiled for, mirroring Flutter's
+    /// `defaultTargetPlatform` for the common Bevy targets.
+    ///
+    /// An unknown target (including `wasm32`, where the browser OS is
+    /// not visible at compile time) falls back to iOS, the platform
+    /// Cupertino widgets primarily describe; web hosts pin the real
+    /// browser platform through [`CupertinoThemeData::platform`].
+    #[must_use]
+    pub const fn current() -> Self {
+        cfg_select! {
+            target_os = "ios" => Self::Ios,
+            target_os = "android" => Self::Android,
+            target_os = "macos" => Self::MacOs,
+            target_os = "windows" => Self::Windows,
+            target_os = "linux" => Self::Linux,
+            target_os = "fuchsia" => Self::Fuchsia,
+            _ => Self::Ios,
+        }
+    }
+
+    /// Whether this is a mobile platform in Flutter's interactive-size
+    /// splits: iOS, Android, or Fuchsia (`checkbox.dart:444-448`,
+    /// `button.dart:303-306`).
+    #[must_use]
+    pub const fn is_mobile(self) -> bool {
+        matches!(self, Self::Ios | Self::Android | Self::Fuchsia)
+    }
+}
+
 /// Runtime Cupertino theme configuration.
 ///
 /// Every field is public so hosts can wire OS appearance, accessibility
@@ -125,6 +192,18 @@ pub struct CupertinoThemeData {
     /// becomes `theme.brightness = Some(X)` or `.with_brightness(X)`, and the
     /// former fixed-light default becomes an explicit `Some(Light)`.
     pub brightness: Option<CupertinoBrightness>,
+    /// Optional target-platform override (the kit's stand-in for
+    /// Flutter's runtime `defaultTargetPlatform`; stock
+    /// `CupertinoThemeData` has no platform field,
+    /// `cupertino/theme.dart`).
+    ///
+    /// Platform-split behaviour (the checkbox tap target, the button
+    /// tap-move slop) resolves through
+    /// [`Self::effective_target_platform`] so a host running on a
+    /// desktop compile target can still present the mobile sizes
+    /// Flutter presents on iOS. `None` (the default) uses the compile
+    /// target ([`CupertinoTargetPlatform::current`]).
+    pub platform: Option<CupertinoTargetPlatform>,
     /// Cached platform brightness materialised by the appearance sync.
     ///
     /// Set in [`super::theme_sync`] from the initial primary-window value,
@@ -216,6 +295,7 @@ impl Default for CupertinoThemeData {
     fn default() -> Self {
         Self {
             brightness: None,
+            platform: None,
             platform_brightness: CupertinoBrightness::Light,
             high_contrast: false,
             interface_level: CupertinoUserInterfaceLevel::Base,
@@ -312,6 +392,31 @@ impl CupertinoThemeData {
     #[must_use]
     pub const fn brightness_override(&self) -> Option<CupertinoBrightness> {
         self.brightness
+    }
+
+    /// Sets the target-platform override; `None` restores the
+    /// compile-target default ([`CupertinoTargetPlatform::current`]).
+    pub const fn set_platform(&mut self, platform: Option<CupertinoTargetPlatform>) {
+        self.platform = platform;
+    }
+
+    /// Returns this theme with the target-platform override set
+    /// (fluent counterpart of [`Self::set_platform`]).
+    #[must_use]
+    pub const fn with_platform(mut self, platform: CupertinoTargetPlatform) -> Self {
+        self.platform = Some(platform);
+        self
+    }
+
+    /// Returns the effective target platform: the theme override when
+    /// set, else the compile target
+    /// ([`CupertinoTargetPlatform::current`]).
+    #[must_use]
+    pub const fn effective_target_platform(&self) -> CupertinoTargetPlatform {
+        match self.platform {
+            Some(platform) => platform,
+            None => CupertinoTargetPlatform::current(),
+        }
     }
 
     /// Returns the theme with [`Self::high_contrast`] replaced.
@@ -1007,8 +1112,8 @@ mod tests {
 
     use super::{
         CupertinoBgColor, CupertinoBorderColor, CupertinoIconColor, CupertinoIconThemeData,
-        CupertinoTextColor, CupertinoTextDirection, CupertinoTextScaler, CupertinoTextStyle,
-        CupertinoTextThemeData, CupertinoThemeData, CupertinoThemePlugin,
+        CupertinoTargetPlatform, CupertinoTextColor, CupertinoTextDirection, CupertinoTextScaler,
+        CupertinoTextStyle, CupertinoTextThemeData, CupertinoThemeData, CupertinoThemePlugin,
     };
     use crate::foundations::colors::{
         CupertinoBrightness, CupertinoColors, CupertinoDynamicColor, CupertinoInterfaceLevel,
@@ -1104,6 +1209,37 @@ mod tests {
         assert_eq!(
             theme.resolved_grouped_background_color(),
             Color::srgb_u8(0xF2, 0xF2, 0xF7)
+        );
+    }
+
+    #[test]
+    fn platform_override_defaults_to_compile_target_and_round_trips() {
+        let theme = CupertinoThemeData::default();
+        assert_eq!(theme.platform, None);
+        assert_eq!(
+            theme.effective_target_platform(),
+            CupertinoTargetPlatform::current()
+        );
+        let ios = theme.with_platform(CupertinoTargetPlatform::Ios);
+        assert_eq!(ios.platform, Some(CupertinoTargetPlatform::Ios));
+        assert_eq!(
+            ios.effective_target_platform(),
+            CupertinoTargetPlatform::Ios
+        );
+        let mut cleared = ios;
+        cleared.set_platform(None);
+        assert_eq!(cleared.platform, None);
+        assert_eq!(
+            cleared.effective_target_platform(),
+            CupertinoTargetPlatform::current()
+        );
+        let spec = CupertinoThemeData::default()
+            .with_platform(CupertinoTargetPlatform::MacOs)
+            .no_default();
+        assert_eq!(spec.platform, Some(CupertinoTargetPlatform::MacOs));
+        assert_eq!(
+            spec.materialize().platform,
+            Some(CupertinoTargetPlatform::MacOs)
         );
     }
 

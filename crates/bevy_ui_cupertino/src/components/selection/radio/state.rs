@@ -1,7 +1,7 @@
 //! Radio state: geometry constants, the `CupertinoRadioChanged` event,
 //! `CupertinoRadioState`, and the owned `RadioMember` sync snapshot.
 
-use super::super::shared::TOGGLEABLE_ANIMATION_SECS;
+use super::super::shared::{TOGGLEABLE_ANIMATION_SECS, pressed_overlay_color};
 use crate::foundation::motion::{EasingCurve, TimedCurve};
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use bevy::color::Color;
@@ -114,8 +114,15 @@ pub struct CupertinoRadioState {
     /// selection (Flutter's `toggleable`, `radio.dart:183-224`).
     pub toggleable: bool,
     /// Whether the pointer is currently held on the radio (pressed
-    /// overlay paints while held).
+    /// overlay paints while held, see
+    /// [`Self::pressed_overlay_active`]).
     pub pressed: bool,
+    /// Concrete pressed-overlay colour for the current theme
+    /// brightness (Flutter picks black only for an explicit light
+    /// theme brightness, white otherwise — see the shared
+    /// `pressed_overlay_color` helper). Captured from the theme at
+    /// spawn and refreshed by the step system.
+    pub pressed_overlay_color: CupertinoDynamicColor,
     /// Animated selection progress (`0.0` unselected, `1.0` selected),
     /// 200 ms `easeIn` forward / `easeOut` reverse like `ToggleableStateMixin`.
     /// Retained for hosts reading the animation; the paint is binary.
@@ -136,6 +143,7 @@ impl CupertinoRadioState {
             fill_color: RADIO_DEFAULT_FILL_COLOR,
             toggleable: false,
             pressed: false,
+            pressed_overlay_color: pressed_overlay_color(None),
             progress: TimedCurve {
                 from: 0.0,
                 to: 0.0,
@@ -170,8 +178,22 @@ impl CupertinoRadioState {
         true
     }
 
-    /// Advances the 200 ms selection animation and reports whether it
-    /// changed.
+    /// Whether the pressed overlay paints.
+    ///
+    /// Flutter's lone tap recognizer wins its arena by default as
+    /// soon as the arena closes on pointer down
+    /// (`gestures/arena.dart` `_tryToResolveArena` schedules
+    /// `_resolveByDefault` for a single-member arena), so
+    /// `onTapDown` sets `downPosition` immediately — no
+    /// `kPressTimeout` wait (that deadline only gates recognizers
+    /// competing with others, like the switch's tap/drag trio).
+    #[must_use]
+    pub const fn pressed_overlay_active(&self) -> bool {
+        self.pressed
+    }
+
+    /// Advances the 200 ms selection animation and reports whether
+    /// it changed.
     #[must_use]
     pub fn advance(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         self.progress.step(dt_secs, reduced_motion)

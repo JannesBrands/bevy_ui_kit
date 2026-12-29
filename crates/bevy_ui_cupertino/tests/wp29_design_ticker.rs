@@ -66,7 +66,9 @@ fn cupertino_switch_accrues_muted_and_jumps_on_resume() {
     });
     app.update();
     let thumb = descendant_with_part(&app, switch, CupertinoControlPart::SwitchThumb);
-    assert_eq!(node(&app, thumb).left, Val::Px(5.5));
+    // Clip-local coordinates: the thumb sits under the track clip
+    // node, so the resting inset is 1.5 (not the root-space 5.5).
+    assert_eq!(node(&app, thumb).left, Val::Px(1.5));
 
     app.world_mut()
         .entity_mut(switch)
@@ -79,7 +81,7 @@ fn cupertino_switch_accrues_muted_and_jumps_on_resume() {
     }
     assert_eq!(
         node(&app, thumb).left,
-        Val::Px(5.5),
+        Val::Px(1.5),
         "no thumb paint writes while the switch is muted"
     );
     assert_eq!(
@@ -95,7 +97,7 @@ fn cupertino_switch_accrues_muted_and_jumps_on_resume() {
     let resumed = switch_state(&app, switch);
     assert_eq!(
         node(&app, thumb).left,
-        Val::Px(25.5),
+        Val::Px(21.5),
         "the resume frame jumps to the wall-clock on position (pos {}, status {:?}, elapsed {:?}, value {})",
         resumed.position.value(),
         resumed.position.status(),
