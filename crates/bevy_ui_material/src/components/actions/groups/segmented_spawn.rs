@@ -417,25 +417,9 @@ pub(super) fn spawn_segment(
     );
     // A wrapped label grows Flutter's child height past the clamped
     // group height and centres every segment's contents inside the
-    // taller child box (`segmented_button.dart:950-971`): move the
-    // surface's vertical padding from the bottom side to the top by
-    // the shift so the centred row sits the same amount lower inside
-    // the fixed pill. Vertical groups keep their centred contents.
-    let segment_padding = if layout.content_shift_dp > 0.0 && !layout.vertical {
-        let (top_dp, bottom_dp) = match (segment_padding.top, segment_padding.bottom) {
-            (Val::Px(top), Val::Px(bottom)) => (top, bottom),
-            _ => (4.0, 4.0),
-        };
-        let shift_dp = layout.content_shift_dp.min(bottom_dp);
-        UiRect::new(
-            segment_padding.left,
-            segment_padding.right,
-            Val::Px(top_dp + shift_dp),
-            Val::Px((bottom_dp - shift_dp).max(0.0)),
-        )
-    } else {
-        segment_padding
-    };
+    // taller child box (`segmented_button.dart:950-971`); the sync
+    // pass moves the surface's vertical padding by the resulting
+    // shift once the laid-out label heights are known.
 
     let leading_divider_color = if layout.divider_enabled && !group_disabled {
         style.enabled_border(&scheme)
@@ -887,23 +871,9 @@ pub(super) fn apply_segmented_selection(
             node.padding.left = Val::Px((left + adjustments[0]).max(0.0));
             node.padding.right = Val::Px((right + adjustments[1]).max(0.0));
         }
-        // Wrapped-label content shift (see the spawn side in
-        // `spawn_segment`): absolute top/bottom padding from the style
-        // base, moved by the shift, so losing the wrap on a later
-        // selection restores the centred contents exactly.
-        if !layout.vertical
-            && let Ok(mut node) = visuals.nodes.get_mut(surface)
-        {
-            let (base_top_dp, base_bottom_dp) = style.padding_dp.map_or((4.0, 4.0), |padding| {
-                (
-                    non_negative_or(padding[1], 8.0),
-                    non_negative_or(padding[3], 8.0),
-                )
-            });
-            let shift_dp = layout.content_shift_dp.min(base_bottom_dp);
-            node.padding.top = Val::Px(base_top_dp + shift_dp);
-            node.padding.bottom = Val::Px((base_bottom_dp - shift_dp).max(0.0));
-        }
+        // Vertical surface padding belongs to the sync pass's
+        // wrapped-label shift, which re-derives it from the laid-out
+        // label heights after this repaint (see `segmented_sync.rs`).
 
         if let Ok(mut entry) = visuals.items.get_mut(*child) {
             entry.selected = selected_now;

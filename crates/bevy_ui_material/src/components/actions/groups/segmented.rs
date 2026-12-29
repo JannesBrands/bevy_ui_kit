@@ -441,58 +441,8 @@ pub(super) fn segmented_segment_width_at(
     width - 2.0 / len
 }
 
-/// Lines `label` takes when soft-wrapped into `available_dp` at
-/// `label_size_dp`, breaking long words by character like Flutter's
-/// `Text` (`segmented_button.dart:601-607`: the segment label sits in a
-/// `Flexible`, so it wraps inside a parent-clamped segment instead of
-/// overflowing the group).
-pub(super) fn segmented_label_line_count(
-    label: &str,
-    label_size_dp: f32,
-    available_dp: f32,
-) -> usize {
-    if label.is_empty() {
-        return 1;
-    }
-    if available_dp.is_nan() || available_dp <= 0.0 {
-        return label.chars().count().max(1);
-    }
-    // The widest segment fits its label by construction (its intrinsic
-    // width is label + padding + slot), so an exact fit must not wrap
-    // on float dust.
-    let available_dp = available_dp + 0.05;
-    let space_dp = segmented_label_width(" ", label_size_dp);
-    let mut lines = 1usize;
-    let mut current_dp = 0.0f32;
-    for word in label.split(' ') {
-        let word_dp = segmented_label_width(word, label_size_dp);
-        let separator_dp = if current_dp > 0.0 { space_dp } else { 0.0 };
-        if current_dp + separator_dp + word_dp <= available_dp {
-            current_dp += separator_dp + word_dp;
-            continue;
-        }
-        if word_dp <= available_dp {
-            lines += 1;
-            current_dp = word_dp;
-            continue;
-        }
-        // The word alone exceeds the line: break it by character.
-        for ch in word.chars() {
-            let ch_dp = segmented_label_width(&ch.to_string(), label_size_dp);
-            if current_dp > 0.0 && current_dp + ch_dp > available_dp {
-                lines += 1;
-                current_dp = ch_dp;
-            } else {
-                current_dp += ch_dp;
-            }
-        }
-    }
-    lines
-}
-
 /// Downward content shift of every segment when the group's tallest
-/// child, measured at the clamped segment width, outgrows the tap
-/// height.
+/// laid-out child outgrows the tap height.
 ///
 /// Flutter lays every segment out under tight constraints of the
 /// uniform child size (`segmented_button.dart:950-971,1061-1083`): when
@@ -503,67 +453,25 @@ pub(super) fn segmented_label_line_count(
 /// `(childHeight − groupHeight) / 2` below the painted pill's centre.
 /// The kit's group box is the fixed tap height (`visual_height_dp + 8`
 /// for padded targets), so the shift is half the excess over it.
-/// `segment_width_dp` is the kit interior width the labels actually
-/// wrap within (the painted total is that width times the segment
-/// count, plus the outline the pill carries).
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the measurement inputs are the independent theme-snapshot metrics"
-)]
+///
+/// `content_heights_dp` holds each segment's laid-out content height —
+/// `max(label height, shown icon size)` in dp — as measured by the
+/// text engine, so the shift always agrees with the wrap the engine
+/// actually performed. Each child's height is the segment's vertical
+/// style padding plus its content height.
 pub(super) fn segmented_content_shift_dp(
-    segments: &[Md3Segment],
-    show_checkmark: bool,
+    content_heights_dp: &[f32],
     style: Md3SegmentedStyle,
-    label_size_dp: f32,
-    text_scale: f32,
-    segment_width_dp: f32,
     visual_height_dp: f32,
 ) -> f32 {
-    let gap_dp = crate::components::actions::buttons::scaled_icon_gap_dp(text_scale);
-    let type_style = style.label_token().style();
-    let line_height_dp = if type_style.line_height_sp.is_finite() && text_scale.is_finite() {
-        type_style.line_height_sp * text_scale
-    } else {
-        0.0
-    };
     let (padding_top_dp, padding_bottom_dp) = style.padding_dp.map_or((8.0, 8.0), |padding| {
         (
             non_negative_or(padding[1], 8.0),
             non_negative_or(padding[3], 8.0),
         )
     });
-    let mut child_height_dp = 0.0f32;
-    for segment in segments {
-        let slot_shown =
-            segment_slot_shown(segment.icon.is_some(), show_checkmark, segment.selected);
-        let horizontal_padding_dp = style.padding_dp.map_or_else(
-            || {
-                let (start, end) = segmented_content_padding_dp(slot_shown, text_scale);
-                start + end
-            },
-            |padding| non_negative_or(padding[0], 0.0) + non_negative_or(padding[2], 0.0),
-        );
-        let slot_dp = if slot_shown {
-            style.icon_size() + gap_dp
-        } else {
-            0.0
-        };
-        // Flutter wraps in the full child width; the kit interior
-        // segment trails it by the pill outline share `2/len`.
-        let outline_share_dp = 2.0 / crate::usize_to_f32(segments.len().max(1));
-        let available_dp = segment_width_dp + outline_share_dp - horizontal_padding_dp - slot_dp;
-        let label_height_dp = segment.label.as_ref().map_or(0.0, |label| {
-            crate::usize_to_f32(segmented_label_line_count(
-                label,
-                label_size_dp,
-                available_dp,
-            )) * line_height_dp
-        });
-        let icon_height_dp = if slot_shown { style.icon_size() } else { 0.0 };
-        let content_height_dp =
-            padding_top_dp + padding_bottom_dp + label_height_dp.max(icon_height_dp);
-        child_height_dp = child_height_dp.max(content_height_dp);
-    }
+    let tallest_content_dp = content_heights_dp.iter().copied().fold(0.0f32, f32::max);
+    let child_height_dp = padding_top_dp + padding_bottom_dp + tallest_content_dp;
     let tap_height_dp = visual_height_dp + 8.0;
     ((child_height_dp - tap_height_dp) / 2.0).max(0.0)
 }
@@ -594,10 +502,6 @@ pub(super) struct SegmentLayout {
     /// Whether segments form a mutually exclusive selection group
     /// (single-select mode).
     pub mutually_exclusive: bool,
-    /// Downward content shift when a clamped label wraps and the child
-    /// height outgrows the tap height (see
-    /// [`segmented_content_shift_dp`]); `0` outside that case.
-    pub content_shift_dp: f32,
     /// Flat group colour overrides (WP-8 `Md3SegmentedStyle`).
     pub style: Md3SegmentedStyle,
 }
@@ -1141,64 +1045,27 @@ impl Md3SegmentedButton {
 
 #[cfg(test)]
 mod wrap_tests {
-    use super::{
-        Md3Segment, Md3SegmentedStyle, segmented_content_shift_dp, segmented_label_line_count,
-    };
-
-    #[test]
-    fn clamped_week_label_wraps_by_character() {
-        // At the parent-clamped segment width the selected segment's
-        // content box is ~28.7 dp wide (`segmented_button.dart:950-971`):
-        // "Week" (38.2 dp measured) breaks mid-word onto two lines.
-        assert_eq!(segmented_label_line_count("Week", 14.0, 28.7), 2);
-        assert_eq!(segmented_label_line_count("Week", 14.0, 40.0), 1);
-        assert_eq!(segmented_label_line_count("Day", 14.0, 28.7), 1);
-        assert_eq!(segmented_label_line_count("Two words", 14.0, 45.0), 2);
-        assert_eq!(segmented_label_line_count("", 14.0, 28.7), 1);
-    }
+    use super::{Md3SegmentedStyle, segmented_content_shift_dp};
 
     #[test]
     fn wrapped_child_height_shifts_contents_four_dp() {
-        // Day/Week/Month at the clamped 82.7 dp child width: Week wraps
-        // to two 20 dp lines + 16 dp vertical padding = 56 dp child
-        // height against the 48 dp tap height, shifting contents 4 dp
+        // Day/Week/Month with Week's label laid out on two 20 dp lines:
+        // 40 dp content + 16 dp vertical padding = 56 dp child height
+        // against the 48 dp tap height, shifting contents 4 dp
         // (`segmented_button.dart:950-971,1061-1083`).
-        let segments = vec![
-            Md3Segment {
-                label: Some("Day".to_owned()),
-                ..Md3Segment::default()
-            },
-            Md3Segment {
-                label: Some("Week".to_owned()),
-                selected: true,
-                ..Md3Segment::default()
-            },
-            Md3Segment {
-                label: Some("Month".to_owned()),
-                ..Md3Segment::default()
-            },
-        ];
-        let shift = segmented_content_shift_dp(
-            &segments,
-            true,
-            Md3SegmentedStyle::default(),
-            14.0,
-            1.0,
-            82.0,
-            40.0,
-        );
+        let shift =
+            segmented_content_shift_dp(&[20.0, 40.0, 20.0], Md3SegmentedStyle::default(), 40.0);
         assert!((shift - 4.0).abs() < 0.01, "shift {shift}");
 
-        // No wrap at the natural width: no shift.
-        let unshifted = segmented_content_shift_dp(
-            &segments,
-            true,
-            Md3SegmentedStyle::default(),
-            14.0,
-            1.0,
-            200.0,
-            40.0,
-        );
+        // Every label on one line: no shift.
+        let unshifted =
+            segmented_content_shift_dp(&[20.0, 20.0, 20.0], Md3SegmentedStyle::default(), 40.0);
         assert_eq!(unshifted, 0.0);
+
+        // No segments: no shift.
+        assert_eq!(
+            segmented_content_shift_dp(&[], Md3SegmentedStyle::default(), 40.0),
+            0.0
+        );
     }
 }

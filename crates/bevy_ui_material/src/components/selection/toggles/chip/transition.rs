@@ -233,8 +233,12 @@ pub(in crate::components::selection) fn advance_chip_selection_system(
         let was_settled = animation.is_settled();
         if !ticker_gate.allows(entity) {
             // Muted ticker: the controllers keep time (like the shared
-            // accrue) but nothing is repainted this frame.
-            animation.advance(dt_secs, reduced_motion);
+            // accrue) but nothing is repainted this frame. A settled
+            // chip must not call `advance` through the `Mut` at all —
+            // the mutable deref alone would mark it changed every frame.
+            if !was_settled {
+                animation.advance(dt_secs, reduced_motion);
+            }
             continue;
         }
         if was_settled || !animation.advance(dt_secs, reduced_motion) {
@@ -396,5 +400,68 @@ mod tests {
         let late = run(mid, 70);
         assert_eq!(late.drawer_value(), 0.0);
         assert_eq!(late.checkmark_value(), 0.0);
+    }
+
+    #[test]
+    fn idle_chips_are_not_marked_changed_muted_or_not() {
+        // A settled chip must stay untouched on idle frames: calling
+        // `advance` through the query `Mut` marks the component changed
+        // even when nothing moves, which the muted-ticker branch used
+        // to do for every settled chip on every frame.
+        use bevy::app::{App, Update};
+        use bevy::ecs::change_detection::DetectChanges as _;
+        use bevy::ecs::entity::Entity;
+        use bevy::ecs::hierarchy::ChildOf;
+        use bevy_ui_foundation::TickerModeNode;
+
+        use super::super::Md3ChipState;
+
+        let mut app = App::new();
+        app.add_systems(Update, super::advance_chip_selection_system);
+        let settled = Md3ChipSelectionAnimation::settled(false, false, CHIP_SELECT_SECS);
+        let muted = app
+            .world_mut()
+            .spawn((
+                settled,
+                Md3ChipState::default(),
+                TickerModeNode { enabled: false },
+            ))
+            .id();
+        let idle = app
+            .world_mut()
+            .spawn((settled, Md3ChipState::default()))
+            .id();
+        for chip in [muted, idle] {
+            app.world_mut().spawn((ChildOf(chip),));
+        }
+        app.update();
+
+        let tick_of = |app: &App, chip: Entity| {
+            app.world()
+                .entity(chip)
+                .get_ref::<Md3ChipSelectionAnimation>()
+                .map_or(0, |animation| animation.last_changed().get())
+        };
+        assert!(
+            app.world()
+                .entity(muted)
+                .get_ref::<Md3ChipSelectionAnimation>()
+                .is_some()
+        );
+        let muted_tick = tick_of(&app, muted);
+        let idle_tick = tick_of(&app, idle);
+        app.update();
+        app.update();
+        app.update();
+        assert_eq!(
+            tick_of(&app, muted),
+            muted_tick,
+            "muted settled chip must not be marked changed"
+        );
+        assert_eq!(
+            tick_of(&app, idle),
+            idle_tick,
+            "settled chip must not be marked changed"
+        );
     }
 }
