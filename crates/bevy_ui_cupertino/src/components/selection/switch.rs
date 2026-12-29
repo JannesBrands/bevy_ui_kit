@@ -50,7 +50,9 @@ use super::shared::{
     sync_disabled_surface, sync_part_halo, sync_tab_stop_and_halo, text_direction_scoped,
 };
 use super::switch_visuals::CupertinoSwitchThumbIcon;
-pub(super) use super::switch_visuals::{paint_switch, reconcile_switch_checked};
+pub(super) use super::switch_visuals::{
+    paint_switch, reconcile_switch_checked, solved_track_color_at,
+};
 use super::switch_visuals::{spawn_switch_labels, spawn_switch_thumb_icon};
 use crate::foundation::motion::{
     AnimationControllerState, AnimationStatus, EasingCurve, ReducedMotionStyle, TimedCurve,
@@ -716,15 +718,6 @@ fn alpha_blend_color(foreground: Color, background: Color) -> Color {
     crate::foundations::colors::alpha_blend_color(foreground, background)
 }
 
-/// Returns the track colour for `value` and the configured on/off colours.
-fn switch_track_color(
-    value: bool,
-    active: CupertinoDynamicColor,
-    inactive: CupertinoDynamicColor,
-) -> CupertinoDynamicColor {
-    switch_track_color_at(f32::from(u8::from(value)), active, inactive)
-}
-
 /// Builder for a [`CupertinoSwitch`].
 #[derive(Debug, Clone, PartialEq)]
 #[allow(
@@ -894,10 +887,11 @@ impl CupertinoSwitch {
         state.thumb_icon = self.thumb_icon;
         state.mouse_cursor = self.mouse_cursor;
         state.drag_start_behavior = self.drag_start_behavior;
-        let track_color = switch_track_color(
-            self.value,
+        let track_color = solved_track_color_at(
+            f32::from(u8::from(self.value)),
             state.active_track_color,
             self.inactive_track_color,
+            state.surface_color,
         );
         let rtl = theme.direction.is_rtl();
         let (thumb_left, thumb_width) = state.thumb_geometry_rtl(rtl);

@@ -46,7 +46,7 @@ use bevy_ui_cupertino::foundation::{
 use bevy_ui_cupertino::foundations::CupertinoBrightness;
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
 use bevy_ui_cupertino::foundations::theme::{
-    CupertinoBgColor, CupertinoTextColor, CupertinoThemeData,
+    CupertinoBgColor, CupertinoTargetPlatform, CupertinoTextColor, CupertinoThemeData,
 };
 
 use super::common::{
@@ -976,6 +976,62 @@ fn press_slop_keeps_hold_alive_and_represses_on_return() {
         *activations.lock().expect("activation log"),
         vec![button],
         "release after re-press activates exactly once"
+    );
+}
+
+#[test]
+fn press_slop_default_resolves_from_the_theme_target_platform() {
+    // Flutter's `tapMoveSlop()` reads the runtime platform
+    // (`button.dart:301-308`): spawn resolves the default from the
+    // theme's effective target platform, and an explicit builder
+    // value wins on any platform.
+    let mut app = actions_test_app();
+    let parent = root(&mut app);
+
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .platform = Some(CupertinoTargetPlatform::Ios);
+    let mobile = spawn_button(&mut app, parent, CupertinoButton::new("Slop"));
+    app.update();
+    assert_eq!(
+        app.world()
+            .get::<CupertinoButton>(mobile)
+            .expect("button component")
+            .press_slop,
+        70.0,
+        "iOS theme resolves the 70 dp mobile slop on this host"
+    );
+
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .platform = Some(CupertinoTargetPlatform::Linux);
+    let desktop = spawn_button(&mut app, parent, CupertinoButton::new("Slop"));
+    app.update();
+    assert_eq!(
+        app.world()
+            .get::<CupertinoButton>(desktop)
+            .expect("button component")
+            .press_slop,
+        0.0,
+        "desktop theme resolves exact bounds"
+    );
+
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .platform = Some(CupertinoTargetPlatform::Ios);
+    let explicit = spawn_button(
+        &mut app,
+        parent,
+        CupertinoButton::new("Slop").press_slop(12.0),
+    );
+    app.update();
+    assert_eq!(
+        app.world()
+            .get::<CupertinoButton>(explicit)
+            .expect("button component")
+            .press_slop,
+        12.0,
+        "explicit builder slop wins over the platform default"
     );
 }
 

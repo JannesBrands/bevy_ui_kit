@@ -36,12 +36,16 @@ use bevy_ui_cupertino::components::selection::{
 };
 use bevy_ui_cupertino::foundation::{DragStartBehavior, MouseCursor};
 use bevy_ui_cupertino::foundations::{
-    CupertinoBgColor, CupertinoBorderColor, CupertinoColors, CupertinoDynamicColor,
-    CupertinoTextColor, CupertinoTextDirection, CupertinoThemeData,
+    CupertinoBgColor, CupertinoBorderColor, CupertinoBrightness, CupertinoColors,
+    CupertinoDynamicColor, CupertinoTextColor, CupertinoTextDirection, CupertinoThemeData,
 };
 
 use super::child_with;
-use super::common::{descendants, node, selection_test_app, spawn_widget, theme};
+use std::time::Duration;
+
+use super::activate;
+use super::common::{descendants, node, selection_test_app, spawn_widget, theme, tick};
+use super::helpers::composite_over;
 
 const ON_LABEL: CupertinoDynamicColor =
     CupertinoDynamicColor::new(Color::srgba(1.0, 0.2, 0.1, 1.0));
@@ -781,4 +785,123 @@ fn switch_thumb_lives_under_track_clip_node() {
     assert_eq!(clip_node.width, Val::Px(SWITCH_TRACK_WIDTH_DP));
     assert_eq!(clip_node.height, Val::Px(SWITCH_TRACK_HEIGHT_DP));
     assert_eq!(clip_node.overflow, bevy::ui::Overflow::clip());
+}
+
+#[test]
+fn solved_track_colour_lands_on_flutters_srgb_blend_over_the_scaffold() {
+    // The inactive track is translucent secondarySystemFill
+    // (alpha 40/255) over the scaffold. Flutter blends in sRGB:
+    // (234,234,235) over white, (38,38,41) over black in the dark
+    // variant. The kit solves the binding colour per variant
+    // (exact solve for the theme default) so Bevy's linear
+    // compositing lands on those bytes — unsolved it lands on 240.
+    let mut app = selection_test_app();
+    let switch = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSwitch::new(false).spawn(commands, parent, theme)
+    });
+    app.update();
+    let track = child_with(&app, switch, CupertinoControlPart::SwitchTrack);
+    let binding = app
+        .world()
+        .get::<CupertinoBgColor>(track)
+        .expect("track colour binding")
+        .0;
+    let light = composite_over(binding.color, Color::WHITE);
+    assert!(
+        (0..3).all(|i| light[i].abs_diff(234) <= 1 || (i == 2 && light[i].abs_diff(235) <= 1)),
+        "light solved track over white: {light:?}"
+    );
+    let dark = composite_over(binding.dark_color, Color::BLACK);
+    assert!(
+        dark[0].abs_diff(38) <= 1 && dark[1].abs_diff(38) <= 1 && dark[2].abs_diff(41) <= 1,
+        "dark solved track over black: {dark:?}"
+    );
+
+    // Mid-animation: the lerped translucent colour solves against
+    // the scaffold too, landing on Flutter's sRGB composite of the
+    // raw lerp at the same eased position.
+    let mut app = selection_test_app();
+    let switch = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSwitch::new(false).spawn(commands, parent, theme)
+    });
+    app.update();
+    activate(&mut app, switch);
+    tick(&mut app, Duration::from_millis(100));
+    let state = app
+        .world()
+        .entity(switch)
+        .get::<CupertinoSwitchState>()
+        .expect("switch state")
+        .clone();
+    let t = state.position_value();
+    assert!((t - 0.8024).abs() < 0.01, "ease midpoint: {t}");
+    let theme = CupertinoThemeData::default();
+    let inactive = theme.resolved_color(&state.inactive_track_color).to_srgba();
+    let active = theme.resolved_color(&state.active_track_color).to_srgba();
+    let lerped = [
+        f32::mul_add(active.red - inactive.red, t, inactive.red),
+        f32::mul_add(active.green - inactive.green, t, inactive.green),
+        f32::mul_add(active.blue - inactive.blue, t, inactive.blue),
+    ];
+    let alpha = f32::mul_add(active.alpha - inactive.alpha, t, inactive.alpha);
+    // Flutter composite over opaque white, in 0..1 space:
+    // out = fg*alpha + 1*(1-alpha), then scaled to 0..255.
+    let expected: [f32; 3] = [
+        lerped[0].mul_add(alpha, 1.0 - alpha) * 255.0,
+        lerped[1].mul_add(alpha, 1.0 - alpha) * 255.0,
+        lerped[2].mul_add(alpha, 1.0 - alpha) * 255.0,
+    ];
+    let track = child_with(&app, switch, CupertinoControlPart::SwitchTrack);
+    let binding = app
+        .world()
+        .get::<CupertinoBgColor>(track)
+        .expect("track colour binding")
+        .0;
+    let got = composite_over(binding.color, Color::WHITE);
+    for i in 0..3 {
+        assert!(
+            (f32::from(got[i]) - expected[i]).abs() <= 2.0,
+            "mid-toggle solved track channel {i}: got {got:?}, flutter {expected:?}"
+        );
+    }
+}
+#[test]
+fn switch_track_follows_runtime_theme() {
+    let mut app = selection_test_app();
+    let switch = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSwitch::new(false).spawn(commands, parent, theme)
+    });
+    let track = child_with(&app, switch, CupertinoControlPart::SwitchTrack);
+    // The binding is the sRGB-exact solve of secondarySystemFill
+    // (alpha 40) over the white scaffold: its linear composite over
+    // white lands on Flutter's (234,234,235), not the raw fill.
+    let background = app
+        .world()
+        .entity(track)
+        .get::<bevy::ui::BackgroundColor>()
+        .expect("track background")
+        .0;
+    let light = composite_over(background, Color::WHITE);
+    assert!(
+        (0..3).all(|i| light[i].abs_diff(234) <= 1 || (i == 2 && light[i].abs_diff(235) <= 1)),
+        "light track over white: {light:?}"
+    );
+
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .brightness = Some(CupertinoBrightness::Dark);
+    app.update();
+    let background = app
+        .world()
+        .entity(track)
+        .get::<bevy::ui::BackgroundColor>()
+        .expect("track background")
+        .0;
+    // Dark variant (alpha 81) solved over the black scaffold:
+    // Flutter's sRGB composite is (38,38,41).
+    let dark = composite_over(background, Color::BLACK);
+    assert!(
+        dark[0].abs_diff(38) <= 1 && dark[1].abs_diff(38) <= 1 && dark[2].abs_diff(41) <= 1,
+        "dark track over black: {dark:?}"
+    );
 }

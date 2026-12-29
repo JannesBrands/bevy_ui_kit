@@ -156,3 +156,20 @@ pub(crate) fn solved_fade_opacity(
     let product = bevy_ui_foundation::srgb_matched_alpha(fg, scaffold, nominal * rest_alpha);
     (product / bevy_alpha).clamp(0.0, 1.0)
 }
+
+/// Returns `button` cloned with its tap-move slop resolved from
+/// the theme's runtime target platform, unless the builder pinned
+/// it explicitly (Flutter's `tapMoveSlop()` reads
+/// `defaultTargetPlatform` per event, `button.dart:301-308`).
+pub(super) fn resolve_press_slop_button(
+    button: &CupertinoButton,
+    theme: &CupertinoThemeData,
+) -> CupertinoButton {
+    let mut resolved = button.clone();
+    if !resolved.press_slop_explicit {
+        resolved.press_slop = crate::foundations::constants::cupertino_button_default_press_slop(
+            theme.effective_target_platform(),
+        );
+    }
+    resolved
+}

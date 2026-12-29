@@ -9,14 +9,15 @@ use super::shared::{
     CupertinoControlPart, PRESS_TIMEOUT_SECS, PartVisuals, fast_out_slow_in, press_deadline_reached,
 };
 use super::switch::{
-    CupertinoSwitch, CupertinoSwitchChanged, CupertinoSwitchState, SWITCH_THUMB_DIAMETER_DP,
-    SWITCH_THUMB_INSET_DP, SWITCH_TRACK_HEIGHT_DP, SWITCH_TRACK_OFFSET_DP, SWITCH_TRACK_WIDTH_DP,
-    switch_track_color_at, sync_switch_accessibility, write_checked,
+    CupertinoSwitch, CupertinoSwitchChanged, CupertinoSwitchState, SWITCH_INACTIVE_TRACK,
+    SWITCH_THUMB_DIAMETER_DP, SWITCH_THUMB_INSET_DP, SWITCH_TRACK_HEIGHT_DP,
+    SWITCH_TRACK_OFFSET_DP, SWITCH_TRACK_WIDTH_DP, switch_track_color_at,
+    sync_switch_accessibility, write_checked,
 };
 use crate::components::shared::spawn_text;
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoBorderColor, CupertinoThemeData};
-use bevy::color::Color;
+use bevy::color::{Alpha as _, Color};
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -26,6 +27,7 @@ use bevy::text::{FontWeight, Justify, TextLayout};
 use bevy::ui::{
     BackgroundColor, BorderColor, BorderRadius, Display, Node, PositionType, UiRect, Val,
 };
+use bevy_ui_foundation::color_blend::{srgb_exact_color, srgb_matched_color};
 use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     ControlledOutcome, ControlledSync, DragStartBehavior, MouseCursor, SemanticsProperties,
@@ -246,6 +248,61 @@ impl CupertinoSwitchState {
     }
 }
 
+/// Returns the track colour at animated `position`, solved so
+/// Bevy's linear compositing over `surface` lands on Flutter's sRGB
+/// blend (the inactive track is translucent `secondarySystemFill`,
+/// alpha 40/255, over the scaffold: Flutter (234,234,235) over
+/// white, unsolved Bevy (240,240,241)).
+///
+/// The theme-default inactive track (`exact`) uses
+/// [`srgb_exact_color`], which moves RGB+alpha to land byte-exact
+/// over the assumed scaffold; an explicit host inactive colour uses
+/// [`srgb_matched_color`], moving only the alpha so its hue is kept.
+/// The solve runs per appearance variant (each variant against its
+/// own surface variant), so a runtime light/dark switch re-resolves
+/// correctly through the dynamic binding.
+pub(super) fn solved_track_color_at(
+    position: f32,
+    active: CupertinoDynamicColor,
+    inactive: CupertinoDynamicColor,
+    surface: CupertinoDynamicColor,
+) -> CupertinoDynamicColor {
+    let exact = inactive == SWITCH_INACTIVE_TRACK;
+    let lerped = switch_track_color_at(position, active, inactive);
+    let solve = |fg: Color, backdrop: Color| {
+        // An opaque lerp result (the fully-on track) paints
+        // identically over any backdrop; solving it would only
+        // trade RGB for alpha that shifts off-scaffold.
+        if fg.alpha() >= 1.0 {
+            return fg;
+        }
+        if exact {
+            srgb_exact_color(fg, backdrop, fg.alpha())
+        } else {
+            srgb_matched_color(fg, backdrop, fg.alpha())
+        }
+    };
+    CupertinoDynamicColor {
+        color: solve(lerped.color, surface.color),
+        dark_color: solve(lerped.dark_color, surface.dark_color),
+        high_contrast_color: solve(lerped.high_contrast_color, surface.high_contrast_color),
+        dark_high_contrast_color: solve(
+            lerped.dark_high_contrast_color,
+            surface.dark_high_contrast_color,
+        ),
+        elevated_color: solve(lerped.elevated_color, surface.elevated_color),
+        dark_elevated_color: solve(lerped.dark_elevated_color, surface.dark_elevated_color),
+        high_contrast_elevated_color: solve(
+            lerped.high_contrast_elevated_color,
+            surface.high_contrast_elevated_color,
+        ),
+        dark_high_contrast_elevated_color: solve(
+            lerped.dark_high_contrast_elevated_color,
+            surface.dark_high_contrast_elevated_color,
+        ),
+    }
+}
+
 /// Paints the switch track/thumb colours, thumb geometry, track outline,
 /// in-track labels, and thumb icon (`switch.dart:1110-1235`; `rtl` mirrors
 /// the geometry and labels).
@@ -321,10 +378,11 @@ pub(super) fn paint_switch(
         match *part {
             CupertinoControlPart::SwitchTrack => {
                 if let Some(mut binding) = binding {
-                    binding.0 = switch_track_color_at(
+                    binding.0 = solved_track_color_at(
                         state.position_value(),
                         state.active_track_color,
                         state.inactive_track_color,
+                        state.surface_color,
                     );
                 }
                 if let Some(mut border_binding) = border_binding {
