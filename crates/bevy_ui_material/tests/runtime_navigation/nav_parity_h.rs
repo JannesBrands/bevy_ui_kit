@@ -166,7 +166,7 @@ fn collapsed_rail_destination_geometry_matches_flutter() {
         "rail top spacer (`_verticalSpacer`)"
     );
     assert_eq!(px(root.padding.left), 0.0, "rail inline padding");
-    assert_eq!(root.width, Val::Px(80.0), "collapsed rail width");
+    assert_eq!(root.min_width, Val::Px(80.0), "collapsed rail min width");
 
     let group = subtree(&app, rail)
         .into_iter()

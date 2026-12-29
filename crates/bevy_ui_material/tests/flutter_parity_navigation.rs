@@ -378,7 +378,7 @@ fn navigation_rail_widths_match_flutter() {
         Md3NavigationRail::new(destinations(3)).spawn(parent, theme)
     });
     app.update();
-    assert_eq!(node(&app, collapsed).width, Val::Px(80.0));
+    assert_eq!(node(&app, collapsed).min_width, Val::Px(80.0));
 
     let expanded = spawn_ui(&mut app, |parent, theme| {
         Md3NavigationRail::new(destinations(3))
@@ -386,7 +386,7 @@ fn navigation_rail_widths_match_flutter() {
             .spawn(parent, theme)
     });
     app.update();
-    assert_eq!(node(&app, expanded).width, Val::Px(256.0));
+    assert_eq!(node(&app, expanded).min_width, Val::Px(256.0));
     assert!((Md3NavigationRail::<()>::width_dp(false) - 80.0).abs() < EPSILON);
     assert!((Md3NavigationRail::<()>::width_dp(true) - 256.0).abs() < EPSILON);
 }

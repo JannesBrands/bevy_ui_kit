@@ -189,7 +189,7 @@ fn wp31_navigation_rail_theme_fields_flow_to_spawned_rail() {
     assert_eq!(style.selected_icon_color, Some(SemanticToken::Tertiary));
     assert_eq!(style.unselected_icon_color, Some(SemanticToken::Error));
     assert_eq!(
-        node_of(&app, rail).width,
+        node_of(&app, rail).min_width,
         Val::Px(96.0),
         "minWidth lands on the collapsed rail node"
     );

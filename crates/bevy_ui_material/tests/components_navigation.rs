@@ -340,7 +340,7 @@ fn navigation_rail_collapses_expands_and_dismisses_its_modal_scrim() {
             .entity(rail)
             .get::<Node>()
             .expect("collapsed rail node")
-            .width,
+            .min_width,
         Val::Px(80.0)
     );
     assert_eq!(
@@ -372,7 +372,7 @@ fn navigation_rail_collapses_expands_and_dismisses_its_modal_scrim() {
             .entity(expanded)
             .get::<Node>()
             .expect("expanded rail node")
-            .width,
+            .min_width,
         Val::Px(256.0)
     );
     let scrims = scrims(&mut app);

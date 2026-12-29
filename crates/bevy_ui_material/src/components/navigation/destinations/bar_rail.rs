@@ -465,7 +465,8 @@ impl<A: Bundle> Md3NavigationBar<A> {
                     .with_icon_colors(style.selected_icon_color, style.unselected_icon_color)
                     .with_label_colors(style.selected_label_color, style.unselected_label_color)
                     .with_indicator_shape(style.indicator_shape)
-                    .with_label_padding(style.label_padding_dp),
+                    .with_label_padding(style.label_padding_dp)
+                    .with_overlay_color(style.overlay_color),
                     theme,
                 );
             }
@@ -967,7 +968,19 @@ impl<A: Bundle> Md3NavigationRail<A> {
                 Md3BuiltInLabel::NavigationRail,
             )),
             Node {
-                width: Val::Px(width_dp),
+                // Flutter's rail fills a bounded loose width and centres
+                // its 80 dp group in it: the `Flexible` + `Align(0,
+                // groupAlignment)` slot expands to the column's cross-axis
+                // maximum (`navigation_rail.dart:593-595`), so the rail
+                // takes the full loose width in a column parent but only
+                // its `minWidth` in a row, where the main-axis constraint
+                // is unbounded and the column shrink-wraps. `align_self:
+                // Stretch` is the cross-axis form of that expansion: it
+                // fills a column parent's width and only stretches the
+                // height in a row parent, leaving the width at the
+                // content/`min_width` size.
+                align_self: AlignSelf::Stretch,
+                min_width: Val::Px(width_dp),
                 height: Val::Percent(100.0),
                 min_height: Val::Px(NAVIGATION_ITEM_HEIGHT_DP),
                 // Flutter's rail column starts below its 8 dp

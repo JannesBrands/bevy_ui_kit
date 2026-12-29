@@ -25,6 +25,7 @@ mod drawer_header;
 mod model;
 mod nav_theme;
 mod options;
+mod overlay;
 mod scrim;
 mod spawn;
 mod systems;
@@ -94,6 +95,7 @@ pub(crate) use animation::{
     reason = "re-export keeps the original `destinations::` path reachable for sibling-module imports; see the block comment above"
 )]
 pub(crate) use model::Md3NavigationLabel;
+pub(crate) use overlay::sync_navigation_destination_overlay_system;
 pub(crate) use scrim::sync_navigation_scrim_state_system;
 #[allow(
     unused_imports,
