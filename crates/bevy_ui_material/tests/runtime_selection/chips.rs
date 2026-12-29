@@ -447,10 +447,24 @@ fn chip_checkmark_reverse_runs_inside_full_select_controller() {
         "the checkmark stays mounted while the reverse run plays"
     );
     tick(&mut app, Duration::from_millis(25));
+    // Flutter paints the full stroke path in reverse (`chip.dart:2144,2150`):
+    // the glyph keeps full size while its alpha follows the reverse
+    // interval value, instead of shrinking with it.
     let scale = scale_of(&app);
     assert!(
-        (0.3..0.95).contains(&scale),
-        "at 25 ms the reverse tail is mid-fade, got {scale}"
+        (scale - 1.0).abs() < f32::EPSILON,
+        "at 25 ms the reverse checkmark is still full size, got {scale}"
+    );
+    use bevy::color::Alpha as _;
+    let alpha = app
+        .world()
+        .get::<bevy::prelude::TextColor>(checkmark)
+        .expect("checkmark colour")
+        .0
+        .alpha();
+    assert!(
+        (0.05..0.95).contains(&alpha),
+        "at 25 ms the reverse tail is mid-fade, got alpha {alpha}"
     );
     tick(&mut app, Duration::from_millis(75));
     assert!(

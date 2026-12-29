@@ -62,6 +62,11 @@ impl Plugin for Md3SelectionPlugin {
                 toggles::sync_switch_state_system,
                 toggles::sync_radio_group_state_system,
                 toggles::sync_chip_state_system,
+                // Chip-local select/drawer controllers run after the
+                // shared transition and chip sync wrote the same nodes.
+                toggles::advance_chip_selection_system
+                    .after(toggles::advance_selection_transitions_system)
+                    .after(toggles::sync_chip_state_system),
                 sliders_menus::sync_slider_native_value_system,
                 sliders_menus::advance_slider_value_indicators_system,
                 sliders_menus::sync_slider_track_geometry_system

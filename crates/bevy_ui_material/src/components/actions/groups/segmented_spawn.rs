@@ -18,7 +18,7 @@ use bevy::prelude::{
     AlignItems, AlignSelf, BackgroundColor, BorderColor, BorderRadius, Color, JustifyContent, Node,
     Text, TextColor, UiRect, Val,
 };
-use bevy::text::{FontSize, TextFont, TextLayout};
+use bevy::text::{FontSize, Justify, LineBreak, TextFont, TextLayout};
 use bevy::ui::InteractionDisabled;
 use bevy::ui::PositionType;
 use bevy::ui_widgets::Button as UiWidgetButton;
@@ -63,7 +63,10 @@ use super::segmented::{
 use super::segmented_group_spawn::Md3SegmentedGroupSnapshot;
 use super::segmented_style::Md3SegmentedStyle;
 use super::segmented_sync::SegmentedRepaintLayout;
-use super::segmented_visuals::{paint_disabled_segment, restyle_segment_surface};
+use super::segmented_visuals::{
+    paint_disabled_segment, restyle_segment_surface, segmented_label_justify,
+    segmented_label_wrap_compensation,
+};
 
 /// Returns the glyph the single leading slot shows for a selection state:
 /// the selected icon (checkmark by default) while selected, the segment
@@ -412,6 +415,27 @@ pub(super) fn spawn_segment(
         adjust_padding(segment_padding.top, padding_adjustments[2]),
         adjust_padding(segment_padding.bottom, padding_adjustments[3]),
     );
+    // A wrapped label grows Flutter's child height past the clamped
+    // group height and centres every segment's contents inside the
+    // taller child box (`segmented_button.dart:950-971`): move the
+    // surface's vertical padding from the bottom side to the top by
+    // the shift so the centred row sits the same amount lower inside
+    // the fixed pill. Vertical groups keep their centred contents.
+    let segment_padding = if layout.content_shift_dp > 0.0 && !layout.vertical {
+        let (top_dp, bottom_dp) = match (segment_padding.top, segment_padding.bottom) {
+            (Val::Px(top), Val::Px(bottom)) => (top, bottom),
+            _ => (4.0, 4.0),
+        };
+        let shift_dp = layout.content_shift_dp.min(bottom_dp);
+        UiRect::new(
+            segment_padding.left,
+            segment_padding.right,
+            Val::Px(top_dp + shift_dp),
+            Val::Px((bottom_dp - shift_dp).max(0.0)),
+        )
+    } else {
+        segment_padding
+    };
 
     let leading_divider_color = if layout.divider_enabled && !group_disabled {
         style.enabled_border(&scheme)
@@ -637,7 +661,7 @@ pub(super) fn spawn_segment(
                     ..TextFont::default()
                 },
                 TextColor(content_color),
-                TextLayout::justify(bevy::text::Justify::Center),
+                TextLayout::justify(Justify::Center),
                 Node {
                     display: if slot_shown {
                         bevy::ui::Display::Flex
@@ -674,16 +698,35 @@ pub(super) fn spawn_segment(
                 },
                 TextColor(content_color),
                 ThemeTypography::new(label_token),
-                // Shrinkable label: long labels clip to the segment width
-                // instead of overflowing the group. Flutter's `Text`
-                // soft-wraps here (`segmented_button.dart:601-607`), but
-                // Bevy's character-breaking `LineBreak::WordOrCharacter`
-                // collapses flex text measurement to its min-content
-                // width (every label breaks per glyph in the parity
-                // render), so the word-boundary default stays.
+                // Flutter's `Text` soft-wraps inside the `Flexible`
+                // (`segmented_button.dart:601-607`): a parent-clamped
+                // segment breaks its label onto two lines, long words by
+                // character. With the leading slot shown the label sits
+                // in the icon row, whose text aligns start inside the
+                // flexible box; a label-only segment centres (the
+                // button centres its shrink-wrapped paragraph). The
+                // selection repaint flips this with the slot state.
+                TextLayout::new(
+                    segmented_label_justify(slot_shown, layout.rtl),
+                    LineBreak::WordOrCharacter,
+                ),
                 Node {
+                    // Definite width: an auto-width flex item measures at
+                    // min-content under `WordOrCharacter` (every label
+                    // breaks per glyph), while a percentage basis lets
+                    // flex shrink the label to the clamped segment width
+                    // and wrap there. The margins split the
+                    // outline/divider compensation (see
+                    // `segmented_label_wrap_compensation`) so the box
+                    // wraps at Flutter's full-child-width available
+                    // size while row positions stay centred/start
+                    // aligned exactly like Flutter's.
+                    width: Val::Percent(100.0),
                     flex_shrink: 1.0,
                     min_width: Val::Px(0.0),
+                    margin: UiRect::horizontal(Val::Px(
+                        -segmented_label_wrap_compensation(layout.vertical, first, last, len) / 2.0,
+                    )),
                     ..Node::default()
                 },
                 Pickable::IGNORE,
@@ -729,6 +772,7 @@ pub(crate) struct SegmentedVisuals<'w, 's> {
     pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) nodes: Query<'w, 's, &'static mut Node>,
     pub(super) texts: Query<'w, 's, &'static TextColor>,
+    pub(super) label_layouts: Query<'w, 's, &'static mut TextLayout>,
     pub(super) glyph_texts: Query<'w, 's, &'static mut Text>,
     pub(super) button_icons: Query<'w, 's, &'static mut crate::core::assets::Md3ButtonIcon>,
     pub(super) tabs: Query<'w, 's, (), bevy::ecs::query::With<TabIndex>>,
@@ -812,6 +856,17 @@ pub(super) fn apply_segmented_selection(
         // already matches in both states and stays untouched).
         let slot_shown_now =
             segment_slot_shown(seg_icon.is_some(), seg_show_checkmark, selected_now);
+        // Label justification follows the slot state (see the spawn
+        // side): start-aligned inside the icon row's flexible label
+        // box, centred when label-only.
+        if let Some(label) = label_entity
+            && let Ok(mut text_layout) = visuals.label_layouts.get_mut(label)
+        {
+            let justify = segmented_label_justify(slot_shown_now, layout.rtl);
+            if text_layout.justify != justify {
+                text_layout.justify = justify;
+            }
+        }
         if style.padding_dp.is_none()
             && let Ok(mut node) = visuals.nodes.get_mut(surface)
         {
@@ -831,6 +886,23 @@ pub(super) fn apply_segmented_selection(
             );
             node.padding.left = Val::Px((left + adjustments[0]).max(0.0));
             node.padding.right = Val::Px((right + adjustments[1]).max(0.0));
+        }
+        // Wrapped-label content shift (see the spawn side in
+        // `spawn_segment`): absolute top/bottom padding from the style
+        // base, moved by the shift, so losing the wrap on a later
+        // selection restores the centred contents exactly.
+        if !layout.vertical
+            && let Ok(mut node) = visuals.nodes.get_mut(surface)
+        {
+            let (base_top_dp, base_bottom_dp) = style.padding_dp.map_or((4.0, 4.0), |padding| {
+                (
+                    non_negative_or(padding[1], 8.0),
+                    non_negative_or(padding[3], 8.0),
+                )
+            });
+            let shift_dp = layout.content_shift_dp.min(base_bottom_dp);
+            node.padding.top = Val::Px(base_top_dp + shift_dp);
+            node.padding.bottom = Val::Px((base_bottom_dp - shift_dp).max(0.0));
         }
 
         if let Ok(mut entry) = visuals.items.get_mut(*child) {

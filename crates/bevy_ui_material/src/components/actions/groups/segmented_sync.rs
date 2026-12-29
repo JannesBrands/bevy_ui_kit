@@ -14,15 +14,17 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::prelude::DetectChanges;
-use bevy::ui::BorderColor;
+use bevy::ui::{BorderColor, ComputedNode, Val};
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::components::actions::buttons::resolve_tap_target_size;
 use crate::foundations::theme::Md3Theme;
 use crate::foundations::theme_scope::ScopedThemeQueries;
 
 use super::segmented::{
-    SegmentedButton, clamp_segment_selection, debug_assert_unique_segment_values,
-    resolved_segment_value, segmented_segment_width_at,
+    SEGMENTED_BUTTON_VISUAL_HEIGHT_DP, SegmentedButton, clamp_segment_selection,
+    debug_assert_unique_segment_values, resolved_segment_value, segmented_content_shift_dp,
+    segmented_segment_width_at,
 };
 use super::segmented_group_spawn::{Md3SegmentedGroupSnapshot, rebuild_segmented_group};
 use super::segmented_spawn::{SegmentedVisuals, apply_segmented_selection};
@@ -48,6 +50,10 @@ pub(super) struct SegmentedRepaintLayout {
     /// resize in place; `None` for expanded or vertical groups, whose
     /// segment sizes the layout owns.
     pub(super) resize: Option<(Entity, f32, f32)>,
+    /// Downward content shift when a clamped label wraps (see
+    /// `segmented_content_shift_dp`); `0` for expanded, vertical, and
+    /// shrink-wrap groups.
+    pub(super) content_shift_dp: f32,
 }
 
 impl SegmentedRepaintLayout {
@@ -68,22 +74,28 @@ impl SegmentedRepaintLayout {
         snapshot: Option<&Md3SegmentedGroupSnapshot>,
     ) -> Self {
         let vertical = spec.direction.is_vertical();
-        let (text_scale, density_delta_x_dp, direction) = snapshot.map_or_else(
-            || {
-                (
-                    theme.effective_text_scale(),
-                    theme.visual_density.min_size_delta_x_dp(),
-                    theme.direction,
-                )
-            },
-            |snapshot| {
-                (
-                    snapshot.text_scale,
-                    snapshot.visual_density.min_size_delta_x_dp(),
-                    snapshot.theme_direction,
-                )
-            },
-        );
+        let (text_scale, density_delta_x_dp, density_delta_y, direction, shrink_wrap) = snapshot
+            .map_or_else(
+                || {
+                    (
+                        theme.effective_text_scale(),
+                        theme.visual_density.min_size_delta_x_dp(),
+                        theme.visual_density.min_size_delta_y_dp(),
+                        theme.direction,
+                        resolve_tap_target_size(theme, spec.tap_target_size).is_shrink_wrap(),
+                    )
+                },
+                |snapshot| {
+                    (
+                        snapshot.text_scale,
+                        snapshot.visual_density.min_size_delta_x_dp(),
+                        snapshot.visual_density.min_size_delta_y_dp(),
+                        snapshot.theme_direction,
+                        snapshot.resolved_tap_target.is_shrink_wrap(),
+                    )
+                },
+            );
+        let mut content_shift_dp = 0.0f32;
         let resize = if vertical || spec.is_effectively_expanded() || spec.segments.is_empty() {
             None
         } else {
@@ -109,6 +121,19 @@ impl SegmentedRepaintLayout {
                 density_delta_x_dp,
             );
             let group_width = segment_width.mul_add(crate::usize_to_f32(seeds.len()), 2.0);
+            if !shrink_wrap {
+                let visual_height_dp =
+                    (SEGMENTED_BUTTON_VISUAL_HEIGHT_DP + density_delta_y).max(0.0);
+                content_shift_dp = segmented_content_shift_dp(
+                    &seeds,
+                    spec.show_checkmark,
+                    spec.style,
+                    label_size_dp,
+                    text_scale,
+                    segment_width,
+                    visual_height_dp,
+                );
+            }
             Some((root, segment_width, group_width))
         };
         Self {
@@ -116,6 +141,7 @@ impl SegmentedRepaintLayout {
             rtl: direction.is_rtl() && !vertical,
             vertical,
             resize,
+            content_shift_dp,
         }
     }
 }
@@ -202,6 +228,7 @@ pub(crate) fn sync_segmented_button_system(
         Option<&Children>,
     )>,
     scoped_theme: ScopedThemeQueries<'_, '_>,
+    computed: Query<'_, '_, &'static ComputedNode>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
@@ -333,6 +360,103 @@ pub(crate) fn sync_segmented_button_system(
             commands
                 .entity(*pill)
                 .insert(BorderColor::all(spec.style.group_border(&scheme, true)));
+        }
+    }
+    // Wrapped-label content shift from the laid-out width: Flutter
+    // clamps the uniform child width to the parent
+    // (`segmented_button.dart:962`), and a label that wraps there grows
+    // the child height past the group height, shifting every segment's
+    // contents down (`:950-971`). The laid-out surface width is the
+    // clamp's result, so measure the shift from it and move the
+    // surface's vertical padding only when the shift changes — a
+    // resting group keeps change detection quiet, and headless runs
+    // without layout keep the repaint's centred rows.
+    for (_root_entity, spec, snapshot, _children) in &mut roots {
+        if spec.items.is_empty() || spec.direction.is_vertical() || spec.is_effectively_expanded() {
+            continue;
+        }
+        let Some(first_surface) = visuals
+            .items
+            .get(spec.items[0])
+            .ok()
+            .map(|item| item.surface)
+        else {
+            continue;
+        };
+        let Some(laid_out) = computed.get(first_surface).ok() else {
+            continue;
+        };
+        let segment_width_dp = laid_out.size().x * laid_out.inverse_scale_factor;
+        if segment_width_dp.is_nan() || segment_width_dp <= 0.0 {
+            continue;
+        }
+        let snapshot = snapshot.as_deref();
+        let metrics = snapshot.map_or_else(
+            || {
+                theme.as_deref().map(|theme| {
+                    (
+                        theme.effective_text_scale(),
+                        theme.visual_density.min_size_delta_y_dp(),
+                        resolve_tap_target_size(theme, spec.tap_target_size).is_shrink_wrap(),
+                    )
+                })
+            },
+            |snapshot| {
+                Some((
+                    snapshot.text_scale,
+                    snapshot.visual_density.min_size_delta_y_dp(),
+                    snapshot.resolved_tap_target.is_shrink_wrap(),
+                ))
+            },
+        );
+        let Some((text_scale, density_delta_y, shrink_wrap)) = metrics else {
+            continue;
+        };
+        if shrink_wrap {
+            continue;
+        }
+        let label_size_dp = spec.style.label_token().style().size_sp * text_scale;
+        if !label_size_dp.is_finite() {
+            continue;
+        }
+        let mut seeds = spec.segments.clone();
+        for (index, seed) in seeds.iter_mut().enumerate() {
+            seed.selected = spec.selected.contains(&index);
+        }
+        let visual_height_dp = (SEGMENTED_BUTTON_VISUAL_HEIGHT_DP + density_delta_y).max(0.0);
+        let shift_dp = segmented_content_shift_dp(
+            &seeds,
+            spec.show_checkmark,
+            spec.style,
+            label_size_dp,
+            text_scale,
+            segment_width_dp,
+            visual_height_dp,
+        );
+        let (base_top_dp, base_bottom_dp) = spec.style.padding_dp.map_or((4.0, 4.0), |padding| {
+            (
+                non_negative_or(padding[1], 8.0),
+                non_negative_or(padding[3], 8.0),
+            )
+        });
+        let clamped_shift_dp = shift_dp.min(base_bottom_dp);
+        let want_top = Val::Px(base_top_dp + clamped_shift_dp);
+        let want_bottom = Val::Px((base_bottom_dp - clamped_shift_dp).max(0.0));
+        for item_entity in &spec.items {
+            let Some(surface) = visuals
+                .items
+                .get(*item_entity)
+                .ok()
+                .map(|item| item.surface)
+            else {
+                continue;
+            };
+            if let Ok(mut node) = visuals.nodes.get_mut(surface)
+                && (node.padding.top != want_top || node.padding.bottom != want_bottom)
+            {
+                node.padding.top = want_top;
+                node.padding.bottom = want_bottom;
+            }
         }
     }
 }

@@ -2,6 +2,10 @@
 
 mod spawn;
 mod tokens;
+mod transition;
+
+pub(super) use transition::Md3ChipSelectionAnimation;
+pub(in crate::components::selection) use transition::advance_chip_selection_system;
 
 use bevy_ui_foundation::numeric::positive_or;
 use tokens::{
@@ -818,6 +822,7 @@ pub(in crate::components::selection) struct ChipVisuals<'w, 's> {
     pub(super) delete_buttons: Query<'w, 's, (), (With<Md3ChipDelete>, With<UiWidgetButton>)>,
     pub(super) avatar_nodes: Query<'w, 's, &'static mut Node, (With<Md3ChipAvatar>, Without<Text>)>,
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
+    pub(super) chip_animations: Query<'w, 's, &'static mut Md3ChipSelectionAnimation>,
     pub(super) checkmarks: Query<'w, 's, &'static mut Md3ChipCheckmark>,
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) tabs: Query<'w, 's, (), With<TabIndex>>,
@@ -880,8 +885,7 @@ impl ChipVisuals<'_, '_> {
         // `Display::None` instead of remounting the glyph on every sync
         // (issue #7) — only a still-running reverse keeps it mounted so
         // the transition system can fade it out and hide it at settle.
-        let checkmark_reverse_running = if let Ok(mut transition) = self.transitions.get_mut(entity)
-        {
+        if let Ok(mut transition) = self.transitions.get_mut(entity) {
             // Both directions run the full select controller (default
             // 195 ms, `chip.dart:42`); the checkmark's 50 ms reverse tail
             // and the avatar drawer stay proportional interval curves
@@ -890,10 +894,27 @@ impl ChipVisuals<'_, '_> {
                 f32::from(u8::from(selected)),
                 state.effective_select_duration_secs(),
             );
-            !transition.curve.completed && transition.curve.to <= 0.0
-        } else {
-            false
-        };
+        }
+        // The chip-local controllers (`chip/transition.rs`) mirror
+        // Flutter's separate select and avatar-drawer controllers
+        // (`chip.dart:1034-1081`): the drawer runs forward while the
+        // chip is selected or carries an avatar, and the checkmark
+        // reverse keeps the glyph mounted until the select run settles.
+        let checkmark_reverse_running =
+            self.chip_animations
+                .get_mut(entity)
+                .is_ok_and(|mut animation| {
+                    animation.retarget(
+                        selected,
+                        selected
+                            || matches!(
+                                state.leading,
+                                ChipLeading::Avatar | ChipLeading::Entity(_)
+                            ),
+                        state.effective_select_duration_secs(),
+                    );
+                    animation.select_reverse_running()
+                });
 
         // The same framework row the builder applies at spawn
         // (`chip_visual_tokens`): transparent paints carry no theme binding,

@@ -343,7 +343,7 @@ area = [23, 28, 122, 68]
 shape = 180
 tone = 132.2
 hue = 19.6
-reason = "Selection animation colour/phase: the kit cross-fades the chip background over its 195 ms Md3SelectionTransition in linear space (toggles/transition.rs:59) and at 30 ms measures ~(245,240,247) at the sampled interior point where Flutter's fastOutSlowIn tween (chip.dart:1194-1199) already shows ~(232,222,248); the checkmark drawer (Interval tail, chip.dart:1062-1070) also lands at a different draw width."
+reason = "Touch splash disc at 30 ms: the background snaps to secondaryContainer on both sides ((232,222,248) at (35,33)) and the drawer/label geometry now matches (label ink starts x44.5 in the kit against x45 in Flutter); the fading splash differs across the disc (diffuse diff up to 65/255 over the chip, kit InkRipple smooth disc against Flutter InkSparkle speckles around the tap point (72,48))."
 
 [[difference]]
 case = "chip_filter"
@@ -352,7 +352,7 @@ area = [23, 28, 124, 68]
 shape = 162
 tone = 95.5
 hue = 18.7
-reason = "Selection animation colour/phase: at 100 ms the kit's linear-space cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(219,211,231) at the sampled interior point, darker than the settled ~(232,222,248) both sides reach, where Flutter's fastOutSlowIn tween (chip.dart:1194-1199) is already near its end; the checkmark drawer width also differs (chip.dart:1062-1070)."
+reason = "Checkmark glyph at 100 ms: drawer and label geometry now match Flutter (label ink x60.5 on both sides, drawer driven by its separate 150 ms controller) and both backgrounds snapped to secondaryContainer at the toggle; the remaining diff cluster is the checkmark box (x35.5..45, y45.5..51.5): Flutter draws the stroke path progressively (ink x35.5..40.5) while the kit scales its font glyph with the interval value (ink x39..45), plus glyph edges under the fading press splash."
 
 [[difference]]
 case = "chip_filter"
@@ -361,7 +361,7 @@ area = [23, 28, 124, 68]
 shape = 146
 tone = 92.1
 hue = 15.1
-reason = "Selection animation tail: at 195 ms the kit colour transition has settled but the checkmark/label position still differs from Flutter's (the drawer Interval ends at 195 ms, chip.dart:1062-1070; kit slot in chip/spawn.rs:456-491), over the area of the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+reason = "Splash fade residue at 195 ms: geometry and settled colours match, but the fading splash disc still tints the interior (214,208,224) in the kit against (219,213,229) in Flutter at (35,33) and (90,36), and glyph edges under it are covered differently."
 
 [[difference]]
 case = "chip_filter"
@@ -370,7 +370,7 @@ area = [23, 28, 125, 70]
 shape = 142
 tone = 87.6
 hue = 15.7
-reason = "Pressed wash on the selected colour plus chip height: at the sampled interior point the kit measures ~(201,192,215) against Flutter's ~(210,205,218), and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358), so borders and wash differ over the whole chip area."
+reason = "Pressed splash on the selected chip: sampled interior tint now matches ((216,208,228) on both sides at (35,33) and (110,40)) and chip height is 38 dp on both sides (painted y29..67); remaining is glyph coverage under the disc and the disc edge itself (kit InkRipple disc against Flutter InkSparkle)."
 
 [[difference]]
 case = "chip_filter"
@@ -379,7 +379,7 @@ area = [23, 28, 125, 69]
 shape = 152
 tone = 99.4
 hue = 51.2
-reason = "Deselection animation colour/phase: at 30 ms the kit cross-fade still measures ~(194,185,207) at the sampled interior point where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(232,227,233) (surface with border), and the checkmark drawer reverse (chip.dart:1062-1070) is at a different width."
+reason = "Deselection at 30 ms: drawer/label geometry now matches (label ink x59.5 in the kit against x60 in Flutter, drawer still ~90% open on its reverse interval) and sampled interiors match within 2/255; remaining is the fading splash disc (diffuse diff up to 59/255, kit InkRipple against Flutter InkSparkle) and the fading checkmark glyph design (full-size font glyph at reduced alpha against Flutter faded stroke path; ink x36.5..47 against x35..46)."
 
 [[difference]]
 case = "chip_filter"
@@ -388,7 +388,7 @@ area = [24, 28, 125, 68]
 shape = 180
 tone = 145.9
 hue = 48.9
-reason = "Deselection animation colour/phase: at 100 ms the kit chip has darkened to ~(146,141,149) at the sampled interior point with the checkmark still fully drawn, where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(226,222,227); the kit cross-fades the background over its 195 ms Md3SelectionTransition in linear space (toggles/transition.rs:59) and darkens mid-transition instead of fading straight to transparent/surface, and the checkmark drawer reverse lands differently (chip.dart:1062-1070)."
+reason = "Splash fade residue at 100 ms of deselection: the drawer is closed and the label is back at its rest position on both sides with colours snapped to surface; the interior still differs by the fading splash disc (221,217,222 in the kit against 226,222,227 in Flutter at (35,33)), and glyph edges under it cover differently."
 
 [[difference]]
 case = "chip_filter"
@@ -397,7 +397,7 @@ area = [24, 28, 102, 68]
 shape = 155
 tone = 62.3
 hue = 2.6
-reason = "Deselection animation tail: at 195 ms the kit colour has settled back but the checkmark/label geometry still differs (drawer reverse ends at 195 ms, chip.dart:1062-1070; kit slot chip/spawn.rs:456-491), over the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+reason = "Splash fade residue at 195 ms of deselection: the drawer is closed and the label is back at its rest position on both sides with colours snapped to surface; the interior still differs by the fading splash disc (224,220,225 in the kit against 228,224,230 in Flutter at (35,33)), and glyph edges under it cover differently."
 
 [[difference]]
 case = "chip_input"
@@ -406,7 +406,7 @@ area = [23, 28, 109, 68]
 shape = 180
 tone = 107.3
 hue = 12.9
-reason = "Selection animation colour/phase: at 30 ms the kit cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(210,205,213) at the sampled interior point against Flutter's ~(217,210,225) from its fastOutSlowIn tween (chip.dart:1194-1199), and the checkmark drawer (Interval tail, chip.dart:1062-1070) is at a different draw width."
+reason = "Mouse splash disc at 30 ms after select: background snapped on both sides and drawer/label geometry matches (label ink x44 in the kit against x44 in Flutter); the fading splash disc differs across the chip (diffuse diff up to 63/255, kit InkRipple against Flutter InkSparkle)."
 
 [[difference]]
 case = "chip_input"
@@ -415,8 +415,16 @@ area = [24, 28, 110, 68]
 shape = 180
 tone = 113.6
 hue = 5.7
-reason = "Deselection animation colour/phase: at 100 ms the kit cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(207,201,210) at the sampled interior point where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(235,230,237); the checkmark drawer reverse also lands differently (chip.dart:1062-1070)."
+reason = "Fading touch splash at 100 ms after deselect: geometry and interior colour match ((243,237,245) on both sides at (35,33)), but Flutter disc edge still tints the chip right border column (kit (243,237,245) against Flutter (206,201,210) at (83.5,48)) and label glyph edges under the disc cover differently."
 
+[[difference]]
+case = "chip_input"
+shot = "select_100ms"
+area = [25, 30, 102, 66]
+shape = 123
+tone = 57.5
+hue = 41.3
+reason = "Selection animation at 100 ms: drawer and label geometry now match Flutter (label ink x60 on both sides, drawer driven by its separate 150 ms controller) and backgrounds snapped at the toggle on both sides; remaining diff clusters are the checkmark glyph (x35.5..45, y45.5..51.5: Flutter progressive stroke path against the kit scaled font glyph) and the fading splash disc interior ((209,203,218) in the kit against (214,208,223) in Flutter at (35,33))."
 [[difference]]
 case = "chip_choice"
 shot = "press_100ms"
@@ -424,7 +432,7 @@ area = [23, 28, 127, 70]
 shape = 142
 tone = 90.3
 hue = 13.3
-reason = "Pressed wash on the selected colour plus chip height: at the sampled interior point the kit measures ~(201,192,215) against Flutter's ~(210,205,218), and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358), so borders and wash differ over the whole chip area."
+reason = "Pressed splash on the selected chip: sampled interior tint now matches ((216,208,228) on both sides at (35,33) and (110,40)) and chip height is 38 dp on both sides; remaining is glyph coverage under the disc and the disc edge itself (kit InkRipple disc against Flutter InkSparkle)."
 
 [[difference]]
 case = "chip_choice"
@@ -433,7 +441,7 @@ area = [23, 28, 124, 69]
 shape = 149
 tone = 64.7
 hue = 32.4
-reason = "Deselection animation colour/phase: at 30 ms the kit cross-fade still measures ~(194,185,207) at the sampled interior point where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(232,227,233) (surface with border), and the checkmark drawer reverse (chip.dart:1062-1070) is at a different width."
+reason = "Deselection at 30 ms: the drawer closes on its own reverse interval on both sides (label ink x59.5 on both sides, still near its selected position) and sampled interiors match within 2/255 ((230,225,231) in the kit against (231,227,233) in Flutter at (35,33)); remaining is the fading splash disc (diffuse diff up to 68/255, kit InkRipple against Flutter InkSparkle) and the fading checkmark glyph design (full-size font glyph at reduced alpha against Flutter faded stroke path)."
 
 [[difference]]
 case = "chip_choice"
@@ -442,16 +450,7 @@ area = [24, 28, 121, 68]
 shape = 153
 tone = 129.2
 hue = 51.0
-reason = "Deselection animation colour/phase: at 100 ms the kit chip has darkened to ~(146,141,152) at the sampled interior point with the checkmark still fully drawn, where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(226,222,227); the kit cross-fades the background over its 195 ms Md3SelectionTransition in linear space (toggles/transition.rs:59) and darkens mid-transition instead of fading straight to transparent/surface, and the checkmark drawer reverse lands differently (chip.dart:1062-1070)."
-
-[[difference]]
-case = "chip_input"
-shot = "select_100ms"
-area = [24, 28, 104, 68]
-shape = 140
-tone = 98.6
-hue = 37.1
-reason = "Selection animation phase at 100 ms: the kit drives the checkmark slot width from its checkmark interval progress (~55% at 100 ms, the label starting ~5 dp left of Flutter's), while Flutter drives the slot from the separate 150 ms avatar-drawer controller, ~85% open at 100 ms (chip.dart:1040-1045,1876-1888); the kit checkmark glyph also scales/fades with the interval value where Flutter draws the stroke path progressively (chip.dart:2153-2167). The background no longer cross-fades mid-run on either side (both snap/resolve to the selected container at the toggle, chip.dart:1189-1194); the remaining interior gap is the fading mouse-press splash disc (measured ~(209,203,218) kit against ~(214,208,223) Flutter)."
+reason = "Splash fade residue at 100 ms of deselection: the drawer is closed and the label is back at its rest position on both sides; the interior still differs by the fading splash disc (221,217,222 in the kit against 226,222,227 in Flutter at (35,33)), and glyph edges under it cover differently."
 
 [[difference]]
 case = "chip_choice"
@@ -460,7 +459,7 @@ area = [34, 28, 124, 68]
 shape = 148
 tone = 91.5
 hue = 17.3
-reason = "Deselection animation phase at 30 ms: the kit drives checkmark scale/alpha and slot width from the single flipped 50 ms reverse interval (slot ~60% closed, label ~6 dp left of Flutter), while Flutter fades the checkmark alpha over its 50 ms reverse tail with the full-size stroke path (chip.dart:2134-2144,1067-1070) and closes the drawer over the separate 100 ms reverse interval (chip.dart:1065-1070,1887), so at 30 ms Flutter still shows the full-size checkmark at reduced alpha with the label near its selected position. The fading press splash disc edge also lands differently (the kit InkRipple disc against Flutter's InkSparkle). Backgrounds match within ~5/255 (measured ~(216,213,217) kit against ~(221,217,221) Flutter at the sampled interior); the mid-transition darkening to ~(146,141,148) is gone."
+reason = "Deselection at 30 ms: the drawer closes on its own reverse interval on both sides (label ink x59.5 on both sides, still near its selected position) and sampled interiors match within 2/255 ((230,225,231) in the kit against (231,227,233) in Flutter at (35,33)); remaining is the fading splash disc (diffuse diff up to 68/255, kit InkRipple against Flutter InkSparkle) and the fading checkmark glyph design (full-size font glyph at reduced alpha against Flutter faded stroke path, ink x35..47.5 on both sides)."
 
 [[difference]]
 case = "fab"
@@ -555,29 +554,11 @@ reason = "Shadow falloff below the bottom corners at hover elevation: the kit sh
 [[difference]]
 case = "segmented_button"
 shot = "rest"
-area = [62, 42, 89, 56]
-shape = 135
-tone = 24.6
-hue = 2.7
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
-
-[[difference]]
-case = "segmented_button"
-shot = "rest"
 area = [38, 47, 43, 53]
 shape = 160
 tone = 32.0
 hue = 4.3
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
-
-[[difference]]
-case = "segmented_button"
-shot = "hover_week"
-area = [62, 42, 89, 56]
-shape = 135
-tone = 24.6
-hue = 2.7
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
+reason = "Checkmark glyph coverage in the selected segment: fill and ink colours match and positions are within ~1.5 dp (check ink x40..51.5 in the kit against x38.5..51 in Flutter at rest), but the kit Material Symbols check glyph and label stems cover different pixels than Flutter Material Icons check and Inter label (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button"
@@ -586,16 +567,7 @@ area = [38, 47, 43, 53]
 shape = 160
 tone = 32.0
 hue = 4.3
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
-
-[[difference]]
-case = "segmented_button"
-shot = "press_week_100ms"
-area = [62, 42, 89, 56]
-shape = 135
-tone = 24.6
-hue = 2.7
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
+reason = "Checkmark glyph coverage in the selected segment: fill and ink colours match and positions are within ~1.5 dp (check ink x40..51.5 in the kit against x38.5..51 in Flutter at rest), but the kit Material Symbols check glyph and label stems cover different pixels than Flutter Material Icons check and Inter label (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button"
@@ -604,7 +576,7 @@ area = [38, 47, 43, 53]
 shape = 160
 tone = 32.0
 hue = 4.3
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
+reason = "Checkmark glyph coverage in the selected segment: fill and ink colours match and positions are within ~1.5 dp (check ink x40..51.5 in the kit against x38.5..51 in Flutter at rest), but the kit Material Symbols check glyph and label stems cover different pixels than Flutter Material Icons check and Inter label (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button"
@@ -627,20 +599,11 @@ reason = "Selection switch colours now match: the container snaps (Day interior 
 [[difference]]
 case = "segmented_button"
 shot = "selected_week"
-area = [139, 27, 273, 69]
-shape = 224
-tone = 164.2
-hue = 17.0
-reason = "Group width now matches at 248 dp on both sides (the kit re-measures on selection and clamps to the parent width like Flutter's maxWidth/childCount, segmented.rs/segmented_group_spawn.rs). What remains inside the Week segment: Flutter wraps 'Week' onto two lines and shifts all contents ~4 dp down (56 dp child height clamped by the 48 dp harness height, segmented_button.dart:950-971,1061-1083), while the kit keeps one centred line (Bevy's WordOrCharacter breaking collapses flex text to min-content; segmented_spawn.rs label spawn)."
-
-[[difference]]
-case = "segmented_button"
-shot = "selected_week"
 area = [50, 41, 79, 61]
 shape = 224
 tone = 139.2
 hue = 4.0
-reason = "Label position: x now matches within ~1 dp (Day ink x54.5..78.5 in the kit against x53.5..78 in Flutter at selected_week) and the ink colour matches (darkest (74,68,88) both sides); the difference is vertical — Flutter's contents sit ~4 dp lower (Day ink y46.5..60 against y43..55.5) because its 56 dp two-line child height is clamped to the harness's 48 dp height and painted top-aligned inside the 40 dp pill (segmented_button.dart:950-971,1061-1083), while the kit centres contents in the pill."
+reason = "Label position now matches: Day ink x54..78 in the kit against x53.5..77.5 in Flutter and rows y46.5..59.5 on both sides (the wrapped Week label shifts all contents ~4 dp down on both sides, segmented_button.dart:950-971); remaining is glyph stem coverage (Inter rasterization differs per renderer) under the segment state layers."
 
 [[difference]]
 case = "segmented_button"
@@ -649,16 +612,7 @@ area = [116, 43, 135, 58]
 shape = 147
 tone = 84.8
 hue = 5.9
-reason = "Checkmark in the Week segment: x position and ink colour match (darkest (74,68,88) both sides), but Flutter's check sits ~4 dp lower (ink y47.5..57 against the kit's y43..53) with the same clamped-child-height shift as the labels (segmented_button.dart:950-971), and the glyph designs differ (Material Symbols against Material Icons check)."
-
-[[difference]]
-case = "segmented_button"
-shot = "hover_day"
-area = [139, 27, 273, 69]
-shape = 224
-tone = 164.2
-hue = 18.0
-reason = "Group width now matches at 248 dp on both sides (the kit re-measures on selection and clamps to the parent width like Flutter's maxWidth/childCount, segmented.rs/segmented_group_spawn.rs). What remains inside the Week segment: Flutter wraps 'Week' onto two lines and shifts all contents ~4 dp down (56 dp child height clamped by the 48 dp harness height, segmented_button.dart:950-971,1061-1083), while the kit keeps one centred line (Bevy's WordOrCharacter breaking collapses flex text to min-content; segmented_spawn.rs label spawn)."
+reason = "Checkmark in the Week segment: position now matches within ~1.5 dp (ink x123..134.5 in the kit against x121.5..134 in Flutter, same shifted rows y47..56.5); remaining is glyph design (Material Symbols against Material Icons check)."
 
 [[difference]]
 case = "segmented_button"
@@ -667,7 +621,7 @@ area = [50, 41, 79, 61]
 shape = 206
 tone = 128.0
 hue = 4.0
-reason = "Label position: x now matches within ~1 dp (Day ink x54.5..78.5 in the kit against x53.5..78 in Flutter at selected_week) and the ink colour matches (darkest (74,68,88) both sides); the difference is vertical — Flutter's contents sit ~4 dp lower (Day ink y46.5..60 against y43..55.5) because its 56 dp two-line child height is clamped to the harness's 48 dp height and painted top-aligned inside the 40 dp pill (segmented_button.dart:950-971,1061-1083), while the kit centres contents in the pill."
+reason = "Label position now matches: Day ink x54..78 in the kit against x53.5..77.5 in Flutter and rows y46.5..59.5 on both sides (the wrapped Week label shifts all contents ~4 dp down on both sides, segmented_button.dart:950-971); remaining is glyph stem coverage (Inter rasterization differs per renderer) under the segment state layers."
 
 [[difference]]
 case = "segmented_button"
@@ -676,16 +630,7 @@ area = [116, 43, 135, 58]
 shape = 160
 tone = 92.4
 hue = 6.0
-reason = "Checkmark in the Week segment: x position and ink colour match (darkest (74,68,88) both sides), but Flutter's check sits ~4 dp lower (ink y47.5..57 against the kit's y43..53) with the same clamped-child-height shift as the labels (segmented_button.dart:950-971), and the glyph designs differ (Material Symbols against Material Icons check)."
-
-[[difference]]
-case = "segmented_button"
-shot = "press_day_100ms"
-area = [139, 27, 273, 69]
-shape = 224
-tone = 164.2
-hue = 18.0
-reason = "Group width now matches at 248 dp on both sides (the kit re-measures on selection and clamps to the parent width like Flutter's maxWidth/childCount, segmented.rs/segmented_group_spawn.rs). What remains inside the Week segment: Flutter wraps 'Week' onto two lines and shifts all contents ~4 dp down (56 dp child height clamped by the 48 dp harness height, segmented_button.dart:950-971,1061-1083), while the kit keeps one centred line (Bevy's WordOrCharacter breaking collapses flex text to min-content; segmented_spawn.rs label spawn)."
+reason = "Checkmark in the Week segment: position now matches within ~1.5 dp (ink x123..134.5 in the kit against x121.5..134 in Flutter, same shifted rows y47..56.5); remaining is glyph design (Material Symbols against Material Icons check)."
 
 [[difference]]
 case = "segmented_button"
@@ -703,16 +648,7 @@ area = [116, 43, 135, 58]
 shape = 160
 tone = 92.4
 hue = 6.0
-reason = "Checkmark in the Week segment: x position and ink colour match (darkest (74,68,88) both sides), but Flutter's check sits ~4 dp lower (ink y47.5..57 against the kit's y43..53) with the same clamped-child-height shift as the labels (segmented_button.dart:950-971), and the glyph designs differ (Material Symbols against Material Icons check)."
-
-[[difference]]
-case = "segmented_button"
-shot = "selected_day"
-area = [62, 42, 89, 56]
-shape = 123
-tone = 22.4
-hue = 2.3
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
+reason = "Checkmark in the Week segment: position now matches within ~1.5 dp (ink x123..134.5 in the kit against x121.5..134 in Flutter, same shifted rows y47..56.5); remaining is glyph design (Material Symbols against Material Icons check)."
 
 [[difference]]
 case = "segmented_button"
@@ -721,16 +657,7 @@ area = [38, 47, 43, 53]
 shape = 147
 tone = 29.3
 hue = 3.9
-reason = "Checkmark/label rasterization in the selected segment: segment fill and ink colours match (darkest label pixel (74,68,88) on both sides) and positions are within ~1 dp (check ink x40.5..51.5 in the kit against x39..51.5 in Flutter at rest; label ink x64.5..88.5 against x63.5..87.5), but the kit's Material Symbols check glyph (segmented_spawn.rs leading slot) and label stems cover different pixels than Flutter's Material Icons check and Inter label."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [62, 42, 87, 55]
-shape = 63
-tone = 26.6
-hue = 0.4
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
+reason = "Checkmark glyph coverage in the selected segment: fill and ink colours match and positions are within ~1.5 dp (check ink x40..51.5 in the kit against x38.5..51 in Flutter at rest), but the kit Material Symbols check glyph and label stems cover different pixels than Flutter Material Icons check and Inter label (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -739,16 +666,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [62, 42, 87, 55]
-shape = 63
-tone = 26.6
-hue = 0.4
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -757,16 +675,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [62, 42, 87, 55]
-shape = 63
-tone = 26.6
-hue = 0.4
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -775,16 +684,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [62, 42, 87, 55]
-shape = 63
-tone = 26.6
-hue = 0.4
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -793,7 +693,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled check/label rasterization: the group width (240.5 dp) and ink colours now match Flutter (darkest label (168,164,170) against (168,163,170); outline (226,221,228) against (226,220,228)); what remains is glyph coverage, the kit check and label sitting ~1 dp right of Flutter's as in the enabled entries (segmented_spawn.rs leading slot)."
+reason = "Disabled checkmark rasterization: group width and ink colours match Flutter; remaining is glyph coverage, the kit check sitting ~1.5 dp right of Flutter check ink with the Material Symbols glyph design against Material Icons (segmented_spawn.rs leading slot)."
 
 [[difference]]
 case = "navigation_bar"
@@ -1639,7 +1539,7 @@ area = [124, 57, 127, 61]
 shape = 17
 tone = 3.3
 hue = 1.3
-reason = "Press splash disc edge inside the Week segment: sampled (125.5,58.5) dp kit (226,222,227) against Flutter (209,204,212); segment geometry and divider columns are as in the press_week_100ms entries, only the fading splash disc boundary lands differently here (kit InkRipple disc against Flutter's InkSparkle)."
+reason = "Press splash disc edge inside the Week segment: sampled (125.5,58.5) dp kit (211,205,213) against Flutter (208,204,211); segment geometry, wrapped label and divider columns match, only the fading splash disc boundary lands slightly differently here (kit InkRipple disc against Flutter InkSparkle)."
 
 [[difference]]
 case = "checkbox"
