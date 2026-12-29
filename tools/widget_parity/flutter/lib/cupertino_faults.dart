@@ -94,6 +94,8 @@ final Map<String, Fault> cupertinoFaults = <String, Fault>{
       groupValue: 2,
       onValueChanged: (_) {},
     ),
+    system: 'cupertino',
+  ),
   // The alert of the case says "Delete this file?"; asking about
   // keeping the file changes the title glyphs (through the same
   // `showCupertinoDialog` route, opened on the first frame).
@@ -175,7 +177,8 @@ class _NoCancelCupertinoSheet extends StatefulWidget {
   const _NoCancelCupertinoSheet();
 
   @override
-  State<_NoCancelCupertinoSheet> createState() => _NoCancelCupertinoSheetState();
+  State<_NoCancelCupertinoSheet> createState() =>
+      _NoCancelCupertinoSheetState();
 }
 
 class _NoCancelCupertinoSheetState extends State<_NoCancelCupertinoSheet> {
