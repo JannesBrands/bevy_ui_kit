@@ -84,3 +84,34 @@ pub(crate) fn value_change(app: &mut App, slider: Entity, value: f32, is_final: 
     });
     app.update();
 }
+
+pub(crate) fn disc_width(app: &App, disc: Entity) -> f32 {
+    match app
+        .world()
+        .get::<bevy::ui::Node>(disc)
+        .expect("disc node")
+        .width
+    {
+        Val::Px(width) => width,
+        other => panic!("expected px disc width, got {other:?}"),
+    }
+}
+
+pub(crate) fn assert_disc_color_close(actual: bevy::color::Color, expected: bevy::color::Color) {
+    let actual = actual.to_srgba();
+    let expected = expected.to_srgba();
+    assert!(
+        (actual.red - expected.red).abs() < 1e-4
+            && (actual.green - expected.green).abs() < 1e-4
+            && (actual.blue - expected.blue).abs() < 1e-4
+            && (actual.alpha - expected.alpha).abs() < 1e-4,
+        "disc colour {actual:?} vs expected {expected:?}"
+    );
+}
+
+pub(crate) fn disc_color(app: &App, disc: Entity) -> bevy::color::Color {
+    app.world()
+        .get::<bevy::ui::BackgroundColor>(disc)
+        .expect("disc background")
+        .0
+}

@@ -11,8 +11,8 @@ use super::radio::{Md3RadioButtonState, Md3RadioDot, Md3RadioRing, Md3RadioStyle
 use super::switch::{
     Md3SwitchState, Md3SwitchStyleProperties, Md3SwitchThumb, Md3SwitchThumbIcon, Md3SwitchTrack,
     Md3SwitchTrackOutline, SWITCH_THUMB_PRESSED_RADIUS_DP, switch_default_thumb_token,
-    switch_disc_left, switch_icon_color_at_progress, switch_thumb_icon_for_progress,
-    switch_thumb_margin_for, switch_thumb_size,
+    switch_icon_color_at_progress, switch_thumb_icon_for_progress, switch_thumb_margin_for,
+    switch_thumb_size,
 };
 use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::Md3CheckboxValue;
@@ -598,21 +598,6 @@ pub(in crate::components::selection) struct SelectionTransitionQueries<'w, 's> {
             Without<Md3CheckboxStroke>,
         ),
     >,
-    reaction_discs: Query<
-        'w,
-        's,
-        &'static mut Node,
-        (
-            With<Md3ToggleReactionDisc>,
-            Without<Md3SwitchThumb>,
-            Without<Md3SwitchTrack>,
-            Without<Md3RadioDot>,
-            Without<Md3ChipCheckmark>,
-            Without<Md3ChipAvatar>,
-            Without<Md3CheckboxIndicator>,
-            Without<Md3CheckboxStroke>,
-        ),
-    >,
     thumb_backgrounds: Query<
         'w,
         's,
@@ -747,7 +732,6 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
         track_colors,
         track_outlines,
         outline_nodes,
-        reaction_discs,
         thumb_backgrounds,
         switch_thumb_icons,
         checkbox_plates,
@@ -848,12 +832,8 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                         node.border_radius = BorderRadius::all(Val::Px(thumb_w.min(thumb_h) / 2.0));
                         node.margin = margin;
                     }
-                    if let Ok(mut node) = reaction_discs.get_mut(child) {
-                        // Flutter centres the disc at
-                        // `thumbPaintOffset.dx + thumbSize.height / 2`
-                        // (`switch.dart:1666-1669`).
-                        node.left = Val::Px(switch_disc_left(margin, thumb_h));
-                    }
+                    // The reaction disc follows the thumb centre in
+                    // the reaction system (`reaction.rs`).
                     if lerp_colors && let Some(scheme) = scheme.as_ref() {
                         if let Ok(mut background) = track_colors.get_mut(child) {
                             background.0 = lerp_srgba(

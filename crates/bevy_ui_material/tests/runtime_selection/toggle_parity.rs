@@ -15,6 +15,7 @@ use bevy::ui::Val;
 
 use bevy_ui_material::Md3RippleState;
 use bevy_ui_material::components::selection::{Md3Checkbox, Md3RadioButton, Md3Switch};
+use bevy_ui_material::foundations::theme::Md3Theme;
 
 /// Builds the real-picking harness (window, camera, mouse pointer) the
 /// same way `runtime_navigation::tabs_touch` does: `PointerInputPlugin`
@@ -95,15 +96,20 @@ fn assert_mouse_hover_lands(app: &mut App, window: Entity, entity: Entity) {
         "the mirrored Md3InteractionState hovers the toggle root"
     );
     tick(app, Duration::from_millis(60));
-    let ripple = app
-        .world()
-        .entity(entity)
-        .get::<Md3RippleState>()
-        .expect("toggle ripple state");
+    // The hover disc is at full radius once the 50 ms hover fade
+    // settles (Flutter paints the hover colour disc at splash
+    // radius while hovered, `toggleable.dart:645-650`), and the
+    // root carries no ripple state any more.
+    let disc_full = children_of(app, entity).iter().copied().any(|child| {
+        matches!(
+            app.world().get::<Node>(child).map(|node| node.width),
+            Some(Val::Px(width)) if (width - 40.0).abs() < 1e-3
+        )
+    });
+    assert!(disc_full, "hover disc at full 40 dp width");
     assert!(
-        (ripple.state_alpha - 0.08).abs() < 0.01,
-        "the hover state layer settles at 8 %, got {}",
-        ripple.state_alpha
+        app.world().entity(entity).get::<Md3RippleState>().is_none(),
+        "toggle roots carry no ripple state"
     );
 }
 
@@ -299,9 +305,10 @@ fn checkbox_disabled_filled_box_takes_no_border_width() {
 /// off-colour circle). Checkbox/radio discs sit behind their
 /// indicators over the plain surface and need no rect.
 #[test]
-fn switch_disc_names_track_as_ripple_backdrop_rect() {
-    use bevy_ui_material::effects::ripple::{Md3RippleBackdropRect, Md3RipplePaintTarget};
-
+fn switch_disc_is_plain_painted_without_ripple_backdrop() {
+    // The disc is painted by the reaction system as a plain node
+    // (sRGB-matched over the scheme surface); it no longer carries
+    // a ripple backdrop rect or paint target.
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
@@ -311,21 +318,25 @@ fn switch_disc_names_track_as_ripple_backdrop_rect() {
     };
     app.update();
 
-    let track = children_of(&app, switch)[0];
-    let disc = app
-        .world()
-        .entity(switch)
-        .get::<Md3RipplePaintTarget>()
-        .expect("switch paint target")
-        .0;
-    let backdrop = app
-        .world()
-        .entity(disc)
-        .get::<Md3RippleBackdropRect>()
-        .expect("disc backdrop rect");
-    assert_eq!(
-        backdrop.source, track,
-        "the disc backdrop source is the switch track"
+    // Children: track, outline, thumb, disc.
+    let disc = children_of(&app, switch)[3];
+    assert!(
+        app.world()
+            .entity(switch)
+            .get::<bevy_ui_material::effects::ripple::Md3RipplePaintTarget>()
+            .is_none(),
+        "the switch root has no ripple paint target"
+    );
+    assert!(
+        app.world()
+            .entity(disc)
+            .get::<bevy_ui_material::effects::ripple::Md3RippleBackdropRect>()
+            .is_none(),
+        "the disc has no ripple backdrop rect"
+    );
+    assert!(
+        app.world().entity(switch).get::<Md3RippleState>().is_none(),
+        "the switch root carries no ripple state"
     );
 }
 
@@ -334,10 +345,11 @@ fn switch_disc_names_track_as_ripple_backdrop_rect() {
 /// `toggleable.dart`): the root ripple carries 20 dp corner radii and
 /// paints through a 40 dp disc child, not over the whole tap target.
 #[test]
-fn toggle_reaction_disc_is_40dp_paint_target() {
-    use bevy::math::Vec4;
-    use bevy_ui_material::effects::ripple::Md3RipplePaintTarget;
-
+fn toggle_reaction_disc_is_a_plain_40dp_node() {
+    // All three toggles paint Flutter's Ø40 dp radial disc
+    // (`paintRadialReaction` at splash radius 20,
+    // `toggleable.dart`) as a plain node owned by the reaction
+    // system: dismissed (width 0) at rest, full 40 dp while hovered.
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
@@ -355,29 +367,253 @@ fn toggle_reaction_disc_is_40dp_paint_target() {
     };
     app.update();
 
-    for (label, entity) in [("checkbox", checkbox), ("radio", radio), ("switch", switch)] {
-        let ripple = app
-            .world()
-            .entity(entity)
-            .get::<Md3RippleState>()
-            .unwrap_or_else(|| panic!("{label} ripple state"));
-        assert_eq!(
-            ripple.corner_radii_px,
-            Vec4::splat(20.0),
-            "{label}: ripple corner radii are the 20 dp reaction radius"
-        );
-        let disc = app
-            .world()
-            .entity(entity)
-            .get::<Md3RipplePaintTarget>()
-            .unwrap_or_else(|| panic!("{label} paint target"))
-            .0;
-        let disc_node = app
-            .world()
-            .entity(disc)
-            .get::<Node>()
-            .unwrap_or_else(|| panic!("{label} disc node"));
-        assert_eq!(disc_node.width, Val::Px(40.0), "{label} disc width");
-        assert_eq!(disc_node.height, Val::Px(40.0), "{label} disc height");
+    // Disc child indices: checkbox (indicator, plate, disc),
+    // radio (ring, disc), switch (track, outline, thumb, disc).
+    for (label, disc) in [
+        ("checkbox", children_of(&app, checkbox)[2]),
+        ("radio", children_of(&app, radio)[1]),
+        ("switch", children_of(&app, switch)[3]),
+    ] {
+        let node = app.world().entity(disc).get::<Node>().expect("disc node");
+        assert_eq!(node.width, Val::Px(0.0), "{label} dismissed disc width");
+        assert_eq!(node.height, Val::Px(0.0), "{label} dismissed disc height");
     }
+
+    for entity in [checkbox, radio, switch] {
+        app.world_mut()
+            .get_mut::<bevy_ui_material::core::interaction::Md3InteractionState>(entity)
+            .expect("interaction state")
+            .hovered = true;
+    }
+    tick(&mut app, Duration::from_millis(60));
+    for (label, disc) in [
+        ("checkbox", children_of(&app, checkbox)[2]),
+        ("radio", children_of(&app, radio)[1]),
+        ("switch", children_of(&app, switch)[3]),
+    ] {
+        let node = app.world().entity(disc).get::<Node>().expect("disc node");
+        assert_eq!(node.width, Val::Px(40.0), "{label} hover disc width");
+        assert_eq!(node.height, Val::Px(40.0), "{label} hover disc height");
+    }
+}
+
+/// Small helpers for the reaction-disc scenario tests below: the
+/// disc is the checkbox root's third child (indicator, plate, disc)
+/// and the switch root's fourth (track, outline, thumb, disc).
+fn disc_width(app: &App, disc: Entity) -> f32 {
+    match app.world().get::<Node>(disc).expect("disc node").width {
+        Val::Px(width) => width,
+        other => panic!("expected px disc width, got {other:?}"),
+    }
+}
+
+fn set_interaction(app: &mut App, entity: Entity, pressed: bool, hovered: bool, focused: bool) {
+    let mut state = app
+        .world_mut()
+        .get_mut::<bevy_ui_material::core::interaction::Md3InteractionState>(entity)
+        .expect("interaction state");
+    state.pressed = pressed;
+    state.hovered = hovered;
+    state.focused = focused;
+}
+
+#[test]
+fn checkbox_quick_tap_never_shows_the_reaction_disc() {
+    // Released before the 100 ms tap deadline: onTapDown and the
+    // release fire together and the reaction value stays 0.
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let checkbox = {
+        let mut commands = app.world_mut().commands();
+        Md3Checkbox::new().spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let disc = children_of(&app, checkbox)[2];
+
+    set_interaction(&mut app, checkbox, true, false, false);
+    tick(&mut app, Duration::from_millis(50));
+    set_interaction(&mut app, checkbox, false, false, false);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(disc_width(&app, disc), 0.0);
+}
+
+#[test]
+fn checkbox_touch_press_without_hover_grows_after_the_deadline() {
+    // Touch (no hover): the disc radius comes from the reaction
+    // alone — nothing through the deadline, full at +100 ms more.
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let checkbox = {
+        let mut commands = app.world_mut().commands();
+        Md3Checkbox::new().spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let disc = children_of(&app, checkbox)[2];
+
+    set_interaction(&mut app, checkbox, true, false, false);
+    tick(&mut app, Duration::from_millis(100));
+    assert_eq!(
+        disc_width(&app, disc),
+        0.0,
+        "still dismissed at the deadline"
+    );
+    tick(&mut app, Duration::from_millis(100));
+    assert_eq!(
+        disc_width(&app, disc),
+        40.0,
+        "full radius once the reaction completes"
+    );
+}
+
+#[test]
+fn checkbox_keyboard_activation_shows_no_press_disc_but_focus_does() {
+    // Keyboard activation carries no pointer press, so the reaction
+    // stays dismissed; the focus fade still paints its disc.
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let checkbox = {
+        let mut commands = app.world_mut().commands();
+        Md3Checkbox::new().spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let disc = children_of(&app, checkbox)[2];
+
+    super::common::activate(&mut app, checkbox);
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        disc_width(&app, disc),
+        0.0,
+        "no press disc from the keyboard"
+    );
+
+    // Focus through the real focus resource (the interaction
+    // mirror is recomputed from it every frame).
+    if !app
+        .world()
+        .contains_resource::<bevy::input_focus::InputFocus>()
+    {
+        app.world_mut()
+            .insert_resource(bevy::input_focus::InputFocus::default());
+    }
+    app.world_mut()
+        .resource_mut::<bevy::input_focus::InputFocus>()
+        .set(checkbox, bevy::input_focus::FocusCause::Navigated);
+    tick(&mut app, Duration::from_millis(60));
+    assert_eq!(
+        disc_width(&app, disc),
+        40.0,
+        "focus disc at full radius after its fade"
+    );
+}
+
+#[test]
+fn disabled_checkbox_disc_stays_dismissed() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let checkbox = {
+        let mut commands = app.world_mut().commands();
+        Md3Checkbox::new()
+            .disabled()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let disc = children_of(&app, checkbox)[2];
+
+    set_interaction(&mut app, checkbox, true, true, true);
+    tick(&mut app, Duration::from_millis(300));
+    assert_eq!(disc_width(&app, disc), 0.0);
+}
+
+#[test]
+fn checkbox_list_tile_control_disc_reacts() {
+    use bevy_ui_material::components::selection::{Md3CheckboxListTile, Md3CheckboxState};
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let row = {
+        let mut commands = app.world_mut().commands();
+        Md3CheckboxListTile::new("Notifications").spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let control = super::descendants(&app, row)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3CheckboxState>(*entity).is_some())
+        .expect("checkbox control in tile");
+    let disc = children_of(&app, control)[2];
+
+    set_interaction(&mut app, control, true, false, false);
+    for _ in 0..20 {
+        tick(&mut app, Duration::from_millis(10));
+    }
+    assert_eq!(disc_width(&app, disc), 40.0);
+}
+
+#[test]
+fn switch_disc_follows_the_thumb_centre() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let switch = {
+        let mut commands = app.world_mut().commands();
+        Md3Switch::new(false).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let thumb = children_of(&app, switch)[2];
+    let disc = children_of(&app, switch)[3];
+
+    set_interaction(&mut app, switch, true, false, false);
+    for _ in 0..20 {
+        tick(&mut app, Duration::from_millis(10));
+    }
+    assert_eq!(disc_width(&app, disc), 40.0);
+
+    let thumb_node = app.world().get::<Node>(thumb).expect("thumb node");
+    let margin_left = match thumb_node.margin.left {
+        Val::Px(value) => value,
+        other => panic!("expected px margin, got {other:?}"),
+    };
+    let thumb_h = match thumb_node.height {
+        Val::Px(value) => value,
+        other => panic!("expected px height, got {other:?}"),
+    };
+    let disc_node = app.world().get::<Node>(disc).expect("disc node");
+    let disc_left = match disc_node.left {
+        Val::Px(value) => value,
+        other => panic!("expected px left, got {other:?}"),
+    };
+    // Flutter origin x: thumb paint offset + thumb height / 2
+    // (`switch.dart:1666-1669`); at full radius the disc left is
+    // centre - 20.
+    let centre = margin_left + thumb_h / 2.0;
+    assert!(
+        (disc_left + 20.0 - centre).abs() < 1e-3,
+        "disc centre {centre} dp, disc left {disc_left} dp"
+    );
+}
+
+#[test]
+fn reduced_motion_snaps_the_reaction_disc() {
+    let mut app = test_app();
+    app.world_mut().resource_mut::<Md3Theme>().reduced_motion = true;
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let checkbox = {
+        let mut commands = app.world_mut().commands();
+        Md3Checkbox::new().spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let disc = children_of(&app, checkbox)[2];
+
+    set_interaction(&mut app, checkbox, true, false, false);
+    tick(&mut app, Duration::from_millis(1));
+    assert_eq!(
+        disc_width(&app, disc),
+        40.0,
+        "no deadline or growth under reduced motion"
+    );
 }

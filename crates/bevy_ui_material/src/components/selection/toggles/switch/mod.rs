@@ -14,9 +14,8 @@ pub(super) use thumb_paint::{
 use super::common::{
     Md3ToggleReactionDisc, TOGGLE_REACTION_RADIUS_DP, ToggleRootSpec, bool_toggled,
     disabled_container_color, disabled_content_color, finish_toggle_activation,
-    selected_overlay_token, spawn_labelled_toggle_row, spawn_selection_label,
-    spawn_toggle_reaction_disc, spawn_toggle_root, switch_overlay_token_for_state,
-    sync_toggle_disabled_marker,
+    spawn_labelled_toggle_row, spawn_selection_label, spawn_toggle_reaction_disc,
+    spawn_toggle_root, sync_toggle_disabled_marker,
 };
 use super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind, SWITCH_TOGGLE_SECS};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, sync_tab_stop};
@@ -26,8 +25,6 @@ use crate::core::interaction::{
     Md3InteractionState, Md3TouchGestureState, track_md3_pointer_move, track_md3_pointer_press,
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
-use crate::effects::Md3RippleState;
-use crate::effects::ripple::{Md3RippleBackdropRect, Md3RipplePaintTarget};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable};
 use crate::foundations::state_layer::{StateLayerTokens, disabled_color_for};
@@ -359,10 +356,6 @@ impl Md3Switch {
         )
         .copied()
         .unwrap_or(outline_token);
-        let overlay_token =
-            resolve_state_property(None, theme_data.overlay_color.as_ref(), spawn_interaction)
-                .copied()
-                .unwrap_or_else(|| selected_overlay_token(state.checked));
         let outline_width = outline_width
             .or_else(|| {
                 resolve_state_property(
@@ -485,12 +478,7 @@ impl Md3Switch {
                     Md3SelectionTransitionKind::Switch,
                     f32::from(u8::from(state.checked)),
                 ),
-                ripple: Md3RippleState {
-                    base_alpha: 0.0,
-                    state_layer_token: overlay_token,
-                    ..Md3RippleState::new(track_token)
-                }
-                .with_corner_radii_array([TOGGLE_REACTION_RADIUS_DP; 4]),
+                reaction_splash_radius_dp: TOGGLE_REACTION_RADIUS_DP,
                 a11y,
                 tabbable: !state.disabled,
             },
@@ -638,10 +626,10 @@ impl Md3Switch {
         }
 
         // Flutter centres the radial reaction on the thumb
-        // (`radialReactionOrigin` at the M3 splash radius 20); the disc
-        // node carries the root's ripple material and follows the thumb
-        // centre through the transition/drag repaints.
-        let disc = spawn_toggle_reaction_disc(
+        // (`radialReactionOrigin` at the M3 splash radius 20); the
+        // reaction system owns the disc node and follows the thumb
+        // centre through transition/drag repaints (see `reaction.rs`).
+        spawn_toggle_reaction_disc(
             commands,
             entity,
             TOGGLE_REACTION_RADIUS_DP,
@@ -653,16 +641,6 @@ impl Md3Switch {
             },
             0,
         );
-        commands.entity(entity).insert(Md3RipplePaintTarget(disc));
-        // The disc floats over the track (below) and the surface
-        // (around it): naming the track as its backdrop rect makes
-        // the ripple shader blend its ink over the track colour
-        // inside the track and over the surface outside it, instead
-        // of assuming the surface everywhere (which tinted the
-        // selected primary track a visible off-colour circle).
-        commands
-            .entity(disc)
-            .insert(Md3RippleBackdropRect { source: track });
 
         if let Some(label) = &label {
             spawn_selection_label(commands, row_parent, theme, label, state.disabled);
@@ -723,7 +701,6 @@ pub(in crate::components::selection) struct SwitchVisuals<'w, 's> {
     pub(super) interactions: Query<'w, 's, &'static Md3InteractionState>,
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
-    pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) track_markers: Query<'w, 's, (), With<Md3SwitchTrack>>,
     pub(super) outline_markers: Query<'w, 's, (), With<Md3SwitchTrackOutline>>,
     pub(super) outlines:
@@ -862,20 +839,9 @@ impl SwitchVisuals<'_, '_> {
             }
             Err(_) => (false, f32::from(u8::from(checked))),
         };
-        // The state layer follows the track and the live interaction
-        // (the switch overlay hue never swaps on press, T12).
-        if let Ok(mut ripple) = self.ripples.get_mut(entity) {
-            ripple.state_layer_token = resolve_state_property(
-                None,
-                self.styles
-                    .get(entity)
-                    .ok()
-                    .and_then(|style| style.theme_overlay.as_ref()),
-                live_interaction,
-            )
-            .copied()
-            .unwrap_or_else(|| switch_overlay_token_for_state(checked, live_interaction));
-        }
+        // The reaction disc resolves its overlay colours per frame
+        // from the style properties (see `reaction.rs`); the switch
+        // overlay hue never swaps on press (T12).
         let (thumb_width, thumb_margin) = {
             let progress = f32::from(u8::from(checked));
             (

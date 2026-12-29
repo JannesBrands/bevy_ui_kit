@@ -12,7 +12,7 @@ use bevy::ui::{
 
 use super::super::common::{
     Md3TapTargetSize, RADIO_BORDER_DP, RADIO_DOT_DP, RADIO_INNER_DP, RADIO_OUTER_DP,
-    TOGGLE_REACTION_RADIUS_DP, disabled_content_color, selected_overlay_token, tap_target_dp,
+    TOGGLE_REACTION_RADIUS_DP, disabled_content_color, tap_target_dp,
 };
 use super::{Md3RadioButton, Md3RadioDot, Md3RadioRing, Md3RadioStyleProperties};
 use crate::core::interaction::Md3InteractionState;
@@ -66,8 +66,6 @@ pub(super) struct ThemedRadioSpawn {
     pub(super) dot_diameter: f32,
     /// Ripple corner radii (themed splash radius or tap box).
     pub(super) splash_radii: [f32; 4],
-    /// Ripple state-layer token (themed overlay or selection token).
-    pub(super) overlay_token: SemanticToken,
     /// Themed background token, when set.
     pub(super) background_token: Option<SemanticToken>,
     /// Themed side colour token, when set (ring only).
@@ -140,8 +138,6 @@ pub(super) fn themed_spawn(
             .splash_radius_dp
             .filter(|radius| radius.is_finite() && *radius >= 0.0)
             .map_or([TOGGLE_REACTION_RADIUS_DP; 4], |radius| [radius; 4]),
-        overlay_token: resolve(&theme_data.overlay_color)
-            .unwrap_or_else(|| selected_overlay_token(selected)),
         background_token: resolve(&theme_data.background_color),
         side_color_token: resolve(&theme_data.side_color),
         side_width_dp: theme_data
@@ -149,21 +145,6 @@ pub(super) fn themed_spawn(
             .filter(|width| width.is_finite() && *width >= 0.0)
             .unwrap_or(RADIO_BORDER_DP),
     }
-}
-
-/// Resolves the themed overlay token for the group repaint
-/// (WP-27-1), falling back to `fallback` while unset.
-#[must_use]
-pub(super) fn themed_overlay_token(
-    style: Option<&Md3RadioStyleProperties>,
-    live: Md3InteractionState,
-    fallback: SemanticToken,
-) -> SemanticToken {
-    style
-        .and_then(|style| style.theme_overlay_color.as_ref())
-        .and_then(|property| property.resolve(live))
-        .copied()
-        .unwrap_or(fallback)
 }
 
 /// Resolves the themed ring-side token for the group repaint

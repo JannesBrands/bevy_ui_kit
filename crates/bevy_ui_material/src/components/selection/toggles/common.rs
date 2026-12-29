@@ -5,8 +5,6 @@ use crate::core::a11y::{Md3A11yMeta, Md3A11yToggled, Md3FocusRing};
 use crate::core::events::Md3CheckboxValue;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
-use crate::effects::Md3RippleState;
-use crate::effects::state_layer::Md3StateLayerFade;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_layer::{StateLayerTokens, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeTextColor};
@@ -76,13 +74,12 @@ pub(super) const TOGGLE_REACTION_RADIUS_DP: f32 = 20.0;
 
 /// Marker for a toggle's radial reaction disc node.
 ///
-/// The disc is the paint target of the root's [`Md3RippleState`]: the
-/// ripple material (state layer plus splash) masks to the disc node's
-/// rounded box, so a Ø40 dp node with 20 dp corner radii paints exactly
-/// Flutter's radial reaction circle instead of washing the whole tap
-/// target. The node is `Pickable::IGNORE` and sits behind the indicator
-/// (checkbox/radio) or between track and thumb (switch, which moves it
-/// with the thumb centre).
+/// The reaction system (`reaction.rs`) resizes and recolours this
+/// node in place: a Ø40 dp node with 20 dp corner radii at full
+/// radius paints exactly Flutter's radial reaction circle instead
+/// of washing the whole tap target. The node is `Pickable::IGNORE`
+/// and sits behind the indicator (checkbox/radio) or between track
+/// and thumb (switch, which moves it with the thumb centre).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::components::selection) struct Md3ToggleReactionDisc;
 
@@ -93,9 +90,8 @@ pub(in crate::components::selection) struct Md3ToggleReactionDisc;
 /// it (centred on the root for checkbox/radio, re-anchored at the thumb
 /// centre for the switch); `z_index` orders it among the root's children
 /// (`-1` behind the indicator for checkbox/radio, `0` between track and
-/// thumb for the switch). The caller routes the root's ripple paint with
-/// `Md3RipplePaintTarget(disc)` so the state layer and splash mask to
-/// the disc instead of the root box.
+/// thumb for the switch). The reaction system owns the node's size and
+/// colour from spawn on.
 pub(super) fn spawn_toggle_reaction_disc(
     commands: &mut Commands,
     root: Entity,
@@ -460,7 +456,7 @@ pub(super) fn finish_toggle_activation<T>(
 
 /// Shared root components of a selection toggle (`Md3Checkbox`, `Md3Switch`,
 /// `Md3RadioButton`): the touch-target node, interaction and accessibility
-/// state, the eased transition, and the hover state layer.
+/// state, the eased transition, and the radial reaction disc state.
 pub(super) struct ToggleRootSpec {
     /// Layout node of the toggle root.
     pub(super) node: Node,
@@ -468,8 +464,8 @@ pub(super) struct ToggleRootSpec {
     pub(super) interaction: Md3InteractionState,
     /// Eased selection transition settled at the initial value.
     pub(super) transition: Md3SelectionTransition,
-    /// Hover/press state-layer material base.
-    pub(super) ripple: Md3RippleState,
+    /// Splash radius (dp) of the radial reaction disc.
+    pub(super) reaction_splash_radius_dp: f32,
     /// Accessibility metadata.
     pub(super) a11y: Md3A11yMeta,
     /// Whether the root starts as a tab stop (enabled, and for radios the
@@ -491,8 +487,7 @@ pub(super) fn spawn_toggle_root(
         PickingInteraction::default(),
         spec.interaction,
         spec.transition,
-        spec.ripple,
-        Md3StateLayerFade::default(),
+        super::reaction::Md3ToggleReaction::new(spec.reaction_splash_radius_dp),
         spec.a11y,
         ChildOf(parent),
         spec.node,
@@ -547,21 +542,12 @@ pub(super) const fn checkbox_glyph_token(value: Md3CheckboxValue, error: bool) -
     }
 }
 
-/// Returns the state-layer (overlay) role painted over a hovered checkbox.
-///
-/// The M3 `overlayColor` resolver paints the selected box with `primary` at
-/// 8 % while hovered and the unselected box with `onSurface` at 8 %
-/// (`checkbox.dart` › `_CheckboxDefaultsM3.overlayColor`); an error box uses
-/// the `error` role at 8 % in both cases.
-///
-/// The alpha itself comes from the effects runtime (`Md3StateLayerFade`, 50 ms
-/// fade); this helper only picks the tint role, which the toggle observers
-/// rewrite whenever the value changes.
-pub(super) const fn checkbox_overlay_token(value: Md3CheckboxValue, error: bool) -> SemanticToken {
-    checkbox_overlay_token_for_state(value, error, Md3InteractionState::new())
-}
-
 /// Returns the overlay role for a concrete interaction state (WP-2/C2).
+///
+/// The M3 `overlayColor` resolver paints the selected box with `primary`
+/// at 8 % while hovered and the unselected box with `onSurface` at 8 %
+/// (`checkbox.dart` › `_CheckboxDefaultsM3.overlayColor`); the alpha
+/// itself comes from the reaction disc runtime (`reaction.rs`).
 ///
 /// Flutter swaps the pressed hue (`checkbox.dart:1011-1030`): a pressed
 /// *selected* box reacts with `onSurface`, a pressed *unselected* box
