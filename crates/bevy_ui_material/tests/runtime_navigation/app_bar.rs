@@ -47,7 +47,7 @@ fn app_bar_insert_observer_applies_the_scrolled_fill_and_elevation() {
     assert_eq!(state.variant, Md3AppBarVariant::Small);
     assert!(!state.scrolled);
     assert_eq!(state.fill_token(), SemanticToken::Surface);
-    assert_eq!(state.height_dp(), 64.0);
+    assert_eq!(state.height_dp(), 56.0);
     assert!(app.world().entity(bar).get::<BoxShadow>().is_none());
     assert_eq!(
         app.world()
@@ -81,13 +81,15 @@ fn app_bar_insert_observer_applies_the_scrolled_fill_and_elevation() {
     settle(&mut app);
     app.update();
 
-    assert_eq!(
+    // Flutter's scrolled state: `surfaceContainer` with the scheme
+    // surface tint composited at the default 3 dp rung, transparent
+    // shadow (`app_bar.dart:950-955,1231-1240`).
+    assert!(
         app.world()
             .entity(bar)
             .get::<ThemeBackgroundColor>()
-            .expect("scrolled token")
-            .0,
-        SemanticToken::SurfaceContainer
+            .is_none(),
+        "the tinted snapshot replaces the token binding"
     );
     assert_eq!(
         app.world()
@@ -95,8 +97,11 @@ fn app_bar_insert_observer_applies_the_scrolled_fill_and_elevation() {
             .get::<BackgroundColor>()
             .expect("scrolled background")
             .0,
-        scheme.surface_container,
-        "the token is mirrored into `BackgroundColor` by `sync_theme_colors_system`"
+        bevy_ui_material::foundations::elevation::apply_surface_tint(
+            scheme.surface_container,
+            Some(scheme.surface_tint()),
+            3.0
+        )
     );
     assert_eq!(
         app.world()
@@ -104,8 +109,8 @@ fn app_bar_insert_observer_applies_the_scrolled_fill_and_elevation() {
             .get::<ThemeElevation>()
             .expect("scrolled elevation")
             .level,
-        ElevationLevel::Level0,
-        "M3 scrolled-under elevation is tonal; `shadowColor: transparent`"
+        ElevationLevel::Level2,
+        "M3 scrolled-under elevation defaults to the 3 dp rung"
     );
     // Flutter's `AppBar` sets `shadowColor: Colors.transparent`, so the
     // scrolled-under state paints no drop shadow.
@@ -283,13 +288,12 @@ fn app_bar_scrolled_at_spawn_applies_fill_and_elevation_immediately() {
             .expect("app bar state")
             .scrolled
     );
-    assert_eq!(
+    assert!(
         app.world()
             .entity(bar)
             .get::<ThemeBackgroundColor>()
-            .expect("scrolled token")
-            .0,
-        SemanticToken::SurfaceContainer
+            .is_none(),
+        "spawn-time scrolled state paints the tinted snapshot"
     );
     assert_eq!(
         app.world()
@@ -297,15 +301,16 @@ fn app_bar_scrolled_at_spawn_applies_fill_and_elevation_immediately() {
             .get::<ThemeElevation>()
             .expect("scrolled elevation")
             .level,
-        ElevationLevel::Level0,
-        "spawn-time `.scrolled(true)` applies the tonal fill without a shadow"
+        ElevationLevel::Level2,
+        "spawn-time `.scrolled(true)` applies the 3 dp rung without a shadow"
     );
 }
 
 #[test]
 fn small_and_center_aligned_app_bars_have_a_fixed_80dp_total_height() {
-    // WP-5 (N-03): the framework default is the honest 64 dp toolbar
-    // height; the gallery's 80 dp is opt-in via `toolbar_height_dp(80)`.
+    // WP-5 (N-03): the framework default is the honest 56 dp toolbar
+    // height (`kToolbarHeight`); the gallery's 80 dp is opt-in via
+    // `toolbar_height_dp(80)`.
     // Single-row variants pin a fixed border-box height while the
     // flexible and search variants keep their measured sizing.
     let mut app = test_app_with_keyboard();
@@ -331,13 +336,13 @@ fn small_and_center_aligned_app_bars_have_a_fixed_80dp_total_height() {
         let node = app.world().entity(bar).get::<Node>().expect("bar node");
         assert_eq!(
             node.height,
-            Val::Px(64.0),
-            "single-row bars default to the framework 64 dp toolbar height"
+            Val::Px(56.0),
+            "single-row bars default to the framework 56 dp toolbar height"
         );
         assert_eq!(
             node.min_height,
-            Val::Px(64.0),
-            "the M3 spec height stays the minimum"
+            Val::Px(56.0),
+            "the framework height stays the minimum"
         );
     }
     let medium_node = app.world().entity(medium).get::<Node>().expect("bar node");
@@ -382,7 +387,7 @@ fn app_bar_flexible_variants_expose_the_m3_collapse_metrics() {
     assert_eq!(Md3AppBarVariant::SearchAppBar.toolbar_height_dp(), 56.0);
     assert_eq!(Md3AppBarVariant::MediumFlexible.toolbar_height_dp(), 64.0);
     assert_eq!(Md3AppBarVariant::LargeFlexible.toolbar_height_dp(), 64.0);
-    assert_eq!(Md3AppBarVariant::Small.height_dp(), 64.0);
+    assert_eq!(Md3AppBarVariant::Small.height_dp(), 56.0);
     assert_eq!(
         Md3AppBarVariant::SearchAppBar.collapsed_height_dp(),
         56.0,
@@ -420,7 +425,10 @@ fn app_bar_flexible_variants_expose_the_m3_collapse_metrics() {
         .parent();
     let body_node = app.world().entity(body).get::<Node>().expect("body node");
     assert_eq!(body_node.justify_content, bevy::ui::JustifyContent::FlexEnd);
-    assert_eq!(body_node.padding.bottom, Val::Px(20.0));
+    // Effective padding: the 32 dp headlineSmall line plus the 20 dp
+    // padding overflow the 48 dp flexible region by 4 dp, which
+    // Flutter's `_RenderExpandedTitleBox` clamp eats from the padding.
+    assert_eq!(body_node.padding.bottom, Val::Px(16.0));
     assert_eq!(
         body_node.height,
         Val::Percent(100.0),
@@ -445,7 +453,7 @@ fn app_bar_flexible_variants_expose_the_m3_collapse_metrics() {
             .get::<Node>()
             .expect("medium row")
             .padding,
-        UiRect::axes(Val::Px(16.0), Val::Px(0.0)),
+        UiRect::axes(Val::Px(0.0), Val::Px(0.0)),
         "the bottom-aligned bar drops the centred 12 dp inset"
     );
 
@@ -491,7 +499,7 @@ fn app_bar_flexible_variants_expose_the_m3_collapse_metrics() {
             .get::<Node>()
             .expect("small row")
             .padding,
-        UiRect::axes(Val::Px(16.0), Val::Px(16.0))
+        UiRect::axes(Val::Px(0.0), Val::Px(16.0))
     );
     assert!(small != medium);
 }
@@ -562,6 +570,221 @@ fn app_bar_icon_themes_apply_to_leading_and_actions() {
             .0,
         SemanticToken::Primary
     );
+}
+
+#[test]
+fn app_bar_icon_defaults_follow_flutter_icon_themes() {
+    // `_AppBarDefaultsM3`: leading icons resolve to `onSurface`,
+    // actions to `onSurfaceVariant`, even with no icon theme set
+    // (`app_bar.dart` icon resolution). Real icon buttons prove the
+    // role survives the button content sync, which repaints glyphs
+    // from the spec on its first frames: the app-bar slot stamps the
+    // role into the spec's explicit colour slot.
+    use bevy::app::App;
+
+    use bevy_ui_material::components::actions::{IconButton, Md3ButtonIcon, Md3IconButton};
+    use bevy_ui_material::core::assets::Md3IconId;
+
+    let mut app = test_app_with_keyboard();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let root = app.world_mut().spawn(Node::default()).id();
+    let (leading, trailing) = {
+        let mut commands = app.world_mut().commands();
+        let leading = Md3IconButton::new(Md3IconId::Menu).spawn(&mut commands, root, &theme);
+        let trailing = Md3IconButton::new(Md3IconId::Favorite).spawn(&mut commands, root, &theme);
+        (leading, trailing)
+    };
+    app.world_mut().flush();
+
+    spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Title")
+            .leading(leading)
+            .trailing(trailing)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+    app.update();
+
+    // With an explicit spec colour the glyph paints the resolved
+    // `TextColor` directly (no `ThemeTextColor` binding is stamped).
+    let glyph_color = |app: &App, button: Entity| {
+        let glyph = subtree(app, button)
+            .into_iter()
+            .find(|entity| app.world().entity(*entity).get::<Md3ButtonIcon>().is_some())
+            .expect("icon glyph");
+        app.world()
+            .entity(glyph)
+            .get::<TextColor>()
+            .expect("glyph colour")
+            .0
+    };
+    assert_eq!(
+        app.world()
+            .entity(leading)
+            .get::<IconButton>()
+            .expect("leading spec")
+            .color,
+        Some(scheme.color(SemanticToken::OnSurface)),
+        "the leading role is stamped into the button spec"
+    );
+    assert_eq!(
+        glyph_color(&app, leading),
+        scheme.color(SemanticToken::OnSurface)
+    );
+    assert_eq!(
+        glyph_color(&app, trailing),
+        scheme.color(SemanticToken::OnSurfaceVariant)
+    );
+}
+
+#[test]
+fn app_bar_flexible_variants_default_to_the_expanded_bottom_title() {
+    // `SliverAppBar.medium`/`.large` rest fully expanded: the title
+    // anchors at the bottom in the expanded token with the variant's
+    // bottom padding, and the actions sit in the top 64 dp toolbar
+    // row (`app_bar.dart:2580-2625`). No builder opt-in is needed;
+    // an explicit centre alignment keeps the centred `titleLarge`.
+    use bevy::ecs::hierarchy::Children;
+    use bevy::ui::{AlignSelf, JustifyContent};
+
+    for (variant, token, padding_bottom) in [
+        (
+            Md3AppBarVariant::MediumFlexible,
+            TypeScaleToken::HeadlineSmall,
+            // 32 dp line + 20 dp padding exceed the 48 dp flexible
+            // region, so Flutter's clamp eats 4 dp of the padding.
+            16.0,
+        ),
+        (
+            Md3AppBarVariant::LargeFlexible,
+            TypeScaleToken::HeadlineMedium,
+            28.0,
+        ),
+    ] {
+        let mut app = test_app_with_keyboard();
+        let root = app.world_mut().spawn(Node::default()).id();
+        let leading = app.world_mut().spawn((Node::default(), ChildOf(root))).id();
+        let trailing = app.world_mut().spawn((Node::default(), ChildOf(root))).id();
+        let bar = spawn_ui(&mut app, |parent, theme| {
+            Md3AppBar::new("Workspace")
+                .variant(variant)
+                .leading(leading)
+                .trailing(trailing)
+                .spawn(parent, theme)
+        });
+        settle(&mut app);
+
+        let title = text_entity(&mut app, "Workspace");
+        assert_eq!(
+            app.world()
+                .entity(title)
+                .get::<ThemeTypography>()
+                .expect("flexible title typography")
+                .0,
+            token,
+            "{variant:?} defaults to its expanded token"
+        );
+        let body = app
+            .world()
+            .entity(title)
+            .get::<ChildOf>()
+            .expect("title parent")
+            .parent();
+        let body_node = app.world().entity(body).get::<Node>().expect("body node");
+        assert_eq!(body_node.justify_content, JustifyContent::FlexEnd);
+        assert_eq!(body_node.padding.bottom, Val::Px(padding_bottom));
+        assert_eq!(body_node.height, Val::Percent(100.0));
+        assert_eq!(
+            body_node.margin.left,
+            Val::Px(16.0 - 56.0),
+            "the expanded title spans under the leading slot at the 16 dp inset"
+        );
+
+        let row = app
+            .world()
+            .entity(body)
+            .get::<ChildOf>()
+            .expect("row parent")
+            .parent();
+        let row_children: Vec<Entity> = app
+            .world()
+            .entity(row)
+            .get::<Children>()
+            .expect("row children")
+            .iter()
+            .copied()
+            .collect();
+        assert_eq!(row_children.len(), 3, "leading, body, trailing");
+        for slot in [row_children[0], row_children[2]] {
+            let slot_node = app.world().entity(slot).get::<Node>().expect("slot node");
+            assert_eq!(
+                slot_node.height,
+                Val::Px(64.0),
+                "{variant:?} actions sit in the top toolbar row"
+            );
+            assert_eq!(slot_node.align_self, AlignSelf::FlexStart);
+        }
+        let leading_node = app
+            .world()
+            .entity(row_children[0])
+            .get::<Node>()
+            .expect("leading slot node");
+        assert_eq!(
+            leading_node.justify_content,
+            JustifyContent::Center,
+            "the leading button centres in its 56 dp slot"
+        );
+        let _ = bar;
+    }
+
+    // Explicit centre alignment opts out of the expanded presentation.
+    let mut app = test_app_with_keyboard();
+    spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Workspace")
+            .variant(Md3AppBarVariant::MediumFlexible)
+            .title_alignment(Md3AppBarTitleAlignment::Center)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+    let title = text_entity(&mut app, "Workspace");
+    assert_eq!(
+        app.world()
+            .entity(title)
+            .get::<ThemeTypography>()
+            .expect("centred flexible title")
+            .0,
+        TypeScaleToken::TitleLarge
+    );
+}
+
+#[test]
+fn app_bar_flexible_variants_keep_square_corners_when_scrolled() {
+    // Stock Flutter leaves `shape` null on `AppBar` and
+    // `SliverAppBar.medium`/`.large`, so every variant's container is
+    // rectangular (`app_bar.dart:1243`) — including scrolled-under,
+    // where the surfaceContainer fill makes a rounded corner visible
+    // against the canvas.
+    for variant in [
+        Md3AppBarVariant::MediumFlexible,
+        Md3AppBarVariant::LargeFlexible,
+    ] {
+        assert_eq!(variant.bottom_radius_dp(), 0.0, "{variant:?}");
+        let mut app = test_app_with_keyboard();
+        let bar = spawn_ui(&mut app, |parent, theme| {
+            Md3AppBar::new("Workspace")
+                .variant(variant)
+                .scrolled(true)
+                .spawn(parent, theme)
+        });
+        settle(&mut app);
+        let node = app.world().entity(bar).get::<Node>().expect("bar node");
+        assert_eq!(
+            node.border_radius,
+            bevy::ui::BorderRadius::px(0.0, 0.0, 0.0, 0.0),
+            "{variant:?} scrolled-under container stays rectangular"
+        );
+    }
 }
 
 /// Smoke coverage for the `md_*` navigation-bar wrappers: each spawns its

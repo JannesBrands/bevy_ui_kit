@@ -392,6 +392,77 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
     count: 1000,
     child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
   ),
+  'app_bar_small': (_) => AppBar(
+    title: const Text('Title'),
+    leading: IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+    actions: <Widget>[
+      IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+    ],
+  ),
+  'app_bar_center': (_) => AppBar(
+    centerTitle: true,
+    title: const Text('Title'),
+    leading: IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+    actions: <Widget>[
+      IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+    ],
+  ),
+  // SliverAppBar.medium needs a scroll view; the 112 dp box is exactly its
+  // expanded height, so the bar rests fully expanded.
+  'app_bar_medium': (_) => SizedBox(
+    height: 112,
+    child: CustomScrollView(
+      slivers: <Widget>[
+        SliverAppBar.medium(
+          title: const Text('Title'),
+          leading: IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+          actions: <Widget>[
+            IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+          ],
+        ),
+      ],
+    ),
+  ),
+  'app_bar_large': (_) => SizedBox(
+    height: 152,
+    child: CustomScrollView(
+      slivers: <Widget>[
+        SliverAppBar.large(
+          title: const Text('Title'),
+          leading: IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+          actions: <Widget>[
+            IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+          ],
+        ),
+      ],
+    ),
+  ),
+  // The bar scrolled-under state is driven by the list's scroll
+  // notifications; only the post-drag shot is comparable, so the kit side
+  // spawns the bar already scrolled and the list content below is empty
+  // (its scroll offset is invisible over a blank surface).
+  'app_bar_small_scrolled': (_) => SizedBox(
+    height: 168,
+    child: Column(
+      children: <Widget>[
+        AppBar(title: const Text('Title')),
+        Expanded(
+          child: ListView(children: <Widget>[const SizedBox(height: 400)]),
+        ),
+      ],
+    ),
+  ),
+  'bottom_app_bar': (_) => BottomAppBar(
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 8,
+      children: <Widget>[
+        IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+        IconButton(onPressed: () {}, icon: const Icon(Icons.search)),
+        IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+      ],
+    ),
+  ),
 };
 
 /// A [NavigationBar] whose selection follows the taps, like an app would

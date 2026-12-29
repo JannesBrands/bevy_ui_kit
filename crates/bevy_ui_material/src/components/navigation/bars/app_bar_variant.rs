@@ -10,12 +10,19 @@ use crate::foundations::color::SemanticToken;
 use crate::foundations::typography::TypeScaleToken;
 
 /// Height of a small app bar in density-independent pixels.
-pub const APP_BAR_SMALL_HEIGHT_DP: f32 = 64.0;
+///
+/// Flutter's non-sliver `AppBar` resolves its toolbar height as
+/// `widget.toolbarHeight ?? theme.toolbarHeight ?? kToolbarHeight`
+/// (`material/app_bar.dart:924-925`), so the stock default is the
+/// 56 dp `kToolbarHeight` (`material/constants.dart:30`), not the
+/// 64 dp the generated `_AppBarDefaultsM3` class declares (that value
+/// is not consulted by `AppBar.build`/`preferredSize`).
+pub const APP_BAR_SMALL_HEIGHT_DP: f32 = 56.0;
 /// Gallery total height of a small or centre-aligned app bar, in dp.
 ///
-/// WP-5 (N-03): the library default is now the honest framework height
-/// (64 dp via `Md3AppBar::toolbar_height_dp`), while gallery/examples
-/// that mirror Flutter's `toolbarHeight: 80` pass this value explicitly.
+/// WP-5 (N-03): gallery/examples that mirror Flutter's
+/// `toolbarHeight: 80` pass this value explicitly via
+/// `Md3AppBar::toolbar_height_dp`.
 pub const APP_BAR_SMALL_TOTAL_HEIGHT_DP: f32 = 80.0;
 /// Height of a medium flexible app bar in density-independent pixels.
 pub const APP_BAR_MEDIUM_HEIGHT_DP: f32 = 112.0;
@@ -41,8 +48,13 @@ pub const APP_BAR_SEARCH_HEIGHT_DP: f32 = 56.0;
 /// [`APP_BAR_SEARCH_HEIGHT_DP`] that [`Md3AppBarVariant::height_dp`]
 /// reports. [`Md3AppBarState::height_dp`] reports this stacked total.
 pub const APP_BAR_SEARCH_STACKED_HEIGHT_DP: f32 = 128.0;
-/// Horizontal padding shared by every app-bar variant.
-pub const APP_BAR_HORIZONTAL_PADDING_DP: f32 = 16.0;
+/// Horizontal padding of the toolbar row, shared by every variant.
+///
+/// Flutter's `NavigationToolbar` lays its leading, middle and trailing
+/// slots out from the bar's edges with no outer padding
+/// (`widgets/navigation_toolbar.dart:111-127`); the insets next to the
+/// title come from `leadingWidth`/`titleSpacing`/`actionsPadding`.
+pub const APP_BAR_HORIZONTAL_PADDING_DP: f32 = 0.0;
 
 /// The Material Design 3 app-bar variant.
 ///
@@ -52,7 +64,7 @@ pub const APP_BAR_HORIZONTAL_PADDING_DP: f32 = 16.0;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3AppBarVariant {
-    /// Single-row app bar, 64 dp high.
+    /// Single-row app bar, 56 dp high (Flutter's `kToolbarHeight`).
     #[default]
     Small,
     /// Medium flexible app bar, 112 dp high.
@@ -60,7 +72,7 @@ pub enum Md3AppBarVariant {
     /// Large flexible app bar, 152 dp high.
     LargeFlexible,
     /// Single-row app bar with the title optically centred between the leading
-    /// and trailing actions, 64 dp high.
+    /// and trailing actions, 56 dp high.
     CenterAligned,
     /// Search app bar with an embedded search field, 56 dp high.
     SearchAppBar,
@@ -119,14 +131,18 @@ impl Md3AppBarVariant {
         matches!(self, Self::CenterAligned)
     }
 
-    /// Returns the bottom corner radius used by the flexible variants.
+    /// Returns the bottom corner radius of the bar container.
+    ///
+    /// Stock Flutter leaves `AppBar.shape`/`SliverAppBar.shape` null
+    /// for every variant (including `SliverAppBar.medium`/`.large`),
+    /// and `Material`'s default shape is a rectangle, so the corners
+    /// are square in every state — scrolled-under included, where a
+    /// rounded corner would show the canvas through the tinted fill
+    /// (`app_bar.dart:1243`, `:1599,1670,1741`). Hosts that want the
+    /// gallery's rounded flexible bars clip the bar themselves.
     #[must_use]
     pub const fn bottom_radius_dp(self) -> f32 {
-        match self {
-            Self::Small | Self::CenterAligned | Self::SearchAppBar => 0.0,
-            Self::MediumFlexible => 16.0,
-            Self::LargeFlexible => 28.0,
-        }
+        0.0
     }
 
     /// Returns the sliver toolbar height in density-independent pixels
@@ -139,9 +155,9 @@ impl Md3AppBarVariant {
     /// constructors default it to their config collapsed height of 64 dp
     /// (`app_bar.dart:1671,1742,2580,2603`).
     ///
-    /// This is the *sliver* toolbar height: the non-sliver M3 small bar keeps
-    /// its 64 dp spec height ([`Self::height_dp`], the M3 `toolbarHeight`
-    /// default at `app_bar.dart:2526`).
+    /// This is the *sliver* toolbar height; the non-sliver small bar rests
+    /// at the same value because both resolve to `kToolbarHeight`
+    /// ([`Self::height_dp`], `app_bar.dart:924-925`).
     #[must_use]
     pub const fn toolbar_height_dp(self) -> f32 {
         match self {
@@ -156,8 +172,8 @@ impl Md3AppBarVariant {
     /// toolbar height ([`Self::toolbar_height_dp`]) exactly like
     /// Flutter. The base `SliverAppBar` defaults
     /// `collapsedHeight ?? toolbarHeight` (`material/app_bar.dart:2093`),
-    /// so a small sliver collapses 64 → 56 dp instead of the old
-    /// always-64, and the medium/large configs collapse to their
+    /// so a small sliver collapses to its 56 dp toolbar height, and
+    /// the medium/large configs collapse to their
     /// 64 dp toolbar height (`app_bar.dart:2580,2603`).
     ///
     /// The crate renders flexible variants at their expanded height; hosts
@@ -173,10 +189,9 @@ impl Md3AppBarVariant {
     /// `headlineMedium` (28 sp) while expanded; every other variant keeps
     /// `titleLarge` (22 sp).
     ///
-    /// [`crate::components::navigation::Md3AppBar`] renders `titleLarge`
-    /// for all variants, matching the gallery reference; callers that drive
-    /// the M3 collapse pass this token to
-    /// [`crate::components::navigation::Md3AppBar::title_style`].
+    /// A bottom-aligned spawn (the flexible variants' default, mirroring
+    /// `SliverAppBar.medium`/`.large`) resolves this token when no
+    /// explicit title style is set; centred spawns keep `titleLarge`.
     #[must_use]
     pub const fn expanded_title_token(self) -> TypeScaleToken {
         match self {
@@ -198,6 +213,29 @@ impl Md3AppBarVariant {
             Self::MediumFlexible => 20.0,
             Self::LargeFlexible => 28.0,
             Self::Small | Self::CenterAligned | Self::SearchAppBar => 0.0,
+        }
+    }
+
+    /// Returns the expanded title's *effective* bottom padding for a
+    /// title column `title_height_dp` high.
+    ///
+    /// Flutter's `_RenderExpandedTitleBox` bottom-aligns the title in
+    /// the flexible region (`expanded - collapsed` high) with the
+    /// padding below it, clamped so the title never starts above the
+    /// region top (`app_bar.dart:2418-2436`): when the title plus its
+    /// padding is taller than the region (medium: 32 + 20 > 48), the
+    /// surplus eats into the padding instead of pushing the title
+    /// below the bar.
+    #[must_use]
+    pub const fn effective_expanded_title_padding_dp(self, title_height_dp: f32) -> f32 {
+        let padding = self.expanded_title_padding_dp();
+        let region = self.height_dp() - self.collapsed_height_dp();
+        let surplus = title_height_dp + padding - region;
+        if surplus > 0.0 {
+            let effective = padding - surplus;
+            if effective > 0.0 { effective } else { 0.0 }
+        } else {
+            padding
         }
     }
 }

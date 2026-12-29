@@ -27,19 +27,19 @@ fn title_entity(app: &mut bevy::app::App) -> Entity {
 }
 
 #[test]
-fn wp5_small_bar_measures_64_by_default_and_80_when_configured() {
+fn wp5_small_bar_measures_56_by_default_and_80_when_configured() {
     let mut app = test_app();
     let small = spawn_ui(&mut app, |parent, theme| {
         Md3AppBar::new("Title").spawn(parent, theme)
     });
     app.update();
     let row = toolbar_row(&app, small);
-    assert_eq!(node(&app, row).height, Val::Px(64.0));
-    assert_eq!(node(&app, small).min_height, Val::Px(64.0));
+    assert_eq!(node(&app, row).height, Val::Px(56.0));
+    assert_eq!(node(&app, small).min_height, Val::Px(56.0));
     assert_eq!(
         Md3AppBar::new("Title").preferred_height_dp(),
-        64.0,
-        "framework default (app_bar.dart toolbarHeight 64)"
+        56.0,
+        "framework default (kToolbarHeight, app_bar.dart:924-925)"
     );
 
     let mut app = test_app();
@@ -302,14 +302,14 @@ fn wp5_bottom_slot_adds_its_height_to_the_preferred_total() {
     assert_eq!(kids[1], bottom);
     assert_eq!(
         node(&app, bar).min_height,
-        Val::Px(112.0),
-        "64 toolbar + 48 bottom"
+        Val::Px(104.0),
+        "56 toolbar + 48 bottom"
     );
     assert_eq!(
         Md3AppBar::new("Title")
             .bottom(bottom, 48.0)
             .preferred_height_dp(),
-        112.0
+        104.0
     );
     let _ = SemanticToken::Surface;
     let _ = subtree(&app, bar);
@@ -319,5 +319,5 @@ fn wp5_bottom_slot_adds_its_height_to_the_preferred_total() {
 fn wp5_search_variant_stacked_height_is_honest() {
     assert_eq!(Md3AppBarVariant::SearchAppBar.height_dp(), 56.0);
     assert_eq!(Md3AppBarVariant::SearchAppBar.stacked_height_dp(), 128.0);
-    assert_eq!(Md3AppBarVariant::Small.stacked_height_dp(), 64.0);
+    assert_eq!(Md3AppBarVariant::Small.stacked_height_dp(), 56.0);
 }

@@ -372,6 +372,7 @@ pub(crate) fn sync_app_bar_auto_leading_system(
                 &[button],
                 token,
                 theme.color_scheme().color(token),
+                true,
             );
         }
         commands.entity(bar).insert(Md3AppBarLeading {

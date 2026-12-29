@@ -110,8 +110,8 @@ fn text_typography(app: &mut App, label: &str) -> TypeScaleToken {
         .expect("label text node")
 }
 
-/// `AppBar` M3 defaults: 64 dp height, `surface` fill, 0 dp elevation, no
-/// drop shadow, `onSurface` title.
+/// `AppBar` M3 defaults: 56 dp height (`kToolbarHeight`), `surface`
+/// fill, 0 dp resting elevation, no drop shadow, `onSurface` title.
 ///
 /// Ports `test/app_bar_test.dart` ("Material3 - AppBar uses the specified
 /// elevation or defaults to 0") and `_AppBarDefaultsM3`.
@@ -132,8 +132,8 @@ fn app_bar_small_matches_flutter_defaults() {
     assert_eq!(state.variant, Md3AppBarVariant::Small);
     assert!(!state.scrolled);
     assert_eq!(state.fill_token(), SemanticToken::Surface);
-    assert!((state.height_dp() - 64.0).abs() < EPSILON);
-    assert_eq!(node(&app, bar).min_height, Val::Px(64.0));
+    assert!((state.height_dp() - 56.0).abs() < EPSILON);
+    assert_eq!(node(&app, bar).min_height, Val::Px(56.0));
     assert_eq!(
         app.world()
             .entity(bar)
@@ -160,7 +160,8 @@ fn app_bar_small_matches_flutter_defaults() {
 }
 
 /// Scrolled-under app bars switch the fill from `surface` to
-/// `surfaceContainer` while keeping `shadowColor: Colors.transparent`.
+/// `surfaceContainer` tinted at the 3 dp rung while keeping
+/// `shadowColor: Colors.transparent`.
 ///
 /// Ports `test/app_bar_test.dart` ("scrolledUnderElevation").
 #[test]
@@ -177,13 +178,12 @@ fn app_bar_scrolled_under_uses_surface_container() {
         .insert(Md3AppBarState::new(Md3AppBarVariant::Small).with_scrolled(true));
     settle(&mut app);
 
-    assert_eq!(
+    assert!(
         app.world()
             .entity(bar)
             .get::<ThemeBackgroundColor>()
-            .expect("scrolled fill")
-            .0,
-        SemanticToken::SurfaceContainer
+            .is_none(),
+        "the 3 dp tint snapshot replaces the token binding"
     );
     assert_eq!(
         app.world()
@@ -191,7 +191,12 @@ fn app_bar_scrolled_under_uses_surface_container() {
             .get::<BackgroundColor>()
             .expect("scrolled background")
             .0,
-        scheme.surface_container
+        bevy_ui_material::foundations::elevation::apply_surface_tint(
+            scheme.surface_container,
+            Some(scheme.surface_tint()),
+            3.0
+        ),
+        "surfaceContainer with the scheme tint composited at 3 dp"
     );
     assert_eq!(
         app.world()
@@ -199,8 +204,8 @@ fn app_bar_scrolled_under_uses_surface_container() {
             .get::<ThemeElevation>()
             .expect("scrolled elevation")
             .level,
-        ElevationLevel::Level0,
-        "M3 tonal elevation sets `shadowColor: transparent`, so no shadow"
+        ElevationLevel::Level2,
+        "M3 `scrolledUnderElevation` default is 3 dp (`app_bar.dart:950-955`)"
     );
 }
 
@@ -211,7 +216,7 @@ fn app_bar_scrolled_under_uses_surface_container() {
 /// `_LargeScrollUnderFlexibleConfig`.
 #[test]
 fn app_bar_variant_heights_match_flutter() {
-    assert!((Md3AppBarVariant::Small.height_dp() - 64.0).abs() < EPSILON);
+    assert!((Md3AppBarVariant::Small.height_dp() - 56.0).abs() < EPSILON);
     assert!((Md3AppBarVariant::MediumFlexible.height_dp() - 112.0).abs() < EPSILON);
     assert!((Md3AppBarVariant::LargeFlexible.height_dp() - 152.0).abs() < EPSILON);
     assert!((Md3AppBarVariant::SearchAppBar.height_dp() - 56.0).abs() < EPSILON);
@@ -648,9 +653,10 @@ fn tabs_selects_tab() {
     );
 }
 
-/// Flutter applies `scrolledUnderElevation: 3.0` as *tonal* elevation: the fill
-/// changes but `shadowColor` stays transparent, so the crate stays at
-/// [`ElevationLevel::Level0`].
+/// Flutter applies `scrolledUnderElevation: 3.0` as *tonal* elevation: the
+/// scheme surface tint composites over the fill at 3 dp while
+/// `shadowColor` stays transparent, so the crate binds
+/// [`ElevationLevel::Level2`] with a transparent shadow.
 ///
 /// Ports `test/app_bar_test.dart` ("scrolledUnderElevation").
 #[test]
@@ -671,7 +677,15 @@ fn app_bar_scrolled_under_elevation_matches_flutter() {
             .get::<ThemeElevation>()
             .expect("scrolled elevation")
             .level,
-        ElevationLevel::Level0
+        ElevationLevel::Level2
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<bevy_ui_material::foundations::elevation::ThemeShadowColor>()
+            .map(|shadow| shadow.0),
+        Some(bevy::color::Color::NONE),
+        "the default shadow stays transparent (no drop shadow)"
     );
 }
 

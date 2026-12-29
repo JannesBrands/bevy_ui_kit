@@ -278,18 +278,18 @@ fn app_bar_and_list_item_heights_match_the_material_grid() {
         // the 12 dp inset.
         let vertical_padding = match variant {
             Md3AppBarVariant::Small | Md3AppBarVariant::CenterAligned => 16.0,
-            Md3AppBarVariant::MediumFlexible
-            | Md3AppBarVariant::LargeFlexible
-            | Md3AppBarVariant::SearchAppBar
-            | _ => 12.0,
+            // Flexible variants spawn bottom-aligned (the expanded
+            // title), which drops the centred vertical inset.
+            Md3AppBarVariant::MediumFlexible | Md3AppBarVariant::LargeFlexible => 0.0,
+            Md3AppBarVariant::SearchAppBar | _ => 12.0,
         };
         // WP-5: the root is a column; padding lives on the toolbar row.
         let row = children_of(&app, bar)[0];
         let row_node = app.world().entity(row).get::<Node>().expect("row node");
         assert_eq!(
             row_node.padding,
-            UiRect::axes(Val::Px(16.0), Val::Px(vertical_padding)),
-            "{variant:?} padding"
+            UiRect::axes(Val::Px(0.0), Val::Px(vertical_padding)),
+            "{variant:?} padding (Flutter's NavigationToolbar has no outer padding)"
         );
         let radius = variant.bottom_radius_dp();
         assert_eq!(

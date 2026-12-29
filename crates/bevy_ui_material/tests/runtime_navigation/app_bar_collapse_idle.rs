@@ -370,7 +370,7 @@ fn theme_and_text_scale_changes_at_rest_arrive_same_frame_then_rest() {
         (font_size - 22.0 * 1.34).abs() < 0.01,
         "title capped at 1.34x in the scale-change frame, got {font_size}"
     );
-    assert_eq!(height_px(&app, bar), 64.0, "collapse geometry untouched");
+    assert_eq!(height_px(&app, bar), 56.0, "collapse geometry untouched");
 
     settle(&mut app);
     for _ in 0..3 {

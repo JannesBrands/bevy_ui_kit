@@ -395,6 +395,43 @@ final Map<String, Fault> faults = <String, Fault>{
       child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
     ),
   ),
+  'app_bar_small_height_64': Fault(
+    'app_bar_small',
+    (_) => AppBar(
+      toolbarHeight: 64,
+      title: const Text('Title'),
+      leading: IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+      actions: <Widget>[
+        IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+      ],
+    ),
+  ),
+  'app_bar_medium_centered_title': Fault(
+    'app_bar_medium',
+    (_) => AppBar(
+      toolbarHeight: 112,
+      title: const Text('Title'),
+      leading: IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+      actions: <Widget>[
+        IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+      ],
+    ),
+  ),
+  'bottom_app_bar_height_64': Fault(
+    'bottom_app_bar',
+    (_) => BottomAppBar(
+      height: 64,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 8,
+        children: <Widget>[
+          IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),
+          IconButton(onPressed: () {}, icon: const Icon(Icons.search)),
+          IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+        ],
+      ),
+    ),
+  ),
 };
 
 Widget _insetChip(BuildContext context) {

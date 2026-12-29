@@ -14,13 +14,67 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::picking::Pickable;
 use bevy::ui::{BackgroundColor, Node, Overflow, PositionType, Val};
 
-use super::app_bar::Md3AppBarExplicitFill;
 use super::app_bar_variant::Md3AppBarState;
 use crate::core::interaction::{Md3InteractionState, Md3ScrolledUnder};
+use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::{
     ElevationLevel, ThemeElevation, ThemeShadowColor, apply_surface_tint,
 };
+use crate::foundations::state_property::Md3StateProperty;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
+
+/// Explicit container fill stamped at spawn (WP-20-1/F03, WP-30-1/MAT-26).
+///
+/// An explicit widget background (`AppBar.backgroundColor`) wins over the
+/// scrolled-under fill in every state, while a theme
+/// `AppBarThemeData.backgroundColor` state property is resolved against
+/// [`WidgetState.scrolledUnder`](bevy_ui_foundation::WidgetState) on every
+/// scrolled flip (`app_bar.dart:534-535,916-953`).
+///
+/// The state-insert observer and the sliver-link adapter consult this
+/// marker instead of deriving the fill from
+/// [`Md3AppBarState::fill_token`] alone.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the sliver-link system signature (pub(crate) for plugin registration) carries this type; pub(crate) keeps it out of the public API while satisfying private-interfaces"
+)]
+pub(crate) struct Md3AppBarExplicitFill {
+    /// Direct widget background token (`AppBar.backgroundColor`), constant
+    /// in every state.
+    widget_token: Option<SemanticToken>,
+    /// Theme background state property (`AppBarThemeData.backgroundColor`),
+    /// resolved per scrolled state.
+    theme_property: Option<Md3StateProperty<SemanticToken>>,
+}
+
+impl Md3AppBarExplicitFill {
+    /// Creates the fill source from a widget token and/or theme property.
+    pub(crate) const fn new(
+        widget_token: Option<SemanticToken>,
+        theme_property: Option<Md3StateProperty<SemanticToken>>,
+    ) -> Self {
+        Self {
+            widget_token,
+            theme_property,
+        }
+    }
+
+    /// Resolves the explicit container token for the scrolled state
+    /// (`WidgetState.scrolledUnder`), `None` when neither source yields one.
+    pub(crate) fn resolve(&self, scrolled: bool) -> Option<SemanticToken> {
+        let state = Md3InteractionState {
+            scrolled_under: scrolled,
+            ..Md3InteractionState::new()
+        };
+        self.widget_token.or_else(|| {
+            self.theme_property
+                .as_ref()
+                .and_then(|property| property.resolve(state))
+                .copied()
+        })
+    }
+}
 
 /// Resolved elevation/shadow/tint style (md-nav WP-26-6/NAV-02).
 ///
@@ -31,9 +85,9 @@ use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
 ///
 /// The state-insert observer and the sliver-link adapter both re-apply it
 /// when the scrolled flag flips, so hosts only ever toggle
-/// [`Md3AppBarState`]. Defaults stay tonal: both elevations resolve to
-/// level 0 and no shadow/tint components are stamped unless a value was
-/// explicitly resolved.
+/// [`Md3AppBarState`]. Defaults stay tonal: resting level 0,
+/// scrolled-under 3 dp with the transparent shadow and the scheme
+/// surface tint stamped at spawn.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::redundant_pub_crate,
@@ -53,12 +107,15 @@ pub(crate) struct Md3AppBarElevationStyle {
 }
 
 impl Md3AppBarElevationStyle {
-    /// The tonal M3 default: level 0 in both states, no shadow/tint.
+    /// The tonal M3 default: resting level 0, scrolled-under level 2
+    /// (3 dp, `_AppBarDefaultsM3.scrolledUnderElevation`) with the
+    /// transparent shadow; the surface tint resolves to the scheme
+    /// tint at spawn, so it stays unset here.
     pub(super) const fn tonal_default() -> Self {
         Self {
             resting: ThemeElevation::new(ElevationLevel::Level0),
-            scrolled_under: ThemeElevation::new(ElevationLevel::Level0),
-            shadow_color: None,
+            scrolled_under: ThemeElevation::new(ElevationLevel::Level2),
+            shadow_color: Some(Color::NONE),
             surface_tint_color: None,
         }
     }
@@ -119,11 +176,10 @@ pub(super) fn stamp_flexible_space(commands: &mut Commands, entity: Entity) {
 /// and elevation style (md-nav WP-26-6/NAV-02).
 ///
 /// With no explicit elevation resolved this keeps the tonal M3
-/// default: Flutter uses `scrolledUnderElevation: 3.0` only for the
-/// tonal `surfaceContainer` fill and sets
-/// `shadowColor: Colors.transparent` (`app_bar_defaults_m3.g.dart`),
-/// so [`ThemeElevation`] stays at [`ElevationLevel::Level0`] and no
-/// drop shadow paints.
+/// default: Flutter uses `scrolledUnderElevation: 3.0` over the
+/// `surfaceContainer` fill with the scheme surface tint composited
+/// at 3 dp and sets `shadowColor: Colors.transparent`
+/// (`app_bar.dart:948-955,1231-1240`), so no drop shadow paints.
 ///
 /// Bars that resolved elevations via the builder/theme slots re-apply
 /// their `Md3AppBarElevationStyle` (resting ↔ scrolled-under binding,
@@ -166,18 +222,24 @@ pub(super) fn on_app_bar_state_inserted(
         entity.insert(ThemeShadowColor::new(shadow));
     }
     match style.surface_tint_color {
-        Some(tint) if let Some(theme) = theme.as_deref() => {
+        // The tint composites only above elevation 0; at rest the fill
+        // keeps (or regains) its token binding for theme syncs.
+        Some(tint) if elevation.dp() > 0.0 => {
             // Snapshot semantics (WP-26-6): repaint the tinted fill
             // for the new state and drop the token binding so the
             // theme colour sync cannot erase the blend.
-            let scheme = theme.color_scheme();
-            entity
-                .insert(BackgroundColor(apply_surface_tint(
-                    scheme.color(fill_token),
-                    Some(tint),
-                    elevation.dp(),
-                )))
-                .remove::<ThemeBackgroundColor>();
+            if let Some(theme) = theme.as_deref() {
+                let scheme = theme.color_scheme();
+                entity
+                    .insert(BackgroundColor(apply_surface_tint(
+                        scheme.color(fill_token),
+                        Some(tint),
+                        elevation.dp(),
+                    )))
+                    .remove::<ThemeBackgroundColor>();
+            } else {
+                entity.insert(ThemeBackgroundColor::new(fill_token));
+            }
         }
         _ => {
             entity.insert(ThemeBackgroundColor::new(fill_token));

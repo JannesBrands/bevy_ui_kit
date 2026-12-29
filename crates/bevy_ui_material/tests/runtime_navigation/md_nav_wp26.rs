@@ -238,7 +238,7 @@ fn wp26_app_bar_theme_elevation_and_tonal_default() {
     // NAV-02 theme path: `Md3AppBarThemeData` fields resolve under
     // the widget; the continuous `*_dp` wins over the level field.
     // A bar with nothing resolved keeps the tonal default exactly
-    // (level 0, token fill, no shadow colour component).
+    // (resting level 0, token fill, transparent shadow colour).
     let shadow = Color::srgb_u8(0x30, 0x20, 0x10);
     let mut app = test_app();
     let themed = spawn_ui(&mut app, |parent, theme| {
@@ -268,17 +268,17 @@ fn wp26_app_bar_theme_elevation_and_tonal_default() {
             .map(|c| c.0),
         Some(shadow)
     );
-    // No scrolled-under slot resolved: the flip keeps the resting
-    // elevation (crate fallback, documented on the setter).
+    // No scrolled-under slot resolved: the flip takes Flutter's
+    // default 3 dp rung (`app_bar.dart:950-955`), not the resting 2 dp.
     set_scrolled(&mut app, themed, Md3AppBarVariant::Small, true);
     app.update();
     assert_eq!(
         app.world()
             .entity(themed)
             .get::<ThemeElevation>()
-            .expect("scrolled keeps resting")
+            .expect("scrolled takes the default rung")
             .dp(),
-        2.0
+        3.0
     );
 
     let plain = spawn_ui(&mut app, |parent, theme| {
@@ -293,11 +293,13 @@ fn wp26_app_bar_theme_elevation_and_tonal_default() {
             .level,
         ElevationLevel::Level0
     );
-    assert!(
+    assert_eq!(
         app.world()
             .entity(plain)
             .get::<ThemeShadowColor>()
-            .is_none()
+            .map(|shadow| shadow.0),
+        Some(Color::NONE),
+        "the transparent M3 shadow default is stamped"
     );
     assert_eq!(
         app.world()

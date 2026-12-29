@@ -91,7 +91,7 @@ fn app_bar_scroll_fill_switches_container_without_shadow() {
     assert_eq!(state.variant, Md3AppBarVariant::Small);
     assert!(!state.scrolled);
     assert_eq!(state.fill_token(), SemanticToken::Surface);
-    assert_eq!(state.height_dp(), 64.0);
+    assert_eq!(state.height_dp(), 56.0);
     assert!(
         app.world().entity(bar).get::<BoxShadow>().is_none(),
         "app bars never use a drop shadow"
@@ -126,21 +126,34 @@ fn app_bar_scroll_fill_switches_container_without_shadow() {
         .insert(Md3AppBarState::new(Md3AppBarVariant::Small).with_scrolled(true));
     settle(&mut app);
 
+    // Flutter's scrolled state: `surfaceContainer` at the 3 dp rung
+    // with the scheme surface tint composited over it and the
+    // transparent default shadow (`app_bar.dart:950-955,1231-1240`).
+    let entity = app.world().entity(bar);
+    assert!(entity.get::<ThemeBackgroundColor>().is_none());
     assert_eq!(
-        app.world()
-            .entity(bar)
-            .get::<ThemeBackgroundColor>()
-            .expect("scrolled fill token")
-            .0,
-        SemanticToken::SurfaceContainer
-    );
-    assert_eq!(
-        app.world()
-            .entity(bar)
+        entity
             .get::<BackgroundColor>()
             .expect("scrolled background")
             .0,
-        scheme.surface_container
+        bevy_ui_material::foundations::elevation::apply_surface_tint(
+            scheme.surface_container,
+            Some(scheme.surface_tint()),
+            3.0
+        )
+    );
+    assert_eq!(
+        entity
+            .get::<ThemeElevation>()
+            .expect("scrolled elevation")
+            .level,
+        ElevationLevel::Level2
+    );
+    assert_eq!(
+        entity
+            .get::<bevy_ui_material::foundations::elevation::ThemeShadowColor>()
+            .map(|shadow| shadow.0),
+        Some(bevy::color::Color::NONE)
     );
 
     // Every variant reports the documented Material height.

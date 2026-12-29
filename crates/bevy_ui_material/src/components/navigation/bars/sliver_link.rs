@@ -43,8 +43,9 @@ use bevy::ui::{BackgroundColor, ScrollPosition};
 use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{CollapseFraction, CollapseLink, EasingCurve};
 
-use super::app_bar::{Md3AppBarCollapse, Md3AppBarExplicitFill, Md3AppBarState, Md3AppBarVariant};
+use super::app_bar::{Md3AppBarCollapse, Md3AppBarState, Md3AppBarVariant};
 use super::app_bar_elevation::Md3AppBarElevationStyle;
+use super::app_bar_elevation::Md3AppBarExplicitFill;
 use crate::foundations::elevation::{ThemeElevation, apply_surface_tint};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 
@@ -417,9 +418,13 @@ pub(crate) fn sync_md3_sliver_link_system(
                     }
                 }
                 match tint {
-                    Some(tint_color) if let Some(theme) = theme.as_deref() => {
-                        let scheme = theme.color_scheme();
-                        if let Ok(mut background) = backgrounds.get_mut(bar) {
+                    // The tint composites only above elevation 0; at rest
+                    // the fill keeps its token binding (observer parity).
+                    Some(tint_color) if elevation.dp() > 0.0 => {
+                        if let Some(theme) = theme.as_deref()
+                            && let Ok(mut background) = backgrounds.get_mut(bar)
+                        {
+                            let scheme = theme.color_scheme();
                             background.0 = apply_surface_tint(
                                 scheme.color(fill_token),
                                 Some(tint_color),
@@ -431,6 +436,10 @@ pub(crate) fn sync_md3_sliver_link_system(
                     _ => {
                         if let Ok(mut fill) = fills.get_mut(bar) {
                             fill.0 = fill_token;
+                        } else {
+                            commands
+                                .entity(bar)
+                                .insert(ThemeBackgroundColor::new(fill_token));
                         }
                     }
                 }

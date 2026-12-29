@@ -6,8 +6,8 @@ use bevy::prelude::*;
 use bevy_ui_material::Md3IconId;
 use bevy_ui_material::components::actions::{Md3Fab, Md3IconButton};
 use bevy_ui_material::components::navigation::{
-    Md3AppBar, Md3AppBarState, Md3AppBarVariant, Md3Toolbar, Md3ToolbarOrientation,
-    Md3ToolbarStyle, Md3ToolbarVariant,
+    APP_BAR_SMALL_TOTAL_HEIGHT_DP, Md3AppBar, Md3AppBarState, Md3AppBarVariant, Md3Toolbar,
+    Md3ToolbarOrientation, Md3ToolbarStyle, Md3ToolbarVariant,
 };
 use bevy_ui_material::core::events::Activate;
 
@@ -77,6 +77,14 @@ pub(super) fn spawn_app_bar(cx: &mut SampleContext<'_, '_, '_>) {
     for (label, variant, leading, trailing, search) in configs {
         helpers::caption(cx, column, label);
         let mut builder = Md3AppBar::new("Workspace").variant(variant);
+        // The subtitle column (50 dp) does not fit the 56 dp stock
+        // single-row height; the gallery's 80 dp total does.
+        if matches!(
+            variant,
+            Md3AppBarVariant::Small | Md3AppBarVariant::CenterAligned
+        ) {
+            builder = builder.toolbar_height_dp(APP_BAR_SMALL_TOTAL_HEIGHT_DP);
+        }
         if leading {
             let menu = icon_action(cx, column, Md3IconId::Menu, "Menu", status);
             builder = builder.leading(menu);

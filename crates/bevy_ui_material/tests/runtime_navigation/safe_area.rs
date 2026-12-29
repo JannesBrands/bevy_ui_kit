@@ -103,12 +103,11 @@ fn safe_area_insets_grow_bars_and_pad_content() {
         "host-written insets survive frames without a foundation change"
     );
 
-    // AppBar (primary, WP-5 column root): total = 64 toolbar + 24 top
-    // inset; the inset becomes root top padding over the row's own
-    // 16 dp inset.
+    // AppBar (primary, WP-5 column root): total = 56 toolbar + 24 top
+    // inset; the inset becomes root top padding over the row.
     let node = node_component(&app, app_bar);
-    assert_eq!(px(node.height), 88.0, "64 dp total + 24 dp top inset");
-    assert_eq!(px(node.min_height), 88.0, "64 dp spec + 24 dp top inset");
+    assert_eq!(px(node.height), 80.0, "56 dp total + 24 dp top inset");
+    assert_eq!(px(node.min_height), 80.0, "56 dp spec + 24 dp top inset");
     assert_eq!(px(node.padding.top), 24.0, "root base 0 + 24 dp top inset");
     assert_eq!(px(node.padding.bottom), 0.0);
     assert_eq!(px(node.padding.left), 0.0);
@@ -177,10 +176,10 @@ fn zero_insets_leave_the_spawn_geometry_unchanged() {
     let node = node_component(&app, app_bar);
     assert_eq!(
         px(node.height),
-        64.0,
-        "WP-5 framework default toolbar height"
+        56.0,
+        "WP-5 framework default toolbar height (kToolbarHeight)"
     );
-    assert_eq!(px(node.min_height), 64.0);
+    assert_eq!(px(node.min_height), 56.0);
     assert_eq!(
         px(node.padding.top),
         0.0,
@@ -293,13 +292,13 @@ fn builder_inset_overrides_win_and_opt_outs_disable() {
     let node = node_component(&app, pinned_bar);
     assert_eq!(
         px(node.height),
-        72.0,
-        "64 dp + pinned 8 dp, not viewport 24"
+        64.0,
+        "56 dp + pinned 8 dp, not viewport 24"
     );
     assert_eq!(px(node.padding.top), 8.0, "root base 0 + pinned 8 dp");
 
     let node = node_component(&app, non_primary);
-    assert_eq!(px(node.height), 64.0, "primary(false) ignores the viewport");
+    assert_eq!(px(node.height), 56.0, "primary(false) ignores the viewport");
     assert_eq!(px(node.padding.top), 0.0);
 
     let node = node_component(&app, pinned_nav);
