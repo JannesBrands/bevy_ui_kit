@@ -16,7 +16,7 @@ use bevy_ui_material::core::assets::Md3IconId;
 
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 
-use bevy_ui_material::{Md3RippleState, SemanticToken};
+use bevy_ui_material::{Md3RippleState, Md3StackedHighlights, SemanticToken};
 #[test]
 /// Ports `test/floating_action_button_test.dart` ›
 /// `FloatingActionButton.large configures correct size` and the default elevation in
@@ -201,4 +201,69 @@ fn fab_menu_opens_and_closes() {
             .open
     );
     assert_eq!(total(&toggled), 2);
+}
+
+#[test]
+/// Ports the FAB's `RawMaterialButton` `InkWell` wiring
+/// (`floating_action_button.dart` build, `button.dart:400-403`): no
+/// `highlightColor` is passed, so the pressed layer is the plain theme
+/// highlight grey while the splash disc keeps the FAB `splashColor`
+/// (`onPrimaryContainer` by default). At a hovered press Flutter
+/// therefore paints hover `onPrimaryContainer` at 0.08 under the grey
+/// highlight (0.4 fading in over 200 ms) under an `onPrimaryContainer`
+/// disc — not an `onPrimaryContainer` pressed wash at 0.10.
+fn fab_pressed_highlight_is_plain_grey_with_on_primary_container_disc() {
+    let mut app = test_app();
+    let parent = spawn_parent(&mut app);
+    let theme = current_theme(&app);
+    let custom_disc = bevy::color::Color::srgb(0.1, 0.2, 0.3);
+    let fab = {
+        let mut commands = app.world_mut().commands();
+        Md3Fab::new(Md3IconId::Add)
+            .splash_color(custom_disc)
+            .spawn(&mut commands, parent, &theme)
+    };
+    let extended = {
+        let mut commands = app.world_mut().commands();
+        Md3ExtendedFab::new(Md3IconId::Add, "Create").spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    for entity in [fab, extended] {
+        let stacked = app
+            .world()
+            .entity(entity)
+            .get::<Md3StackedHighlights>()
+            .expect("stacked highlights");
+        assert!(
+            stacked.pressed_plain_highlight,
+            "FAB pressed layer must be the plain highlight grey"
+        );
+        assert_eq!(
+            stacked.splash_token,
+            Some(SemanticToken::OnPrimaryContainer),
+            "FAB disc defaults to onPrimaryContainer"
+        );
+        let layers = stacked.layers(Some(&theme), bevy::color::Color::BLACK);
+        let grey = layers[2].0.to_srgba();
+        let bc = 188.0_f32 / 255.0;
+        assert!(
+            (grey.red - bc).abs() < 1e-6
+                && (grey.green - bc).abs() < 1e-6
+                && (grey.blue - bc).abs() < 1e-6
+                && (layers[2].1 - 102.0_f32 / 255.0).abs() < 1e-6,
+            "pressed layer resolves to the light highlight grey at 0x66/255: {grey:?} @{}",
+            layers[2].1
+        );
+    }
+    let stacked = app
+        .world()
+        .entity(fab)
+        .get::<Md3StackedHighlights>()
+        .expect("stacked highlights");
+    assert_eq!(
+        stacked.splash_tint,
+        Some(custom_disc),
+        "an explicit splashColor overrides the disc role"
+    );
 }

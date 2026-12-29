@@ -175,6 +175,20 @@ pub(crate) struct ActionSurface {
     pub state_layer_pressed_tint: Option<Color>,
     /// Per-state overlay tint while focused (a FAB's `focusColor`).
     pub state_layer_focus_tint: Option<Color>,
+    /// Explicit splash-disc colour (`InkWell.splashColor`) for the stacked
+    /// highlights, painted instead of the pressed layer's colour
+    /// (a FAB's disc is its `splashColor` while its pressed highlight is
+    /// the theme grey). `None` keeps the pressed-layer disc resolution.
+    pub splash_tint: Option<Color>,
+    /// Splash-disc role for the stacked highlights when
+    /// [`Self::splash_tint`] is unset (a FAB's default disc,
+    /// `onPrimaryContainer`), resolved through the scheme per frame.
+    pub splash_token: Option<SemanticToken>,
+    /// Whether the stacked pressed layer paints the plain `InkWell`
+    /// highlight (`ThemeData.highlightColor`) instead of the pressed
+    /// token/tint (a FAB's `RawMaterialButton` `InkWell` passes no
+    /// `highlightColor`).
+    pub pressed_plain_highlight: bool,
     /// State-layer alpha multiplier (`Md3ButtonStyle.overlay_alpha`).
     pub state_layer_alpha_scale: Option<f32>,
     /// Shadow colour override (`Md3ButtonStyle.shadow_color`),
@@ -227,6 +241,9 @@ impl ActionSurface {
             state_layer_hover_tint: None,
             state_layer_pressed_tint: None,
             state_layer_focus_tint: None,
+            splash_tint: None,
+            splash_token: None,
+            pressed_plain_highlight: false,
             state_layer_alpha_scale: None,
             shadow_color: None,
             surface_tint_color: None,
@@ -432,6 +449,9 @@ pub(crate) fn spawn_action_parts(
     let state_layer_hover_tint = surface.state_layer_hover_tint;
     let state_layer_pressed_tint = surface.state_layer_pressed_tint;
     let state_layer_focus_tint = surface.state_layer_focus_tint;
+    let splash_tint = surface.splash_tint;
+    let splash_token = surface.splash_token;
+    let pressed_plain_highlight = surface.pressed_plain_highlight;
     let state_layer_alpha_scale = surface.state_layer_alpha_scale;
     let shadow_color = surface.shadow_color;
     let surface_tint_color = surface.surface_tint_color;
@@ -624,6 +644,9 @@ pub(crate) fn spawn_action_parts(
     stacked_highlights.hover_tint = state_layer_hover_tint;
     stacked_highlights.pressed_tint = state_layer_pressed_tint;
     stacked_highlights.focus_tint = state_layer_focus_tint;
+    stacked_highlights.splash_tint = splash_tint;
+    stacked_highlights.splash_token = splash_token;
+    stacked_highlights.pressed_plain_highlight = pressed_plain_highlight;
     if let Some(tint) = state_layer_tint {
         stacked_highlights = stacked_highlights.with_tint(tint);
     }
