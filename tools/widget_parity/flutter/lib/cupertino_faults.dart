@@ -94,9 +94,118 @@ final Map<String, Fault> cupertinoFaults = <String, Fault>{
       groupValue: 2,
       onValueChanged: (_) {},
     ),
+  // The alert of the case says "Delete this file?"; asking about
+  // keeping the file changes the title glyphs (through the same
+  // `showCupertinoDialog` route, opened on the first frame).
+  'cupertino_alert_dialog_wrong_title': Fault(
+    'cupertino_alert_dialog',
+    (_) => const _WrongTitleCupertinoDialog(),
+    shot: 'open',
+    system: 'cupertino',
+  ),
+  // The sheet of the case has a separate Cancel card; dropping it
+  // removes the card and lifts the main sheet.
+  'cupertino_action_sheet_missing_cancel': Fault(
+    'cupertino_action_sheet',
+    (_) => const _NoCancelCupertinoSheet(),
+    shot: 'open',
+    system: 'cupertino',
+  ),
+  // The text field of the case hints at the email address; a
+  // different hint changes the placeholder glyphs at rest.
+  'cupertino_text_field_wrong_placeholder': Fault(
+    'cupertino_text_field',
+    (_) => const CupertinoTextField(placeholder: 'Your name'),
+    system: 'cupertino',
+  ),
+  // The search field of the case keeps the stock "Search" hint;
+  // overriding it changes the placeholder glyphs at rest.
+  'cupertino_search_text_field_wrong_placeholder': Fault(
+    'cupertino_search_text_field',
+    (_) => const CupertinoSearchTextField(placeholder: 'Find'),
     system: 'cupertino',
   ),
 };
+
+/// Opens an alert with a different title on the first frame, through
+/// the same `showCupertinoDialog` route as the case.
+class _WrongTitleCupertinoDialog extends StatefulWidget {
+  const _WrongTitleCupertinoDialog();
+
+  @override
+  State<_WrongTitleCupertinoDialog> createState() =>
+      _WrongTitleCupertinoDialogState();
+}
+
+class _WrongTitleCupertinoDialogState
+    extends State<_WrongTitleCupertinoDialog> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      showCupertinoDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => CupertinoAlertDialog(
+          title: const Text('Keep this file?'),
+          content: const Text('This action cannot be undone.'),
+          actions: <Widget>[
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              isDefaultAction: true,
+              child: const Text('Cancel'),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              isDestructiveAction: true,
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Opens a sheet without its Cancel card on the first frame, through
+/// the same modal popup route as the case.
+class _NoCancelCupertinoSheet extends StatefulWidget {
+  const _NoCancelCupertinoSheet();
+
+  @override
+  State<_NoCancelCupertinoSheet> createState() => _NoCancelCupertinoSheetState();
+}
+
+class _NoCancelCupertinoSheetState extends State<_NoCancelCupertinoSheet> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      showCupertinoModalPopup<void>(
+        context: context,
+        builder: (BuildContext sheetContext) => CupertinoActionSheet(
+          title: const Text('Share this file'),
+          message: const Text('Choose how to send it.'),
+          actions: <Widget>[
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(sheetContext).pop(),
+              child: const Text('AirDrop'),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(sheetContext).pop(),
+              child: const Text('Messages'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
 
 void _noopInt(int value) {}
 

@@ -114,6 +114,99 @@ final Map<String, WidgetBuilder> cupertinoCases = <String, WidgetBuilder>{
           ),
         ],
   ),
+  // A plain button that presents the alert as a dialog route, like a
+  // host app would: the entry shots time the route's spring.
+  'cupertino_alert_dialog': (_) => Builder(
+    builder: (BuildContext context) => CupertinoButton(
+      onPressed: () => showCupertinoDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => CupertinoAlertDialog(
+          title: const Text('Delete this file?'),
+          content: const Text('This action cannot be undone.'),
+          actions: <Widget>[
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              isDefaultAction: true,
+              child: const Text('Cancel'),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              isDestructiveAction: true,
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      ),
+      child: const Text('Show dialog'),
+    ),
+  ),
+  'cupertino_alert_dialog_stacked': (_) => Builder(
+    builder: (BuildContext context) => CupertinoButton(
+      onPressed: () => showCupertinoDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => CupertinoAlertDialog(
+          title: const Text('Discard this draft?'),
+          content: const Text('Your changes will be lost.'),
+          actions: <Widget>[
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              isDestructiveAction: true,
+              child: const Text('Discard Draft'),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              isDefaultAction: true,
+              child: const Text('Keep Draft'),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ),
+      child: const Text('Show dialog'),
+    ),
+  ),
+  'cupertino_action_sheet': (_) => Builder(
+    builder: (BuildContext context) => CupertinoButton(
+      onPressed: () => showCupertinoModalPopup<void>(
+        context: context,
+        builder: (BuildContext sheetContext) => CupertinoActionSheet(
+          title: const Text('Share this file'),
+          message: const Text('Choose how to send it.'),
+          actions: <Widget>[
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(sheetContext).pop(),
+              child: const Text('AirDrop'),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(sheetContext).pop(),
+              child: const Text('Messages'),
+            ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(sheetContext).pop(),
+            child: const Text('Cancel'),
+          ),
+        ),
+      ),
+      child: const Text('Show sheet'),
+    ),
+  ),
+  // The clear button is opt-in on a stock text field
+  // (`clearButtonMode` defaults to never), so the case turns it on
+  // while editing; everything else stays at the defaults.
+  'cupertino_text_field': (_) => const CupertinoTextField(
+    placeholder: 'Email address',
+    clearButtonMode: OverlayVisibilityMode.editing,
+  ),
+  'cupertino_text_field_disabled': (_) => CupertinoTextField(
+    controller: TextEditingController(text: 'ada@example.com'),
+    placeholder: 'Email address',
+    enabled: false,
+  ),
+  'cupertino_search_text_field': (_) => const CupertinoSearchTextField(),
   'cupertino_tab_bar': (_) {
     int current = 0;
     return StatefulBuilder(

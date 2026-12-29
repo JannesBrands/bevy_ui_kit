@@ -4,14 +4,20 @@
 //! what this test has to find.
 
 use bevy::asset::Handle;
+use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy::text::{Font, FontSize, FontSource, FontWeight, LetterSpacing, TextFont};
+use bevy::ui::PositionType;
 
 use bevy_ui_cupertino::{
-    CupertinoActivityIndicator, CupertinoButton, CupertinoCheckbox, CupertinoColors, CupertinoIcon,
+    CupertinoActionSheet, CupertinoActionSheetAction, CupertinoActionSheetState,
+    CupertinoActivated, CupertinoActivityIndicator, CupertinoAlertDialog,
+    CupertinoAlertDialogState, CupertinoButton, CupertinoCheckbox, CupertinoClearButtonMode,
+    CupertinoColors, CupertinoDialogAction, CupertinoDialogActionActivated, CupertinoIcon,
     CupertinoListSection, CupertinoListTile, CupertinoNavigationBar, CupertinoPageScaffold,
-    CupertinoRadio, CupertinoSegmentedControl, CupertinoSlider, CupertinoSlidingSegmentedControl,
-    CupertinoSwitch, CupertinoTabBar, CupertinoTabItem, CupertinoThemeData, CupertinoWidgetContent,
+    CupertinoRadio, CupertinoSearchTextField, CupertinoSegmentedControl, CupertinoSlider,
+    CupertinoSlidingSegmentedControl, CupertinoSwitch, CupertinoTabBar, CupertinoTabItem,
+    CupertinoTextField, CupertinoThemeData, CupertinoWidgetContent,
 };
 
 /// Spawns the Cupertino case widget as a child of the case root.
@@ -230,9 +236,160 @@ pub(crate) fn spawn_cupertino_widget(
             .disabled()
             .spawn(commands, root, theme);
         }
+        // Flutter: a plain CupertinoButton 'Show dialog' that calls
+        // showCupertinoDialog with a CupertinoAlertDialog (title,
+        // content, a default Cancel and a destructive Delete). The
+        // kit button presents the same dialog on activation, so its
+        // entry spring starts on the tap frame.
+        "cupertino_alert_dialog" => {
+            spawn_presenter_button(
+                commands,
+                root,
+                theme,
+                "Show dialog",
+                |commands, host, theme| {
+                    let _ = CupertinoAlertDialog::new()
+                        .title("Delete this file?")
+                        .content("This action cannot be undone.")
+                        .action(CupertinoDialogAction::new("Cancel").default_action(true))
+                        .action(CupertinoDialogAction::new("Delete").destructive(true))
+                        .spawn(commands, host, theme);
+                },
+            );
+        }
+        // Flutter: the same button presenting an alert whose three
+        // actions stack vertically.
+        "cupertino_alert_dialog_stacked" => {
+            spawn_presenter_button(
+                commands,
+                root,
+                theme,
+                "Show dialog",
+                |commands, host, theme| {
+                    let _ = CupertinoAlertDialog::new()
+                        .title("Discard this draft?")
+                        .content("Your changes will be lost.")
+                        .action(CupertinoDialogAction::new("Discard Draft").destructive(true))
+                        .action(CupertinoDialogAction::new("Keep Draft").default_action(true))
+                        .action(CupertinoDialogAction::new("Cancel"))
+                        .spawn(commands, host, theme);
+                },
+            );
+        }
+        // Flutter: a plain CupertinoButton 'Show sheet' that calls
+        // showCupertinoModalPopup with a CupertinoActionSheet
+        // (title, message, two actions and a Cancel cancel button).
+        "cupertino_action_sheet" => {
+            spawn_presenter_button(
+                commands,
+                root,
+                theme,
+                "Show sheet",
+                |commands, host, theme| {
+                    let _ = CupertinoActionSheet::new()
+                        .title("Share this file")
+                        .message("Choose how to send it.")
+                        .action(CupertinoActionSheetAction::new("AirDrop"))
+                        .action(CupertinoActionSheetAction::new("Messages"))
+                        .cancel(CupertinoActionSheetAction::new("Cancel"))
+                        .spawn(commands, host, theme);
+                },
+            );
+        }
+        // Flutter: CupertinoTextField(placeholder: 'Email address',
+        // clearButtonMode: editing) with its defaults otherwise.
+        "cupertino_text_field" => {
+            let _ = CupertinoTextField::new()
+                .placeholder("Email address")
+                .clear_button_mode(CupertinoClearButtonMode::WhileEditing)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoTextField(controller: 'ada@example.com',
+        // placeholder: 'Email address', enabled: false).
+        "cupertino_text_field_disabled" => {
+            let _ = CupertinoTextField::new()
+                .value("ada@example.com")
+                .placeholder("Email address")
+                .disabled(true)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoSearchTextField() with its defaults (the
+        // stock "Search" placeholder included).
+        "cupertino_search_text_field" => {
+            let _ = CupertinoSearchTextField::new().spawn(commands, root, theme);
+        }
         _ => return false,
     }
     true
+}
+
+/// Spawns a plain button that presents a modal (dialog or sheet)
+/// over the whole case canvas on activation, like Flutter's
+/// `showCupertinoDialog` / `showCupertinoModalPopup` routes over the
+/// page. The button spawns before the full-canvas host so the
+/// presented modal's barrier paints over it; the host itself must
+/// not block picking to the button underneath it.
+fn spawn_presenter_button<F>(
+    commands: &mut Commands<'_, '_>,
+    root: Entity,
+    theme: &CupertinoThemeData,
+    label: &str,
+    present: F,
+) where
+    F: Fn(&mut Commands<'_, '_>, Entity, &CupertinoThemeData) + Send + Sync + 'static,
+{
+    let button = CupertinoButton::new(label).spawn(commands, root, theme);
+    let mut host = Entity::PLACEHOLDER;
+    commands.entity(root).with_children(|parent| {
+        host = parent
+            .spawn((
+                Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(0.0),
+                    top: Val::Px(0.0),
+                    width: Val::Percent(100.0),
+                    height: Val::Percent(100.0),
+                    ..default()
+                },
+            ))
+            .id();
+    });
+    let theme = theme.clone();
+    commands.entity(button).observe(
+        move |_: On<CupertinoActivated>, mut commands: Commands<'_, '_>| {
+            present(&mut commands, host, &theme);
+        },
+    );
+    // The Flutter actions pop the route from their `onPressed`; the
+    // kit side dismisses the presented modal when one of its
+    // actions activates (the host's job, as in the gallery samples).
+    commands.add_observer(dismiss_on_action_activated);
+}
+
+/// Dismisses the presented dialog or sheet an activated action
+/// belongs to, walking up from the action button to its modal root.
+fn dismiss_on_action_activated(
+    event: On<CupertinoDialogActionActivated>,
+    parents: Query<&ChildOf>,
+    mut dialogs: Query<&mut CupertinoAlertDialogState>,
+    mut sheets: Query<&mut CupertinoActionSheetState>,
+) {
+    let mut current = event.entity;
+    loop {
+        if let Ok(mut state) = dialogs.get_mut(current) {
+            state.dismiss();
+            return;
+        }
+        if let Ok(mut state) = sheets.get_mut(current) {
+            state.dismiss();
+            return;
+        }
+        match parents.get(current) {
+            Ok(parent) => current = parent.parent(),
+            Err(_) => return,
+        }
+    }
 }
 
 /// Spawns a list section inside a wrapper that fills the offered
