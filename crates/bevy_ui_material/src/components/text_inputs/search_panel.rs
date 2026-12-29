@@ -33,6 +33,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::resource::Resource;
+use bevy::ecs::system::Commands;
 use bevy::ecs::system::Query;
 use bevy::ecs::world::World;
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -609,31 +610,8 @@ fn move_search_editor_to_header(
     if let Some(mut node) = world.get_mut::<Node>(scroll) {
         node.margin.left = Val::Px(8.0);
     }
-    // Copy data gathered before the commands borrow below.
     let (copy_font_size, copy_tracking, copy_query_text, copy_anchor_opacity, copy_on_surface) =
-        match world.get_resource::<Md3Theme>() {
-            Some(theme) => {
-                let font_size = 16.0 * theme.effective_text_scale();
-                (
-                    font_size,
-                    body_large_letter_spacing(font_size),
-                    world
-                        .get::<Md3SearchState>(owner)
-                        .map_or_else(String::new, Md3SearchState::display_text),
-                    world
-                        .get::<Md3SearchAnchorMotion>(owner)
-                        .map_or(1.0, Md3SearchAnchorMotion::opacity),
-                    theme.color_scheme().color(SemanticToken::OnSurface),
-                )
-            }
-            None => (
-                16.0,
-                body_large_letter_spacing(16.0),
-                String::new(),
-                1.0,
-                Color::WHITE,
-            ),
-        };
+        bar_text_copy_data(world, owner);
     let scroll_parent_len = world
         .get::<Children>(scroll_parent)
         .map_or(0, |kids| kids.len());
@@ -662,52 +640,113 @@ fn move_search_editor_to_header(
     // the kit's editor has moved into the header, so a plain copy
     // of its text stands in the bar slot, fading with the anchor
     // (synced + despawned by the anchor/restore passes).
-    {
-        let copy = commands
-            .spawn((
-                Md3SearchBarTextCopy { owner },
-                Node {
-                    flex_basis: Val::Px(0.0),
-                    flex_grow: 1.0,
-                    flex_shrink: 1.0,
-                    min_width: Val::Px(0.0),
-                    margin: UiRect::left(scroll_margin_left),
-                    align_items: AlignItems::Center,
-                    ..Node::default()
-                },
-                Pickable::IGNORE,
-            ))
-            .id();
-        let copy_text = commands
-            .spawn((
-                Text::new(copy_query_text),
-                TextFont {
-                    font_size: FontSize::Px(copy_font_size),
-                    ..TextFont::default()
-                },
-                LetterSpacing::Px(copy_tracking),
-                LineHeight::RelativeToFont(1.5),
-                TextLayout::linebreak(LineBreak::NoWrap),
-                TextColor(copy_on_surface),
-                ThemeTextColor::new(SemanticToken::OnSurface),
-                ThemeColorAlpha::new(copy_anchor_opacity),
-                Node {
-                    width: Val::Percent(100.0),
-                    flex_shrink: 0.0,
-                    ..Node::default()
-                },
-                Pickable::IGNORE,
-            ))
-            .id();
-        commands.entity(copy_text).insert(ChildOf(copy));
-        commands.entity(copy).insert_children(0, &[copy_text]);
-        commands.entity(copy).insert(ChildOf(scroll_parent));
-        commands
-            .entity(scroll_parent)
-            .insert_children(scroll_index.min(scroll_parent_len), &[copy]);
-        home.copy = Some(copy);
-    }
+    home.copy = Some(spawn_bar_text_copy(
+        &mut commands,
+        owner,
+        scroll_parent,
+        scroll_index,
+        scroll_parent_len,
+        scroll_margin_left,
+        (
+            copy_font_size,
+            copy_tracking,
+            copy_query_text,
+            copy_anchor_opacity,
+            copy_on_surface,
+        ),
+    ));
     world.entity_mut(panel).insert(home);
+}
+
+/// Gathers the bar text copy's style/text snapshot from the
+/// world before the move closure's commands borrow.
+fn bar_text_copy_data(world: &World, owner: Entity) -> (f32, f32, String, f32, Color) {
+    world.get_resource::<Md3Theme>().map_or_else(
+        || {
+            (
+                16.0,
+                body_large_letter_spacing(16.0),
+                String::new(),
+                1.0,
+                Color::WHITE,
+            )
+        },
+        |theme| {
+            let font_size = 16.0 * theme.effective_text_scale();
+            (
+                font_size,
+                body_large_letter_spacing(font_size),
+                world
+                    .get::<Md3SearchState>(owner)
+                    .map_or_else(String::new, Md3SearchState::display_text),
+                world
+                    .get::<Md3SearchAnchorMotion>(owner)
+                    .map_or(1.0, Md3SearchAnchorMotion::opacity),
+                theme.color_scheme().color(SemanticToken::OnSurface),
+            )
+        },
+    )
+}
+
+/// Spawns the bar text copy (see [`Md3SearchBarTextCopy`]) into the
+/// scroll view's bar slot at its former child index.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "spawn inputs are independent slot/style values; grouping them would invent a throwaway config type used once"
+)]
+fn spawn_bar_text_copy(
+    commands: &mut Commands,
+    owner: Entity,
+    scroll_parent: Entity,
+    scroll_index: usize,
+    scroll_parent_len: usize,
+    margin_left: Val,
+    data: (f32, f32, String, f32, Color),
+) -> Entity {
+    let (font_size, tracking, query_text, anchor_opacity, on_surface) = data;
+    let copy = commands
+        .spawn((
+            Md3SearchBarTextCopy { owner },
+            Node {
+                flex_basis: Val::Px(0.0),
+                flex_grow: 1.0,
+                flex_shrink: 1.0,
+                min_width: Val::Px(0.0),
+                margin: UiRect::left(margin_left),
+                align_items: AlignItems::Center,
+                ..Node::default()
+            },
+            Pickable::IGNORE,
+        ))
+        .id();
+    let copy_text = commands
+        .spawn((
+            Text::new(query_text),
+            TextFont {
+                font_size: FontSize::Px(font_size),
+                ..TextFont::default()
+            },
+            LetterSpacing::Px(tracking),
+            LineHeight::RelativeToFont(1.5),
+            TextLayout::linebreak(LineBreak::NoWrap),
+            TextColor(on_surface),
+            ThemeTextColor::new(SemanticToken::OnSurface),
+            ThemeColorAlpha::new(anchor_opacity),
+            Node {
+                width: Val::Percent(100.0),
+                flex_shrink: 0.0,
+                ..Node::default()
+            },
+            Pickable::IGNORE,
+        ))
+        .id();
+    commands.entity(copy_text).insert(ChildOf(copy));
+    commands.entity(copy).insert_children(0, &[copy_text]);
+    commands.entity(copy).insert(ChildOf(scroll_parent));
+    commands
+        .entity(scroll_parent)
+        .insert_children(scroll_index.min(scroll_parent_len), &[copy]);
+    copy
 }
 
 /// Parent of `entity`, if any.
@@ -735,7 +774,7 @@ fn viewport_host_of(world: &World, owner: Entity) -> Entity {
     host.or_else(|| chain.last().copied()).unwrap_or(owner)
 }
 
-/// Parent and child index of `entity` (root fallback when unparented).
+/// Parent and child index of `entity` (root fallback when parentless).
 fn child_home(world: &World, entity: Entity) -> (Entity, usize) {
     let Some(parent) = world.get::<ChildOf>(entity).map(ChildOf::parent) else {
         return (entity, 0);

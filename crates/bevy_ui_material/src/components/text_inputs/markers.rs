@@ -320,9 +320,10 @@ pub struct Md3SearchViewDivider;
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3SearchViewIcon;
 
-/// Marks the plain (non-editable) copy of the query text shown in
-/// the bar while the real editor lives in the open search view's
-/// header. Flutter renders the bar's and the view's text fields
+/// Marks the plain copy of the query text shown in the bar while
+/// the real editor lives in the open search view's header.
+///
+/// Flutter renders the bar's and the view's text fields
 /// simultaneously during the transition (both bound to the shared
 /// controller); the kit's single editor travels with the header, so
 /// this copy stands in for the bar field, fading with the anchor.
