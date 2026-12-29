@@ -163,16 +163,16 @@ fn button_variants_spawn_with_expected_geometry_and_colors() {
         1e-5,
         "disabled fill alpha (scaffold-solved)",
     );
-    // Audit F02 deviation: disabled buttons paint `SECONDARY_LABEL`
-    // on every variant (Flutter's tuple order kept the contrasting
-    // foreground on disabled filled buttons and tertiaryLabel on
-    // plain/tinted — both unreadable over the disabled fill).
+    // Disabled filled buttons keep Flutter's contrasting
+    // foreground in every state (`button.dart:494-499`): following
+    // Flutter here, low contrast included, is the maintainer's
+    // decision over the former readable-grey deviation.
     assert_eq!(
         app.world()
             .get::<CupertinoTextColor>(text_child(&app, disabled))
             .expect("disabled foreground")
             .0,
-        CupertinoColors::SECONDARY_LABEL
+        theme.primary_contrasting_color
     );
 }
 

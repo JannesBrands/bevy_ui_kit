@@ -63,6 +63,73 @@ pub(super) fn tinted_background(
     })
 }
 
+/// The button's raw (pre-solve) fill colour: the disabled colour
+/// while disabled with a container, else the explicit background
+/// or the variant's derived primary. `None` for an enabled plain
+/// button, whose text stands directly on the scaffold.
+fn raw_fill_color(
+    button: &CupertinoButton,
+    theme: &CupertinoThemeData,
+) -> Option<CupertinoDynamicColor> {
+    if button.disabled {
+        return (button.variant.is_contained() || button.background.is_some())
+            .then_some(button.disabled_color);
+    }
+    button.background.or(match button.variant {
+        CupertinoButtonVariant::Plain => None,
+        CupertinoButtonVariant::Tinted | CupertinoButtonVariant::Filled => {
+            Some(theme.primary_color)
+        }
+    })
+}
+
+/// Returns the foreground binding for `button` with its alpha
+/// re-solved against the fill it stands on.
+///
+/// Flutter resolves the foreground tuple (`button.dart:494-499`)
+/// and paints it over the button's fill in sRGB. The disabled
+/// plain/tinted foreground (`tertiaryLabel`) and any translucent
+/// explicit foreground are translucent, so their alphas are
+/// re-solved per quadrant against the effective backdrop — the
+/// raw fill composited over the scaffold — keeping the foreground
+/// RGB verbatim. Opaque foregrounds (filled contrasting, enabled
+/// primary) solve to themselves. The backdrop is the scaffold
+/// assumption documented on [`solved_against_scaffold`]; solving
+/// per quadrant re-solves on a light/dark switch through ordinary
+/// binding resolution.
+pub(super) fn solved_foreground(
+    button: &CupertinoButton,
+    theme: &CupertinoThemeData,
+) -> CupertinoDynamicColor {
+    let scaffold = &theme.scaffold_background_color;
+    let backdrop = raw_fill_color(button, theme).map_or_else(
+        || *scaffold,
+        |fill| {
+            fill.solved_against_backdrop(scaffold, |fill_q, bg_q, brightness| {
+                let nominal =
+                    if !button.disabled && button.variant == CupertinoButtonVariant::Tinted {
+                        match brightness {
+                            CupertinoBrightness::Light => {
+                                crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_LIGHT
+                            }
+                            CupertinoBrightness::Dark => {
+                                crate::foundations::constants::CUPERTINO_BUTTON_TINTED_OPACITY_DARK
+                            }
+                        }
+                    } else {
+                        fill_q.alpha()
+                    };
+                bevy_ui_foundation::srgb_blended_color(fill_q, bg_q, nominal)
+            })
+        },
+    );
+    button
+        .resolved_foreground(theme)
+        .solved_against_backdrop(&backdrop, |fg, bg, _| {
+            fg.with_alpha(bevy_ui_foundation::srgb_matched_alpha(fg, bg, fg.alpha()))
+        })
+}
+
 /// Returns the Bevy `UiOpacity` value whose linear blend over the
 /// scaffold backdrop lands on Flutter's `FadeTransition` result at
 /// `nominal_opacity` (`button.dart:342-349`, sRGB opacity).
@@ -97,8 +164,12 @@ pub(crate) fn solved_fade_opacity(
     let scaffold = theme.resolved_scaffold_background_color();
     let (fg, rest_alpha, bevy_alpha) = button.resolved_background(theme).map_or_else(
         || {
+            // No fill: the label stands on the scaffold. Its
+            // painted colour is the solved foreground; the fade
+            // target is the raw foreground at its own alpha.
             let fg = theme.resolved_color(&button.resolved_foreground(theme));
-            (fg, 1.0, fg.alpha())
+            let painted = theme.resolved_color(&solved_foreground(button, theme));
+            (fg, fg.alpha(), painted.alpha())
         },
         |background| {
             let resolved = theme.resolved_color(&background);
