@@ -1,7 +1,7 @@
 //! Shared-fix regression tests for `cupertino_controls_shared`
-//! (wave-shared handoff): dark-mode disabled-button contrast (F02,
-//! companion to `audit_cupertino_actions_feedback::f02_*` which pins
-//! the light appearance) and the menu trigger row structure
+//! (wave-shared handoff): dark-mode disabled-button foregrounds
+//! (F02, companion to `audit_cupertino_actions_feedback::f02_*`
+//! which pins the light appearance) and the menu trigger row structure
 //! (B10/B11: label text + `CupertinoIcon::Chevron` glyph laid out as
 //! a row, chevron after the label).
 //!
@@ -23,7 +23,7 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::prelude::*;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
-use common::shared::{composite_over, linearize};
+use common::shared::composite_over;
 
 use bevy_ui_cupertino::components::actions::{
     CupertinoButton, CupertinoButtonLabel, CupertinoButtonSize,
@@ -39,28 +39,58 @@ mod common;
 
 use common::{actions_test_app, children_of, spawn_widget, test_app_with_ui};
 
-fn luminance(rgb: (f32, f32, f32)) -> f32 {
-    0.2126 * linearize(rgb.0) + 0.7152 * linearize(rgb.1) + 0.0722 * linearize(rgb.2)
+/// sRGB channels of a colour, for inline composite expectations.
+fn srgb_channels(color: Color) -> (f32, f32, f32) {
+    let c = color.to_srgba();
+    (c.red, c.green, c.blue)
 }
 
-fn contrast(a: (f32, f32, f32), b: (f32, f32, f32)) -> f32 {
-    let (hi, lo) = if luminance(a) >= luminance(b) {
-        (luminance(a), luminance(b))
-    } else {
-        (luminance(b), luminance(a))
+/// Flutter's sRGB composite of `fg` at `alpha` over opaque `bg`.
+fn srgb_blend(fg: (f32, f32, f32), bg: (f32, f32, f32), alpha: f32) -> (f32, f32, f32) {
+    (
+        alpha.mul_add(fg.0 - bg.0, bg.0),
+        alpha.mul_add(fg.1 - bg.1, bg.1),
+        alpha.mul_add(fg.2 - bg.2, bg.2),
+    )
+}
+
+/// Bevy's linear-space blend of `fg` over opaque `bg`, back in
+/// sRGB channels — how the solved foreground actually paints.
+fn painted_rgb(fg: Color, bg: Color) -> (f32, f32, f32) {
+    let f = fg.to_linear();
+    let b = bg.to_linear();
+    let encode = |linear: f32| {
+        if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055f32.mul_add(linear.powf(1.0 / 2.4), -0.055)
+        }
     };
-    (hi + 0.05) / (lo + 0.05)
+    (
+        encode(f.alpha.mul_add(f.red - b.red, b.red)),
+        encode(f.alpha.mul_add(f.green - b.green, b.green)),
+        encode(f.alpha.mul_add(f.blue - b.blue, b.blue)),
+    )
 }
 
-/// F02 (dark appearance): disabled plain/tinted/filled labels must
-/// also reach >= 2.5:1 in the dark appearance (composited over
-/// black, mirroring the light test's white base).
+/// F02 (dark appearance, maintainer decision to follow
+/// Flutter): disabled foregrounds paint Flutter's tuple in the
+/// dark appearance too — tertiaryLabel solved over the disabled
+/// fill for plain/tinted, contrasting colour for filled
+/// (`button.dart:494-499`).
 #[test]
-fn f02_dark_disabled_buttons_keep_readable_labels() {
+fn f02_dark_disabled_buttons_paint_flutters_foregrounds() {
+    use bevy::color::Alpha as _;
+
+    use bevy_ui_cupertino::foundations::colors::CupertinoColors;
+
     let mut app = actions_test_app();
     app.world_mut()
         .resource_mut::<CupertinoThemeData>()
         .brightness = Some(CupertinoBrightness::Dark);
+    let theme = app.world().resource::<CupertinoThemeData>().clone();
+    let tertiary = theme.resolved_color(&CupertinoColors::TERTIARY_LABEL);
+    let black = (0.0, 0.0, 0.0);
     let cases: [(&str, CupertinoButton); 3] = [
         (
             "plain",
@@ -81,7 +111,6 @@ fn f02_dark_disabled_buttons_keep_readable_labels() {
             builder.spawn(commands, parent, &theme)
         });
         app.update();
-        let black = (0.0, 0.0, 0.0);
         let bg = app
             .world()
             .get::<BackgroundColor>(button)
@@ -98,12 +127,31 @@ fn f02_dark_disabled_buttons_keep_readable_labels() {
             .get::<TextColor>(label)
             .expect("label TextColor")
             .0;
-        let effective_fg = composite_over(fg, bg);
-        let ratio = contrast(effective_fg, bg);
-        assert!(
-            ratio >= 2.5,
-            "F02 dark: disabled {name} button label contrast {ratio:.2} < 2.5 (fg {fg:?} on {bg:?})"
-        );
+        let (expected, backdrop) = match name {
+            "filled" => ((1.0, 1.0, 1.0), Color::srgb(bg.0, bg.1, bg.2)),
+            "plain" => (
+                srgb_blend(srgb_channels(tertiary), black, tertiary.alpha()),
+                Color::BLACK,
+            ),
+            _ => {
+                let fill = theme.resolved_color(&builder.disabled_color);
+                let fill_painted = srgb_blend(srgb_channels(fill), black, fill.alpha());
+                (
+                    srgb_blend(srgb_channels(tertiary), fill_painted, tertiary.alpha()),
+                    Color::srgb(fill_painted.0, fill_painted.1, fill_painted.2),
+                )
+            }
+        };
+        let effective_fg = painted_rgb(fg, backdrop);
+        for (got, want) in [effective_fg.0, effective_fg.1, effective_fg.2]
+            .iter()
+            .zip([expected.0, expected.1, expected.2])
+        {
+            assert!(
+                (got - want).abs() <= 0.02,
+                "F02 dark: disabled {name} painted foreground {effective_fg:?}, Flutter {expected:?}"
+            );
+        }
     }
 }
 

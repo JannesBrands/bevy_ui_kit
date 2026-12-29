@@ -3,8 +3,8 @@
 //! violated *inside* the shared widgets, so they stay red until the
 //! shared code is fixed (handoff tests, see the fix report):
 //!
-//! - F02: disabled plain/tinted/filled button labels must stay readable
-//!   (effective contrast >= 2.5:1 over their painted surface).
+//! - F02: disabled button foregrounds follow Flutter's tuple
+//!   (maintainer decision over the former readable-grey pin).
 //! - F05/F08/F16: classic segmented segments must be wide enough for
 //!   their single-line labels (and, F16, equally wide).
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
@@ -21,7 +21,7 @@ use bevy::ecs::entity::Entity;
 use bevy::prelude::*;
 use bevy::text::{Font, LetterSpacing, TextFont};
 use bevy::ui::{ComputedNode, FlexDirection, Node, Val};
-use common::shared::{composite_over, linearize};
+use common::shared::composite_over;
 
 use bevy_ui_cupertino::components::actions::{
     CupertinoButton, CupertinoButtonLabel, CupertinoButtonSize,
@@ -33,17 +33,38 @@ use bevy_ui_cupertino::components::selection::{CupertinoControlPart, CupertinoSe
 mod common;
 use common::{actions_test_app, children_of, spawn_widget, test_app_with_ui, theme};
 
-fn luminance(rgb: (f32, f32, f32)) -> f32 {
-    0.2126 * linearize(rgb.0) + 0.7152 * linearize(rgb.1) + 0.0722 * linearize(rgb.2)
+/// sRGB channels of a colour, for inline composite expectations.
+fn srgb_channels(color: Color) -> (f32, f32, f32) {
+    let c = color.to_srgba();
+    (c.red, c.green, c.blue)
 }
 
-fn contrast(a: (f32, f32, f32), b: (f32, f32, f32)) -> f32 {
-    let (hi, lo) = if luminance(a) >= luminance(b) {
-        (luminance(a), luminance(b))
-    } else {
-        (luminance(b), luminance(a))
+/// Flutter's sRGB composite of `fg` at `alpha` over opaque `bg`.
+fn srgb_blend(fg: (f32, f32, f32), bg: (f32, f32, f32), alpha: f32) -> (f32, f32, f32) {
+    (
+        alpha.mul_add(fg.0 - bg.0, bg.0),
+        alpha.mul_add(fg.1 - bg.1, bg.1),
+        alpha.mul_add(fg.2 - bg.2, bg.2),
+    )
+}
+
+/// Bevy's linear-space blend of `fg` over opaque `bg`, back in
+/// sRGB channels — how the solved foreground actually paints.
+fn painted_rgb(fg: Color, bg: Color) -> (f32, f32, f32) {
+    let f = fg.to_linear();
+    let b = bg.to_linear();
+    let encode = |linear: f32| {
+        if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055f32.mul_add(linear.powf(1.0 / 2.4), -0.055)
+        }
     };
-    (hi + 0.05) / (lo + 0.05)
+    (
+        encode(f.alpha.mul_add(f.red - b.red, b.red)),
+        encode(f.alpha.mul_add(f.green - b.green, b.green)),
+        encode(f.alpha.mul_add(f.blue - b.blue, b.blue)),
+    )
 }
 
 /// Reads (effective background over white, label colour) for a spawned
@@ -68,9 +89,20 @@ fn button_surface(app: &App, button: Entity) -> ((f32, f32, f32), Color) {
     (bg, fg.0)
 }
 
+/// F02: disabled foregrounds are Flutter's (maintainer decision
+/// to follow Flutter over the former readable-grey deviation):
+/// plain/tinted paint tertiaryLabel over their fill, filled keeps
+/// the contrasting colour (`button.dart:494-499`).
 #[test]
-fn f02_disabled_buttons_keep_readable_labels() {
+fn f02_disabled_buttons_paint_flutters_foregrounds() {
+    use bevy::color::Alpha as _;
+
+    use bevy_ui_cupertino::foundations::colors::CupertinoColors;
+
     let mut app = actions_test_app();
+    let theme = theme(&app);
+    let tertiary = theme.resolved_color(&CupertinoColors::TERTIARY_LABEL);
+    let white = (1.0, 1.0, 1.0);
     let cases: [(&str, CupertinoButton); 3] = [
         (
             "plain",
@@ -92,13 +124,31 @@ fn f02_disabled_buttons_keep_readable_labels() {
         });
         app.update();
         let (bg, fg) = button_surface(&app, button);
-        let effective_fg = composite_over(fg, bg);
-        let ratio = contrast(effective_fg, bg);
-        let _ = theme(&app);
-        assert!(
-            ratio >= 2.5,
-            "F02: disabled {name} button label contrast {ratio:.2} < 2.5 (fg {fg:?} on {bg:?})"
-        );
+        let (expected, backdrop) = match name {
+            "filled" => ((1.0, 1.0, 1.0), Color::srgb(bg.0, bg.1, bg.2)),
+            "plain" => (
+                srgb_blend(srgb_channels(tertiary), white, tertiary.alpha()),
+                Color::WHITE,
+            ),
+            _ => {
+                let fill = theme.resolved_color(&builder.disabled_color);
+                let fill_painted = srgb_blend(srgb_channels(fill), white, fill.alpha());
+                (
+                    srgb_blend(srgb_channels(tertiary), fill_painted, tertiary.alpha()),
+                    Color::srgb(fill_painted.0, fill_painted.1, fill_painted.2),
+                )
+            }
+        };
+        let effective_fg = painted_rgb(fg, backdrop);
+        for (got, want) in [effective_fg.0, effective_fg.1, effective_fg.2]
+            .iter()
+            .zip([expected.0, expected.1, expected.2])
+        {
+            assert!(
+                (got - want).abs() <= 0.02,
+                "F02: disabled {name} painted foreground {effective_fg:?}, Flutter {expected:?}"
+            );
+        }
     }
 }
 

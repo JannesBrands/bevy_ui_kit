@@ -4,7 +4,9 @@
 use bevy::color::Alpha as _;
 
 use super::button_pointer::point_inside_inflated;
-use super::button_solve::{resolve_press_slop_button, solved_against_scaffold, tinted_background};
+use super::button_solve::{
+    resolve_press_slop_button, solved_against_scaffold, solved_foreground, tinted_background,
+};
 use super::{
     AlignItems, BackgroundColor, ChildOf, Commands, Component, ComputedNode, CupertinoBgColor,
     CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoIconColor, CupertinoIconGlyph,
@@ -739,31 +741,22 @@ impl CupertinoButton {
 
     /// Resolves the foreground binding painted by this button.
     ///
-    /// An explicit [`Self::foreground`] wins in every state (Flutter's
-    /// `foregroundColor ?? ...`). Otherwise filled buttons use the contrasting
-    /// colour, plain and tinted buttons the primary colour, and disabled
-    /// buttons the secondary label colour.
-    ///
-    /// Disabled deviation from Flutter's tuple order
-    /// (`button.dart:484-488`): filled buttons keep the contrasting
-    /// colour there, and plain/tinted fall back to `tertiaryLabel` —
-    /// measured effective contrast over the painted disabled surface
-    /// is 1.73 / ~1.6 / ~1.1 (audit F02), unreadable.
-    ///
-    /// Disabled buttons therefore paint `SECONDARY_LABEL` on every
-    /// variant (>= 2.5:1 over the disabled fill in light and dark),
-    /// while the disabled background stays the muted tertiary fill.
+    /// An explicit [`Self::foreground`] wins in every state
+    /// (Flutter's `foregroundColor ?? ...`, `button.dart:494-499`).
+    /// Otherwise the tuple is exactly Flutter's: filled buttons use
+    /// the contrasting colour in every state, enabled plain/tinted
+    /// buttons the primary colour, and disabled plain/tinted
+    /// buttons `tertiaryLabel` — whose contrast over the disabled
+    /// fill is low by design in Flutter.
     #[must_use]
     pub const fn resolved_foreground(&self, theme: &CupertinoThemeData) -> CupertinoDynamicColor {
         if let Some(foreground) = self.foreground {
             return foreground;
         }
-        if self.disabled {
-            return CupertinoColors::SECONDARY_LABEL;
-        }
         match self.variant {
             CupertinoButtonVariant::Filled => theme.primary_contrasting_color,
-            CupertinoButtonVariant::Plain | CupertinoButtonVariant::Tinted => theme.primary_color,
+            _ if self.disabled => CupertinoColors::TERTIARY_LABEL,
+            _ => theme.primary_color,
         }
     }
 
@@ -826,7 +819,7 @@ impl CupertinoButton {
             ));
         }
 
-        let foreground = self.resolved_foreground(theme);
+        let foreground = solved_foreground(self, theme);
         let resolved_foreground = theme.resolved_color(&foreground);
         // Small buttons use the `actionSmall` text style (15 pt);
         // every other size uses `action` (17 pt)

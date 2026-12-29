@@ -357,13 +357,41 @@ fn assert_transition_button_disabled(
         .get::<CupertinoTextColor>(child)
         .map(|binding| binding.0);
     if expected_disabled {
-        // Disabled foreground follows the readable disabled ink
-        // (`SECONDARY_LABEL`, shared F02 fix) for every button variant.
-        assert_eq!(
-            fg,
-            Some(CupertinoColors::SECONDARY_LABEL),
-            "{context}: {variant} disabled foreground must be secondaryLabel"
-        );
+        // Disabled foreground is Flutter's (maintainer decision to
+        // follow Flutter over the former readable-grey deviation):
+        // filled pushes keep the contrasting colour; tinted pops
+        // use tertiaryLabel solved against the disabled fill
+        // composited over the scaffold.
+        if variant == "push" {
+            assert_eq!(
+                fg,
+                Some(theme.primary_contrasting_color),
+                "{context}: {variant} disabled foreground must be the contrasting colour"
+            );
+        } else {
+            use bevy::color::Alpha as _;
+            let backdrop = spec.disabled_color.solved_against_backdrop(
+                &theme.scaffold_background_color,
+                |fill_q, bg_q, _| {
+                    bevy_ui_foundation::srgb_blended_color(fill_q, bg_q, fill_q.alpha())
+                },
+            );
+            let expected = CupertinoColors::TERTIARY_LABEL.solved_against_backdrop(
+                &backdrop,
+                |fg_q, bg_q, _| {
+                    fg_q.with_alpha(bevy_ui_foundation::srgb_matched_alpha(
+                        fg_q,
+                        bg_q,
+                        fg_q.alpha(),
+                    ))
+                },
+            );
+            assert_eq!(
+                fg,
+                Some(expected),
+                "{context}: {variant} disabled foreground must be solved tertiaryLabel"
+            );
+        }
     } else if variant == "push" {
         // Enabled filled buttons keep the contrasting foreground.
         assert_eq!(

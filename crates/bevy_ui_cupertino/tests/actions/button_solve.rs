@@ -247,3 +247,192 @@ pub(super) fn solved_alpha(
 ) -> f32 {
     bevy_ui_foundation::srgb_matched_alpha(fg, theme.resolved_scaffold_background_color(), nominal)
 }
+
+/// sRGB channel blend (Flutter's compositing), channels in 0..=1.
+fn srgb_blend_rgb(fg: (f32, f32, f32), bg: (f32, f32, f32), alpha: f32) -> (f32, f32, f32) {
+    (
+        alpha.mul_add(fg.0 - bg.0, bg.0),
+        alpha.mul_add(fg.1 - bg.1, bg.1),
+        alpha.mul_add(fg.2 - bg.2, bg.2),
+    )
+}
+
+#[allow(clippy::cast_possible_truncation, reason = "byte rounding helper")]
+fn rgb_bytes(rgb: (f32, f32, f32)) -> [i32; 3] {
+    [
+        (rgb.0 * 255.0).round() as i32,
+        (rgb.1 * 255.0).round() as i32,
+        (rgb.2 * 255.0).round() as i32,
+    ]
+}
+
+/// Bevy's linear-space blend of `fg` over opaque `bg`, in sRGB bytes.
+#[allow(clippy::cast_possible_truncation, reason = "byte rounding helper")]
+fn painted_over(fg: bevy::prelude::Color, bg: bevy::prelude::Color) -> [i32; 3] {
+    let fg = fg.to_linear();
+    let bg = bg.to_linear();
+    let mix = |f: f32, b: f32| {
+        let linear = fg.alpha.mul_add(f - b, b);
+        let srgb = if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055f32.mul_add(linear.powf(1.0 / 2.4), -0.055)
+        };
+        (srgb.clamp(0.0, 1.0) * 255.0).round() as i32
+    };
+    [
+        mix(fg.red, bg.red),
+        mix(fg.green, bg.green),
+        mix(fg.blue, bg.blue),
+    ]
+}
+
+fn channels(color: bevy::prelude::Color) -> (f32, f32, f32) {
+    let s = color.to_srgba();
+    (s.red, s.green, s.blue)
+}
+
+/// Disabled foregrounds follow Flutter's tuple (maintainer
+/// decision over the former readable-grey deviation): plain and
+/// tinted paint tertiaryLabel alpha-solved against the fill they
+/// stand on, filled keeps the contrasting colour. Painted bytes
+/// match Flutter's sRGB composite within the solve fit.
+#[test]
+fn disabled_foregrounds_paint_flutters_composite() {
+    for brightness in [CupertinoBrightness::Light, CupertinoBrightness::Dark] {
+        let mode_theme = CupertinoThemeData::default().with_brightness(brightness);
+        let scaffold = mode_theme.resolved_scaffold_background_color();
+        let tertiary = mode_theme.resolved_color(&CupertinoColors::TERTIARY_LABEL);
+
+        // Plain disabled: tertiaryLabel over the scaffold.
+        let mut app = actions_test_app();
+        app.world_mut().insert_resource(mode_theme);
+        let parent = root(&mut app);
+        let plain = spawn_button(
+            &mut app,
+            parent,
+            CupertinoButton::new("Plain").disabled(true),
+        );
+        let tinted = spawn_button(
+            &mut app,
+            parent,
+            CupertinoButton::tinted("Tinted").disabled(true),
+        );
+        let filled = spawn_button(
+            &mut app,
+            parent,
+            CupertinoButton::filled("Filled").disabled(true),
+        );
+        app.update();
+        let app_theme = theme(&app);
+
+        let plain_fg = app_theme.resolved_color(
+            &app.world()
+                .get::<bevy_ui_cupertino::foundations::theme::CupertinoTextColor>(text_child(
+                    &app, plain,
+                ))
+                .expect("plain foreground")
+                .0,
+        );
+        let want_plain = rgb_bytes(srgb_blend_rgb(
+            channels(tertiary),
+            channels(scaffold),
+            tertiary.alpha(),
+        ));
+        let got_plain = painted_over(plain_fg, scaffold);
+        for (g, w) in got_plain.iter().zip(want_plain) {
+            assert!(
+                (g - w).abs() <= 1,
+                "{brightness:?} plain disabled: painted {got_plain:?}, Flutter {want_plain:?}"
+            );
+        }
+
+        // Tinted disabled: tertiaryLabel over the disabled fill
+        // composited over the scaffold.
+        let tinted_fg = app_theme.resolved_color(
+            &app.world()
+                .get::<bevy_ui_cupertino::foundations::theme::CupertinoTextColor>(text_child(
+                    &app, tinted,
+                ))
+                .expect("tinted foreground")
+                .0,
+        );
+        let fill_raw =
+            app_theme.resolved_color(&CupertinoButton::tinted("T").disabled(true).disabled_color);
+        let fill_painted = srgb_blend_rgb(channels(fill_raw), channels(scaffold), fill_raw.alpha());
+        let want_tinted = rgb_bytes(srgb_blend_rgb(
+            channels(tertiary),
+            fill_painted,
+            tertiary.alpha(),
+        ));
+        let backdrop = bevy::prelude::Color::srgb(fill_painted.0, fill_painted.1, fill_painted.2);
+        let got_tinted = painted_over(tinted_fg, backdrop);
+        for (g, w) in got_tinted.iter().zip(want_tinted) {
+            assert!(
+                (g - w).abs() <= 1,
+                "{brightness:?} tinted disabled: painted {got_tinted:?}, Flutter {want_tinted:?}"
+            );
+        }
+
+        // Filled disabled: the contrasting colour verbatim (opaque).
+        assert_eq!(
+            app.world()
+                .get::<bevy_ui_cupertino::foundations::theme::CupertinoTextColor>(text_child(
+                    &app, filled
+                ),)
+                .expect("filled foreground")
+                .0,
+            app_theme.primary_contrasting_color,
+            "{brightness:?} filled disabled keeps the contrasting foreground"
+        );
+    }
+}
+
+/// An explicit translucent foreground wins over the tuple in
+/// every state; only its alpha is solved against its backdrop.
+#[test]
+fn explicit_foreground_wins_and_solves_against_its_backdrop() {
+    let mut app = actions_test_app();
+    let parent = root(&mut app);
+    let explicit =
+        CupertinoButton::new("Save").foreground(CupertinoColors::SYSTEM_RED.with_alpha(0.5));
+    let button = spawn_button(&mut app, parent, explicit);
+    app.update();
+    let theme = theme(&app);
+    let binding = app
+        .world()
+        .get::<bevy_ui_cupertino::foundations::theme::CupertinoTextColor>(text_child(&app, button))
+        .expect("explicit foreground")
+        .0;
+    let resolved = theme.resolved_color(&binding);
+    let red = theme.resolved_color(&CupertinoColors::SYSTEM_RED);
+    let scaffold = theme.resolved_scaffold_background_color();
+    // RGB verbatim (the explicit hue), alpha solved over scaffold.
+    let (fr, fg_, fb) = channels(resolved);
+    let (rr, rg, rb) = channels(red);
+    assert_close(fr, rr, 1e-5, "explicit foreground red verbatim");
+    assert_close(fg_, rg, 1e-5, "explicit foreground green verbatim");
+    assert_close(fb, rb, 1e-5, "explicit foreground blue verbatim");
+    let want = rgb_bytes(srgb_blend_rgb(channels(red), channels(scaffold), 0.5));
+    let got = painted_over(resolved, scaffold);
+    // Saturated red trades channels in the least-squares alpha
+    // solve (measured residual 2/255); the nominal linear alpha
+    // misses by over 30/255, which the second assert pins.
+    let naive = painted_over(red.with_alpha(0.5), scaffold);
+    for (g, w) in got.iter().zip(want) {
+        assert!(
+            (g - w).abs() <= 3,
+            "explicit foreground painted {got:?}, Flutter {want:?}"
+        );
+    }
+    assert!(
+        naive
+            .iter()
+            .zip(want)
+            .map(|(g, w)| (g - w).abs())
+            .max()
+            .unwrap_or(0)
+            > 10,
+        "nominal alpha unexpectedly matches Flutter: {naive:?} vs {want:?}"
+    );
+}

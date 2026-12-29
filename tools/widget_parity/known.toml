@@ -1644,42 +1644,6 @@ hue = 34.2
 reason = "Tinted fill now lands byte-exactly via the colour+alpha solve (measured (209,231,255) on both sides at (30,30)dp); the remaining difference is glyph edge coverage at the now-correct label position between the two rasterizers."
 
 [[difference]]
-case = "cupertino_button_disabled"
-shot = "rest"
-area = [44, 42, 82, 57]
-shape = 91
-tone = 60.6
-hue = 1.8
-reason = "Disabled filled foreground (the documented kit deviation in resolved_foreground, kept for contrast): the kit paints secondaryLabel grey (sampled about (167,167,169) ink at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (cupertino/button.dart:497). The disabled fill itself now matches exactly - scaffold-solved (239,239,240) sampled on both sides at (30,30)dp - and the label position matches; the remaining difference is the foreground colour at the glyphs."
-
-[[difference]]
-case = "cupertino_button_disabled"
-shot = "hover"
-area = [44, 42, 82, 57]
-shape = 91
-tone = 60.6
-hue = 1.8
-reason = "Disabled filled foreground (the documented kit deviation in resolved_foreground, kept for contrast): the kit paints secondaryLabel grey (sampled about (167,167,169) ink at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (cupertino/button.dart:497). The disabled fill itself now matches exactly - scaffold-solved (239,239,240) sampled on both sides at (30,30)dp - and the label position matches; the remaining difference is the foreground colour at the glyphs."
-
-[[difference]]
-case = "cupertino_button_disabled"
-shot = "press_100ms"
-area = [44, 42, 82, 57]
-shape = 91
-tone = 60.6
-hue = 1.8
-reason = "Disabled filled foreground (the documented kit deviation in resolved_foreground, kept for contrast): the kit paints secondaryLabel grey (sampled about (167,167,169) ink at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (cupertino/button.dart:497). The disabled fill itself now matches exactly - scaffold-solved (239,239,240) sampled on both sides at (30,30)dp - and the label position matches; the remaining difference is the foreground colour at the glyphs."
-
-[[difference]]
-case = "cupertino_button_disabled"
-shot = "released"
-area = [44, 42, 82, 57]
-shape = 91
-tone = 60.6
-hue = 1.8
-reason = "Disabled filled foreground (the documented kit deviation in resolved_foreground, kept for contrast): the kit paints secondaryLabel grey (sampled about (167,167,169) ink at (52,49)dp) where Flutter paints primaryContrastingColor white for filled buttons in every state (cupertino/button.dart:497). The disabled fill itself now matches exactly - scaffold-solved (239,239,240) sampled on both sides at (30,30)dp - and the label position matches; the remaining difference is the foreground colour at the glyphs."
-
-[[difference]]
 case = "cupertino_switch"
 shot = "rest"
 area = [27, 51, 39, 60]

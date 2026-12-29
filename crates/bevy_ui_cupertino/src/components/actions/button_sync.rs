@@ -177,7 +177,7 @@ pub fn sync_cupertino_button_fonts_system(
                     // the button spec (variant/disabled/explicit),
                     // resolved against the scoped snapshot — never
                     // the action style's own colour directly.
-                    let foreground = button.resolved_foreground(&scoped_theme);
+                    let foreground = super::button_solve::solved_foreground(button, &scoped_theme);
                     if let (Some(binding), Some(color)) =
                         (text_binding.as_deref_mut(), text_color.as_deref_mut())
                     {
@@ -206,7 +206,7 @@ pub fn sync_cupertino_button_fonts_system(
                     if font.font_variations != variations {
                         font.font_variations = variations;
                     }
-                    let foreground = button.resolved_foreground(&scoped_theme);
+                    let foreground = super::button_solve::solved_foreground(button, &scoped_theme);
                     let dimmed = icon_theme.dimmed_color(foreground);
                     if let (Some(binding), Some(color)) =
                         (icon_binding.as_deref_mut(), text_color.as_deref_mut())

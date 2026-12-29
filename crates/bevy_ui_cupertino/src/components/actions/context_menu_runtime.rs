@@ -495,7 +495,7 @@ pub fn step_cupertino_button_fades_system(
                 }
                 None => {}
             }
-            let foreground = button.resolved_foreground(&scoped_snapshot);
+            let foreground = super::button_solve::solved_foreground(button, &scoped_snapshot);
             let resolved_foreground = scoped_snapshot.resolved_color(&foreground);
             if let Ok(children) = button_children.get(entity) {
                 for child in children.iter().copied() {
