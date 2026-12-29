@@ -2,6 +2,32 @@
 //! widgets: geometry, tab/back events, and the content slot.
 
 use super::{Color, Component, CupertinoDynamicColor, Entity, EntityEvent};
+use crate::foundations::theme::CupertinoThemeData;
+use bevy::color::Alpha as _;
+
+/// Re-solves a translucent bar background against the theme scaffold
+/// colour (the assumed backdrop), quadrant by quadrant, so Bevy's
+/// linear blend lands on Flutter's sRGB blend there. With `exact`
+/// (the theme default bar material) the colour+alpha solve lands
+/// byte-exactly; an explicit host colour keeps its RGB and only
+/// its alpha is re-solved. Solving per appearance quadrant keeps
+/// the result correct through light/dark switches via ordinary
+/// binding resolution.
+pub(super) fn solved_bar_background(
+    color: &CupertinoDynamicColor,
+    theme: &CupertinoThemeData,
+    exact: bool,
+) -> CupertinoDynamicColor {
+    color.solved_against_backdrop(&theme.scaffold_background_color, |fg, bg, _brightness| {
+        if fg.alpha() >= 1.0 {
+            fg
+        } else if exact {
+            bevy_ui_foundation::srgb_exact_color(fg, bg, fg.alpha())
+        } else {
+            fg.with_alpha(bevy_ui_foundation::srgb_matched_alpha(fg, bg, fg.alpha()))
+        }
+    })
+}
 
 // ── Geometry ────────────────────────────────────────────────────────────────
 

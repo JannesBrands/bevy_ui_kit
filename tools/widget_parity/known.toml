@@ -1901,3 +1901,292 @@ shape = 16
 tone = 12.2
 hue = 0.0
 reason = "Thumb shadow leaks at the track bottom corners: Flutter clips canvas.clipRRect(trackRRect) (rounded, switch.dart _paintTrackWith) while the kit Bevy overflow clip is rectangular, so the shadow shows ~2 dp outside the rounded corners (measured kit (236,236,236) at (32,55)dp against Flutter white, outside the 15.5 dp corner radius; the shadow no longer falls below the track bottom edge, and the track tone now matches via the sRGB exact solve over the scaffold)."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "rest"
+area = [88, 73, 128, 95]
+shape = 176
+tone = 23.8
+hue = 0.0
+reason = "Rasterization: the 'Wi-Fi' title sits at the same measured position and width on both sides (word bbox x176-255px, y153-189px both) with the same theme text weight; summed ink differs by 8% (850 kit vs 928 Flutter) from stem coverage alone."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "rest"
+area = [89, 97, 167, 115]
+shape = 117
+tone = 18.8
+hue = 1.4
+reason = "Rasterization: the 'Home network' subtitle agrees in measured position (word bbox x178-331px both) and, after the secondaryLabel exact solve against the grouped surface, in mean colour (summed ink 395 kit vs 380 Flutter, +4%); the remaining differences are stem/edge coverage."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "rest"
+area = [57, 128, 300, 151]
+shape = 176
+tone = 24.9
+hue = 25.7
+reason = "Rasterization: the 'Bluetooth' row, its leading icon and the 'Off' additional info sit at the same measured positions on both sides (title x178-319px, icon x104-127px, Off x552-596px, all both sides) in the same colours; summed row ink differs by 10% (1406 kit vs 1564 Flutter) from stem/shaft coverage alone, including the blue leading glyph."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "press_50ms"
+area = [88, 73, 128, 95]
+shape = 147
+tone = 19.7
+hue = 1.2
+reason = "Rasterization: the pressed 'Wi-Fi' title sits at the same measured position on the activated grey (word bbox x176-255px, y153-189px both); summed ink is within 4% (1413 kit vs 1466 Flutter), so the remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "press_50ms"
+area = [89, 97, 167, 115]
+shape = 97
+tone = 16.9
+hue = 1.4
+reason = "Rasterization: the pressed subtitle's mean colour agrees within 4% summed ink (933 kit vs 896 Flutter) at the same measured position (x178-331px both): the idle exact solve against the grouped surface lands within the same coverage band on the pressed systemGrey4 surface, so no press-specific re-solve is needed; remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "press_50ms"
+area = [57, 128, 300, 151]
+shape = 176
+tone = 24.9
+hue = 25.7
+reason = "Rasterization: the 'Bluetooth' row is unpressed in this shot and matches rest at the same measured positions (title x178-319px, icon x104-127px both); summed ink differs by 10% (1406 kit vs 1564 Flutter) from stem/shaft coverage alone."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "press_settled"
+area = [88, 73, 128, 95]
+shape = 147
+tone = 19.7
+hue = 1.2
+reason = "Rasterization: the pressed 'Wi-Fi' title sits at the same measured position on the activated grey (word bbox x176-255px, y153-189px both); summed ink is within 4% (1413 kit vs 1466 Flutter), so the remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "press_settled"
+area = [89, 97, 167, 115]
+shape = 97
+tone = 16.9
+hue = 1.4
+reason = "Rasterization: the pressed subtitle's mean colour agrees within 4% summed ink (933 kit vs 896 Flutter) at the same measured position (x178-331px both): the idle exact solve against the grouped surface lands within the same coverage band on the pressed systemGrey4 surface, so no press-specific re-solve is needed; remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_base"
+shot = "press_settled"
+area = [57, 128, 300, 151]
+shape = 176
+tone = 24.9
+hue = 25.7
+reason = "Rasterization: the 'Bluetooth' row is unpressed in this shot and matches rest at the same measured positions (title x178-319px, icon x104-127px both); summed ink differs by 10% (1406 kit vs 1564 Flutter) from stem/shaft coverage alone."
+
+[[difference]]
+case = "cupertino_tab_bar"
+shot = "rest"
+area = [61, 27, 91, 54]
+shape = 24
+tone = 34.8
+hue = 33.4
+reason = "Rasterization: the filled house icon sits at the same measured bbox on both sides (x123-180px both, y within 1px) in the same primary tint; summed ink differs by 5% (924 kit vs 968 Flutter) from chimney-stem coverage."
+
+[[difference]]
+case = "cupertino_tab_bar"
+shot = "switch_100ms"
+area = [167, 27, 193, 54]
+shape = 101
+tone = 13.5
+hue = 34.2
+reason = "Rasterization: the filled map icon sits at the same measured bbox on both sides (x334-385px, y57-105px both) in the same primary tint after the tap switch; summed ink is within 2% (709 kit vs 720 Flutter), so the remaining differences are vertical-stem coverage. Label weight 500 and positions were compared and agree (labels y122-139px both; weight asserted in the tab-bar unit test), so label thinness is coverage only."
+
+[[difference]]
+case = "cupertino_tab_bar"
+shot = "selected"
+area = [167, 27, 193, 54]
+shape = 101
+tone = 13.5
+hue = 34.2
+reason = "Rasterization: the filled map icon sits at the same measured bbox on both sides (x334-385px, y57-105px both) in the same primary tint after the tap switch; summed ink is within 2% (709 kit vs 720 Flutter), so the remaining differences are vertical-stem coverage. Label weight 500 and positions were compared and agree (labels y122-139px both; weight asserted in the tab-bar unit test), so label thinness is coverage only."
+
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "rest"
+area = [100, 54, 160, 72]
+shape = 224
+tone = 36.9
+hue = 0.0
+reason = "Rasterization: the 'General' title sits at the same measured position on both sides (word bbox x201-320px, y108-143px both) with the same semibold weight; summed ink differs by 8% (1491 kit vs 1626 Flutter) from stem coverage alone."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "rest"
+area = [100, 76, 205, 94]
+shape = 117
+tone = 9.2
+hue = 1.4
+reason = "Rasterization: the 'Software Update' subtitle agrees in measured position (word bbox x201-408px both) and, after the secondaryLabel exact solve, in mean colour (summed ink 821 kit vs 841 Flutter, -2%); the remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "rest"
+area = [66, 106, 243, 136]
+shape = 224
+tone = 45.7
+hue = 29.0
+reason = "Rasterization: the 'Privacy & Security' title and its leading lock icon sit at the same measured positions on both sides (title x202-485px, lock bbox x132-159px, both both sides) in the same colours; summed row ink differs by 9% (2586 kit vs 2837 Flutter) from stem/shaft coverage alone."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "rest"
+area = [100, 130, 214, 150]
+shape = 117
+tone = 18.3
+hue = 1.9
+reason = "Rasterization: the 'Location, Tracking' subtitle agrees in measured position (word bbox x202-427px both) and, after the secondaryLabel exact solve, in mean colour (summed ink 795 kit vs 825 Flutter, -4%); the remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_50ms"
+area = [43, 43, 317, 50]
+shape = 33
+tone = 26.9
+hue = 0.0
+reason = "Corner clip coverage: the pressed row's activated grey reaches the group's top corners, clipped by Flutter's superellipse (radius 10dp) on the reference and a circular radius in the kit; the group bbox (x44-316dp) and radius agree, and the coverage differs only in the top corner arcs (x43-49dp and x311-317dp)."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_50ms"
+area = [100, 54, 160, 72]
+shape = 188
+tone = 30.4
+hue = 1.6
+reason = "Rasterization: the pressed 'General' title sits at the same measured position on the activated grey (word bbox x201-320px both); summed ink differs by 8% (1491 kit vs 1626 Flutter at rest, unchanged by the press) from stem coverage alone."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_50ms"
+area = [100, 76, 205, 94]
+shape = 89
+tone = 3.0
+hue = 1.4
+reason = "Rasterization: the pressed subtitle's mean colour agrees within 2% summed ink (1540 kit vs 1514 Flutter) at the same measured position (x201-408px both): the idle exact solve against the grouped surface lands within the same coverage band on the pressed systemGrey4 surface, so no press-specific re-solve is needed; remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_50ms"
+area = [66, 106, 243, 136]
+shape = 224
+tone = 45.7
+hue = 29.0
+reason = "Rasterization: row 2 is unpressed in this shot and matches rest at the same measured positions (title x202-485px, lock x132-159px both); summed ink differs by 9% (2586 kit vs 2837 Flutter) from stem/shaft coverage alone."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_50ms"
+area = [100, 130, 214, 150]
+shape = 117
+tone = 18.3
+hue = 1.9
+reason = "Rasterization: row 2's subtitle is unpressed in this shot and matches rest (word bbox x202-427px both, ink 795 kit vs 825 Flutter after the exact solve); remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_settled"
+area = [43, 43, 317, 50]
+shape = 33
+tone = 26.9
+hue = 0.0
+reason = "Corner clip coverage: the pressed row's activated grey reaches the group's top corners, clipped by Flutter's superellipse (radius 10dp) on the reference and a circular radius in the kit; the group bbox (x44-316dp) and radius agree, and the coverage differs only in the top corner arcs (x43-49dp and x311-317dp)."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_settled"
+area = [100, 54, 160, 72]
+shape = 188
+tone = 30.4
+hue = 1.6
+reason = "Rasterization: the pressed 'General' title sits at the same measured position on the activated grey (word bbox x201-320px both); summed ink differs by 8% (1491 kit vs 1626 Flutter at rest, unchanged by the press) from stem coverage alone."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_settled"
+area = [100, 76, 205, 94]
+shape = 89
+tone = 3.0
+hue = 1.4
+reason = "Rasterization: the pressed subtitle's mean colour agrees within 2% summed ink (1540 kit vs 1514 Flutter) at the same measured position (x201-408px both): the idle exact solve against the grouped surface lands within the same coverage band on the pressed systemGrey4 surface, so no press-specific re-solve is needed; remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_settled"
+area = [66, 106, 243, 136]
+shape = 224
+tone = 45.7
+hue = 29.0
+reason = "Rasterization: row 2 is unpressed in this shot and matches rest at the same measured positions (title x202-485px, lock x132-159px both); summed ink differs by 9% (2586 kit vs 2837 Flutter) from stem/shaft coverage alone."
+
+[[difference]]
+case = "cupertino_list_inset_grouped"
+shot = "press_settled"
+area = [100, 130, 214, 150]
+shape = 117
+tone = 18.3
+hue = 1.9
+reason = "Rasterization: row 2's subtitle is unpressed in this shot and matches rest (word bbox x202-427px both, ink 795 kit vs 825 Flutter after the exact solve); remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_navigation_bar"
+shot = "rest"
+area = [37, 36, 103, 52]
+shape = 176
+tone = 36.6
+hue = 54.8
+reason = "Rasterization: the back chevron and 'Home' label sit at the same measured positions on both sides after the tight-box fix (chevron x75-97px both, label x116-204px both) in the same primary tint; the remaining differences are stroke coverage of the 30pt chevron and 17pt label glyphs."
+
+[[difference]]
+case = "cupertino_navigation_bar"
+shot = "rest"
+area = [148, 36, 212, 56]
+shape = 224
+tone = 36.1
+hue = 0.0
+reason = "Rasterization: the 'Settings' title sits at the same measured bbox on both sides (x297-423px, y72-111px both) with the same semibold weight and label colour; the remaining differences are stem coverage."
+
+[[difference]]
+case = "cupertino_navigation_bar"
+shot = "rest"
+area = [293, 35, 315, 57]
+shape = 0
+tone = 14.6
+hue = 20.7
+reason = "Rasterization: the trailing plus icon sits at the same measured bbox on both sides (x586-629px, y70-113px both) in the same primary tint and slot size; the remaining differences are arm coverage."
+
+[[difference]]
+case = "cupertino_tab_bar"
+shot = "rest"
+area = [63, 61, 89, 70]
+shape = 95
+tone = 50.8
+hue = 55.7
+reason = "Rasterization: the active 'Home' label agrees in measured position (x126-178px both, y122-139px both after the baseline pad fix) and weight (500 asserted in the tab-bar unit test) and tint; summed label-row ink differs by 11% (386 kit vs 432 Flutter) from 10pt stem coverage alone."
+
+[[difference]]
+case = "cupertino_tab_bar"
+shot = "switch_100ms"
+area = [170, 60, 191, 70]
+shape = 103
+tone = 53.4
+hue = 56.0
+reason = "Rasterization: the newly active 'Map' label agrees in measured position (x341-379px both, y122-139px both) and weight (500 asserted in the tab-bar unit test) and tint; summed label-row ink differs by 11% (386 kit vs 432 Flutter) from 10pt stem coverage alone."
+
+[[difference]]
+case = "cupertino_tab_bar"
+shot = "selected"
+area = [170, 60, 191, 70]
+shape = 103
+tone = 53.4
+hue = 56.0
+reason = "Rasterization: the active 'Map' label agrees in measured position (x341-379px both, y122-139px both) and weight (500 asserted in the tab-bar unit test) and tint; summed label-row ink differs by 11% (386 kit vs 432 Flutter) from 10pt stem coverage alone."

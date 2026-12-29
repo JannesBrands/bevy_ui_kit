@@ -54,4 +54,91 @@ final Map<String, WidgetBuilder> cupertinoCases = <String, WidgetBuilder>{
     );
   },
   'cupertino_activity_indicator': (_) => const CupertinoActivityIndicator(),
+  'cupertino_list_base': (_) => CupertinoListSection(
+    header: const Text('Connectivity'),
+    children: <Widget>[
+      CupertinoListTile(
+        title: const Text('Wi-Fi'),
+        subtitle: const Text('Home network'),
+        leading: const Icon(CupertinoIcons.wifi),
+        additionalInfo: const Text('On'),
+        trailing: const CupertinoListTileChevron(),
+        onTap: () {},
+      ),
+      CupertinoListTile(
+        title: const Text('Bluetooth'),
+        leading: const Icon(CupertinoIcons.bluetooth),
+        additionalInfo: const Text('Off'),
+        trailing: const CupertinoListTileChevron(),
+        onTap: () {},
+      ),
+    ],
+  ),
+  'cupertino_list_inset_grouped': (_) => CupertinoListSection.insetGrouped(
+    footer: const Text('Changes apply immediately'),
+    children: <Widget>[
+      CupertinoListTile.notched(
+        title: const Text('General'),
+        subtitle: const Text('Software Update'),
+        leading: const Icon(CupertinoIcons.settings),
+        additionalInfo: const Text('On'),
+        trailing: const CupertinoListTileChevron(),
+        onTap: () {},
+      ),
+      CupertinoListTile.notched(
+        title: const Text('Privacy & Security'),
+        subtitle: const Text('Location, Tracking'),
+        leading: const Icon(CupertinoIcons.lock),
+        trailing: const CupertinoListTileChevron(),
+        onTap: () {},
+      ),
+    ],
+  ),
+  // The implied back button only appears on a route that can pop
+  // (`cupertino/nav_bar.dart` route checks), so the bar sits on a
+  // second, initially pushed route over a dummy first route.
+  'cupertino_navigation_bar': (_) => Navigator(
+    onGenerateInitialRoutes: (NavigatorState state, String initialRoute) => <Route<dynamic>>[
+      CupertinoPageRoute<void>(
+        builder: (BuildContext context) =>
+            const CupertinoPageScaffold(child: SizedBox.shrink()),
+      ),
+      CupertinoPageRoute<void>(
+        builder: (BuildContext context) => const CupertinoPageScaffold(
+          navigationBar: CupertinoNavigationBar(
+            middle: Text('Settings'),
+            previousPageTitle: 'Home',
+            trailing: Icon(CupertinoIcons.plus),
+          ),
+          child: SizedBox.shrink(),
+        ),
+      ),
+    ],
+  ),
+  'cupertino_tab_bar': (_) {
+    int current = 0;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => CupertinoTabBar(
+        currentIndex: current,
+        onTap: (int index) => setState(() => current = index),
+        items: const <BottomNavigationBarItem>[
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.home),
+            activeIcon: Icon(CupertinoIcons.house_fill),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.map),
+            activeIcon: Icon(CupertinoIcons.map_fill),
+            label: 'Map',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.bell),
+            activeIcon: Icon(CupertinoIcons.bell_fill),
+            label: 'Alerts',
+          ),
+        ],
+      ),
+    );
+  },
 };

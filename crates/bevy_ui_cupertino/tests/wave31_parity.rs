@@ -35,7 +35,8 @@ use bevy_ui_cupertino::components::containment::{
     CupertinoDialogContentScrollView,
 };
 use bevy_ui_cupertino::components::navigation::{
-    CupertinoNavBarLeading, CupertinoNavBarMiddle, CupertinoNavBarTrailing, CupertinoNavigationBar,
+    CupertinoNavBarLeading, CupertinoNavBarMiddle, CupertinoNavBarRow, CupertinoNavBarTitle,
+    CupertinoNavBarTrailing, CupertinoNavigationBar,
 };
 use bevy_ui_cupertino::foundations::localization::{
     CupertinoLocalizationLabel, CupertinoLocalizations, sync_cupertino_localization_labels_system,
@@ -87,7 +88,24 @@ fn nav_bar_middle_insets_sync_from_measured_slot_widths() {
 
     // Real layout measures wider slots than the approximation
     // (e.g. a long previous-page title): the post-layout sync
-    // re-derives the insets as measured width + 6 dp spacing.
+    // re-derives the insets from the measured row, slot, and title
+    // widths. Flutter's `NavigationToolbar` centres the title in
+    // the full toolbar width, clamped 6 dp from each slot
+    // (`widgets/navigation_toolbar.dart:143-157`): with a 312 dp
+    // row, 80/64 dp slots and a 60 dp title, the centred start
+    // (312-60)/2 = 126 dp clears both slots, so both insets are 126.
+    let row = single::<CupertinoNavBarRow>(&mut app);
+    let title = single::<CupertinoNavBarTitle>(&mut app);
+    app.world_mut().entity_mut(row).insert(ComputedNode {
+        size: Vec2::new(312.0, 44.0),
+        inverse_scale_factor: 1.0,
+        ..ComputedNode::default()
+    });
+    app.world_mut().entity_mut(title).insert(ComputedNode {
+        size: Vec2::new(60.0, 20.0),
+        inverse_scale_factor: 1.0,
+        ..ComputedNode::default()
+    });
     app.world_mut().entity_mut(leading).insert(ComputedNode {
         size: Vec2::new(80.0, 44.0),
         inverse_scale_factor: 1.0,
@@ -100,12 +118,25 @@ fn nav_bar_middle_insets_sync_from_measured_slot_widths() {
     });
     app.update();
     let node = app.world().get::<Node>(middle).expect("middle node");
-    assert_eq!(node.left, Val::Px(86.0), "measured leading 80 + spacing 6");
+    assert_eq!(node.left, Val::Px(126.0), "centred in the full row width");
+    assert_eq!(node.right, Val::Px(126.0), "centred in the full row width");
+
+    // A trailing slot too wide for the centred title clamps it
+    // 6 dp from the trailing slot (right-clamp wins over the
+    // leading clamp): start = 312-200-6-60 = 46.
+    app.world_mut().entity_mut(trailing).insert(ComputedNode {
+        size: Vec2::new(200.0, 44.0),
+        inverse_scale_factor: 1.0,
+        ..ComputedNode::default()
+    });
+    app.update();
+    let node = app.world().get::<Node>(middle).expect("middle node");
     assert_eq!(
-        node.right,
-        Val::Px(70.0),
-        "measured trailing 64 + spacing 6"
+        node.left,
+        Val::Px(46.0),
+        "right-clamped by the trailing slot"
     );
+    assert_eq!(node.right, Val::Px(206.0), "312 - 46 - 60");
 }
 
 // ── CUP-07: dialog / action-sheet animation timing ──────────────────────────

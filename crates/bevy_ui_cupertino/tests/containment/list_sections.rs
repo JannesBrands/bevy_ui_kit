@@ -11,9 +11,12 @@
     clippy::cast_precision_loss
 )]
 
+use bevy::app::App;
+use bevy::asset::{Assets, Handle};
+use bevy::color::Alpha as _;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
-use bevy::text::{FontSize, TextFont};
+use bevy::text::{Font, FontSize, FontSource, TextFont};
 use bevy::ui::{BackgroundColor, Node, Overflow, Val};
 
 use bevy_ui_cupertino::components::containment::{
@@ -29,14 +32,122 @@ use bevy_ui_cupertino::components::containment::{
     LIST_SECTION_TOP_MARGIN_DP,
 };
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
+use bevy_ui_cupertino::foundations::font_registry::CupertinoFontRegistry;
 use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
 
-use super::common::{containment_test_app, descendants, descendants_with, find_descendant_with};
+use super::common::{
+    containment_test_app, descendants, descendants_with, find_descendant_with, theme,
+};
 use super::spawn_in_root;
 
 // ---------------------------------------------------------------------------
 // List sections
 // ---------------------------------------------------------------------------
+
+#[test]
+fn list_section_labels_bind_registry_font_when_spawned_after_startup() {
+    // Like the tile texts, section labels spawn in the ambient font
+    // (no registry access at spawn) and the gated section font sync
+    // binds the registered family on their first pass; the app
+    // updates before the spawn consume the startup theme change, so
+    // only the Added gate can project here.
+    let mut app = containment_test_app();
+    app.world_mut().init_resource::<Assets<Font>>();
+    let handle: Handle<Font> =
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+            ));
+    app.insert_resource(
+        CupertinoFontRegistry::new().with_system_fonts(handle.clone(), handle.clone()),
+    );
+    app.update();
+    app.update();
+    let section = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoListSection::new()
+            .header("Connectivity")
+            .row(CupertinoListTile::new("First"))
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let header = descendants_with::<CupertinoListSectionText>(&app, section)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<CupertinoListSectionText>(*entity)
+                .unwrap()
+                .role
+                == CupertinoListSectionTextRole::Header
+        })
+        .expect("section header");
+    assert_eq!(
+        app.world().get::<TextFont>(header).unwrap().font,
+        FontSource::Handle(handle)
+    );
+
+    // Idle frames stay write-free for the settled label and root.
+    let ticks = |app: &App| {
+        (
+            app.world()
+                .entity(header)
+                .get_change_ticks::<TextFont>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(header)
+                .get_change_ticks::<bevy::text::LetterSpacing>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(header)
+                .get_change_ticks::<bevy::text::TextColor>()
+                .unwrap()
+                .changed,
+            app.world()
+                .entity(section)
+                .get_change_ticks::<CupertinoListSectionRoot>()
+                .unwrap()
+                .changed,
+        )
+    };
+    let settled = ticks(&app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(
+        settled,
+        ticks(&app),
+        "settled section labels stay write-free"
+    );
+}
+
+#[test]
+fn list_section_roots_size_to_content_when_stacked() {
+    // Flutter's section `Column` (`cupertino/list_section.dart:503`)
+    // gives its non-flex children unbounded height, so stacked
+    // sections each size to their content even in a definite-height
+    // parent — a percentage height on the root would make every
+    // section ask for the full parent height instead.
+    let mut app = containment_test_app();
+    let first = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoListSection::new()
+            .row(CupertinoListTile::new("First"))
+            .spawn(commands, parent, theme)
+    });
+    let second = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoListSection::new()
+            .row(CupertinoListTile::new("Second"))
+            .spawn(commands, parent, theme)
+    });
+    for section in [first, second] {
+        assert_eq!(
+            app.world().get::<Node>(section).unwrap().height,
+            Val::Auto,
+            "stacked sections size to content, not the parent height"
+        );
+    }
+}
 
 #[test]
 fn list_section_base_geometry_and_dividers() {
@@ -87,6 +198,21 @@ fn list_section_base_geometry_and_dividers() {
 
     let hairlines = descendants_with::<CupertinoHairline>(&app, section);
     assert_eq!(hairlines.len(), 3, "top border, row divider, bottom border");
+    // The default separator is exact-solved against the grouped
+    // surface so its blend lands on Flutter's sRGB blend there.
+    let theme = theme(&app);
+    let separator = theme.resolved_color(&CupertinoColors::SEPARATOR);
+    let expected = bevy_ui_cupertino::foundation::srgb_exact_color(
+        separator,
+        theme.resolved_color(&CupertinoColors::SECONDARY_SYSTEM_GROUPED_BACKGROUND),
+        separator.alpha(),
+    );
+    for hairline in &hairlines {
+        assert_eq!(
+            app.world().get::<BackgroundColor>(*hairline).unwrap().0,
+            expected
+        );
+    }
     assert_eq!(
         hairlines
             .iter()

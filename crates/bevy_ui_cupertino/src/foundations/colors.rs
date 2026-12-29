@@ -274,6 +274,46 @@ impl CupertinoDynamicColor {
         }
     }
 
+    /// Re-solves this colour against `backdrop`, quadrant by quadrant,
+    /// applying `solve` to each (foreground, backdrop, brightness)
+    /// triple.
+    ///
+    /// Every appearance quadrant is solved against its own quadrant's
+    /// backdrop, so a light/dark switch re-solves through ordinary
+    /// binding resolution with no extra system. `solve` typically
+    /// re-derives the alpha (or colour+alpha) whose linear blend over
+    /// the backdrop lands on Flutter's sRGB blend there; see
+    /// `bevy_ui_foundation::srgb_exact_color` and
+    /// `bevy_ui_foundation::srgb_matched_alpha`.
+    #[must_use]
+    pub fn solved_against_backdrop(
+        &self,
+        backdrop: &Self,
+        solve: impl Fn(Color, Color, CupertinoBrightness) -> Color,
+    ) -> Self {
+        use CupertinoBrightness::{Dark, Light};
+        use CupertinoUserInterfaceLevel::{Base, Elevated};
+        let quadrant = |brightness: CupertinoBrightness,
+                        high_contrast: bool,
+                        level: CupertinoUserInterfaceLevel| {
+            solve(
+                self.resolve(brightness, high_contrast, level),
+                backdrop.resolve(brightness, high_contrast, level),
+                brightness,
+            )
+        };
+        Self {
+            color: quadrant(Light, false, Base),
+            dark_color: quadrant(Dark, false, Base),
+            high_contrast_color: quadrant(Light, true, Base),
+            dark_high_contrast_color: quadrant(Dark, true, Base),
+            elevated_color: quadrant(Light, false, Elevated),
+            dark_elevated_color: quadrant(Dark, false, Elevated),
+            high_contrast_elevated_color: quadrant(Light, true, Elevated),
+            dark_high_contrast_elevated_color: quadrant(Dark, true, Elevated),
+        }
+    }
+
     /// Resolves this color for the given appearance.
     ///
     /// Mirrors Flutter's `CupertinoDynamicColor.resolveFrom` quadrant switch:

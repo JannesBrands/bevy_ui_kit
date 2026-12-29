@@ -631,7 +631,7 @@ fn fonts_loaded(fonts: &FontHandles, asset_server: &AssetServer) -> bool {
     let loaded = |handle: &Handle<Font>| {
         matches!(asset_server.get_load_state(handle), Some(LoadState::Loaded))
     };
-    loaded(&fonts.inter) && loaded(&fonts.icons)
+    loaded(&fonts.inter) && loaded(&fonts.icons) && loaded(&fonts.cupertino_icons)
 }
 
 /// Tracks whether the case root's computed size held still this frame.

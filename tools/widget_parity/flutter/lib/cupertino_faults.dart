@@ -31,7 +31,36 @@ final Map<String, Fault> cupertinoFaults = <String, Fault>{
     (_) => const CupertinoCheckbox(value: true, onChanged: _noopNullableBool),
     system: 'cupertino',
   ),
+  // The tab bar of the case starts on its first tab; starting on the
+  // third tab swaps every active tint and the filled glyphs.
+  'cupertino_tab_bar_third_selected': Fault(
+    'cupertino_tab_bar',
+    (_) => CupertinoTabBar(
+      currentIndex: 2,
+      onTap: _noopInt,
+      items: const <BottomNavigationBarItem>[
+        BottomNavigationBarItem(
+          icon: Icon(CupertinoIcons.home),
+          activeIcon: Icon(CupertinoIcons.house_fill),
+          label: 'Home',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(CupertinoIcons.map),
+          activeIcon: Icon(CupertinoIcons.map_fill),
+          label: 'Map',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(CupertinoIcons.bell),
+          activeIcon: Icon(CupertinoIcons.bell_fill),
+          label: 'Alerts',
+        ),
+      ],
+    ),
+    system: 'cupertino',
+  ),
 };
+
+void _noopInt(int value) {}
 
 void _noop() {}
 

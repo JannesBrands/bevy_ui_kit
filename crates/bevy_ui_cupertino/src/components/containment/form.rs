@@ -7,8 +7,9 @@ use super::list_section::{
     LIST_SECTION_TOP_MARGIN_DP,
 };
 use super::shared::{
-    scaled, section_label_padding, spawn_grouped_section_rows, spawn_section_label_shell,
-    spawn_section_root, spawn_vertical_spacer,
+    scaled, section_label_padding, solved_against_group_backdrop, solved_on_backdrop,
+    spawn_grouped_section_rows, spawn_section_label_shell, spawn_section_root,
+    spawn_vertical_spacer,
 };
 use crate::components::content::CupertinoWidgetContent;
 use crate::components::shared::{
@@ -801,7 +802,9 @@ impl CupertinoFormSection {
             self.variant,
             self.resolved_margin(),
             divider_start,
-            CupertinoColors::SEPARATOR,
+            // The default separator is exact-solved against the
+            // grouped surface, like the list section separator.
+            solved_against_group_backdrop(&CupertinoColors::SEPARATOR, true),
             // Flutter's form section defaults to `Clip.none`
             // (`cupertino/form_section.dart:107,153`).
             bevy::ui::Overflow::DEFAULT,
@@ -857,14 +860,26 @@ fn spawn_form_section_label(
     // (the styled shell would otherwise inherit the theme tracking).
     let mut label_style = theme.text_theme.text.clone();
     label_style.letter_spacing = 0.0;
-    spawn_section_label_shell(
+    let text = spawn_section_label_shell(
         commands,
         parent,
         content,
         section_label_padding(variant, role),
         &label_style,
         scaled(theme, 13.0),
-        CupertinoColors::SECONDARY_LABEL,
+        // The translucent secondary label is exact-solved against
+        // the section background it sits on, like the list labels.
+        CupertinoColors::SECONDARY_LABEL.solved_against_backdrop(
+            &CupertinoColors::SYSTEM_GROUPED_BACKGROUND,
+            |fg, bg, _brightness| solved_on_backdrop(fg, bg, true),
+        ),
         theme,
-    )
+    );
+    // Marked like a list-section label so the section font sync
+    // binds the registry font (form sections delegate to list
+    // sections in Flutter, `cupertino/form_section.dart:226-237`).
+    commands
+        .entity(text)
+        .insert(crate::components::containment::CupertinoListSectionText { role });
+    text
 }

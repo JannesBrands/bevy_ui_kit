@@ -1,15 +1,20 @@
 //! List tiles modelled on Flutter's `CupertinoListTile`.
 use super::shared::{
-    TRANSPARENT_FILL, scaled, spawn_horizontal_spacer, spawn_vertical_spacer, theme_color,
+    TRANSPARENT_FILL, scaled, solved_against_group_backdrop, spawn_horizontal_spacer,
+    spawn_vertical_spacer, theme_color,
 };
 use crate::components::actions::button_semantics;
 use crate::components::shared::{
-    mirror_ui_rect, rtl_row_direction, spawn_icon_text, spawn_named_icon_text,
-    spawn_text_styled_with_size_and_color,
+    TextScaleInputs, effective_letter_spacing, effective_line_height, effective_text_style,
+    mirror_ui_rect, project_text_font, rtl_row_direction, scaled_size_for_factor, spawn_icon_text,
+    spawn_icon_text_themed, spawn_named_icon_text, spawn_text_styled_with_size_and_color,
+    sync_text_style_decorations, write_font_size_if_changed, write_letter_spacing,
 };
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
-use crate::foundations::icons::{CupertinoIcon, CupertinoIconGlyph, CupertinoIconSpec};
+use crate::foundations::font_registry::CupertinoFontRegistry;
+use crate::foundations::icons::{CupertinoIcon, CupertinoIconSpec};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
@@ -18,7 +23,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::events::{PointerCancel, PointerPress, PointerRelease};
-use bevy::text::{FontWeight, LetterSpacing};
+use bevy::text::{FontWeight, Justify, LetterSpacing, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, FlexDirection, InteractionDisabled, JustifyContent, Node, UiRect,
     Val,
@@ -101,6 +106,9 @@ pub enum CupertinoListTileTextRole {
     Subtitle,
     /// Right-aligned information before the trailing widget.
     AdditionalInfo,
+    /// Plain-text leading content (a lone icon glyph spawns as an
+    /// icon instead and carries no text role).
+    Leading,
 }
 
 /// Marker on a list-tile text node.
@@ -623,11 +631,22 @@ impl CupertinoListTile {
         let background_activated = self
             .background_activated
             .unwrap_or(CupertinoColors::SYSTEM_GREY4);
-        let title_color = theme
-            .text_theme
-            .text
-            .color
-            .unwrap_or(CupertinoColors::LABEL);
+        // Tile texts sit on the grouped-rows surface (the tile
+        // background is transparent at rest): the theme-default text
+        // colours are exact-solved against it so their blends land on
+        // Flutter's sRGB blends there (the translucent
+        // `secondaryLabel` otherwise paints far too light in linear
+        // blending). Opaque colours pass through unchanged.
+        let title_color = solved_against_group_backdrop(
+            &theme
+                .text_theme
+                .text
+                .color
+                .unwrap_or(CupertinoColors::LABEL),
+            true,
+        );
+        let secondary_color =
+            solved_against_group_backdrop(&CupertinoColors::SECONDARY_LABEL, true);
 
         let mut tile = commands.spawn((
             CupertinoListTileRoot {
@@ -714,29 +733,36 @@ impl CupertinoListTile {
                 // host entity centred in the leading-size box.
                 commands.entity(entity).insert(ChildOf(leading_box));
             } else if let Some(leading) = &self.leading {
-                let leading_text = spawn_text_styled_with_size_and_color(
-                    commands,
-                    leading_box,
-                    leading,
-                    &theme.text_theme.text,
-                    theme,
-                    scaled(theme, theme.text_theme.text.font_size),
-                    title_color,
-                );
-                // A lone CupertinoIcons glyph passed as the leading string must
-                // render in the icon font, not the ambient text font.
+                // A lone CupertinoIcons glyph passed as the leading
+                // string is an icon, not text: Flutter's `Icon` widget
+                // resolves its size from the ambient `IconTheme` with
+                // a 24 dp fallback (`widgets/icon.dart:267-274`) and
+                // its colour from the theme (`cupertino/theme.dart`
+                // installs `IconThemeData(color: primaryColor)`), so
+                // the themed icon spawn paints it at that size and
+                // colour instead of the title text metrics.
                 if let Some(icon) = CupertinoIcon::from_glyph(leading) {
-                    commands
-                        .entity(leading_text)
-                        .insert(CupertinoIconGlyph(icon));
+                    let _ = spawn_icon_text_themed(commands, leading_box, icon, 24.0, theme);
+                } else {
+                    let leading_text = spawn_text_styled_with_size_and_color(
+                        commands,
+                        leading_box,
+                        leading,
+                        &theme.text_theme.text,
+                        theme,
+                        scaled(theme, theme.text_theme.text.font_size),
+                        title_color,
+                    );
+                    // The leading string binds the theme `text` style
+                    // (size above); its tracking (-0.41,
+                    // `cupertino/text_theme.dart:23`) rides along.
+                    commands.entity(leading_text).insert((
+                        CupertinoListTileText {
+                            role: CupertinoListTileTextRole::Leading,
+                        },
+                        LetterSpacing::Px(theme.text_theme.text.letter_spacing),
+                    ));
                 }
-                // The leading string binds the theme `text` style
-                // (size above); its tracking (-0.41,
-                // `cupertino/text_theme.dart:23`) rides along. A lone
-                // icon glyph is a single character and is unaffected.
-                commands
-                    .entity(leading_text)
-                    .insert(LetterSpacing::Px(theme.text_theme.text.letter_spacing));
             }
             let _ =
                 spawn_horizontal_spacer(commands, tile_entity, self.resolved_leading_to_title());
@@ -794,7 +820,7 @@ impl CupertinoListTile {
                 &theme.text_theme.text,
                 theme,
                 scaled(theme, self.subtitle_font_size()),
-                CupertinoColors::SECONDARY_LABEL,
+                secondary_color,
             );
             commands.entity(subtitle).insert((
                 CupertinoListTileText {
@@ -816,7 +842,7 @@ impl CupertinoListTile {
                 &theme.text_theme.text,
                 theme,
                 scaled(theme, theme.text_theme.text.font_size),
-                CupertinoColors::SECONDARY_LABEL,
+                secondary_color,
             );
             commands.entity(text).insert((
                 CupertinoListTileText {
@@ -895,16 +921,171 @@ impl CupertinoListTile {
                         tile_entity,
                         CupertinoIcon::RightChevron,
                         scaled(theme, theme.text_theme.text.font_size),
-                        CupertinoColors::SYSTEM_GREY2,
+                        solved_against_group_backdrop(&CupertinoColors::SYSTEM_GREY2, true),
                         theme,
                     );
-                    commands.entity(chevron).insert(CupertinoListTileChevron);
+                    // Flutter's chevron is an `Icon` (size = the text
+                    // style's font size, `cupertino/list_tile.dart:407-411`):
+                    // a square box of that size with the glyph centred
+                    // in it, not a tight text box ending at the tile's
+                    // padding edge.
+                    commands.entity(chevron).insert((
+                        CupertinoListTileChevron,
+                        TextLayout::justify(Justify::Center),
+                        Node {
+                            width: Val::Px(scaled(theme, theme.text_theme.text.font_size)),
+                            flex_shrink: 0.0,
+                            ..Node::default()
+                        },
+                    ));
                 }
                 (None, false) => {}
             }
         }
 
         tile_entity
+    }
+}
+
+/// The tile root governing `entity` (itself, its column, or its leading
+/// box all walk up to the tile) and its variant, read-only.
+fn list_tile_root_of(
+    entity: Entity,
+    parents: &Query<&ChildOf>,
+    roots: &Query<&CupertinoListTileRoot>,
+) -> Option<(Entity, CupertinoListTileVariant)> {
+    let mut current = entity;
+    loop {
+        if let Ok(root) = roots.get(current) {
+            return Some((current, root.variant));
+        }
+        current = parents.get(current).ok().map(ChildOf::parent)?;
+    }
+}
+
+/// Whether the tile at `tile` carries a leading slot, read from its
+/// children (the laid-out subtree is the spawn record).
+fn list_tile_has_leading(
+    tile: Entity,
+    children: &Query<&bevy::ecs::hierarchy::Children>,
+    leading: &Query<&CupertinoListTileLeading>,
+) -> bool {
+    children
+        .get(tile)
+        .is_ok_and(|children| children.iter().any(|child| leading.get(*child).is_ok()))
+}
+
+/// Whether the title column holding `title` also carries a subtitle
+/// text, read from the column's children.
+fn list_tile_title_has_subtitle(
+    title: Entity,
+    parents: &Query<&ChildOf>,
+    children: &Query<&bevy::ecs::hierarchy::Children>,
+    texts: &Query<&CupertinoListTileText>,
+) -> bool {
+    let Ok(column) = parents.get(title).map(ChildOf::parent) else {
+        return false;
+    };
+    children.get(column).is_ok_and(|children| {
+        children.iter().any(|child| {
+            texts
+                .get(*child)
+                .is_ok_and(|text| text.role == CupertinoListTileTextRole::Subtitle)
+        })
+    })
+}
+
+/// Live text scaling for list-tile texts: projects the effective
+/// (scoped) theme `text` style — registry font, weight, tracking,
+/// slant/features/variations, decorations — onto every tile text,
+/// with the role merges Flutter applies (`cupertino/list_tile.dart`:
+/// the notched semibold title when a subtitle is present, the 16 pt
+/// notched title size only without a leading widget, the 12/14 pt
+/// subtitles). Spawn uses the ambient font because a spawn-time
+/// builder has no registry access; this gated pass is what binds the
+/// registered family. Idle frames return unless a scale input
+/// (theme, media query, subtree scaler, scope, or the registry
+/// itself) changed or was removed.
+pub(super) fn sync_cupertino_list_tile_fonts_system(
+    theme: Res<CupertinoThemeData>,
+    registry: Option<Res<CupertinoFontRegistry>>,
+    mut scale_inputs: TextScaleInputs<'_, '_>,
+    added_texts: Query<(), bevy::ecs::query::Added<CupertinoListTileText>>,
+    mut texts: Query<
+        (
+            Entity,
+            &CupertinoListTileText,
+            &mut bevy::text::TextFont,
+            Option<&mut LetterSpacing>,
+            Option<&mut crate::foundations::theme::CupertinoTextColor>,
+            Option<&mut bevy::text::TextColor>,
+        ),
+        bevy::ecs::query::With<CupertinoListTileText>,
+    >,
+    roots: Query<&CupertinoListTileRoot>,
+    parents: Query<&ChildOf>,
+    children: Query<&bevy::ecs::hierarchy::Children>,
+    leading_slots: Query<&CupertinoListTileLeading>,
+    text_roles: Query<&CupertinoListTileText>,
+    mut commands: Commands,
+) {
+    let dirty = scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale()));
+    let registry_changed = registry.as_ref().is_some_and(DetectChanges::is_changed);
+    // A freshly spawned tile text dues the pass even when no scale
+    // input changed since startup (the spawn itself carries no
+    // registry access, so the first pass is what binds the font).
+    let text_added = added_texts.iter().next().is_some();
+    if !dirty && !registry_changed && !text_added {
+        return;
+    }
+    let registry = registry.as_deref();
+    let bold_text = scale_inputs.bold_text();
+    let letter_override = scale_inputs.letter_spacing_override();
+    let line_override = scale_inputs.line_height_override();
+    for (entity, marker, mut font, mut spacing, mut binding, mut color) in &mut texts {
+        let Some((tile, variant)) = list_tile_root_of(entity, &parents, &roots) else {
+            continue;
+        };
+        let resolved = scale_inputs.factor(entity, &theme);
+        let scoped_theme = scale_inputs.theme_for(entity, &theme);
+        let mut style = scoped_theme.text_theme.text.clone();
+        let authored_size = match marker.role {
+            CupertinoListTileTextRole::Title => {
+                let has_subtitle =
+                    list_tile_title_has_subtitle(entity, &parents, &children, &text_roles);
+                let notched_with_subtitle = variant.is_notched() && has_subtitle;
+                if notched_with_subtitle {
+                    style.font_weight = FontWeight::SEMIBOLD.0;
+                }
+                let has_leading = list_tile_has_leading(tile, &children, &leading_slots);
+                if notched_with_subtitle && !has_leading {
+                    LIST_TILE_NOTCHED_TITLE_WITH_SUBTITLE_FONT_SIZE
+                } else {
+                    style.font_size
+                }
+            }
+            CupertinoListTileTextRole::Subtitle => match variant {
+                CupertinoListTileVariant::Base => LIST_TILE_SUBTITLE_FONT_SIZE,
+                CupertinoListTileVariant::Notched => LIST_TILE_NOTCHED_SUBTITLE_FONT_SIZE,
+            },
+            CupertinoListTileTextRole::AdditionalInfo | CupertinoListTileTextRole::Leading => {
+                style.font_size
+            }
+        };
+        let style = effective_text_style(&style, &scoped_theme);
+        let size = scaled_size_for_factor(authored_size, resolved);
+        write_font_size_if_changed(&mut font, size);
+        project_text_font(font.reborrow(), &style, bold_text, registry, None);
+        let tracking = LetterSpacing::Px(effective_letter_spacing(&style, letter_override));
+        write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
+        if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
+            let resolved_color = scoped_theme.resolved_color(&binding.0);
+            if color.0 != resolved_color {
+                color.0 = resolved_color;
+            }
+        }
+        let line_height = effective_line_height(&style, line_override);
+        sync_text_style_decorations(&mut commands, entity, &style, &scoped_theme, line_height);
     }
 }
 

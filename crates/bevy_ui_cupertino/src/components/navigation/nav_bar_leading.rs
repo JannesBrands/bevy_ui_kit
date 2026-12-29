@@ -19,7 +19,6 @@ use crate::components::shared::{
 };
 use crate::foundations::localization::CupertinoLocalizations;
 use bevy::picking::events::PointerPress;
-use bevy::text::{Justify, TextLayout};
 use bevy::ui_widgets::Activate;
 
 /// Resolves the back-button label for a previous page title:
@@ -94,18 +93,25 @@ pub(super) fn spawn_back_button(
         theme.primary_color,
         theme,
     );
-    // The former navigation-only `spawn_icon` sized and centred its node;
-    // keep that layout on the back chevron.
-    commands.entity(chevron).insert((
-        TextLayout::justify(Justify::Center),
-        Node {
-            width: Val::Px(NAV_BAR_BACK_ICON_SIZE_DP),
-            height: Val::Px(NAV_BAR_BACK_ICON_SIZE_DP),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            ..Node::default()
-        },
-    ));
+    // Flutter's `_BackChevron` is a tight text box with 6 dp start /
+    // 2 dp end padding (`cupertino/nav_bar.dart:2363-2380`): the
+    // glyph's own advance sets the width, so the back label lands
+    // right after it. A fixed 30 dp centred node would push both the
+    // ink and the label right by half the slack. The 30 dp height
+    // stays (the glyph's line box at 30 pt). The margins are 0.5 dp
+    // narrower than Flutter's on each side: Bevy's shaping advances
+    // this glyph about 1 dp wider than Flutter's measured advance
+    // (ink at +1px, back label at +2px in the parity pictures), and
+    // the narrower margins put both back at the measured position.
+    commands.entity(chevron).insert(Node {
+        height: Val::Px(NAV_BAR_BACK_ICON_SIZE_DP),
+        margin: mirror_ui_rect(
+            UiRect::new(Val::Px(5.5), Val::Px(1.5), Val::ZERO, Val::ZERO),
+            theme.direction,
+        ),
+        flex_shrink: 0.0,
+        ..Node::default()
+    });
 
     if let Some(title) = previous_page_title {
         let label = nav_back_label(title);

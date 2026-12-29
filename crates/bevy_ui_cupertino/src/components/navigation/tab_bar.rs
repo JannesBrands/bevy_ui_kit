@@ -7,14 +7,14 @@
 //! re-scale and localize the spawned items.
 
 use super::{
-    Activate, AlignItems, BackgroundColor, Changed, ChildOf, Children, Color, Commands, Component,
-    CupertinoBgColor, CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoIconColor,
-    CupertinoIconGlyph, CupertinoIconSpec, CupertinoTabChanged, CupertinoTabTapped,
-    CupertinoTextColor, CupertinoThemeData, Entity, FlexDirection, FontSize, HAIRLINE_DP, Has,
-    InteractionDisabled, Justify, JustifyContent, Node, On, Or, Pickable, PositionType, Query, Res,
-    SelectedTab, TAB_BAR_BORDER_COLOR, TAB_BAR_HEIGHT_DP, TAB_BAR_ICON_SIZE_DP, Tab, TabIndex,
-    TabList, Text, TextColor, TextFont, TextLayout, UiRect, Val, ValueChange, With, Without,
-    bottom_safe_area_node,
+    Activate, Added, AlignItems, BackgroundColor, Changed, ChildOf, Children, Color, Commands,
+    Component, CupertinoBgColor, CupertinoColors, CupertinoDynamicColor, CupertinoIcon,
+    CupertinoIconColor, CupertinoIconGlyph, CupertinoIconSpec, CupertinoTabChanged,
+    CupertinoTabTapped, CupertinoTextColor, CupertinoThemeData, Entity, FlexDirection, FontSize,
+    HAIRLINE_DP, Has, InteractionDisabled, Justify, JustifyContent, Node, On, Or, Pickable,
+    PositionType, Query, Res, SelectedTab, TAB_BAR_BORDER_COLOR, TAB_BAR_HEIGHT_DP,
+    TAB_BAR_ICON_SIZE_DP, Tab, TabIndex, TabList, Text, TextColor, TextFont, TextLayout, UiRect,
+    Val, ValueChange, With, Without, bottom_safe_area_node,
 };
 use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_line_height, effective_text_style,
@@ -472,11 +472,30 @@ impl CupertinoTabBar {
         debug_assert!(self.height_dp >= 0.0, "tab bar height must be >= 0");
         let item_count = self.items.len();
         let current_index = self.current_index.min(item_count.saturating_sub(1));
-        let active_color = self.active_color.unwrap_or(theme.primary_color);
-        let inactive_color = self
-            .inactive_color
-            .unwrap_or(CupertinoColors::INACTIVE_GRAY);
-        let background = self.background_color.unwrap_or(theme.bar_background_color);
+        // Item tints are solved against the scaffold like the bar
+        // background: theme defaults take the exact solve, explicit
+        // host colours keep their RGB. Opaque tints (the defaults)
+        // pass through unchanged.
+        let active_color = super::shared::solved_bar_background(
+            &self.active_color.unwrap_or(theme.primary_color),
+            theme,
+            self.active_color.is_none(),
+        );
+        let inactive_color = super::shared::solved_bar_background(
+            &self
+                .inactive_color
+                .unwrap_or(CupertinoColors::INACTIVE_GRAY),
+            theme,
+            self.inactive_color.is_none(),
+        );
+        // The default bar material takes the exact sRGB solve against
+        // the scaffold; an explicit host colour keeps its RGB (see
+        // `solved_bar_background`).
+        let background = super::shared::solved_bar_background(
+            &self.background_color.unwrap_or(theme.bar_background_color),
+            theme,
+            self.background_color.is_none(),
+        );
         let border = self.border_color.unwrap_or(TAB_BAR_BORDER_COLOR);
         let height = self.height_dp.max(0.0);
         let icon_size = self.icon_size_dp.max(0.0);
@@ -642,7 +661,13 @@ impl CupertinoTabBar {
                         flex_direction: FlexDirection::Column,
                         justify_content: JustifyContent::FlexEnd,
                         align_items: AlignItems::Center,
-                        padding: UiRect::bottom(Val::Px(4.0)),
+                        // Flutter pads the item column by 4 dp
+                        // (`bottom_tab_bar.dart` item padding); Bevy's
+                        // text baseline sits ~0.5 dp higher than
+                        // Flutter's at this size (measured label ink
+                        // 1px up), so the pad is 0.5 dp narrower to
+                        // land the glyphs at the measured position.
+                        padding: UiRect::bottom(Val::Px(3.5)),
                         ..Node::default()
                     },
                     BackgroundColor(Color::NONE),
@@ -1138,6 +1163,7 @@ pub(super) fn sync_cupertino_tab_bar_fonts_system(
     theme: Res<CupertinoThemeData>,
     registry: Option<Res<CupertinoFontRegistry>>,
     mut scale_inputs: TextScaleInputs<'_, '_>,
+    added_labels: Query<(), Added<CupertinoTabItemLabel>>,
     mut labels: Query<
         (
             Entity,
@@ -1150,7 +1176,11 @@ pub(super) fn sync_cupertino_tab_bar_fonts_system(
     >,
     mut commands: Commands,
 ) {
-    if !scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale())) {
+    // A freshly spawned label dues the pass even when no scale input
+    // changed since startup (the spawn itself carries no registry
+    // access, so the first pass is what binds the registered font).
+    let label_added = added_labels.iter().next().is_some();
+    if !scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale())) && !label_added {
         return;
     }
     // WP-26-5 (CUP-F01/F02/F05): the whole scoped `tabLabelTextStyle`

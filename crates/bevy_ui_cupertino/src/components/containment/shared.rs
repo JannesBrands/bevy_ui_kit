@@ -130,6 +130,40 @@ pub(super) fn theme_color(
     theme.map_or(color.color, |theme| theme.resolved_color(color))
 }
 
+/// Re-solves `color` against the grouped-rows surface
+/// (`secondarySystemGroupedBackground`, the surface every section
+/// hairline sits on), quadrant by quadrant, so Bevy's linear blend
+/// lands on Flutter's sRGB blend there. With `exact` (the theme
+/// default separator) the colour+alpha solve lands byte-exactly;
+/// an explicit host colour keeps its RGB and only its alpha is
+/// re-solved. Solving per appearance quadrant keeps the result
+/// correct through light/dark switches via ordinary binding
+/// resolution.
+pub(super) fn solved_against_group_backdrop(
+    color: &CupertinoDynamicColor,
+    exact: bool,
+) -> CupertinoDynamicColor {
+    color.solved_against_backdrop(
+        &CupertinoColors::SECONDARY_SYSTEM_GROUPED_BACKGROUND,
+        |fg, bg, _brightness| solved_on_backdrop(fg, bg, exact),
+    )
+}
+
+/// Solves one quadrant colour against its backdrop: opaque colours
+/// paint verbatim on both renderers; translucent theme defaults
+/// take the exact colour+alpha solve, explicit host colours keep
+/// their RGB and only their alpha is re-solved.
+pub(super) fn solved_on_backdrop(fg: Color, bg: Color, exact: bool) -> Color {
+    if fg.alpha() >= 1.0 {
+        return fg;
+    }
+    if exact {
+        bevy_ui_foundation::srgb_exact_color(fg, bg, fg.alpha())
+    } else {
+        fg.with_alpha(bevy_ui_foundation::srgb_matched_alpha(fg, bg, fg.alpha()))
+    }
+}
+
 /// Spawns a fixed-size spacer node.
 fn spawn_spacer(commands: &mut Commands, parent: Entity, width: Val, height: Val) -> Entity {
     commands
@@ -379,6 +413,13 @@ where
             marker,
             Node {
                 width: Val::Percent(100.0),
+                // No percentage height: Flutter's section `Column`
+                // (`cupertino/list_section.dart:503`) gives its
+                // non-flex children unbounded height, so stacked
+                // sections each size to their content even in a
+                // definite-height parent. Hosts that want the grouped
+                // background to fill the offered height wrap the
+                // section in a full-height node of that colour.
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Stretch,
                 ..Node::default()

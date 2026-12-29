@@ -7,7 +7,7 @@ use super::checkbox::{
     CHECKBOX_DISABLED_CHECK_COLOR, CHECKBOX_SIZE_DP, CHECKBOX_STROKE_DP, CupertinoCheckboxState,
 };
 use super::shared::{CupertinoControlPart, PartVisuals, blend_over_dynamic};
-use crate::foundations::colors::{CupertinoDynamicColor, alpha_blend_color};
+use crate::foundations::colors::CupertinoDynamicColor;
 use bevy::color::Color;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::Query;
@@ -115,43 +115,7 @@ fn glyph_over_fill(
     fill: CupertinoDynamicColor,
     surface: CupertinoDynamicColor,
 ) -> CupertinoDynamicColor {
-    let solve = |fg: Color, fill: Color, surface: Color| {
-        alpha_blend_color(fg, alpha_blend_color(fill, surface))
-    };
-    CupertinoDynamicColor {
-        color: solve(glyph.color, fill.color, surface.color),
-        dark_color: solve(glyph.dark_color, fill.dark_color, surface.dark_color),
-        high_contrast_color: solve(
-            glyph.high_contrast_color,
-            fill.high_contrast_color,
-            surface.high_contrast_color,
-        ),
-        dark_high_contrast_color: solve(
-            glyph.dark_high_contrast_color,
-            fill.dark_high_contrast_color,
-            surface.dark_high_contrast_color,
-        ),
-        elevated_color: solve(
-            glyph.elevated_color,
-            fill.elevated_color,
-            surface.elevated_color,
-        ),
-        dark_elevated_color: solve(
-            glyph.dark_elevated_color,
-            fill.dark_elevated_color,
-            surface.dark_elevated_color,
-        ),
-        high_contrast_elevated_color: solve(
-            glyph.high_contrast_elevated_color,
-            fill.high_contrast_elevated_color,
-            surface.high_contrast_elevated_color,
-        ),
-        dark_high_contrast_elevated_color: solve(
-            glyph.dark_high_contrast_elevated_color,
-            fill.dark_high_contrast_elevated_color,
-            surface.dark_high_contrast_elevated_color,
-        ),
-    }
+    glyph.blend_over(fill.blend_over(surface))
 }
 
 /// Paints a checkbox indicator and glyph from its state.
