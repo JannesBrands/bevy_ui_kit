@@ -1079,3 +1079,6 @@ fn segmented_expanded_segments_grow_from_zero_basis() {
         assert_eq!(node.width, Val::Auto);
     }
 }
+
+#[path = "segmented_wrap.rs"]
+mod segmented_wrap;

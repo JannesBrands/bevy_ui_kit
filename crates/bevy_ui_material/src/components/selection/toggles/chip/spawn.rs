@@ -12,7 +12,8 @@ use super::tokens::{
 use super::{
     CHIP_AVATAR_DP, CHIP_ICON_DP, ChipLeading, Md3Chip, Md3ChipAvatar, Md3ChipBorderOverlay,
     Md3ChipCheckmark, Md3ChipDelete, Md3ChipKind, Md3ChipLabel, Md3ChipLeadingSlot, Md3ChipPaint,
-    Md3ChipSlotIcon, Md3ChipThemeOverrides, on_chip_activated, on_chip_delete_activated,
+    Md3ChipSelectionAnimation, Md3ChipSlotIcon, Md3ChipThemeOverrides, on_chip_activated,
+    on_chip_delete_activated,
 };
 use crate::components::containment::shape_to_border_radius;
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
@@ -133,6 +134,11 @@ impl Md3Chip {
         // states keep the slot inset from spawn and animate the checkmark
         // node width (see `chip_checkmark_slot_capable`); avatar/icon
         // slots keep the spawn snapshot.
+        let chip_animation = Md3ChipSelectionAnimation::settled(
+            selected,
+            selected || matches!(state.leading, ChipLeading::Avatar | ChipLeading::Entity(_)),
+            state.effective_select_duration_secs(),
+        );
         let slot_capable = !show_avatar
             && !show_leading_icon
             && chip_checkmark_slot_capable(
@@ -274,6 +280,7 @@ impl Md3Chip {
                     Md3SelectionTransitionKind::Chip,
                     f32::from(u8::from(selected)),
                 ),
+                chip_animation,
                 Md3InteractionState {
                     disabled,
                     selected,

@@ -103,6 +103,8 @@ fn labeled_descendant(app: &App, root: Entity, label: &str) -> Entity {
 mod checkbox_and_switch;
 #[path = "runtime_selection/chips.rs"]
 mod chips;
+#[path = "runtime_selection/chips_drawer.rs"]
+mod chips_drawer;
 #[path = "runtime_selection/date_picker_interactions.rs"]
 mod date_picker_interactions;
 #[path = "runtime_selection/date_pickers.rs"]
