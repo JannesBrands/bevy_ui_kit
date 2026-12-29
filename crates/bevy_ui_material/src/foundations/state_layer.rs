@@ -12,7 +12,6 @@
 //! The dragged layer (`0.16`) outranks pressed, matching Flutter's
 //! `WidgetState.dragged` (`widget_state.dart:187-191`).
 
-use bevy::color::Alpha as _;
 use bevy::prelude::Color;
 
 use crate::core::interaction::Md3InteractionState;
@@ -56,19 +55,7 @@ pub const DISABLED_CONTAINER_OPACITY: f32 = 0.12;
 /// reduces the error at every coverage level, just not to zero.
 #[must_use]
 pub fn srgb_matched_alpha(fg: Color, backdrop: Color, nominal_alpha: f32) -> f32 {
-    let nominal = nominal_alpha.clamp(0.0, 1.0);
-    if nominal <= 0.0 || nominal >= 1.0 {
-        return nominal;
-    }
-    let fg_srgb = fg.to_srgba();
-    let bg_srgb = backdrop.to_srgba();
-    let desired = Color::Srgba(bevy::color::Srgba::new(
-        nominal.mul_add(fg_srgb.red - bg_srgb.red, bg_srgb.red),
-        nominal.mul_add(fg_srgb.green - bg_srgb.green, bg_srgb.green),
-        nominal.mul_add(fg_srgb.blue - bg_srgb.blue, bg_srgb.blue),
-        1.0,
-    ));
-    srgb_matched_alpha_to(fg, backdrop, desired, nominal)
+    bevy_ui_foundation::srgb_matched_alpha(fg, backdrop, nominal_alpha)
 }
 
 /// Returns the alpha landing Bevy's linear blend of `fg` over
@@ -91,24 +78,7 @@ pub fn srgb_matched_alpha_to(
     target: Color,
     fallback_nominal: f32,
 ) -> f32 {
-    let desired = target.to_linear();
-    let fg_linear = fg.to_linear();
-    let bg_linear = backdrop.to_linear();
-    let mut numerator = 0.0_f32;
-    let mut denominator = 0.0_f32;
-    for (fg_c, bg_c, desired_c) in [
-        (fg_linear.red, bg_linear.red, desired.red),
-        (fg_linear.green, bg_linear.green, desired.green),
-        (fg_linear.blue, bg_linear.blue, desired.blue),
-    ] {
-        let delta = fg_c - bg_c;
-        numerator = delta.mul_add(desired_c - bg_c, numerator);
-        denominator = delta.mul_add(delta, denominator);
-    }
-    if denominator <= f32::EPSILON {
-        return fallback_nominal.clamp(0.0, 1.0);
-    }
-    (numerator / denominator).clamp(0.0, 1.0)
+    bevy_ui_foundation::srgb_matched_alpha_to(fg, backdrop, target, fallback_nominal)
 }
 
 /// Returns the disabled `onSurface` tint at Flutter's nominal
@@ -142,7 +112,7 @@ pub fn disabled_color(scheme: &Md3ColorScheme, nominal_alpha: f32) -> Color {
 /// they paint over.
 #[must_use]
 pub fn srgb_matched_color(fg: Color, backdrop: Color, nominal_alpha: f32) -> Color {
-    fg.with_alpha(srgb_matched_alpha(fg, backdrop, nominal_alpha))
+    bevy_ui_foundation::srgb_matched_color(fg, backdrop, nominal_alpha)
 }
 
 /// Returns `fg` at the alpha that lands Bevy's linear blend over
@@ -155,12 +125,7 @@ pub fn srgb_matched_color_to(
     target: Color,
     fallback_nominal: f32,
 ) -> Color {
-    fg.with_alpha(srgb_matched_alpha_to(
-        fg,
-        backdrop,
-        target,
-        fallback_nominal,
-    ))
+    bevy_ui_foundation::srgb_matched_color_to(fg, backdrop, target, fallback_nominal)
 }
 
 /// Returns the opaque sRGB blend of `fg` at `nominal_alpha` over
@@ -178,14 +143,7 @@ pub fn srgb_matched_color_to(
 /// over any backdrop.
 #[must_use]
 pub fn srgb_blended_color(fg: Color, backdrop: Color, nominal_alpha: f32) -> Color {
-    let nominal = nominal_alpha.clamp(0.0, 1.0);
-    let fg = fg.to_srgba();
-    let bg = backdrop.to_srgba();
-    Color::srgb(
-        nominal.mul_add(fg.red - bg.red, bg.red),
-        nominal.mul_add(fg.green - bg.green, bg.green),
-        nominal.mul_add(fg.blue - bg.blue, bg.blue),
-    )
+    bevy_ui_foundation::srgb_blended_color(fg, backdrop, nominal_alpha)
 }
 
 /// Returns the disabled tint of foreground `fg` at Flutter's nominal
