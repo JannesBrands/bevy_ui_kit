@@ -471,12 +471,12 @@ fn spawn_case(
         .id();
     let spawned = if case.system == DesignSystem::Cupertino {
         if let Some(theme) = ctx.cupertino_theme {
-            spawn_cupertino_widget(commands, root, &case.id, theme, &ctx.fonts.inter)
+            spawn_cupertino_widget(commands, root, &case.widget, theme, &ctx.fonts.inter)
         } else {
             false
         }
     } else if let Some(theme) = ctx.theme {
-        spawn_widget(commands, root, &case.id, theme, &ctx.fonts.inter)
+        spawn_widget(commands, root, &case.widget, theme, &ctx.fonts.inter)
     } else {
         false
     };
@@ -589,7 +589,8 @@ fn shot_settle(
     };
     let path = ctx.state.out_dir.join(&case.id).join(format!("{name}.png"));
     if let Some(outcome) = &ctx.state.shot_outcome {
-        request_cropped_screenshot(commands, path, case.width * 2, case.height * 2, outcome);
+        let dpr = case.variant.dpr;
+        request_cropped_screenshot(commands, path, case.width * dpr, case.height * dpr, outcome);
     }
     ctx.state.settle_frames = 0;
     ctx.state.stage = Stage::ShotWait;

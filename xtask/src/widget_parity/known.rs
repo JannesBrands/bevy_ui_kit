@@ -7,9 +7,6 @@ use std::path::Path;
 
 /// A finding may exceed its entry by this many colour steps.
 const SLACK: f32 = 2.0;
-/// Pixels per logical pixel in all pictures.
-const PIXEL_RATIO: usize = 2;
-
 /// All accepted differences.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,6 +32,9 @@ pub(super) struct KnownDifference {
     pub(super) tone: f32,
     /// Largest hue distance.
     pub(super) hue: f32,
+    /// Largest gap distance; only entries for a gap have one.
+    #[serde(default)]
+    pub(super) gap: u8,
     /// What differs and why it is accepted for now.
     pub(super) reason: String,
 }
@@ -64,13 +64,13 @@ impl KnownDifference {
     /// Whether another machine may not find the difference at all: it is
     /// weak enough that rounding decides (see [`FLAT_TONE_CLEAR`]).
     pub(super) fn may_stay_away(&self) -> bool {
-        self.shape <= SHAPE_LIMIT && self.tone <= FLAT_TONE_CLEAR
+        self.gap == 0 && self.shape <= SHAPE_LIMIT && self.tone <= FLAT_TONE_CLEAR
     }
 
     /// Whether the entry describes `finding`: inside the same area and not
     /// stronger than before.
-    pub(super) fn covers(&self, case: &str, shot: &str, finding: &Finding) -> bool {
-        let [left, top, right, bottom] = logical_area(finding);
+    pub(super) fn covers(&self, case: &str, shot: &str, ratio: usize, finding: &Finding) -> bool {
+        let [left, top, right, bottom] = logical_area(finding, ratio);
         let inside = left + 1 >= self.area[0]
             && top + 1 >= self.area[1]
             && right <= self.area[2] + 1
@@ -81,29 +81,35 @@ impl KnownDifference {
             && f32::from(finding.shape) <= f32::from(self.shape) + SLACK
             && finding.tone <= self.tone + SLACK
             && finding.hue <= self.hue + SLACK
+            && (finding.gap > 0) == (self.gap > 0)
+            && f32::from(finding.gap) <= f32::from(self.gap) + SLACK
     }
 }
 
 /// Area of a finding in logical pixels, rounded outwards.
-pub(super) const fn logical_area(finding: &Finding) -> [usize; 4] {
+pub(super) const fn logical_area(finding: &Finding, ratio: usize) -> [usize; 4] {
     let [left, top, right, bottom] = finding.area;
     [
-        left / PIXEL_RATIO,
-        top / PIXEL_RATIO,
-        right.div_ceil(PIXEL_RATIO),
-        bottom.div_ceil(PIXEL_RATIO),
+        left / ratio,
+        top / ratio,
+        right.div_ceil(ratio),
+        bottom.div_ceil(ratio),
     ]
 }
 
 /// The entry that would accept `finding`, without its reason.
-pub(super) fn entry(case: &str, shot: &str, finding: &Finding) -> String {
+pub(super) fn entry(case: &str, shot: &str, ratio: usize, finding: &Finding) -> String {
     let mut entry = String::from("[[difference]]\n");
     let _ = writeln!(entry, "case = \"{case}\"\nshot = \"{shot}\"");
-    let _ = writeln!(entry, "area = {:?}", logical_area(finding));
+    let _ = writeln!(entry, "area = {:?}", logical_area(finding, ratio));
     let _ = writeln!(
         entry,
-        "shape = {}\ntone = {:.1}\nhue = {:.1}\nreason = \"\"",
+        "shape = {}\ntone = {:.1}\nhue = {:.1}",
         finding.shape, finding.tone, finding.hue
     );
+    if finding.gap > 0 {
+        let _ = writeln!(entry, "gap = {}", finding.gap);
+    }
+    entry.push_str("reason = \"\"\n");
     entry
 }

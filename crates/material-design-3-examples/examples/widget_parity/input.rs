@@ -33,11 +33,16 @@ fn key_pair(name: &str) -> Option<(KeyCode, Key)> {
     match name {
         "Tab" => Some((KeyCode::Tab, Key::Tab)),
         "Enter" => Some((KeyCode::Enter, Key::Enter)),
+        "Space" => Some((KeyCode::Space, Key::Space)),
+        "ArrowLeft" => Some((KeyCode::ArrowLeft, Key::ArrowLeft)),
+        "ArrowRight" => Some((KeyCode::ArrowRight, Key::ArrowRight)),
+        "ArrowUp" => Some((KeyCode::ArrowUp, Key::ArrowUp)),
+        "ArrowDown" => Some((KeyCode::ArrowDown, Key::ArrowDown)),
         _ => None,
     }
 }
 
-/// Builds one keyboard message for a named key (`Tab` / `Enter`).
+/// Builds one keyboard message for a named key.
 pub(crate) fn named_key_input(
     name: &str,
     state: ButtonState,
@@ -48,7 +53,8 @@ pub(crate) fn named_key_input(
         key_code,
         logical_key,
         state,
-        text: None,
+        // The platform delivers the space bar with its text.
+        text: (name == "Space" && state == ButtonState::Pressed).then(|| " ".into()),
         repeat: false,
         window,
     })

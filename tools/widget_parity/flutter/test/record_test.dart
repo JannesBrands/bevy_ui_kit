@@ -21,7 +21,6 @@ import 'package:widget_parity/cupertino_cases.dart';
 import 'package:widget_parity/cupertino_faults.dart';
 import 'package:widget_parity/faults.dart';
 
-const double _pixelRatio = 2;
 const double _inset = 24;
 const Duration _frame = Duration(milliseconds: 10);
 final GlobalKey _canvas = GlobalKey();
@@ -70,7 +69,8 @@ void main() {
       await (FontLoader(family)..addFont(
             Future<ByteData>.value(
               ByteData.sublistView(
-                File('../../../assets/fonts/CupertinoIcons.ttf').readAsBytesSync(),
+                File('../../../assets/fonts/CupertinoIcons.ttf')
+                    .readAsBytesSync(),
               ),
             ),
           ))
@@ -96,10 +96,13 @@ void main() {
     _ => fail('unknown design system $system'),
   };
 
-  test('cases.json and cases.dart name the same cases', () {
+  String widgetOf(Map<String, dynamic> spec) =>
+      spec['widget'] as String? ?? spec['id'] as String;
+
+  test('cases.json and cases.dart name the same widgets', () {
     expect(<String>{
       for (final dynamic entry in cases)
-        (entry as Map<String, dynamic>)['id'] as String,
+        widgetOf(entry as Map<String, dynamic>),
     }, allCases.keys.toSet());
   });
 
@@ -112,7 +115,7 @@ void main() {
       (WidgetTester tester) => _record(
         tester,
         spec,
-        allCases[id]!,
+        allCases[widgetOf(spec)]!,
         systemOf(spec),
         Directory('${out.path}/reference/$id'),
       ),
@@ -127,9 +130,10 @@ void main() {
       (WidgetTester tester) => _record(
         tester,
         <String, dynamic>{
-          'size': cases.cast<Map<String, dynamic>>().firstWhere(
+          // The size and appearance of the case, without its steps.
+          ...cases.cast<Map<String, dynamic>>().firstWhere(
             (Map<String, dynamic> entry) => entry['id'] == caseId,
-          )['size'],
+          ),
           'steps': <Map<String, dynamic>>[
             <String, dynamic>{'shot': fault.key},
           ],
@@ -198,8 +202,12 @@ Future<void> _record(
     (size[0] as num).toDouble(),
     (size[1] as num).toDouble(),
   );
-  tester.view.devicePixelRatio = _pixelRatio;
-  tester.view.physicalSize = canvas * _pixelRatio;
+  final double ratio = (spec['dpr'] as num? ?? 2).toDouble();
+  final Brightness brightness = spec['brightness'] == 'dark'
+      ? Brightness.dark
+      : Brightness.light;
+  tester.view.devicePixelRatio = ratio;
+  tester.view.physicalSize = canvas * ratio;
   addTearDown(tester.view.reset);
 
   // Same canvas rules on both systems; only the stock app (and with
@@ -219,14 +227,21 @@ Future<void> _record(
       child: switch (system) {
         'cupertino' => CupertinoApp(
           debugShowCheckedModeBanner: false,
+          theme: brightness == Brightness.dark
+              ? const CupertinoThemeData(brightness: Brightness.dark)
+              : null,
           home: CupertinoPageScaffold(child: padded),
         ),
         'material' => MaterialApp(
           debugShowCheckedModeBanner: false,
-          // The default theme of the kit is generated from this seed.
+          // Most cases use a scheme generated from this seed; a
+          // `baseline` case keeps Flutter's default scheme.
           theme: ThemeData(
             fontFamily: 'Inter',
-            colorSchemeSeed: const Color(0xFF6750A4),
+            brightness: brightness,
+            colorSchemeSeed: spec['theme'] == 'baseline'
+                ? null
+                : const Color(0xFF6750A4),
           ),
           home: Scaffold(body: padded),
         ),
@@ -269,6 +284,11 @@ Future<void> _record(
           <String, LogicalKeyboardKey>{
             'Tab': LogicalKeyboardKey.tab,
             'Enter': LogicalKeyboardKey.enter,
+            'Space': LogicalKeyboardKey.space,
+            'ArrowLeft': LogicalKeyboardKey.arrowLeft,
+            'ArrowRight': LogicalKeyboardKey.arrowRight,
+            'ArrowUp': LogicalKeyboardKey.arrowUp,
+            'ArrowDown': LogicalKeyboardKey.arrowDown,
           }[step.value]!,
         );
       case 'type':
@@ -276,7 +296,7 @@ Future<void> _record(
       case 'wait':
         break;
       case 'shot':
-        await _write(tester, File('${out.path}/${step.value}.png'));
+        await _write(tester, File('${out.path}/${step.value}.png'), ratio);
         continue;
       default:
         fail('unknown step ${step.key}');
@@ -291,11 +311,11 @@ Future<void> _record(
   }
 }
 
-Future<void> _write(WidgetTester tester, File file) async {
+Future<void> _write(WidgetTester tester, File file, double ratio) async {
   final RenderRepaintBoundary boundary =
       _canvas.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
-    final ui.Image image = await boundary.toImage(pixelRatio: _pixelRatio);
+    final ui.Image image = await boundary.toImage(pixelRatio: ratio);
     final ByteData? png = await image.toByteData(
       format: ui.ImageByteFormat.png,
     );

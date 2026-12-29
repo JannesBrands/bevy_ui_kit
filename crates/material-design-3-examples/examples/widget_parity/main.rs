@@ -34,14 +34,21 @@ use bevy::time::TimeUpdateStrategy;
 use bevy::window::{WindowPlugin, WindowResolution};
 
 use bevy_ui_cupertino::{
-    CupertinoFontRegistry, CupertinoIconFontOverride, CupertinoPlugin, CupertinoThemeData,
+    CupertinoBrightness, CupertinoFontRegistry, CupertinoIconFontOverride, CupertinoPlugin,
+    CupertinoThemeData,
 };
 use bevy_ui_material::{
     BASELINE_SEED, Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3RippleSparkleSeed,
     Md3TargetPlatform, Md3TextFontOverride, Md3Theme, Md3VisualDensity, SPARKLE_CONSTANT_SEED,
+    ThemeMode,
 };
 
-use cases::{CaseSpec, DesignSystem, parse_cases};
+use bevy_ui_material::core::a11y::Md3FocusRing;
+
+use cases::{CaseSpec, DesignSystem, Variant, parse_cases};
+
+/// What one app run can render.
+type Profile = (DesignSystem, Variant);
 
 /// Font handles the driver polls and the control-text case spawns.
 #[derive(Resource, Debug, Clone)]
@@ -131,8 +138,9 @@ fn select_cases(all: Vec<CaseSpec>, filter: &[String]) -> Result<Vec<CaseSpec>, 
         .collect())
 }
 
-/// Builds the replay app for one design system: one fixed window at
-/// pixel ratio 2 sized for the largest canvas in the whole case file
+/// Builds the replay app for one design system and appearance: one
+/// fixed window sized for the largest canvas of that pixel ratio in
+/// the whole case file
 /// (not just the selected cases), that system's plugin and default
 /// theme (Material at Android density with padded tap targets;
 /// Cupertino in light appearance), animations on, and the Inter
@@ -148,22 +156,20 @@ fn build_app(
     cases: Vec<CaseSpec>,
     out_dir: PathBuf,
     window_cases: &[CaseSpec],
-    system: DesignSystem,
+    (system, variant): Profile,
 ) -> App {
-    let max_width = window_cases
-        .iter()
-        .map(|case| case.width)
-        .max()
-        .unwrap_or(1);
-    let max_height = window_cases
-        .iter()
-        .map(|case| case.height)
-        .max()
-        .unwrap_or(1);
+    let dpr = variant.dpr;
+    let same_ratio = || {
+        window_cases
+            .iter()
+            .filter(move |case| case.variant.dpr == dpr)
+    };
+    let max_width = same_ratio().map(|case| case.width).max().unwrap_or(1);
+    let max_height = same_ratio().map(|case| case.height).max().unwrap_or(1);
     let window = Window {
         title: "widget_parity".to_owned(),
-        resolution: WindowResolution::new(max_width * 2, max_height * 2)
-            .with_scale_factor_override(2.0),
+        resolution: WindowResolution::new(max_width * dpr, max_height * dpr)
+            .with_scale_factor_override(dpr as f32),
         resizable: false,
         present_mode: bevy::window::PresentMode::AutoNoVsync,
         ..default()
@@ -204,7 +210,15 @@ fn build_app(
             // (primary `#65558F`) the reference images were recorded
             // with, instead of the kit's unset-seed baseline
             // constants. Animations stay on (the default).
-            theme.set_seed_color(BASELINE_SEED);
+            // A `"theme": "baseline"` case keeps the unset seed.
+            if !variant.baseline {
+                theme.set_seed_color(BASELINE_SEED);
+            }
+            theme.set_mode(if variant.dark {
+                ThemeMode::Dark
+            } else {
+                ThemeMode::Light
+            });
             // The Flutter baselines were recorded on Android: standard
             // density and padded (48 dp) tap targets, unlike the
             // desktop-compact theme default.
@@ -230,16 +244,21 @@ fn build_app(
             // `CupertinoSystemText` /
             // `CupertinoSystemDisplay`; register the same Inter file
             // the Flutter side loads under those names.
+            let mut theme = CupertinoThemeData::default()
+                .with_platform(bevy_ui_cupertino::CupertinoTargetPlatform::Ios);
+            if variant.dark {
+                theme = theme.with_brightness(CupertinoBrightness::Dark);
+            }
             app.add_plugins(CupertinoPlugin)
-                .insert_resource(
-                    CupertinoThemeData::default()
-                        .with_platform(bevy_ui_cupertino::CupertinoTargetPlatform::Ios),
-                )
+                .insert_resource(theme)
                 .insert_resource(
                     CupertinoFontRegistry::new().with_system_fonts(inter.clone(), inter.clone()),
                 )
                 .insert_resource(CupertinoIconFontOverride(cupertino_icons.clone()));
         }
+    }
+    if variant.no_ring {
+        app.add_systems(PostUpdate, hide_focus_ring);
     }
     app.world_mut().insert_resource(FontHandles {
         inter,
@@ -260,6 +279,15 @@ fn constant_sparkle_seed(
     for mut seed in &mut seeds {
         if seed.0.to_bits() != SPARKLE_CONSTANT_SEED.to_bits() {
             seed.0 = SPARKLE_CONSTANT_SEED;
+        }
+    }
+}
+
+/// Gives every focus ring of a `"focus_ring": false` case no width.
+fn hide_focus_ring(mut rings: Query<&mut Md3FocusRing, Changed<Md3FocusRing>>) {
+    for mut ring in &mut rings {
+        if ring.width_dp > 0.0 {
+            ring.width_dp = 0.0;
         }
     }
 }
@@ -308,38 +336,59 @@ fn main() -> AppExit {
         eprintln!("widget_parity: no cases selected");
         return AppExit::error();
     }
-    // One app run per design system (see `build_app`): a run that
-    // mixes systems re-invokes this binary once per system behind
-    // the same command line, so `lane.sh parity` and CI need no
-    // change. `WIDGET_PARITY_SYSTEM` marks the child run's system.
-    if let Ok(name) = std::env::var("WIDGET_PARITY_SYSTEM") {
-        let Some(system) = DesignSystem::from_name(&name) else {
-            eprintln!("widget_parity: unknown WIDGET_PARITY_SYSTEM {name:?}");
+    // One app run per design system and appearance (see `build_app`):
+    // a run that mixes them re-invokes this binary once per profile
+    // behind the same command line, so `lane.sh parity` and CI need
+    // no change. `WIDGET_PARITY_PROFILE` marks the child run's.
+    let profiles = profiles(&selected);
+    let child = std::env::var("WIDGET_PARITY_PROFILE").ok();
+    if let Some(name) = &child {
+        let Some(&profile) = profiles
+            .iter()
+            .find(|profile| &profile_name(**profile) == name)
+        else {
+            eprintln!("widget_parity: no cases selected for profile {name:?}");
             return AppExit::error();
         };
-        let cases: Vec<CaseSpec> = selected
+        let cases = selected
             .into_iter()
-            .filter(|case| case.system == system)
+            .filter(|case| (case.system, case.variant) == profile)
             .collect();
-        if cases.is_empty() {
-            eprintln!("widget_parity: no cases selected for system {name:?}");
-            return AppExit::error();
-        }
-        return build_app(cases, cli.out_dir, &window_cases, system).run();
+        return build_app(cases, cli.out_dir, &window_cases, profile).run();
     }
-    let systems = [DesignSystem::Material, DesignSystem::Cupertino]
-        .into_iter()
-        .filter(|system| selected.iter().any(|case| case.system == *system))
-        .collect::<Vec<_>>();
-    if systems.len() == 1 {
-        return build_app(selected, cli.out_dir, &window_cases, systems[0]).run();
+    if let [profile] = profiles[..] {
+        return build_app(selected, cli.out_dir, &window_cases, profile).run();
     }
-    run_per_system(&cli, &selected)
+    run_per_profile(&cli, &selected, &profiles)
 }
 
-/// Re-invokes this binary once per selected design system and
-/// reports whether every run succeeded.
-fn run_per_system(cli: &Cli, selected: &[CaseSpec]) -> AppExit {
+/// The profiles of the selected cases, Material and the default
+/// appearance first.
+fn profiles(cases: &[CaseSpec]) -> Vec<Profile> {
+    let mut profiles: Vec<Profile> = Vec::new();
+    for case in cases {
+        if !profiles.contains(&(case.system, case.variant)) {
+            profiles.push((case.system, case.variant));
+        }
+    }
+    profiles.sort_by_key(|&(system, variant)| {
+        (
+            system != DesignSystem::Material,
+            variant != Variant::default(),
+            variant,
+        )
+    });
+    profiles
+}
+
+/// `<system>/<brightness>/<theme>/<dpr>`.
+fn profile_name((system, variant): Profile) -> String {
+    format!("{}/{}", system.name(), variant.name())
+}
+
+/// Re-invokes this binary once per profile and reports whether every
+/// run succeeded.
+fn run_per_profile(cli: &Cli, selected: &[CaseSpec], profiles: &[Profile]) -> AppExit {
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(error) => {
@@ -348,33 +397,29 @@ fn run_per_system(cli: &Cli, selected: &[CaseSpec]) -> AppExit {
         }
     };
     let mut failed = false;
-    for system in [DesignSystem::Material, DesignSystem::Cupertino] {
-        let ids: Vec<&str> = selected
-            .iter()
-            .filter(|case| case.system == system)
-            .map(|case| case.id.as_str())
-            .collect();
-        if ids.is_empty() {
-            continue;
-        }
+    for &profile in profiles {
+        let name = profile_name(profile);
         let mut command = std::process::Command::new(&exe);
         command
             .arg("--cases")
             .arg(&cli.cases_path)
             .arg("--out")
             .arg(&cli.out_dir)
-            .env("WIDGET_PARITY_SYSTEM", system.name());
-        for id in ids {
-            command.arg("--case").arg(id);
+            .env("WIDGET_PARITY_PROFILE", &name);
+        for case in selected
+            .iter()
+            .filter(|case| (case.system, case.variant) == profile)
+        {
+            command.arg("--case").arg(&case.id);
         }
         match command.status() {
             Ok(status) if status.success() => {}
             Ok(status) => {
-                eprintln!("widget_parity: {} run failed ({status})", system.name());
+                eprintln!("widget_parity: {name} run failed ({status})");
                 failed = true;
             }
             Err(error) => {
-                eprintln!("widget_parity: cannot run {} child: {error}", system.name());
+                eprintln!("widget_parity: cannot run {name} child: {error}");
                 failed = true;
             }
         }
