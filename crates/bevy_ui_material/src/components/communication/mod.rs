@@ -1154,14 +1154,27 @@ fn sync_tooltip_nodes_system(
                     &mut flips,
                 );
             }
-            if own_state.is_some()
-                && !state.is_rich()
-                && state.text_token_override.is_none()
-                && plain_text_color.is_some()
-                && let Ok(text_children) = children.get(entity)
+            if !state.is_rich() && state.text_token_override.is_none() && plain_text_color.is_some()
             {
-                for &child in text_children {
-                    text_repaints.push(child);
+                if own_state.is_some() {
+                    // `Md3Tooltip::spawn` surface: the text is a direct child.
+                    if let Ok(text_children) = children.get(entity) {
+                        for &child in text_children {
+                            text_repaints.push(child);
+                        }
+                    }
+                } else if let Ok(bubble_children) = children.get(entity) {
+                    // Action-tooltip holder (issue #367): the state lives on
+                    // the trigger root and the bubble's text sits one level
+                    // deeper (holder -> bubble -> text), so the white/black
+                    // default needs the same brightness repaint there.
+                    for &bubble in bubble_children {
+                        if let Ok(text_children) = children.get(bubble) {
+                            for &child in text_children {
+                                text_repaints.push(child);
+                            }
+                        }
+                    }
                 }
             }
         }

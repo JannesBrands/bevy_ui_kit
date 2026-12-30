@@ -17,6 +17,7 @@ use crate::components::actions::buttons::{Md3ButtonVariant, Md3CommonButton, Md3
 use crate::components::communication::Md3TooltipState;
 use crate::core::assets::Md3IconId;
 use crate::core::events::{Activate, DismissReason, Md3Dismissed, Md3MenuCancelled};
+use crate::foundations::button_style::Md3ButtonStyle;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::shape::ShapeSpec;
 use crate::foundations::theme::{LayoutDirection, Md3Theme};
@@ -718,16 +719,46 @@ impl Md3PopupMenuButton {
             .unwrap_or_else(|| "Show menu".to_owned());
         button_builder = button_builder.tooltip(tooltip);
         // Flutter's `PopupMenuButton` paints its icon in the ambient
-        // `IconTheme` colour (onSurface by default), not the icon
-        // button's variant foreground (`popup_menu.dart:1821`:
-        // `widget.iconColor ?? popupMenuTheme.iconColor ??
-        // iconTheme.color`): the more_vert dots measure (31,30,31)
-        // against the variant's (73,69,78). An explicit builder
-        // colour still wins.
-        let color = self
-            .icon_color
-            .unwrap_or_else(|| theme.color_scheme().on_surface);
+        // `IconTheme` colour, not the icon button's variant foreground
+        // (`popup_menu.dart:1776-1788`: `widget.iconColor ??
+        // popupMenuTheme.iconColor ?? iconTheme.color`): the more_vert
+        // dots measure (34,33,34) against the variant's (73,69,78). The
+        // glyph keeps the kit's opaque `onSurface` approximation of that
+        // ambient colour; an explicit builder colour still wins for the
+        // glyph (and, through the icon button's colour fallback, for
+        // the state-layer wash).
+        let scheme = theme.color_scheme();
+        let color = self.icon_color.unwrap_or(scheme.on_surface);
         button_builder = button_builder.color(color);
+        if self.icon_color.is_none() {
+            // That ambient colour is `IconThemeData`'s default
+            // (`kDefaultIconDarkColor` 0xDD000000 in light,
+            // `kDefaultIconLightColor` 0xFFFFFFFF in dark,
+            // `material/constants.dart:63-69`;
+            // `material/theme_data.dart:526-528`): `IconButton` routes it
+            // through `styleFrom(foregroundColor:)`, whose overlay
+            // fallback washes hover/pressed/focus in its RGB
+            // (`icon_button.dart:674-685`) -- black at 8 % over the light
+            // surface measures (233,228,235), not the variant's
+            // `onSurfaceVariant` wash (239,233,241) a plain icon button
+            // paints (issue #367). Only the tint RGB reaches the state
+            // layers (their alphas stay the M3 tokens), so the style
+            // overlay carries the ambient RGB; the glyph above keeps its
+            // opaque approximation because Bevy blends the semi-
+            // transparent original in linear space.
+            let ambient = if scheme.is_dark {
+                Color::WHITE
+            } else {
+                Color::BLACK
+            };
+            button_builder = button_builder.style(
+                Md3ButtonStyle::empty()
+                    .overlay_color(ambient)
+                    .hover_overlay_color(ambient)
+                    .focused_overlay_color(ambient)
+                    .pressed_overlay_color(ambient),
+            );
+        }
         let button = button_builder.spawn(commands, parent, theme);
         let menu = self.spawn_menu(commands, button, theme);
         attach_popup_toggle(commands, button, menu, disabled, has_items);

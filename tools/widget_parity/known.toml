@@ -3691,27 +3691,11 @@ reason = "Thumb shadow: the halo matches within 3/255 at its outer edge, but the
 [[difference]]
 case = "menu_popup"
 shot = "hover"
-area = [27, 83, 63, 93]
-shape = 16
-tone = 10.2
-hue = 8.0
-reason = "Tooltip text rasterization only (the bubble box now matches Flutter exactly: x10..121 dp, top y72, clamped by positionDependentBox at the 10 dp margin): at DSF 2 the kit text measures 1 device px narrower and sits 1 device px left (bright-glyph bbox kit x53..208 against flutter x54..209), so the 'Show' glyph edges antialias differently."
-[[difference]]
-case = "menu_popup"
-shot = "hover"
 area = [69, 85, 104, 93]
-shape = 70
-tone = 9.9
-hue = 8.0
-reason = "Tooltip text rasterization only (same clamped box as the preceding entry): the 'menu' glyph edges antialias differently because the kit text is placed at a half-device-pixel offset (bright-glyph centroid kit x128.3 against flutter x129.0 at DSF 2)."
-[[difference]]
-case = "menu_popup"
-shot = "press_100ms"
-area = [29, 29, 67, 67]
-shape = 51
-tone = 41.7
-hue = 8.4
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle on the icon button, but the speckles land on different pixels (same mechanism as the fab press entries); the idle/hover ink colours match."
+shape = 74
+tone = 12.7
+hue = 0.0
+reason = "Tooltip text rasterization only (the bubble box and text colour now match Flutter exactly: white core pixels 452 kit against 457 Flutter, clamped box x10..121 dp, top y72): the 'menu' glyph edges antialias differently because the kit text sits about 1 device px left (bright-glyph centroid kit x128.0 against flutter x129.2 at DSF 2, bbox kit x54..208 against flutter x54..209); which glyph column carries the finding varies between runs (x94..95 dp, shape 74/tone 12.7 in one run; x102..104 dp, shape 66/tone 11.9 in another), so the entry spans the word with the largest measured values."
 
 [[difference]]
 case = "menu_popup"

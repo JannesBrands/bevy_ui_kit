@@ -20,12 +20,12 @@ mod common;
 use common::{current_theme, px, settle, spawn_ui, test_app};
 
 use bevy::prelude::{Entity, Node, Text, TextColor};
+use bevy_ui_material::Md3IconId;
 use bevy_ui_material::components::actions::Md3IconButton;
 use bevy_ui_material::components::navigation::{
     Md3AppBar, Md3AppBarVariant, Md3Toolbar, Md3ToolbarStyle, Md3ToolbarVariant,
 };
 use bevy_ui_material::foundations::theme::ThemeTextColor;
-use bevy_ui_material::{Md3IconId, Md3Theme, SemanticToken};
 
 /// B-22-01: the search app bar stacks a 72 dp title/subtitle column over
 /// the 56 dp search field, so the spawned bar (and the builder's
@@ -71,13 +71,13 @@ fn search_app_bar_reserves_the_stacked_128dp_height() {
 
 /// B-22-04: a vibrant toolbar applies its `OnPrimaryContainer`
 /// foreground to item icons/labels, but a tooltip bubble keeps its own
-/// `InverseSurface`/`InverseOnSurface` pairing (spawned in
-/// `icon_button.rs` with `SemanticToken::InverseOnSurface`). The
-/// toolbar foreground pass must not rewrite tooltip text.
+/// pairing: the grey-700 fill with Flutter's plain-tooltip default text
+/// colour (white in light brightness, `material/tooltip.dart` ›
+/// `TooltipState.build`; issue #367). The toolbar foreground pass must
+/// not rewrite tooltip text.
 #[test]
-fn vibrant_toolbar_keeps_tooltip_text_on_inverse_on_surface() {
+fn vibrant_toolbar_keeps_tooltip_text_white() {
     let mut app = test_app();
-    let scheme = app.world().resource::<Md3Theme>().color_scheme();
 
     let theme = current_theme(&app);
     let parent = app.world_mut().spawn(Node::default()).id();
@@ -115,18 +115,17 @@ fn vibrant_toolbar_keeps_tooltip_text_on_inverse_on_surface() {
     );
     let tooltip_text = tooltip_texts[0];
 
-    assert_eq!(
+    assert!(
         app.world()
             .entity(tooltip_text)
             .get::<ThemeTextColor>()
-            .expect("tooltip text token")
-            .0,
-        SemanticToken::InverseOnSurface,
-        "tooltip text must stay on InverseOnSurface, not the toolbar foreground"
+            .is_none(),
+        "tooltip text carries no theme token the toolbar foreground could rewrite"
     );
-    // The hidden tooltip is faded to alpha 0, so compare the authored RGB
-    // against the InverseOnSurface token (the theme token is already pinned
-    // above; alpha is driven by the tooltip fade).
+    // The hidden tooltip is faded to alpha 0, so compare the authored RGB:
+    // Flutter's plain tooltip text is Colors.white in light brightness
+    // (`material/tooltip.dart` › `TooltipState.build`), alpha is driven by
+    // the tooltip fade.
     let live = app
         .world()
         .entity(tooltip_text)
@@ -134,11 +133,11 @@ fn vibrant_toolbar_keeps_tooltip_text_on_inverse_on_surface() {
         .expect("tooltip text colour")
         .0
         .to_srgba();
-    let expected = scheme.color(SemanticToken::InverseOnSurface).to_srgba();
+    let expected = bevy::color::Color::WHITE.to_srgba();
     assert!(
         (live.red - expected.red).abs() < 1e-4
             && (live.green - expected.green).abs() < 1e-4
             && (live.blue - expected.blue).abs() < 1e-4,
-        "tooltip text RGB must match InverseOnSurface, got {live:?} expected {expected:?}"
+        "tooltip text RGB must stay white, got {live:?} expected {expected:?}"
     );
 }
