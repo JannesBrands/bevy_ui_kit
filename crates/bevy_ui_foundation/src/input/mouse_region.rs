@@ -327,6 +327,12 @@ fn on_mouse_region_out(
     mut regions: Query<(&mut MouseRegionState, &MouseRegionCallbacks)>,
     mut commands: Commands,
 ) {
+    // A finger leaving never clears hover: touch pointers never set it
+    // (see `on_mouse_region_over`), and a touch sliding off must not
+    // take a simultaneous mouse hover down with it.
+    if out.pointer.id.is_touch() {
+        return;
+    }
     let entity = out.entity;
     // `PointerOut` bubbles to ancestors (bevy_picking `PointerTraversal`):
     // leaving a nested region must not clear this region's hover while the
