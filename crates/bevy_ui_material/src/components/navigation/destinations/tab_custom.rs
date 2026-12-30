@@ -5,37 +5,45 @@
 //! workspace LOC limit; the strip builder, state, and drag observers
 //! stay there.
 
-use super::animation::Md3TabIndicatorFill;
+use super::animation::{Md3TabIndicatorFill, Md3TabStripScroll};
 use super::model::{
     Md3NavigationIndicator, Md3TabsStyle, Md3TabsVariant, TAB_ICON_SIZE_DP,
     TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP, tab_position_description,
 };
 use super::spawn::{Md3TabVariant, spawn_icon};
-use super::tab_indicator::{on_tab_activated, on_tab_numpad_activated};
-use super::tab_layout::{tab_label_token, tab_overlay_tokens};
+use super::tab_indicator::{TabVisuals, on_tab_activated};
+use super::tab_layout::{build_tab_layout, tab_label_token, tab_overlay_tokens};
 use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabSpec};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::interaction::{
     Md3InteractionState, Md3MouseCursor, Md3TouchGestureState, track_md3_pointer_move,
     track_md3_pointer_press,
 };
+use crate::core::layout::Md3ScrollViewport;
 use crate::core::states::Md3Selected;
 use crate::effects::{Md3MaxSplashes, Md3RippleState, Md3StackedHighlights};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography};
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
+use bevy::ecs::observer::On;
+use bevy::ecs::query::With;
+use bevy::ecs::system::{Commands, Query, Res};
+use bevy::input::ButtonState;
+use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::input_focus::{FocusedInput, InputFocus};
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::text::{FontSize, Justify, LineBreak, TextColor, TextFont, TextLayout};
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
-    PositionType, UiRect, Val, widget::Text,
+    AlignItems, BackgroundColor, BorderRadius, ComputedNode, FlexDirection, JustifyContent, Node,
+    Overflow, PositionType, ScrollPosition, UiRect, Val, widget::Text,
 };
-use bevy::ui_widgets::Button as UiButton;
+use bevy::ui_widgets::{Activate, Button as UiButton};
 
 /// Spawns one tab and installs its selection observer.
 #[allow(
@@ -73,6 +81,20 @@ pub(super) fn spawn_tab(
     if selected {
         a11y = a11y.with_selected();
     }
+    // The focusable slot carries the tab semantics as a container
+    // boundary (the kit-standard same-entity projection), so the
+    // focused entity itself is announced as a tab with its
+    // selected/disabled state. The content child carries the label
+    // meta as a `container: false` annotation at the content width,
+    // which the foundation merge folds upward into the slot and
+    // hides as a standalone node — one announcement per tab (#364).
+    // The slot's own label/description stay empty: the merge
+    // concatenates text fields, so carrying the text on both sides
+    // would announce the name twice.
+    let child_a11y = a11y.clone().with_semantic_container(false);
+    let mut slot_a11y = a11y.with_semantic_container(true);
+    slot_a11y.label = None;
+    slot_a11y.description = None;
 
     let has_icon = spec.icon_id().is_some();
     let has_label = spec.label_text().is_some();
@@ -88,8 +110,11 @@ pub(super) fn spawn_tab(
     // the shrink-wrapped content width at the full strip height, centred
     // in its slot, never the slot itself. The crate mirrors that split:
     // this entity is the slot (button widget, layout, indicator
-    // host, activation observer) and its single content child below
-    // carries the tab accessibility meta at the content width. The
+    // host, activation observer) carrying the focusable tab
+    // semantics as a container boundary, and its single content
+    // child below carries the same meta at the content width as a
+    // `container: false` annotation that merges upward into the
+    // slot. The
     // indicator is painted by the `TabBar` on top of the strip and never
     // participates in the tab's layout, so the crate's indicator is an
     // absolute overlay on the slot too. The only vertical padding is the
@@ -134,6 +159,7 @@ pub(super) fn spawn_tab(
     // which gathers every sequential stop.
     let mut tab = parent.spawn((
         UiButton,
+        slot_a11y,
         PickingInteraction::default(),
         Md3TabItem {
             index,
@@ -213,9 +239,10 @@ pub(super) fn spawn_tab(
     } else {
         Color::NONE
     };
-    // The content child carries the tab semantics at the shrink-wrapped
-    // content width (full strip height), mirroring Flutter's
-    // `Semantics` around `Center(widthFactor: 1, child: label)`. A
+    // The content child carries the tab semantics annotation at the
+    // shrink-wrapped content width (full strip height), mirroring
+    // Flutter's `Semantics` around `Center(widthFactor: 1, child:
+    // label)`. A
     // scrollable text tab keeps a content floor derived from an explicit
     // scrollable `min_width_dp` (the resolved minimum minus the slot's
     // label padding on each side); with the intrinsic default the floor
@@ -230,7 +257,7 @@ pub(super) fn spawn_tab(
     };
     tab.with_children(|slot| {
         let mut content = slot.spawn((
-            a11y,
+            child_a11y,
             Pickable::IGNORE,
             Node {
                 height: Val::Percent(100.0),
@@ -426,4 +453,152 @@ pub(super) fn spawn_tab(
     });
 
     owner
+}
+
+/// Observer that forwards a focused `NumpadEnter` press to the tab's
+/// `Activate` observer.
+///
+/// Flutter's default shortcuts map `numpadEnter` to `ActivateIntent`
+/// alongside `enter` (`widgets/app.dart:1274-1276`), which an
+/// `InkWell` answers with its tap handler. Bevy's button observer
+/// handles only `Enter`/`Space`, so without this bridge the numpad
+/// key would select nothing in a dispatched app (#350). The disabled
+/// gate lives in [`on_tab_activated`], reached through the triggered
+/// `Activate`.
+pub(super) fn on_tab_numpad_activated(
+    mut input: On<FocusedInput<KeyboardInput>>,
+    mut commands: Commands,
+) {
+    if input.input.key_code != KeyCode::NumpadEnter
+        || input.input.state != ButtonState::Pressed
+        || input.input.repeat
+    {
+        return;
+    }
+    input.propagate(false);
+    commands.trigger(Activate {
+        entity: input.focused_entity,
+    });
+}
+
+/// Scrolls a focused tab into view in a scrollable strip, without
+/// selecting it.
+///
+/// Flutter's sequential traversal requests the newly focused node
+/// with a keep-visible alignment (`focus_traversal.dart:601-634`
+/// forward, `:657-663` backward, and the directional twin at
+/// `:1232-1263`), so tabbing or arrowing to an offscreen tab pans
+/// the strip just enough to reveal it. Selection centring is a
+/// separate behaviour (`_scrollToCurrentIndex`, `tabs.dart:1830`)
+/// and stays in [`advance_tab_indicator_animations_system`]. The
+/// reveal is instant, matching `ensureVisible`'s default zero
+/// duration, and writes only when the focused tab is actually
+/// outside the visible window; the system itself runs only on
+/// frames where [`InputFocus`] changed. Pointer-acquired focus
+/// never reveals: Flutter only scrolls for traversal requests,
+/// and a tap that focuses a tab must not pan the strip (the
+/// `Md3FocusRingPolicy` pointer latch is the kit's record of that
+/// distinction; any key press clears it in the traversal system,
+/// which this system is ordered after).
+pub(crate) fn reveal_focused_tab_in_scrollable_strip_system(
+    focus: Option<Res<InputFocus>>,
+    policy: Option<Res<crate::core::a11y::Md3FocusRingPolicy>>,
+    theme: Option<Res<Md3Theme>>,
+    parents: Query<&ChildOf>,
+    items: Query<&Md3TabItem>,
+    visuals: TabVisuals,
+    mut strips: Query<
+        (
+            Option<&Md3TabsStyle>,
+            &mut Md3ScrollViewport,
+            Option<&mut ScrollPosition>,
+            &ComputedNode,
+        ),
+        With<Md3TabStripScroll>,
+    >,
+) {
+    let (Some(focus), Some(theme)) = (focus, theme) else {
+        return;
+    };
+    if !focus.is_changed() || policy.is_some_and(|policy| policy.pointer_focus) {
+        return;
+    }
+    let Some(slot) = focus.get() else {
+        return;
+    };
+    let Ok(item) = items.get(slot) else {
+        return;
+    };
+    let Ok(parent) = parents.get(slot) else {
+        return;
+    };
+    let strip = parent.parent();
+    let Ok((style, mut viewport, scroll_position, strip_node)) = strips.get_mut(strip) else {
+        return;
+    };
+    let content_hint = viewport.content_size.x;
+    let Some(layout) = build_tab_layout(
+        strip,
+        strip_node,
+        &visuals.children,
+        &visuals.tab_nodes,
+        &visuals.globals,
+        &visuals.label_nodes,
+        theme.direction.is_rtl(),
+        content_hint,
+    ) else {
+        return;
+    };
+    let Some(rect) = layout.rect_for(item.index) else {
+        return;
+    };
+    let declared_viewport = viewport.viewport_size.x;
+    let viewport_width = if declared_viewport > 0.0 {
+        declared_viewport
+    } else {
+        strip_node.content_size().x * strip_node.inverse_scale_factor
+    };
+    if !viewport_width.is_finite()
+        || viewport_width <= 0.0
+        || layout.content_width <= viewport_width
+    {
+        return;
+    }
+    // Same scroll-content coordinate adjustment as the selection
+    // centring (`centered_tab_offset_for_layout`): measured rects
+    // carry the full leading inset, scroll offsets only the excess
+    // over `TabBar.padding`'s start inset.
+    let padding_start = style.map_or(0.0, |style| style.resolved_padding_horizontal_dp());
+    let padding_start = if padding_start.is_finite() && padding_start > 0.0 {
+        padding_start
+    } else {
+        0.0
+    };
+    let leading_excess = (layout.leading_offset_dp - padding_start).max(0.0);
+    let left = rect.left - leading_excess;
+    let right = left + rect.width;
+    let current_x = scroll_position
+        .as_deref()
+        .map_or(viewport.offset.x, |position| position.0.x);
+    if !current_x.is_finite() {
+        return;
+    }
+    let desired = if right > current_x + viewport_width {
+        right - viewport_width
+    } else if left < current_x {
+        left
+    } else {
+        return;
+    };
+    let max_offset = (layout.content_width - viewport_width).max(0.0);
+    let desired = desired.clamp(0.0, max_offset);
+    if (desired - current_x).abs() <= 0.01 {
+        return;
+    }
+    viewport.offset.x = desired;
+    if let Some(mut position) = scroll_position
+        && (position.0.x - desired).abs() > 0.01
+    {
+        position.0.x = desired;
+    }
 }
