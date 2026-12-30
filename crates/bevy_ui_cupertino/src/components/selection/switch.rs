@@ -82,7 +82,7 @@ use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::cursor::EntityCursor;
 use bevy::picking::events::PointerPress;
-use bevy::picking::hover::PickingInteraction;
+use bevy::picking::hover::{HoverMap, PickingInteraction};
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::{BackgroundColor, BorderColor, EntityEvent};
 use bevy::time::Time;
@@ -1320,6 +1320,7 @@ fn on_switch_pointer_press(
 )]
 pub(super) fn step_cupertino_switch_system(
     focus: Option<Res<InputFocus>>,
+    hover_map: Option<Res<HoverMap>>,
     time: Option<Res<Time>>,
     theme: Option<Res<CupertinoThemeData>>,
     motion: Option<Res<UiMotionConfig>>,
@@ -1383,10 +1384,14 @@ pub(super) fn step_cupertino_switch_system(
             }
             continue;
         }
+        // A touch-only-covered switch never hovers (Flutter annotates
+        // hover only for hovering pointers); its press still paints.
         let hovered = matches!(
             picking,
             Some(PickingInteraction::Hovered | PickingInteraction::Pressed)
-        );
+        ) && !hover_map
+            .as_deref()
+            .is_some_and(|map| bevy_ui_foundation::is_touch_only_hover(map, entity));
         let focused = focus
             .as_deref()
             .and_then(InputFocus::get)
