@@ -509,6 +509,9 @@ pub(in crate::components::selection) struct SelectionTransitionQueries<'w, 's> {
     >,
     children: Query<'w, 's, &'static Children>,
     interactions: Query<'w, 's, &'static Md3InteractionState>,
+    /// Focus-highlight policy: animated colours read the gated
+    /// focused flag ([`highlighted_focus`]).
+    focus_policy: Option<Res<'w, crate::core::a11y::Md3FocusRingPolicy>>,
     switches: Query<'w, 's, &'static Md3SwitchState>,
     thumb_nodes: Query<
         'w,
@@ -720,6 +723,7 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
         transitions,
         children,
         interactions,
+        focus_policy,
         switches,
         thumb_nodes,
         dot_nodes,
@@ -865,6 +869,13 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                             // pressed flag (the mixin states never carry
                             // it); the pressed colours resolve with it.
                             let live = interactions.get(entity).copied().unwrap_or_default();
+                            let live = Md3InteractionState {
+                                focused: crate::core::a11y::highlighted_focus(
+                                    live.focused,
+                                    focus_policy.as_deref(),
+                                ),
+                                ..live
+                            };
                             let resting = Md3InteractionState {
                                 pressed: false,
                                 ..live
@@ -1002,6 +1013,13 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                     let scheme = theme.color_scheme();
                     let clamped = progress.clamp(0.0, 1.0);
                     let live = interactions.get(entity).copied().unwrap_or_default();
+                    let live = Md3InteractionState {
+                        focused: crate::core::a11y::highlighted_focus(
+                            live.focused,
+                            focus_policy.as_deref(),
+                        ),
+                        ..live
+                    };
                     let style = radio_styles.get(entity).ok();
                     let widget_fill = style.and_then(|style| style.fill_color.as_ref());
                     let theme_fill = style.and_then(|style| style.theme_fill_color.as_ref());
@@ -1062,6 +1080,13 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                     && let Some(scheme) = scheme.as_ref()
                 {
                     let live = interactions.get(entity).copied().unwrap_or_default();
+                    let live = Md3InteractionState {
+                        focused: crate::core::a11y::highlighted_focus(
+                            live.focused,
+                            focus_policy.as_deref(),
+                        ),
+                        ..live
+                    };
                     let active_interaction = Md3InteractionState {
                         selected: true,
                         disabled: false,
