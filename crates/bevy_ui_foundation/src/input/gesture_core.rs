@@ -198,6 +198,12 @@ pub(super) fn on_gesture_pointer_out(
     mut states: Query<&mut GestureState>,
     mut ink_wells: Query<&mut InkWellInteraction>,
 ) {
+    // A finger leaving never clears hover: touch pointers never set it
+    // (see `on_gesture_pointer_over`), and a touch sliding off must not
+    // take a simultaneous mouse hover down with it.
+    if out.pointer.id.is_touch() {
+        return;
+    }
     // `PointerOut` bubbles to ancestors (bevy_picking `PointerTraversal`):
     // leaving a nested surface must not clear this surface's hover while the
     // pointer is still inside it. Only an event originally targeting this

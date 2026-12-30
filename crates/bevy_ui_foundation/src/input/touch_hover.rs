@@ -8,6 +8,29 @@ use bevy::ecs::query::{Or, With};
 use bevy::ecs::system::{Local, Query, Res};
 use bevy::picking::hover::{HoverMap, PickingInteraction};
 
+/// Whether `entity` is hovered only by touch pointers in `hover_map`.
+///
+/// A finger entering a surface is a press, never a hover (Flutter's
+/// `MouseTracker` only annotates hover for mouse, trackpad, and stylus
+/// pointers), so mirrors of Bevy's pointer-aggregated
+/// [`PickingInteraction`] must not read hover from an entity that only
+/// touch pointers cover. An entity also covered by any non-touch
+/// pointer is not touch-only: that pointer's hover stands.
+#[must_use]
+pub fn is_touch_only_hover(hover_map: &HoverMap, entity: Entity) -> bool {
+    let mut touch = false;
+    for (pointer_id, entities) in hover_map.iter() {
+        if entities.contains_key(&entity) {
+            if pointer_id.is_touch() {
+                touch = true;
+            } else {
+                return false;
+            }
+        }
+    }
+    touch
+}
+
 /// Clears hover state that only touch pointers caused.
 ///
 /// Bevy despawns a touch pointer on release without a `PointerOut`, so its
