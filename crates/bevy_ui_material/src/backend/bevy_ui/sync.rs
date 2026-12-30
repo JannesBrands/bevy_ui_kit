@@ -6,7 +6,7 @@ use bevy::ecs::query::{Changed, Or, With};
 use bevy::ecs::system::{Commands, Local, Query, Res};
 use bevy::math::Vec2;
 use bevy::picking::cursor::EntityCursor;
-use bevy::picking::hover::PickingInteraction;
+use bevy::picking::hover::{HoverMap, PickingInteraction};
 use bevy::ui::{ComputedNode, InteractionDisabled, ScrollPosition};
 use bevy::ui_widgets::{
     Button as UiWidgetButton, Checkbox as UiCheckbox, RadioButton as UiRadioButton, Scrollbar,
@@ -218,7 +218,15 @@ pub struct CursorLookups<'w, 's> {
 /// Bridges `bevy_ui` interaction components into [`Md3InteractionState`].
 ///
 /// The pointer-aggregated `PickingInteraction` component is the
-/// only input source: a pressed pointer also counts as hovered.
+/// input source: a pressed pointer also counts as hovered — except
+/// an entity only touch pointers cover, which never hovers (Flutter's
+/// `MouseTracker` annotates hover only for mouse, trackpad, and
+/// stylus pointers): its press still mirrors, its hover does not,
+/// neither while the finger is down nor after it lifts. The
+/// touch-only check reads the picking [`HoverMap`] through
+/// [`bevy_ui_foundation::is_touch_only_hover`]; without a hover map
+/// (headless hosts driving `PickingInteraction` by hand) the legacy
+/// aggregate reading stands.
 ///
 /// A set `disabled` flag (from [`Md3InteractionState`] or Bevy's
 /// `InteractionDisabled` marker) suppresses hover and press,
@@ -250,6 +258,7 @@ pub fn sync_bevy_ui_interaction_system(
     mut desired_cursor: Local<SystemCursorIcon>,
     mut stamped_cursor: Local<Option<(Entity, SystemCursorIcon)>>,
     cursor_plugin: Option<Res<bevy_ui_foundation::NativeCursorIconActive>>,
+    hover_map: Option<Res<HoverMap>>,
     entity_cursors: Query<&EntityCursor>,
     interactions: Query<
         (
@@ -275,7 +284,12 @@ pub fn sync_bevy_ui_interaction_system(
         let blocked = disabled_marker.is_some()
             || md3_disabled.is_some()
             || state.is_some_and(|state| state.disabled);
-        let hovered = pointer_over && !blocked;
+        // A touch-only-covered entity never hovers, press included;
+        // a simultaneous hovering pointer keeps its hover.
+        let touch_only = hover_map
+            .as_deref()
+            .is_some_and(|map| bevy_ui_foundation::is_touch_only_hover(map, entity));
+        let hovered = pointer_over && !touch_only && !blocked;
         let pressed = pressed && !blocked;
 
         commands
@@ -291,7 +305,7 @@ pub fn sync_bevy_ui_interaction_system(
                 }
             });
 
-        if pointer_over {
+        if pointer_over && !touch_only {
             // Keep tracking a blocked pointer-over entity: its cursor
             // property still resolves the disabled slot (MAT-25).
             *hovered_entity = Some(entity);

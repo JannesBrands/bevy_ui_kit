@@ -222,6 +222,7 @@ pub fn update_md3_ripple_materials_system(
         Option<&Md3BaseElevation>,
         Option<&mut Md3ElevationTransition>,
         Option<&mut Md3ActionPaletteTransition>,
+        Option<&bevy::picking::hover::PickingInteraction>,
     )>,
     // One combined paint query (the system is at Bevy's parameter limit;
     // the ancestor-opacity query above takes the slot the separate channel
@@ -276,6 +277,7 @@ pub fn update_md3_ripple_materials_system(
         base_elevation,
         transition,
         palette,
+        picking,
     ) in &mut ripples
     {
         // Effective theme for this entity (WP-26-11/MAT-02+MAT-03):
@@ -334,8 +336,24 @@ pub fn update_md3_ripple_materials_system(
                     || gesture.origin.distance(gesture.position)
                         > Md3TouchGestureState::TAP_SLOP_DP)
         });
+        // "Moved out" reads the aggregated picking state, not the
+        // mirrored hover flag: a touch press is never hovered, so the
+        // flag alone would cancel every touch ripple on its first
+        // frame. `PickingInteraction::Pressed`/`Hovered` means a
+        // pointer is still over the surface; the aggregation clears
+        // it to `None` once the press slides off. Without a picking
+        // component (headless hand-driven presses) the hover flag
+        // remains the proxy.
+        let still_over = match picking {
+            Some(
+                bevy::picking::hover::PickingInteraction::Pressed
+                | bevy::picking::hover::PickingInteraction::Hovered,
+            ) => true,
+            Some(_) => false,
+            None => interaction.is_none_or(|state| state.hovered),
+        };
         let moved_out =
-            has_pressed && interaction.is_some_and(|state| !state.hovered && !state.disabled);
+            has_pressed && !still_over && interaction.is_none_or(|state| !state.disabled);
         if is_pressed
             && !is_disabled
             && (moved_out || gesture_dragging)

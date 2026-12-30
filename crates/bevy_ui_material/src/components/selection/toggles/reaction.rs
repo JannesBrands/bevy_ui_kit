@@ -21,6 +21,7 @@ use super::common::{
 use super::radio::Md3RadioStyleProperties;
 use super::switch::{Md3SwitchState, Md3SwitchStyleProperties, Md3SwitchThumb};
 use super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind};
+use crate::core::a11y::Md3FocusRingPolicy;
 use crate::core::events::Md3CheckboxValue;
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
@@ -628,12 +629,26 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
+    focus_policy: Option<Res<Md3FocusRingPolicy>>,
     ticker_gate: TickerGate,
     mut queries: ToggleReactionQueries,
 ) {
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let theme_changed = theme.as_ref().is_some_and(DetectChanges::is_changed);
+    // Flutter's focus fade is driven by `onShowFocusHighlight`
+    // (`widgets/toggleable.dart` `buildToggleableWithChild` over
+    // `FocusableActionDetector`, `widgets/actions.dart`): shown only
+    // in `FocusHighlightMode.traditional`. A pointer press — touch
+    // included — switches the highlight mode to touch
+    // (`focus_manager.dart` `_HighlightModeManager`), so focus the
+    // press acquired paints no focus disc until a key press restores
+    // keyboard mode. Same gate the focus ring and the ripple
+    // highlight channels already read (`Md3FocusRingPolicy`); the
+    // mirrored `Md3InteractionState.focused` itself stays raw.
+    let show_focus_highlight = !focus_policy
+        .as_deref()
+        .is_some_and(|policy| policy.pointer_focus);
 
     let mut style_changed_entities: Vec<Entity> = Vec::new();
     style_changed_entities.extend(queries.checkbox_style_changed.iter());
@@ -662,7 +677,7 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
         let input = ReactionInput {
             pressed: interaction.pressed,
             hovered: interaction.hovered,
-            focused: interaction.focused,
+            focused: interaction.focused && show_focus_highlight,
             disabled: interaction.disabled || kind_disabled,
         };
         if reaction.needs_work(
@@ -709,7 +724,7 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
         let input = ReactionInput {
             pressed: interaction.pressed,
             hovered: interaction.hovered,
-            focused: interaction.focused,
+            focused: interaction.focused && show_focus_highlight,
             disabled: interaction.disabled || kind_disabled,
         };
         let muted = !ticker_gate.allows(entity);
@@ -732,7 +747,10 @@ pub(in crate::components::selection) fn advance_toggle_reactions_system(
             };
             let scheme = scheme_cell
                 .get_or_insert_with(|| resolve_scheme(theme, scheme_cache.as_deref_mut()));
-            let live = *interaction;
+            let live = Md3InteractionState {
+                focused: interaction.focused && show_focus_highlight,
+                ..*interaction
+            };
             let fields = match transition_kind {
                 Md3SelectionTransitionKind::Checkbox => {
                     let Ok((state, style)) = queries.checkbox_states.get(entity) else {
