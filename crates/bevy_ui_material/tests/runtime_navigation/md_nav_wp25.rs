@@ -205,3 +205,67 @@ fn wp25_rail_destinations_arrow_navigate_vertically() {
         "ArrowUp steps back to destination 1"
     );
 }
+
+/// Issue #368: in RTL the bar container mirrors (destination 0 at
+/// the right edge), and arrows are physical — `ArrowRight` at the
+/// right edge stays, `ArrowLeft` steps to the next destination.
+/// This is the shared-root behaviour after the Md3 directional
+/// octant stopped mirroring in RTL (Flutter's directional
+/// traversal is physical, `focus_traversal.dart`).
+#[test]
+fn wp25_bar_destinations_arrow_navigate_physically_in_rtl() {
+    let mut app = test_app_with_keyboard();
+    let bar = spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationBar::new(destinations(3)).spawn(parent, theme)
+    });
+    app.update();
+    let items: Vec<Entity> = items_of(&app, bar)
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .collect();
+    assert_eq!(items.len(), 3);
+    // Mirrored geometry: destination 0 rightmost.
+    for (item, center_x) in items.iter().zip([240.0, 140.0, 40.0]) {
+        fake_geometry(
+            &mut app,
+            *item,
+            Vec2::new(center_x, 36.0),
+            Vec2::new(80.0, 72.0),
+        );
+    }
+    app.update();
+    app.update();
+
+    focus(&mut app, items[0]);
+    app.update();
+    press_key_chord(&mut app, KeyCode::ArrowRight, false);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(items[0]),
+        "rtl: ArrowRight at the right edge stays"
+    );
+    press_key_chord(&mut app, KeyCode::ArrowLeft, false);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(items[1]),
+        "rtl: ArrowLeft steps to destination 1"
+    );
+    press_key_chord(&mut app, KeyCode::ArrowLeft, false);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(items[2]),
+        "rtl: ArrowLeft steps to destination 2"
+    );
+    press_key_chord(&mut app, KeyCode::ArrowLeft, false);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(items[2]),
+        "rtl: ArrowLeft at the left edge stays"
+    );
+    press_key_chord(&mut app, KeyCode::ArrowRight, false);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(items[1]),
+        "rtl: ArrowRight steps back to destination 1"
+    );
+}

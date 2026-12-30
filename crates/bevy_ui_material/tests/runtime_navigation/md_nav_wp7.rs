@@ -267,6 +267,21 @@ fn the_indicator_covers_the_divider() {
     assert!(stack(divider) < stack(indicator));
 }
 
+/// First content-row child of a strip: the spacer or first tab,
+/// descending through the scrollable content wrapper when present.
+fn first_content_child(app: &bevy::app::App, strip: Entity) -> Entity {
+    let first = children_of(app, strip)[0];
+    if app
+        .world()
+        .entity(first)
+        .contains::<bevy_ui_material::components::navigation::Md3TabItem>()
+    {
+        first
+    } else {
+        children_of(app, first)[0]
+    }
+}
+
 #[test]
 fn wp7_start_offset_spacer_and_center_alignment() {
     let mut app = test_app_with_keyboard();
@@ -277,7 +292,7 @@ fn wp7_start_offset_spacer_and_center_alignment() {
             .spawn(parent, theme)
     });
     app.update();
-    let first = children_of(&app, strip)[0];
+    let first = first_content_child(&app, strip);
     assert_eq!(
         node(&app, first).width,
         Val::Px(52.0),
@@ -294,7 +309,7 @@ fn wp7_start_offset_spacer_and_center_alignment() {
             .spawn(parent, theme)
     });
     app.update();
-    let first = children_of(&app, strip)[0];
+    let first = first_content_child(&app, strip);
     assert!(
         app.world()
             .entity(first)
@@ -313,7 +328,7 @@ fn wp7_start_offset_spacer_and_center_alignment() {
             .spawn(parent, theme)
     });
     app.update();
-    let first = children_of(&app, strip)[0];
+    let first = first_content_child(&app, strip);
     assert!(
         app.world()
             .entity(first)

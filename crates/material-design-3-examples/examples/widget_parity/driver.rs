@@ -103,6 +103,11 @@ pub(crate) struct DriverState {
     last_root_size: Option<Vec2>,
     shot_outcome: Option<ShotOutcome>,
     exit_written: bool,
+    /// Direction last written to the theme, so the mutable theme
+    /// access in `drive` happens only on per-case transitions
+    /// (taking `ResMut` every frame would mark the theme changed
+    /// every frame and retrigger the theme syncs into every shot).
+    applied_rtl: Option<bool>,
 }
 
 /// Next stage after a wait plan elapses.
@@ -135,6 +140,7 @@ impl DriverState {
             last_root_size: None,
             shot_outcome: None,
             exit_written: false,
+            applied_rtl: None,
         }
     }
 
@@ -244,7 +250,7 @@ struct Ctx<'a> {
 pub(crate) fn drive(
     mut state: ResMut<'_, DriverState>,
     mut strategy: ResMut<'_, TimeUpdateStrategy>,
-    theme: Option<Res<'_, Md3Theme>>,
+    mut theme: Option<ResMut<'_, Md3Theme>>,
     cupertino_theme: Option<Res<'_, CupertinoThemeData>>,
     fonts: Res<'_, FontHandles>,
     asset_server: Res<'_, AssetServer>,
@@ -261,6 +267,20 @@ pub(crate) fn drive(
         // No window yet (first frames); next frame retries.
         return;
     };
+    // Per-case direction: take the mutable theme only on a case
+    // transition (see `applied_rtl`), never per frame.
+    if let Some(rtl) = state.case().map(|case| case.rtl)
+        && state.applied_rtl != Some(rtl)
+    {
+        state.applied_rtl = Some(rtl);
+        if let Some(theme) = theme.as_deref_mut() {
+            theme.direction = if rtl {
+                bevy_ui_material::foundations::theme::LayoutDirection::Rtl
+            } else {
+                bevy_ui_material::foundations::theme::LayoutDirection::Ltr
+            };
+        }
+    }
     let mut ctx = Ctx {
         state: &mut state,
         strategy: &mut strategy,

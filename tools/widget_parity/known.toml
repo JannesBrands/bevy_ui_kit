@@ -247,6 +247,107 @@ hue = 15.0
 reason = "Rasterization of the label line after the drag: the drag shift itself matches (Components moves -120 dp on both sides from the selected shot), word bboxes match within 1 dp (Typography x187.5..267.5 against 188..268; the clipped Accessibility edge sits +1 dp in the kit, accumulating per-tab text-width rounding), darkest roles match (Components primary), and kit ink is 8-11% lower per word (91/587/720/278 against 108/640/812/310)."
 
 [[difference]]
+case = "tabs_primary_rtl_keyboard"
+shot = "rest"
+area = [287, 47, 288, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization of the One label line in RTL rest: One ink bbox identical on both sides (x542..593 px at DPR 2, min-channel < 150 measured), darkest primary (101,85,143) both, kit ink 48407 against 58358 (-17%, the small-text linear-blend gap); Three bbox (113,189) against (114,189) and Two (333,386) both, darkest onSurfaceVariant (73,69,78) both. The 1 dp sliver at x287 is the mirror of the LTR focus_second residual."
+
+[[difference]]
+case = "tabs_primary_rtl_keyboard"
+shot = "arrow_left"
+area = [287, 47, 288, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization of the One label line with Two focused: One ink bbox identical on both sides (x542..593 px, min-channel < 150 measured), darkest primary (101,85,143) both, kit ink 48407 against 58358 (-17%); Two bbox (333,386) both sides, darkest onSurfaceVariant (73,69,78) both. Same measured sliver as rest."
+
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "rest"
+area = [25, 41, 53, 55]
+shape = 169
+tone = 25.6
+hue = 1.2
+reason = "Typography fragment at the left clip edge in RTL rest (min-channel < 150 measured): the fragment starts at the strip edge x48 px on both sides and ends x102 (kit) against x104 (Flutter); darkest onSurfaceVariant (73,69,78) both. Kit ink in the fragment region is 86555 against 103631 (-16%) — the partially clipped word measures narrower in the kit (LTR Typography ink spans x449..547 against x442..547)."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "slide_100ms"
+area = [25, 41, 53, 55]
+shape = 169
+tone = 25.6
+hue = 1.2
+reason = "Typography fragment at the left clip edge mid-slide in RTL (min-channel < 150 measured): starts at x48 px on both sides, ends x102 (kit) against x104 (Flutter); darkest onSurfaceVariant (73,69,78) both. Kit ink in the fragment region is 85159 against 101554 (-16%) — same narrower-word measurement gap as at rest."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "selected"
+area = [25, 41, 53, 55]
+shape = 169
+tone = 25.6
+hue = 1.2
+reason = "Typography fragment at the left clip edge with Components selected in RTL (min-channel < 150 measured): starts at x48 px on both sides, ends x102 (kit) against x104 (Flutter); darkest onSurfaceVariant (73,69,78) both. Kit ink in the fragment region is 84065 against 100067 (-16%) — same narrower-word measurement gap as at rest."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "edge_dragged"
+area = [25, 41, 53, 55]
+shape = 169
+tone = 25.6
+hue = 1.2
+reason = "Typography fragment at the left clip edge after the RTL edge drag (min-channel < 150 measured): starts at x48 px on both sides, ends x102 (kit) against x104 (Flutter); darkest onSurfaceVariant (73,69,78) both. Kit ink in the fragment region is 84065 against 100067 (-16%), identical pixels to the selected shot since the strip did not move."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "rest"
+area = [20, 40, 340, 56]
+shape = 169
+tone = 22.9
+hue = 1.3
+reason = "Rasterization of the label line in RTL rest (min-channel < 150 measured): Overview ink bbox kit x409..533 px against Flutter x409..534 px, Components x171..339 against x172..341, darkest roles match (Overview primary (101,85,143), others onSurfaceVariant (73,69,78)), kit ink 15-17% lower per word (Overview 104521/123203, Components 161717/194354, Typography fragment region 86555/103631). The Typography fragment starts at the strip edge x48 px on both sides; its ink is lower because the kit word measures narrower (LTR Typography ink spans x449..547 against x442..547)."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "slide_100ms"
+area = [20, 40, 340, 56]
+shape = 169
+tone = 22.9
+hue = 10.1
+reason = "Rasterization of the label line mid-slide in RTL (min-channel < 150 measured): word bboxes as at rest (Overview x409..533 against x409..534, Components x171..339 against x172..341), lerped darkest colours match on both sides (Components (89,78,115), Overview (85,76,106)), kit ink 16-17% lower per word (Overview 110303/132009, Components 154707/184459, Typography fragment region 85159/101554)."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "selected"
+area = [20, 40, 340, 56]
+shape = 169
+tone = 22.9
+hue = 15.7
+reason = "Rasterization of the label line with Components selected in RTL (min-channel < 150 measured): word bboxes as at rest (Overview x409..533 against x409..534, Components x171..339 against x172..341), darkest roles match (Components primary (101,85,143), Overview onSurfaceVariant (73,69,78)), kit ink 15-17% lower per word (Overview 114813/138030, Components 147142/173913, Typography fragment region 84065/100067)."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "edge_dragged"
+area = [20, 40, 340, 56]
+shape = 169
+tone = 22.9
+hue = 15.7
+reason = "Rasterization of the label line after the leftward edge drag in RTL: the strip does not move (Components indicator bar x169..342 px in the kit against x170..342 in Flutter; word bboxes identical to the selected shot — Overview x409..533 against x409..534, Components x171..339 against x172..341, min-channel < 150 measured), darkest roles match (Components primary, Overview onSurfaceVariant), kit ink 15-17% lower per word (114813/138030, 147142/173913, Typography fragment region 84065/100067). Same measured line as the selected shot."
+
+[[difference]]
+case = "tabs_scrollable_rtl"
+shot = "dragged"
+area = [20, 40, 340, 56]
+shape = 173
+tone = 50.0
+hue = 15.0
+reason = "Rasterization of the label line after the rightward RTL drag: the drag lands on the same offset (Components indicator bar x369..542 px in the kit against x370..542 in Flutter), word fragments at the left edge align within 2 px (first ink runs (53,57) against (55,60) px, min-channel < 150 measured), Overview bbox (391,539) against (393,539) with darkest primary (101,85,143) both, and kit ink is 15-23% lower in the left/mid regions (82918/107259 and 163135/196449 for the Typography/Components words) — the coverage gap on the partially clipped words."
+
+
+[[difference]]
 case = "tabs_primary_keyboard"
 shot = "focus_second"
 area = [79, 47, 80, 52]

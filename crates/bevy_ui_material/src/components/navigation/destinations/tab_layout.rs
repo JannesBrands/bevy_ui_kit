@@ -152,7 +152,14 @@ fn leading_offset_dp(rects: &[TabLayoutRect], content_width: f32, rtl: bool) -> 
 /// scroll: the declared content width is distributed over them when the host
 /// declares one, and the 90 dp Material minimum otherwise (headless hosts).
 ///
-/// RTL mirrors the rectangles inside the content width.
+/// RTL rectangles always live in logical (from-start) coordinates:
+/// measured globals are physical, so in RTL they are mirrored
+/// inside the content width after the leading inset is read from
+/// the physical rects.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one cohesive measured-layout pass: globals measure, unmeasured fallback, and logical mirroring"
+)]
 pub(super) fn build_tab_layout(
     strip: Entity,
     strip_node: &ComputedNode,
@@ -169,11 +176,21 @@ pub(super) fn build_tab_layout(
             - strip_node.size().x / 2.0
             - strip_node.scroll_position.x
     });
-    let mut tabs: Vec<(usize, f32, Option<f32>, f32)> = children
-        .get(strip)
-        .ok()?
-        .iter()
-        .copied()
+    let mut slot_entities = Vec::new();
+    for child in children.get(strip).ok()?.iter().copied() {
+        if tab_nodes.get(child).is_ok() {
+            slot_entities.push(child);
+        } else if let Ok(grandchildren) = children.get(child) {
+            slot_entities.extend(
+                grandchildren
+                    .iter()
+                    .copied()
+                    .filter(|grandchild| tab_nodes.get(*grandchild).is_ok()),
+            );
+        }
+    }
+    let mut tabs: Vec<(usize, f32, Option<f32>, f32)> = slot_entities
+        .into_iter()
         .filter_map(|child| {
             let (item, computed) = tab_nodes.get(child).ok()?;
             let inverse = computed.inverse_scale_factor;
@@ -250,8 +267,6 @@ pub(super) fn build_tab_layout(
         let width = widths[position];
         let left = if use_globals {
             global_left.unwrap_or(0.0)
-        } else if rtl {
-            content_width - accumulated - width
         } else {
             accumulated
         };
@@ -263,7 +278,28 @@ pub(super) fn build_tab_layout(
             label_width,
         }
     });
-    let leading_offset_dp = leading_offset_dp(&rects, content_width, rtl);
+    // Rects always live in logical (from-start) coordinates: the
+    // fallback accumulation above builds them directly, and
+    // measured globals are mirrored into the same frame below. The
+    // leading inset is read from the physical rects first (in RTL
+    // it is the space beyond tab 0 at the content's end edge); the
+    // unmeasured fallback has no inset to read.
+    let leading_offset_dp = if rtl && !use_globals {
+        0.0
+    } else {
+        leading_offset_dp(&rects, content_width, rtl)
+    };
+    let rects = if rtl && use_globals {
+        rects
+            .into_iter()
+            .map(|rect| TabLayoutRect {
+                left: content_width - (rect.left + rect.width),
+                ..rect
+            })
+            .collect()
+    } else {
+        rects
+    };
     Some(TabLayout {
         rects,
         content_width,
@@ -280,7 +316,6 @@ pub(super) fn indicator_rect_at_value(
     target: f32,
     variant: Md3TabsVariant,
     mode: Md3TabIndicatorAnimation,
-    rtl: bool,
     size: Option<Md3TabIndicatorSize>,
     label_padding_dp: f32,
     indicator_padding_x_dp: f32,
@@ -334,10 +369,12 @@ pub(super) fn indicator_rect_at_value(
             Some((left, width.max(0.0)))
         }
         Md3TabIndicatorAnimation::Elastic => {
-            // Increasing indices move right in LTR and left in RTL; the
-            // leading edge accelerates while the trailing edge decelerates
-            // (`tabs.dart:732-762`, indexIsChanging branch).
-            let moving_right = forward != rtl;
+            // Rects are logical (from-start), so movement direction
+            // is the index direction itself; the leading edge
+            // accelerates while the trailing edge decelerates
+            // (`tabs.dart:732-762`, indexIsChanging branch). The
+            // physical mirror happens at paint time in the slot.
+            let moving_right = forward;
             let (left_fraction, right_fraction) = if moving_right {
                 (elastic_accelerate(fraction), elastic_decelerate(fraction))
             } else {
@@ -371,7 +408,6 @@ pub(super) fn indicator_rect_elastic_tap(
     to_index: usize,
     value: f32,
     variant: Md3TabsVariant,
-    rtl: bool,
     size: Option<Md3TabIndicatorSize>,
     label_padding_dp: f32,
     indicator_padding_x_dp: f32,
@@ -400,9 +436,9 @@ pub(super) fn indicator_rect_elastic_tap(
         0.0
     };
     let tab_change_progress = 1.0 - progress_left;
-    // Increasing indices move right in LTR and left in RTL, like the
-    // piecewise elastic branch above.
-    let moving_right = (usize_to_f32(to_index) >= value) != rtl;
+    // Logical rects: increasing indices move right in the logical
+    // frame, like the piecewise elastic branch above.
+    let moving_right = usize_to_f32(to_index) >= value;
     let (left_fraction, right_fraction) = if moving_right {
         (
             elastic_accelerate(tab_change_progress),
@@ -422,12 +458,19 @@ pub(super) fn indicator_rect_elastic_tap(
 }
 
 /// Writes an in-flight indicator rect into `node`.
+///
+/// `center` is relative to the host slot's logical (from-start)
+/// left edge; in RTL the slot's physical left edge is its logical
+/// right edge, so the centre mirrors within the host width.
 pub(super) fn set_tab_indicator_slide_geometry(
     node: &mut Node,
     variant: Md3TabsVariant,
     center: f32,
     width: f32,
+    host_width: f32,
+    rtl: bool,
 ) {
+    let center = if rtl { host_width - center } else { center };
     let width = width.max(0.0);
     node.width = Val::Px(width);
     node.margin.left = Val::Px(0.0);
@@ -573,11 +616,16 @@ pub(super) fn tab_layout_fingerprint(
     );
     mix(&mut hash, u64::from(strip_node.size().x.to_bits()));
     mix(&mut hash, u64::from(strip_node.scroll_position.x.to_bits()));
-    let children = children.get(strip).ok()?;
+    if children.get(strip).is_err() {
+        return None;
+    }
+    // Runs every frame: iterate slots inline (direct children, or
+    // grandchildren under the scrollable content wrapper) with no
+    // allocation.
     let mut measured = 0_usize;
-    for child in children {
-        let Ok((item, computed)) = tab_nodes.get(*child) else {
-            continue;
+    let mut mix_slot = |child: Entity| {
+        let Ok((item, computed)) = tab_nodes.get(child) else {
+            return;
         };
         measured += 1;
         mix(&mut hash, child.to_bits());
@@ -589,13 +637,24 @@ pub(super) fn tab_layout_fingerprint(
             u64::from(computed.inverse_scale_factor.to_bits()),
         );
         let global_x = globals
-            .get(*child)
+            .get(child)
             .ok()
             .map(|global| Affine2::from(*global).translation.x);
         mix(
             &mut hash,
             global_x.map_or(u64::MAX, |value| u64::from(value.to_bits())),
         );
+    };
+    for child in children.get(strip).ok()?.iter().copied() {
+        if tab_nodes.get(child).is_ok() {
+            mix_slot(child);
+        } else if let Ok(grandchildren) = children.get(child) {
+            for grandchild in grandchildren.iter().copied() {
+                if tab_nodes.get(grandchild).is_ok() {
+                    mix_slot(grandchild);
+                }
+            }
+        }
     }
     // WP-7: label sizes feed the layout too (label-size indicators).
     for (entity, computed) in label_nodes.iter() {
@@ -707,7 +766,6 @@ mod tests {
             to,
             value,
             Md3TabsVariant::Primary,
-            false,
             Some(Md3TabIndicatorSize::Label),
             16.0,
             0.0,

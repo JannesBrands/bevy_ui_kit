@@ -221,6 +221,9 @@ Future<void> _record(
       child: Builder(builder: build),
     ),
   );
+  final Widget directed = spec['direction'] == 'rtl'
+      ? Directionality(textDirection: TextDirection.rtl, child: padded)
+      : padded;
   await tester.pumpWidget(
     RepaintBoundary(
       key: _canvas,
@@ -230,7 +233,7 @@ Future<void> _record(
           theme: brightness == Brightness.dark
               ? const CupertinoThemeData(brightness: Brightness.dark)
               : null,
-          home: CupertinoPageScaffold(child: padded),
+          home: CupertinoPageScaffold(child: directed),
         ),
         'material' => MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -243,7 +246,7 @@ Future<void> _record(
                 ? null
                 : const Color(0xFF6750A4),
           ),
-          home: Scaffold(body: padded),
+          home: Scaffold(body: directed),
         ),
         _ => fail('unknown design system $system'),
       },

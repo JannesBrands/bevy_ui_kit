@@ -79,6 +79,8 @@ pub(crate) struct CaseSpec {
     pub(crate) widget: String,
     pub(crate) system: DesignSystem,
     pub(crate) variant: Variant,
+    /// `"direction": "rtl"`: render the case in a right-to-left theme.
+    pub(crate) rtl: bool,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) steps: Vec<Step>,
@@ -173,6 +175,16 @@ fn parse_case(entry: &serde_json::Value) -> Result<CaseSpec, String> {
         Some(_) => string_field("widget")?.to_owned(),
     };
     let variant = parse_variant(&id, object)?;
+    let rtl = match object.get("direction") {
+        None => false,
+        Some(value) if value.as_str() == Some("ltr") => false,
+        Some(value) if value.as_str() == Some("rtl") => true,
+        Some(value) => {
+            return Err(format!(
+                "case {id:?} has unknown direction {value} (expected \"ltr\" or \"rtl\")"
+            ));
+        }
+    };
     let size = object
         .get("size")
         .and_then(serde_json::Value::as_array)
@@ -203,6 +215,7 @@ fn parse_case(entry: &serde_json::Value) -> Result<CaseSpec, String> {
         widget,
         system,
         variant,
+        rtl,
         width,
         height,
         steps,

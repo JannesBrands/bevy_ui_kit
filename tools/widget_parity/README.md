@@ -46,6 +46,7 @@ A Material case can change this with optional fields:
 | `"theme": "baseline"` | The default theme without a seed, on both sides |
 | `"dpr"` | 1, 2 (default) or 3 pixels per logical pixel |
 | `"focus_ring": false` | The kit paints no keyboard focus ring. Flutter has none, and the ring is so large that its entry would hide what is inside it; keep the ring in at least one case |
+| `"direction": "rtl"` | Renders the case in a right-to-left theme (Flutter `Directionality`, kit theme direction) |
 
 ## Steps
 

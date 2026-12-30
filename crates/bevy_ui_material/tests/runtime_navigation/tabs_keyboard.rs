@@ -5,17 +5,15 @@
 //! (`material/tabs.dart:2071`, `widgets/app.dart:1274-1291`,
 //! `focus_traversal.dart:601-663`).
 
-use super::common::{
-    pin_standard_density_theme, press_key_chord, spawn_ui, tab_items, test_app_with_keyboard, tick,
-};
+use super::common::{press_key_chord, spawn_ui, tab_items, test_app_with_keyboard, tick};
 
 use super::helpers::fabricate;
 use super::observe_selection;
+use super::tabs_order::{full_window_app, tap_key, tap_tab};
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::input::ButtonState;
-use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::input::keyboard::KeyCode;
 use bevy::input_focus::InputFocus;
 use bevy::prelude::Node;
 use bevy::ui::Val;
@@ -24,95 +22,6 @@ use bevy_ui_material::components::navigation::{Md3Tabs, Md3TabsState, Md3TabsVar
 use bevy_ui_material::core::layout::Md3ScrollViewport;
 use bevy_ui_material::foundations::theme::Md3Theme;
 use std::time::Duration;
-
-/// Full windowed app for the real-`KeyboardInput` traversal tests
-/// (#350): input, dispatch, picking and UI plugins plus a primary
-/// window spawned before `finish()` (so the startup observers
-/// attach), so keys flow through `InputPlugin` and the
-/// focused-input dispatch on the window entity, exactly like the
-/// parity driver writes them.
-fn full_window_app() -> (App, Entity) {
-    use bevy::asset::AssetApp as _;
-    use bevy::prelude::MinimalPlugins;
-
-    let mut app = App::new();
-    app.add_plugins((
-        MinimalPlugins,
-        bevy::asset::AssetPlugin::default(),
-        bevy::camera::visibility::VisibilityPlugin,
-        bevy::input::InputPlugin,
-        bevy::input_focus::InputDispatchPlugin,
-        bevy::picking::PickingPlugin,
-        bevy::picking::InteractionPlugin,
-        bevy::text::TextPlugin,
-        bevy::ui::UiPlugin,
-        bevy_ui_material::Md3Plugin,
-    ));
-    pin_standard_density_theme(&mut app);
-    let window = app
-        .world_mut()
-        .spawn((bevy::window::Window::default(), bevy::window::PrimaryWindow))
-        .id();
-    app.init_asset::<bevy::image::Image>();
-    app.init_asset::<bevy::image::TextureAtlasLayout>();
-    app.init_asset::<bevy::mesh::Mesh>();
-    app.init_asset::<bevy::mesh::skinning::SkinnedMeshInverseBindposes>();
-    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
-        Duration::ZERO,
-    ));
-    app.world_mut()
-        .resource_mut::<bevy::time::Time<bevy::time::Virtual>>()
-        .set_max_delta(Duration::from_secs(60));
-    app.finish();
-    app.update();
-    (app, window)
-}
-
-/// One real key transition on the window, then one frame.
-fn key_transition(app: &mut App, window: Entity, key_code: KeyCode, state: ButtonState) {
-    let logical = match key_code {
-        KeyCode::Tab => Key::Tab,
-        KeyCode::ShiftLeft | KeyCode::ShiftRight => Key::Shift,
-        KeyCode::Enter | KeyCode::NumpadEnter => Key::Enter,
-        KeyCode::Space => Key::Space,
-        KeyCode::ArrowLeft => Key::ArrowLeft,
-        KeyCode::ArrowRight => Key::ArrowRight,
-        KeyCode::ArrowUp => Key::ArrowUp,
-        KeyCode::ArrowDown => Key::ArrowDown,
-        _ => unreachable!("only traversal keys are driven here"),
-    };
-    app.world_mut()
-        .write_message(KeyboardInput {
-            key_code,
-            logical_key: logical,
-            state,
-            text: None,
-            repeat: false,
-            window,
-        })
-        .expect("keyboard message buffer");
-    app.update();
-}
-
-/// A full key tap: press frame, release frame, then two settle frames
-/// (the shape issue #351's #350-adjacent traversal tests use).
-fn tap_key(app: &mut App, window: Entity, key_code: KeyCode) {
-    key_transition(app, window, key_code, ButtonState::Pressed);
-    key_transition(app, window, key_code, ButtonState::Released);
-    app.update();
-    app.update();
-}
-
-/// `Tab` tap, optionally with `Shift` held across the press.
-fn tap_tab(app: &mut App, window: Entity, shift: bool) {
-    if shift {
-        key_transition(app, window, KeyCode::ShiftLeft, ButtonState::Pressed);
-    }
-    tap_key(app, window, KeyCode::Tab);
-    if shift {
-        key_transition(app, window, KeyCode::ShiftLeft, ButtonState::Released);
-    }
-}
 
 /// Issue #350: Flutter focuses every tab in turn with `Tab` (each tab
 /// is an `InkWell` with its own focus node, `material/tabs.dart:2071`;
@@ -323,14 +232,14 @@ fn tabbing_to_an_offscreen_tab_reveals_it_without_selecting() {
     );
 }
 
-/// Issue #350, arrow keys: Flutter binds the arrows to directional
-/// focus (`app.dart:1286-1291`) — physical geometry, no wrap at the
-/// ends, and focus alone never selects. Sequential `Tab` order is
-/// logical in RTL too. (RTL *arrow* direction follows the shared
-/// Md3 traversal octant mirror in `core/a11y/focus.rs`, which
-/// assumes a mirrored row; this strip's row direction is not
-/// mirrored by the theme — a pre-existing kit-wide gap outside
-/// #350, so the RTL case here pins only Tab order and selection.)
+/// Issue #350/#368, arrow keys: Flutter binds the arrows to
+/// directional focus (`app.dart:1286-1291`) — *physical* geometry
+/// in both reading directions (verified against the recorded RTL
+/// parity reference: focus overlay stays on tab 1 after
+/// `ArrowRight` from the rightmost tab, moves to tab 2 on
+/// `ArrowLeft`). No wrap at the ends; focus alone never selects.
+/// Sequential `Tab` order is reading order in RTL too (tab 1 first,
+/// now the rightmost slot).
 #[test]
 fn arrow_keys_move_focus_between_tabs_without_selecting() {
     use bevy_ui_material::foundations::theme::LayoutDirection;
@@ -356,39 +265,68 @@ fn arrow_keys_move_focus_between_tabs_without_selecting() {
                 .expect("tabs state")
                 .selected_index
         };
+        let centers: Vec<f32> = items
+            .iter()
+            .map(|e| {
+                bevy::math::Affine2::from(
+                    *app.world()
+                        .entity(*e)
+                        .get::<bevy::ui::UiGlobalTransform>()
+                        .expect("laid out tab"),
+                )
+                .translation
+                .x
+            })
+            .collect();
+        if rtl {
+            assert!(
+                centers[0] > centers[1] && centers[1] > centers[2],
+                "rtl: tab centres descend left-to-right (first tab at the right), got {centers:?}"
+            );
+        } else {
+            assert!(
+                centers[0] < centers[1] && centers[1] < centers[2],
+                "ltr: tab centres ascend, got {centers:?}"
+            );
+        }
 
         tap_tab(&mut app, window, false);
         assert_eq!(
             focused(&app),
             Some(items[0]),
-            "rtl={rtl}: Tab lands on tab 1"
+            "rtl={rtl}: Tab lands on tab 1 (reading order)"
         );
-        tap_tab(&mut app, window, false);
+
+        let steps: &[(KeyCode, usize)] = if rtl {
+            &[
+                (KeyCode::ArrowRight, 0),
+                (KeyCode::ArrowLeft, 1),
+                (KeyCode::ArrowLeft, 2),
+                (KeyCode::ArrowLeft, 2),
+                (KeyCode::ArrowRight, 1),
+            ]
+        } else {
+            &[
+                (KeyCode::ArrowRight, 1),
+                (KeyCode::ArrowRight, 2),
+                (KeyCode::ArrowRight, 2),
+                (KeyCode::ArrowLeft, 1),
+            ]
+        };
+        for (key, want) in steps {
+            tap_key(&mut app, window, *key);
+            assert_eq!(
+                focused(&app),
+                Some(items[*want]),
+                "rtl={rtl}: {key:?} lands on tab {want}"
+            );
+        }
+        tap_key(&mut app, window, KeyCode::ArrowDown);
         assert_eq!(
             focused(&app),
             Some(items[1]),
-            "rtl={rtl}: second Tab lands on tab 2"
+            "rtl={rtl}: ArrowDown leaves focus in the row (nothing below)"
         );
-        assert_eq!(selected(&app), 0, "rtl={rtl}: focus alone never selects");
-
-        if !rtl {
-            tap_key(&mut app, window, KeyCode::ArrowRight);
-            assert_eq!(focused(&app), Some(items[2]), "ltr: ArrowRight moves on");
-            tap_key(&mut app, window, KeyCode::ArrowRight);
-            assert_eq!(
-                focused(&app),
-                Some(items[2]),
-                "ltr: ArrowRight at the edge stays"
-            );
-            tap_key(&mut app, window, KeyCode::ArrowLeft);
-            assert_eq!(focused(&app), Some(items[1]), "ltr: ArrowLeft steps back");
-            tap_key(&mut app, window, KeyCode::ArrowDown);
-            assert_eq!(
-                focused(&app),
-                Some(items[1]),
-                "ltr: ArrowDown leaves focus in the row (nothing below)"
-            );
-        }
         assert_eq!(selected(&app), 0, "rtl={rtl}: arrows never select");
 
         tap_key(&mut app, window, KeyCode::Enter);
@@ -607,4 +545,372 @@ fn focused_tab_slot_announces_tab_name_selection_and_disabled_state() {
         node_of(&app, items[0]).is_disabled(),
         "disabled tab publishes disabled"
     );
+}
+
+/// Issue #368, scrollable RTL: slots spawn in reverse order and
+/// offsets are physical (`max - logical`). Fabricated geometry
+/// mirrors the LTR reveal test: six 150 dp tabs, 900 dp content in
+/// a 300 dp viewport (`max = 600`). Tab 4's logical reveal target
+/// is 450 and its centred target 525, so the physical offsets are
+/// 150 and 75; tab 0 sits at physical offset 600 (start edge).
+#[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "tab index below 6 is exact in f32"
+)]
+fn rtl_scrollable_tabbing_reveals_and_centres_in_physical_offsets() {
+    use bevy::ui::{ComputedNode, UiGlobalTransform};
+    use bevy_ui_material::foundations::theme::LayoutDirection;
+
+    let mut app = test_app_with_keyboard();
+    app.world_mut().resource_mut::<Md3Theme>().direction = LayoutDirection::Rtl;
+    let tabs = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new([
+            "Overview",
+            "Projects",
+            "Planning",
+            "Milestones",
+            "Resources",
+            "Reports",
+        ])
+        .variant(Md3TabsVariant::Secondary)
+        .scrollable(true)
+        .spawn(parent, theme)
+    });
+    app.update();
+    // Descending fabricated globals: tab 0 at the right end.
+    let items: Vec<Entity> = tab_items(&mut app).into_iter().map(|(e, _)| e).collect();
+    assert_eq!(items.len(), 6);
+    for (index, entity) in items.iter().enumerate() {
+        app.world_mut()
+            .entity_mut(*entity)
+            .get_mut::<ComputedNode>()
+            .expect("tab layout node")
+            .size = bevy::math::Vec2::new(150.0, 48.0);
+        let center_x = 100.0 + (5 - index) as f32 * 150.0 + 75.0;
+        app.world_mut()
+            .entity_mut(*entity)
+            .insert(UiGlobalTransform::from_translation(bevy::math::Vec2::new(
+                center_x, 0.0,
+            )));
+        if let Some(label) = super::label_node(&app, *entity) {
+            app.world_mut()
+                .entity_mut(label)
+                .get_mut::<ComputedNode>()
+                .expect("label layout node")
+                .size = bevy::math::Vec2::new(80.0, 16.0);
+        }
+    }
+    app.world_mut()
+        .entity_mut(tabs)
+        .insert(UiGlobalTransform::from_translation(bevy::math::Vec2::new(
+            100.0, 0.0,
+        )));
+    {
+        let mut viewport = app
+            .world_mut()
+            .get_mut::<Md3ScrollViewport>(tabs)
+            .expect("viewport");
+        viewport.content_size = bevy::math::Vec2::new(900.0, 48.0);
+        viewport.viewport_size = bevy::math::Vec2::new(300.0, 48.0);
+        viewport.offset = bevy::math::Vec2::ZERO;
+    }
+    app.update();
+    app.update();
+
+    let offset = |app: &App| {
+        app.world()
+            .entity(tabs)
+            .get::<Md3ScrollViewport>()
+            .expect("scrollable viewport")
+            .offset
+            .x
+    };
+    let selected = |app: &App| {
+        app.world()
+            .entity(tabs)
+            .get::<Md3TabsState>()
+            .expect("tabs state")
+            .selected_index
+    };
+    assert_eq!(
+        offset(&app),
+        600.0,
+        "selected tab 0 starts centred at the physical start edge (max - logical 0)"
+    );
+
+    for (step, want) in items.iter().take(5).enumerate() {
+        press_key_chord(&mut app, KeyCode::Tab, false);
+        assert_eq!(
+            app.world().resource::<InputFocus>().get(),
+            Some(*want),
+            "Tab {step} lands on tab {step} (logical order)"
+        );
+        assert_eq!(selected(&app), 0, "focus alone never selects (tab {step})");
+    }
+    assert_eq!(
+        offset(&app),
+        150.0,
+        "tabbing to tab 4 reveals it (physical max - logical 450)"
+    );
+
+    press_key_chord(&mut app, KeyCode::Enter, false);
+    assert_eq!(selected(&app), 4);
+    tick(&mut app, Duration::from_millis(400));
+    tick(&mut app, Duration::from_millis(400));
+    assert_eq!(
+        offset(&app),
+        75.0,
+        "selection centres tab 4 (physical max - logical 525)"
+    );
+
+    for _ in 0..4 {
+        press_key_chord(&mut app, KeyCode::Tab, true);
+    }
+    app.update();
+    assert_eq!(app.world().resource::<InputFocus>().get(), Some(items[0]));
+    assert_eq!(
+        offset(&app),
+        600.0,
+        "tabbing back to tab 1 reveals it at the physical start edge"
+    );
+}
+
+/// Issue #368: flipping the theme direction at runtime mirrors a
+/// live strip (fixed: flex reversal; scrollable: child-order
+/// reversal) without touching LTR behaviour.
+#[test]
+fn runtime_direction_flip_mirrors_live_strips() {
+    use bevy_ui_material::foundations::theme::LayoutDirection;
+
+    let (mut app, window) = full_window_app();
+    let tabs = spawn_sized_tabs(&mut app, |parent, theme| {
+        Md3Tabs::new(["Overview", "Projects", "Planning"]).spawn(parent, theme)
+    });
+    for _ in 0..4 {
+        app.update();
+    }
+    let items: Vec<Entity> = tab_items(&mut app).into_iter().map(|(e, _)| e).collect();
+    let centers = |app: &App| -> Vec<f32> {
+        items
+            .iter()
+            .map(|e| {
+                bevy::math::Affine2::from(
+                    *app.world()
+                        .entity(*e)
+                        .get::<bevy::ui::UiGlobalTransform>()
+                        .expect("laid out tab"),
+                )
+                .translation
+                .x
+            })
+            .collect()
+    };
+    let before = centers(&app);
+    assert!(
+        before[0] < before[1] && before[1] < before[2],
+        "ltr order {before:?}"
+    );
+
+    app.world_mut().resource_mut::<Md3Theme>().direction = LayoutDirection::Rtl;
+    for _ in 0..5 {
+        app.update();
+    }
+    let after = centers(&app);
+    assert!(
+        after[0] > after[1] && after[1] > after[2],
+        "rtl order after runtime flip {after:?}"
+    );
+
+    tap_tab(&mut app, window, false);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(items[0]),
+        "Tab still lands on tab 1 after the flip"
+    );
+    tap_key(&mut app, window, KeyCode::ArrowLeft);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(items[1]),
+        "ArrowLeft moves on after the flip"
+    );
+
+    // Flip back: LTR order restored.
+    app.world_mut().resource_mut::<Md3Theme>().direction = LayoutDirection::Ltr;
+    for _ in 0..5 {
+        app.update();
+    }
+    let restored = centers(&app);
+    assert!(
+        restored[0] < restored[1] && restored[1] < restored[2],
+        "ltr order restored {restored:?}"
+    );
+    let _ = tabs;
+}
+
+/// Issue #372 review: `PointerDragEnd` targets the drag-start slot
+/// and does not bubble to the strip root, so the accepted-drag latch
+/// must reset from an observer on the slot itself. Without it, a
+/// second drag's first sample is applied instead of discarded
+/// under `DragStartBehavior::start` (the strip overshoots by the
+/// first move).
+#[test]
+fn second_drag_discards_its_first_sample_after_drag_end() {
+    use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerPress};
+    use bevy::picking::pointer::{PointerButton, PointerId};
+
+    let mut app = test_app_with_keyboard();
+    let tabs = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["One", "Two", "Three", "Four"])
+            .scrollable(true)
+            .spawn(parent, theme)
+    });
+    app.update();
+    fabricate(&mut app, tabs, &[150.0; 4], &[80.0; 4]);
+    {
+        let mut viewport = app
+            .world_mut()
+            .get_mut::<Md3ScrollViewport>(tabs)
+            .expect("viewport");
+        viewport.content_size = bevy::math::Vec2::new(900.0, 48.0);
+        viewport.viewport_size = bevy::math::Vec2::new(300.0, 48.0);
+        viewport.offset = bevy::math::Vec2::ZERO;
+    }
+    app.update();
+    app.update();
+    let slot = tab_items(&mut app)[1].0;
+    let mut touch = super::common::pointer();
+    touch.id = PointerId::Touch(1);
+    let offset = |app: &App| {
+        app.world()
+            .entity(tabs)
+            .get::<Md3ScrollViewport>()
+            .expect("viewport")
+            .offset
+            .x
+    };
+    let drag = |app: &mut App, distance: f32, delta: f32| {
+        app.world_mut().trigger(PointerDrag {
+            entity: slot,
+            pointer: touch.clone(),
+            button: PointerButton::Primary,
+            distance: bevy::math::Vec2::new(distance, 0.0),
+            delta: bevy::math::Vec2::new(delta, 0.0),
+        });
+        app.update();
+    };
+
+    app.world_mut().trigger(PointerPress {
+        entity: slot,
+        pointer: touch.clone(),
+        button: PointerButton::Primary,
+        hit: super::common::hit_data(),
+        count: 1,
+    });
+    app.update();
+    drag(&mut app, -60.0, -60.0);
+    assert_eq!(
+        offset(&app),
+        0.0,
+        "first drag: pre-acceptance sample discarded"
+    );
+    drag(&mut app, -120.0, -60.0);
+    assert_eq!(offset(&app), 60.0, "first drag: accepted sample applies");
+    app.world_mut().trigger(PointerDragEnd {
+        entity: slot,
+        pointer: touch.clone(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(-120.0, 0.0),
+    });
+    app.update();
+
+    drag(&mut app, -60.0, -60.0);
+    assert_eq!(
+        offset(&app),
+        60.0,
+        "second drag: first sample discarded again (latch reset on the slot)"
+    );
+    drag(&mut app, -120.0, -60.0);
+    assert_eq!(offset(&app), 120.0, "second drag: accepted sample applies");
+}
+
+/// Issue #372 review: keyboard activation (Enter/Space) starts a
+/// centred splash on the tab, like the action buttons
+/// (`button_filled_keyboard/enter_50ms` parity shot); before this
+/// the tab painted no splash and no pressed highlight on Enter.
+#[test]
+fn keyboard_activation_starts_a_centred_splash() {
+    use bevy_ui_material::Md3RippleState;
+    use bevy_ui_material::effects::ripple::Md3RipplePhase;
+    use bevy_ui_material::foundations::theme::LayoutDirection;
+
+    for rtl in [false, true] {
+        let (mut app, window) = full_window_app();
+        if rtl {
+            app.world_mut().resource_mut::<Md3Theme>().direction = LayoutDirection::Rtl;
+        }
+        spawn_sized_tabs(&mut app, |parent, theme| {
+            Md3Tabs::new(["Overview", "Projects", "Planning"]).spawn(parent, theme)
+        });
+        for _ in 0..4 {
+            app.update();
+        }
+        let items: Vec<Entity> = tab_items(&mut app).into_iter().map(|(e, _)| e).collect();
+
+        tap_tab(&mut app, window, false);
+        tap_tab(&mut app, window, false);
+        tap_key(&mut app, window, KeyCode::Enter);
+        tick(&mut app, Duration::from_millis(50));
+        let ripple = app
+            .world()
+            .entity(items[1])
+            .get::<Md3RippleState>()
+            .expect("tab ripple");
+        assert_ne!(
+            ripple.phase,
+            Md3RipplePhase::Idle,
+            "rtl={rtl}: Enter starts a splash on the activated tab"
+        );
+        assert!(
+            ripple.ripple_progress > 0.0 && ripple.ripple_progress < 1.0,
+            "rtl={rtl}: splash mid-flight at 50 ms, progress {}",
+            ripple.ripple_progress
+        );
+        assert_eq!(
+            ripple.ripple_origin,
+            bevy::math::Vec2::splat(0.5),
+            "rtl={rtl}: keyboard splash originates at the tab centre"
+        );
+        let interaction = app
+            .world()
+            .entity(items[1])
+            .get::<bevy_ui_material::core::interaction::Md3InteractionState>()
+            .expect("tab interaction");
+        assert!(
+            interaction.pressed,
+            "rtl={rtl}: keyboard activation raises the pressed highlight"
+        );
+
+        tick(&mut app, Duration::from_millis(1000));
+        tick(&mut app, Duration::from_millis(1000));
+        let settled = app
+            .world()
+            .entity(items[1])
+            .get::<Md3RippleState>()
+            .expect("tab ripple");
+        assert_eq!(
+            settled.phase,
+            Md3RipplePhase::Idle,
+            "rtl={rtl}: splash settles back to idle"
+        );
+        let interaction = app
+            .world()
+            .entity(items[1])
+            .get::<bevy_ui_material::core::interaction::Md3InteractionState>()
+            .expect("tab interaction");
+        assert!(
+            !interaction.pressed,
+            "rtl={rtl}: pressed highlight clears after the activation duration"
+        );
+    }
 }

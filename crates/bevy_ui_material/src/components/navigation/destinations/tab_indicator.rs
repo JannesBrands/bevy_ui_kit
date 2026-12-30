@@ -11,7 +11,7 @@ use super::tab_layout::{
     sync_tab_indicator_token, tab_label_token, tab_layout_fingerprint, tab_overlay_tokens,
 };
 use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabsState};
-use super::visuals::collect_children;
+use super::visuals::{collect_children, collect_tab_slots};
 use crate::core::a11y::Md3A11yMeta;
 use crate::core::events::{Md3SelectionChanged, Md3TabTapped};
 use crate::core::interaction::Md3InteractionState;
@@ -119,7 +119,7 @@ impl TabVisuals<'_, '_> {
                 TAB_INDICATOR_DURATION.as_secs_f32()
             }
         });
-        let siblings = collect_children(&self.children, owner);
+        let siblings = collect_tab_slots(&self.children, owner, |slot| self.items.contains(slot));
         // Capture the fractional position of any slide still in flight;
         // deferred commands from a same-frame double activation simply fall
         // back to `from_value` (the last index the visuals settled at).
@@ -248,7 +248,6 @@ impl TabVisuals<'_, '_> {
                                         active_index,
                                         effective_from,
                                         variant,
-                                        rtl,
                                         style.indicator_size,
                                         style.resolved_label_padding_dp(),
                                         style.resolved_indicator_padding_x_dp(),
@@ -260,7 +259,6 @@ impl TabVisuals<'_, '_> {
                                         usize_to_f32(active_index),
                                         variant,
                                         mode,
-                                        rtl,
                                         style.indicator_size,
                                         style.resolved_label_padding_dp(),
                                         style.resolved_indicator_padding_x_dp(),
@@ -272,7 +270,9 @@ impl TabVisuals<'_, '_> {
                                 && let Some(host) = layout.rect_for(active_index)
                             {
                                 let center = f32::mul_add(width, 0.5, left) - host.left;
-                                set_tab_indicator_slide_geometry(node, variant, center, width);
+                                set_tab_indicator_slide_geometry(
+                                    node, variant, center, width, host.width, rtl,
+                                );
                             }
                             commands.entity(descendant).insert(Md3TabIndicatorSlide {
                                 from_value: effective_from,
@@ -376,7 +376,7 @@ impl TabVisuals<'_, '_> {
         let mode = style.resolved_indicator_animation(variant);
         let selected_color = scheme.color(tab_label_token(variant, style, true));
         let unselected_color = scheme.color(tab_label_token(variant, style, false));
-        let siblings = collect_children(&self.children, owner);
+        let siblings = collect_tab_slots(&self.children, owner, |slot| self.items.contains(slot));
         for sibling in siblings {
             let Ok(tab_item) = self.items.get(sibling) else {
                 continue;
@@ -400,14 +400,15 @@ impl TabVisuals<'_, '_> {
                         value,
                         variant,
                         mode,
-                        rtl,
                         style.indicator_size,
                         style.resolved_label_padding_dp(),
                         style.resolved_indicator_padding_x_dp(),
                     ) && let Some(host) = layout.rect_for(round_index)
                     {
                         let center = f32::mul_add(width, 0.5, left) - host.left;
-                        set_tab_indicator_slide_geometry(&mut node, variant, center, width);
+                        set_tab_indicator_slide_geometry(
+                            &mut node, variant, center, width, host.width, rtl,
+                        );
                     }
                     background.0 = scheme.color(variant.indicator_token());
                     commands.entity(descendant).remove::<Md3TabIndicatorSlide>();
@@ -449,10 +450,19 @@ pub(super) fn on_tab_activated(
         return;
     }
     let index = item.index;
-    let Ok(parent) = parents.get(activate.entity) else {
-        return;
-    };
-    let owner = parent.parent();
+    // The owner is the nearest ancestor carrying the strip state
+    // (slots sit directly under the strip, or under its scrollable
+    // content wrapper).
+    let mut owner = activate.entity;
+    loop {
+        let Ok(parent) = parents.get(owner) else {
+            return;
+        };
+        owner = parent.parent();
+        if states.get(owner).is_ok() {
+            break;
+        }
+    }
     let Ok(mut state) = states.get_mut(owner) else {
         return;
     };
@@ -651,10 +661,10 @@ pub(crate) fn advance_tab_indicator_animations_system(
         // `sync_strip` on an actual difference).
         let mut a11y_disabled_stale = false;
         if let Ok(children) = visuals.children.get(strip) {
-            for child in children.iter().copied() {
-                if !visuals.items.contains(child) {
-                    continue;
-                }
+            // Slots are direct children, or grandchildren under the
+            // scrollable content wrapper. Runs every frame: no
+            // allocation here.
+            let mut scan_slot = |child: Entity| {
                 let disabled = visuals.disabled_tabs.contains(child)
                     || visuals.md3_disabled_tabs.contains(child);
                 let stale = |entity: Entity| {
@@ -663,12 +673,22 @@ pub(crate) fn advance_tab_indicator_animations_system(
                         .get(entity)
                         .is_ok_and(|meta| meta.disabled != disabled)
                 };
-                // Runs every frame: no allocation here.
                 a11y_disabled_stale |= stale(child)
                     || visuals
                         .children
                         .get(child)
                         .is_ok_and(|content| content.iter().copied().any(stale));
+            };
+            for child in children.iter().copied() {
+                if visuals.items.contains(child) {
+                    scan_slot(child);
+                } else if let Ok(grandchildren) = visuals.children.get(child) {
+                    for grandchild in grandchildren.iter().copied() {
+                        if visuals.items.contains(grandchild) {
+                            scan_slot(grandchild);
+                        }
+                    }
+                }
             }
         }
         if let Some(mut tracker) = tracker
@@ -728,10 +748,30 @@ pub(crate) fn advance_tab_indicator_animations_system(
         // The tabs are only measured after their first layout, and again when
         // a label or the strip changes its size.
         let mut node = node;
+        // Resolve the owning slot and strip by walking ancestors
+        // (slots may sit under the scrollable content wrapper).
+        let mut tab_slot: Option<Entity> = None;
+        let mut strip_found: Option<Entity> = None;
+        {
+            let mut cur = entity;
+            for _ in 0..8 {
+                let Some(parent) = parents.get(cur).ok().map(ChildOf::parent) else {
+                    break;
+                };
+                if tab_slot.is_none() && visuals.tab_nodes.get(parent).is_ok() {
+                    tab_slot = Some(parent);
+                }
+                if layout_cache.contains_key(&parent) {
+                    strip_found = Some(parent);
+                    break;
+                }
+                cur = parent;
+            }
+        }
         if slide.is_none()
             && let Some(node) = node.as_mut()
-            && let Ok(tab) = parents.get(entity).map(ChildOf::parent)
-            && let Ok(strip) = parents.get(tab).map(ChildOf::parent)
+            && let Some(tab) = tab_slot
+            && let Some(strip) = strip_found
             && measured_strips.contains(&strip)
             && let Some((_, layout)) = layout_cache.get(&strip)
             && let Ok((item, _)) = visuals.tab_nodes.get(tab)
@@ -794,12 +834,20 @@ pub(crate) fn advance_tab_indicator_animations_system(
             } else {
                 (slide.elapsed_secs / slide.duration_secs).clamp(0.0, 1.0)
             };
-            let strip_layout = parents
-                .get(entity)
-                .ok()
-                .and_then(|tab_parent| parents.get(tab_parent.parent()).ok())
-                .and_then(|strip_parent| layout_cache.get(&strip_parent.parent()))
-                .map(|(_, layout)| layout);
+            // Walk ancestors to the strip owning the cached layout
+            // (slots may sit under the scrollable content wrapper).
+            let mut strip_layout = None;
+            let mut ancestor = Some(entity);
+            for _ in 0..8 {
+                let Some(current) = ancestor else {
+                    break;
+                };
+                if let Some((_, layout)) = layout_cache.get(&current) {
+                    strip_layout = Some(layout);
+                    break;
+                }
+                ancestor = parents.get(current).ok().map(ChildOf::parent);
+            }
             if progress >= 1.0 {
                 reset_tab_indicator_node(
                     &mut node,
@@ -823,7 +871,6 @@ pub(crate) fn advance_tab_indicator_animations_system(
                     slide.to_index,
                     slide.current_value(),
                     slide.variant,
-                    slide.rtl,
                     slide.size,
                     slide.label_padding_dp,
                     slide.indicator_padding_x_dp,
@@ -835,14 +882,20 @@ pub(crate) fn advance_tab_indicator_animations_system(
                     usize_to_f32(slide.to_index),
                     slide.variant,
                     slide.mode,
-                    slide.rtl,
                     slide.size,
                     slide.label_padding_dp,
                     slide.indicator_padding_x_dp,
                 )
             } {
                 let center = f32::mul_add(width, 0.5, left) - host.left;
-                set_tab_indicator_slide_geometry(&mut node, slide.variant, center, width);
+                set_tab_indicator_slide_geometry(
+                    &mut node,
+                    slide.variant,
+                    center,
+                    width,
+                    host.width,
+                    slide.rtl,
+                );
             }
             continue;
         }
@@ -1002,6 +1055,24 @@ pub(crate) fn advance_tab_indicator_animations_system(
         scroll.last_viewport_width = declared_viewport;
         let Some(target) = target else {
             continue;
+        };
+        // RTL scrollable strips lay slots in reverse order with
+        // physical offsets (`max - logical`); the centred target
+        // above is logical (Flutter pixels from the start edge), so
+        // mirror it into the physical window the viewport, the
+        // foundation state and `ScrollPosition` all carry (#368).
+        let target = if rtl {
+            let viewport_width = if declared_viewport > 0.0 {
+                declared_viewport
+            } else {
+                strip_width
+            };
+            let layout_width = layout_cache
+                .get(&strip)
+                .map_or(0.0, |(_, layout)| layout.content_width);
+            (layout_width - viewport_width).max(0.0) - target
+        } else {
+            target
         };
 
         // WP-2/A-16: the live strip offset is read from `ScrollPosition`
