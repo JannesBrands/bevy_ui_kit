@@ -279,22 +279,24 @@ fn spawn_destination_overlay(
     width_dp: f32,
     height_dp: f32,
     corner_radius_dp: f32,
-) {
-    parent.spawn((
-        Md3DestinationOverlay,
-        Pickable::IGNORE,
-        Node {
-            position_type: PositionType::Absolute,
-            width: Val::Px(width_dp),
-            height: Val::Px(height_dp),
-            left: Val::Percent(50.0),
-            top: Val::Px(0.0),
-            margin: UiRect::left(Val::Px(-width_dp / 2.0)),
-            border_radius: BorderRadius::all(Val::Px(corner_radius_dp)),
-            ..Default::default()
-        },
-        BackgroundColor(Color::NONE),
-    ));
+) -> Entity {
+    parent
+        .spawn((
+            Md3DestinationOverlay,
+            Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                width: Val::Px(width_dp),
+                height: Val::Px(height_dp),
+                left: Val::Percent(50.0),
+                top: Val::Px(0.0),
+                margin: UiRect::left(Val::Px(-width_dp / 2.0)),
+                border_radius: BorderRadius::all(Val::Px(corner_radius_dp)),
+                ..Default::default()
+            },
+            BackgroundColor(Color::NONE),
+        ))
+        .id()
 }
 
 /// Spawns one destination item and installs its selection observer.
@@ -596,6 +598,13 @@ pub(super) fn spawn_destination_item(
     let icon_theme_token = Some(if disabled { disabled_role } else { icon_token });
     let label_theme_token = Some(if disabled { disabled_role } else { label_token });
 
+    // The indicator overlay node (when the layout spawns one) doubles as
+    // the splash paint target below: Flutter clips the destination
+    // splash/highlight to the indicator rect (`rectCallback`,
+    // `navigation_bar.dart:658-665`, `navigation_rail.dart:1037-1055`),
+    // which is exactly this node's rect.
+    let mut splash_overlay: Option<(Entity, f32)> = None;
+    let splash_overlay = &mut splash_overlay;
     item.with_children(|content| {
         match layout {
             Md3DestinationLayout::Bar | Md3DestinationLayout::RailCollapsed => {
@@ -651,12 +660,16 @@ pub(super) fn spawn_destination_item(
                     // host entity where the glyph would sit, inside the
                     // same pill.
                     indicator.with_children(|pill| {
-                        spawn_destination_overlay(
+                        let overlay = spawn_destination_overlay(
                             pill,
                             indicator_width,
                             indicator_height,
                             indicator_radius_dp(options.indicator_shape, indicator_height / 2.0),
                         );
+                        *splash_overlay = Some((
+                            overlay,
+                            indicator_radius_dp(options.indicator_shape, indicator_height / 2.0),
+                        ));
                         spawn_destination_content(
                             pill,
                             destination,
@@ -724,12 +737,14 @@ pub(super) fn spawn_destination_item(
                         indicator.insert(Md3Selected);
                     }
                     indicator.with_children(|pill| {
-                        spawn_destination_overlay(
+                        let overlay = spawn_destination_overlay(
                             pill,
                             indicator_width,
                             indicator_height,
                             indicator_radius_dp(options.indicator_shape, 16.0),
                         );
+                        *splash_overlay =
+                            Some((overlay, indicator_radius_dp(options.indicator_shape, 16.0)));
                         spawn_destination_content(
                             pill,
                             destination,
@@ -865,6 +880,18 @@ pub(super) fn spawn_destination_item(
             );
         }
     });
+
+    if let Some((overlay, radius_dp)) = *splash_overlay {
+        super::overlay::attach_destination_splash(
+            &mut parent.commands(),
+            owner,
+            layout,
+            overlay,
+            radius_dp,
+            options.overlay_color,
+            scheme.color(SemanticToken::Primary),
+        );
+    }
 
     owner
 }
