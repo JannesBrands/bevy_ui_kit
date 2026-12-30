@@ -98,14 +98,14 @@ pub(crate) fn ripple_idle_settled(
         && !palette_present
 }
 
-/// Bit-exact encoding of a ripple material's uniforms (58 `f32`s).
+/// Bit-exact encoding of a ripple material's uniforms (62 `f32`s).
 /// The fingerprint stores these so an asset edited outside the
 /// update system is detected on the next frame.
 ///
 /// Keep in lock-step with [`Md3RippleMaterial`]'s fields; the
 /// trailing assertion in the tests covers the field count.
-pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 58] {
-    let mut bits = [0u32; 58];
+pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 62] {
+    let mut bits = [0u32; 62];
     let mut index = 0usize;
     macro_rules! push {
         ($value:expr) => {{
@@ -143,6 +143,10 @@ pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 58] {
     push_linear!(material.border_color_right);
     push_linear!(material.border_color_bottom);
     push_linear!(material.splash_color);
+    push!(material.splash_origin_px.x);
+    push!(material.splash_origin_px.y);
+    push!(material.splash_centre_px.x);
+    push!(material.splash_centre_px.y);
     push!(material.backdrop_rect.x);
     push!(material.backdrop_rect.y);
     push!(material.backdrop_rect.z);
@@ -152,7 +156,7 @@ pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 58] {
     push!(material.backdrop_rect_radii.z);
     push!(material.backdrop_rect_radii.w);
     push_linear!(material.backdrop_rect_color);
-    debug_assert_eq!(index, 58, "material_bits must encode every uniform");
+    debug_assert_eq!(index, 62, "material_bits must encode every uniform");
     bits
 }
 
@@ -227,7 +231,7 @@ pub(crate) struct RippleIdleFingerprint {
     pub material_node: Option<AssetId<Md3RippleMaterial>>,
     /// Uniform bits of the material asset as last written (or as
     /// found when no write was needed).
-    pub material_bits: Option<[u32; 58]>,
+    pub material_bits: Option<[u32; 62]>,
     /// Backdrop-rect sibling behind the paint entity, when named:
     /// source entity, its current background colour, and the rect /
     /// radii uniforms sampled from the current layout. A repainted
@@ -239,7 +243,7 @@ pub(crate) struct RippleIdleFingerprint {
 /// UTF-8-free sanity anchor: the uniform encoding covers the whole
 /// [`Md3RippleMaterial`] (see [`material_bits`]).
 #[cfg(test)]
-const MATERIAL_UNIFORM_FLOATS: usize = 58;
+const MATERIAL_UNIFORM_FLOATS: usize = 62;
 
 #[cfg(test)]
 mod tests {

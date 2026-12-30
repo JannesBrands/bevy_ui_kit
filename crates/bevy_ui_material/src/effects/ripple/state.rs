@@ -438,6 +438,10 @@ pub struct Md3RippleState {
     /// `1 / inverse_scale_factor` (see [`physical_corner_radii`]) before
     /// feeding the shader, whose box is measured in physical pixels.
     pub corner_radii_px: Vec4,
+    /// Absolute press point of the current splash (see
+    /// [`Md3RipplePressPoint`]). `None` until a pointer press stamps
+    /// it; reset by every splash start so it can never be stale.
+    pub press_point: Option<Md3RipplePressPoint>,
 }
 
 /// Paints this entity's `Md3RippleMaterial` on another UI node.
@@ -549,6 +553,44 @@ impl Md3RippleSparkleSeed {
     }
 }
 
+/// Absolute press point of the current splash, in logical pixels
+/// relative to the paint node's top-left at splash creation, plus the
+/// paint node's centre at creation (`size * 0.5` then).
+///
+/// Flutter's `InkSparkle` tweens its centre from the absolute tap
+/// offset, captured at creation, to the reference box centre captured
+/// at creation (`ink_sparkle.dart:141-149`); neither moves when the
+/// paint node later resizes (a chip's avatar drawer closing mid-splash
+/// shrinks its surface). The normalised
+/// [`Md3RippleState::ripple_origin`] uv would drift with the resize, so
+/// the sparkle shader consumes this absolute pair instead. It lives on
+/// [`Md3RippleState`] (not a sibling component) so it belongs to
+/// exactly one splash: `press`/`start_confirmed` reset it, the
+/// press-edge stamp and gesture sync refill it for pointer presses,
+/// and `snap_to_finished` clears it. A splash started without a
+/// pointer press (keyboard) therefore falls back to the uv origin over
+/// the current size instead of a stale click point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Md3RipplePressPoint {
+    /// Contact point in logical pixels from the paint node's top-left.
+    pub position: Vec2,
+    /// Paint-node centre in logical pixels from its top-left, captured
+    /// at splash creation.
+    pub centre: Vec2,
+}
+
+impl Md3RipplePressPoint {
+    /// Creates a press point from logical-pixel `position` and
+    /// `centre` (both sanitised to finite values).
+    #[must_use]
+    pub const fn new(position: Vec2, centre: Vec2) -> Self {
+        Self {
+            position: Vec2::new(finite_or(position.x, 0.0), finite_or(position.y, 0.0)),
+            centre: Vec2::new(finite_or(centre.x, 0.0), finite_or(centre.y, 0.0)),
+        }
+    }
+}
+
 impl Default for Md3RippleState {
     fn default() -> Self {
         Self {
@@ -565,6 +607,7 @@ impl Default for Md3RippleState {
             confirmed: false,
             cancelled: false,
             corner_radii_px: Vec4::splat(DEFAULT_CORNER_RADIUS_PX),
+            press_point: None,
         }
     }
 }
@@ -588,6 +631,7 @@ impl Md3RippleState {
             confirmed: false,
             cancelled: false,
             corner_radii_px: Vec4::splat(DEFAULT_CORNER_RADIUS_PX),
+            press_point: None,
         }
     }
 
@@ -615,6 +659,7 @@ impl Md3RippleState {
     pub const fn press(&mut self, origin: Vec2) {
         self.state_alpha = PRESSED_STATE_ALPHA;
         self.ripple_origin = origin;
+        self.press_point = None;
         self.ripple_progress = 0.0;
         self.phase = Md3RipplePhase::Expanding;
         self.press_elapsed_secs = 0.0;
@@ -668,6 +713,7 @@ impl Md3RippleState {
     /// raising the pressed state layer first.
     pub const fn start_confirmed(&mut self, origin: Vec2) {
         self.ripple_origin = origin;
+        self.press_point = None;
         self.ripple_progress = 0.0;
         self.phase = Md3RipplePhase::FadingOutConfirmed;
         self.press_elapsed_secs = 0.0;
@@ -686,6 +732,7 @@ impl Md3RippleState {
         self.fade_start_progress = 1.0;
         self.confirmed = false;
         self.cancelled = false;
+        self.press_point = None;
     }
 
     /// Fade-in factor in `0..=1` (`75 ms` from the press, `ink_ripple.dart`).

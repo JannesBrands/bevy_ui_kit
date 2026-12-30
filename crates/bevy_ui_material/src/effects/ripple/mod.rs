@@ -43,19 +43,19 @@ pub use idle::RippleUpdateLocals;
 pub use material::{
     MD3_RIPPLE_WGSL, Md3RippleMaterial, Md3RippleShaderHandle, register_md3_ripple_shader,
 };
-pub use observers::{on_md3_ripple_pressed, on_md3_ripple_released};
+pub use observers::{on_md3_ripple_pointer_press, on_md3_ripple_pressed, on_md3_ripple_released};
 pub use state::{
     DEFAULT_CORNER_RADIUS_PX, DRAGGED_STATE_ALPHA, FOCUS_STATE_ALPHA, HOVER_STATE_ALPHA,
-    Md3RippleBackdropRect, Md3RipplePaintTarget, Md3RipplePhase, Md3RippleSparkleSeed,
-    Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory, PRESSED_STATE_ALPHA, RIPPLE_EASE_CURVE,
-    RIPPLE_FADE_IN_SECS, RIPPLE_FADE_OUT_CANCEL_SECS, RIPPLE_FADE_OUT_CONFIRM_SECS,
-    RIPPLE_FADE_OUT_INTERVAL_START, RIPPLE_FINAL_RADIUS_OVERSHOOT_PX, RIPPLE_HELD_PROGRESS,
-    RIPPLE_INITIAL_RADIUS_FRACTION, RIPPLE_RADIUS_SECS, RIPPLE_UNCONFIRMED_RADIUS_SECS,
-    SPARKLE_ALPHA_FADE_IN_END, SPARKLE_ALPHA_FADE_OUT_START, SPARKLE_ANIMATION_SECS,
-    SPARKLE_CONSTANT_SEED, SPARKLE_FAST_OUT_SLOW_IN, SPARKLE_NOISE_ALPHA_FADE_IN_END,
-    SPARKLE_NOISE_ALPHA_FADE_OUT_START, SPARKLE_RADIUS_RAMP_FRACTION,
-    SPARKLE_TARGET_RADIUS_MULTIPLIER, physical_corner_radii, physical_final_radius_overshoot_px,
-    ripple_scale_factor,
+    Md3RippleBackdropRect, Md3RipplePaintTarget, Md3RipplePhase, Md3RipplePressPoint,
+    Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory,
+    PRESSED_STATE_ALPHA, RIPPLE_EASE_CURVE, RIPPLE_FADE_IN_SECS, RIPPLE_FADE_OUT_CANCEL_SECS,
+    RIPPLE_FADE_OUT_CONFIRM_SECS, RIPPLE_FADE_OUT_INTERVAL_START, RIPPLE_FINAL_RADIUS_OVERSHOOT_PX,
+    RIPPLE_HELD_PROGRESS, RIPPLE_INITIAL_RADIUS_FRACTION, RIPPLE_RADIUS_SECS,
+    RIPPLE_UNCONFIRMED_RADIUS_SECS, SPARKLE_ALPHA_FADE_IN_END, SPARKLE_ALPHA_FADE_OUT_START,
+    SPARKLE_ANIMATION_SECS, SPARKLE_CONSTANT_SEED, SPARKLE_FAST_OUT_SLOW_IN,
+    SPARKLE_NOISE_ALPHA_FADE_IN_END, SPARKLE_NOISE_ALPHA_FADE_OUT_START,
+    SPARKLE_RADIUS_RAMP_FRACTION, SPARKLE_TARGET_RADIUS_MULTIPLIER, physical_corner_radii,
+    physical_final_radius_overshoot_px, ripple_scale_factor,
 };
 pub(crate) use systems::advance_md3_touch_long_press;
 pub use systems::update_md3_ripple_materials_system;
@@ -1454,6 +1454,455 @@ mod tests {
             (snapshot - 0.06).abs() < 1.0e-6,
             "component snapshot {snapshot}"
         );
+    }
+
+    #[test]
+    fn plain_stack_disc_paints_theme_splash_grey_not_highlight_grey() {
+        use crate::effects::Md3StackedHighlights;
+        use crate::foundations::theme::Md3InkColors;
+        use bevy::prelude::*;
+        use bevy::ui::Pressed;
+
+        // A plain InkWell resolves its disc colour from
+        // ThemeData.splashColor (0x66C8C8C8 light) independently of the
+        // pressed highlight grey (0x66BCBCBC light)
+        // (`ink_well.dart:1093-1096`, `theme_data.dart:500-502`); painting
+        // the highlight grey under the disc darkened settled chip and
+        // list-tile splashes by the 12/255 RGB gap at the splash alpha.
+        let mut app = ripple_splash_app();
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                BackgroundColor(Color::WHITE),
+                Md3RippleState::new(SemanticToken::Surface),
+                Md3StackedHighlights::plain(),
+            ))
+            .id();
+        tick_ripple_app(&mut app, 0.016);
+        app.world_mut().entity_mut(entity).insert(Pressed);
+        tick_ripple_app(&mut app, 0.1);
+        let material = splash_material(&app, entity);
+        let splash = Md3InkColors::LIGHT.splash.to_linear();
+        let highlight = Md3InkColors::LIGHT.highlight.to_linear();
+        assert!(
+            (material.splash_color.red - splash.red).abs() < 1.0e-6
+                && (material.splash_color.green - splash.green).abs() < 1.0e-6
+                && (material.splash_color.blue - splash.blue).abs() < 1.0e-6,
+            "disc tint is the theme splash grey, got {:?} want {:?}",
+            material.splash_color,
+            splash
+        );
+        assert!(
+            (material.splash_color.red - highlight.red).abs() > 1.0e-3,
+            "disc tint is not the pressed highlight grey"
+        );
+
+        // Idle cost: once the splash timeline settles, further frames
+        // repaint neither the painted components nor the material.
+        app.world_mut().entity_mut(entity).remove::<Pressed>();
+        tick_ripple_app(&mut app, 1.0);
+        app.update();
+        let settled_node_tick = app
+            .world()
+            .entity(entity)
+            .get_change_ticks::<Node>()
+            .map(|ticks| ticks.changed);
+        let settled_bg_tick = app
+            .world()
+            .entity(entity)
+            .get_change_ticks::<BackgroundColor>()
+            .map(|ticks| ticks.changed);
+        let settled_bits =
+            crate::effects::ripple::idle::material_bits(&splash_material(&app, entity));
+        app.update();
+        app.update();
+        assert_eq!(
+            settled_node_tick,
+            app.world()
+                .entity(entity)
+                .get_change_ticks::<Node>()
+                .map(|ticks| ticks.changed),
+            "settled Node stays quiet"
+        );
+        assert_eq!(
+            settled_bg_tick,
+            app.world()
+                .entity(entity)
+                .get_change_ticks::<BackgroundColor>()
+                .map(|ticks| ticks.changed),
+            "settled BackgroundColor stays quiet"
+        );
+        assert_eq!(
+            settled_bits,
+            crate::effects::ripple::idle::material_bits(&splash_material(&app, entity)),
+            "settled material stays unpainted"
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entity must exist; failure is a test failure"
+    )]
+    fn pointer_press_stamps_the_splash_origin_without_gesture_tracking() {
+        use bevy::camera::NormalizedRenderTarget;
+        use bevy::picking::backend::HitData;
+        use bevy::picking::events::{Pointer, PointerPress};
+        use bevy::picking::pointer::{Location, PointerButton, PointerId};
+        use bevy::prelude::*;
+        use bevy::ui::{ComputedNode, UiGlobalTransform};
+
+        // Flutter creates the splash at the tap position
+        // (`ink_well.dart:1093-1115`). A surface without
+        // Md3TouchGestureState tracking (a list tile) and a tap released
+        // within one frame both missed the gesture origin sync and kept
+        // the centre origin; the PointerPress stamp writes it directly.
+        let mut app = ripple_splash_app();
+        app.add_observer(super::on_md3_ripple_pointer_press);
+        // Physical 200x100 at inverse scale 0.5 is logical 100x50; the
+        // physical centre (200,200) is logical (100,100), so the logical
+        // top-left is (50,75) and the contact (75,87.5) is at (0.25,0.25).
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::Surface),
+                ComputedNode {
+                    size: Vec2::new(200.0, 100.0),
+                    inverse_scale_factor: 0.5,
+                    ..ComputedNode::default()
+                },
+                UiGlobalTransform::from_translation(Vec2::new(200.0, 200.0)),
+            ))
+            .id();
+        app.world_mut().trigger(PointerPress {
+            entity,
+            pointer: Pointer::new(
+                PointerId::Mouse,
+                Location {
+                    target: NormalizedRenderTarget::None {
+                        width: 1280,
+                        height: 720,
+                    },
+                    position: Vec2::new(75.0, 87.5),
+                },
+            ),
+            button: PointerButton::Primary,
+            hit: HitData::new(entity, 0.0, None, None),
+            count: 1,
+        });
+        let origin = app
+            .world()
+            .get::<Md3RippleState>(entity)
+            .expect("ripple state")
+            .ripple_origin;
+        assert!(
+            (origin - Vec2::new(0.25, 0.25)).length() < 1.0e-6,
+            "press contact stamps the origin, got {origin}"
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entity must exist; failure is a test failure"
+    )]
+    fn pointer_press_stamp_only_opens_a_splash() {
+        use bevy::camera::NormalizedRenderTarget;
+        use bevy::picking::backend::HitData;
+        use bevy::picking::events::{Pointer, PointerPress};
+        use bevy::picking::pointer::{Location, PointerButton, PointerId};
+        use bevy::prelude::*;
+        use bevy::ui::{ComputedNode, UiGlobalTransform};
+
+        // Only the press that starts a splash stamps its origin: a
+        // secondary button never does, and a second finger landing
+        // while the first press is still held (expanding phase) must
+        // not move the running splash. A press after release (fading
+        // phase) starts a new splash and stamps again.
+        let mut app = ripple_splash_app();
+        app.add_observer(super::on_md3_ripple_pointer_press);
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::Surface),
+                ComputedNode {
+                    size: Vec2::new(200.0, 100.0),
+                    inverse_scale_factor: 0.5,
+                    ..ComputedNode::default()
+                },
+                UiGlobalTransform::from_translation(Vec2::new(200.0, 200.0)),
+            ))
+            .id();
+        let press_at = |app: &mut App, button: PointerButton, position: Vec2| {
+            app.world_mut().trigger(PointerPress {
+                entity,
+                pointer: Pointer::new(
+                    PointerId::Mouse,
+                    Location {
+                        target: NormalizedRenderTarget::None {
+                            width: 1280,
+                            height: 720,
+                        },
+                        position,
+                    },
+                ),
+                button,
+                hit: HitData::new(entity, 0.0, None, None),
+                count: 1,
+            });
+        };
+        let origin_of = |app: &App| {
+            app.world()
+                .get::<Md3RippleState>(entity)
+                .expect("ripple state")
+                .ripple_origin
+        };
+        press_at(&mut app, PointerButton::Secondary, Vec2::new(75.0, 87.5));
+        assert_eq!(
+            origin_of(&app),
+            Vec2::splat(0.5),
+            "secondary press does not stamp"
+        );
+        press_at(&mut app, PointerButton::Primary, Vec2::new(75.0, 87.5));
+        assert!(
+            (origin_of(&app) - Vec2::new(0.25, 0.25)).length() < 1.0e-6,
+            "primary press stamps"
+        );
+        // A held (expanding, already-aged) splash keeps its origin
+        // against a second press.
+        {
+            let mut state = app
+                .world_mut()
+                .get_mut::<Md3RippleState>(entity)
+                .expect("ripple state");
+            state.press(Vec2::new(0.25, 0.25));
+            state.press_elapsed_secs = 0.016;
+        }
+        press_at(&mut app, PointerButton::Primary, Vec2::new(25.0, 81.25));
+        assert!(
+            (origin_of(&app) - Vec2::new(0.25, 0.25)).length() < 1.0e-6,
+            "second finger does not move a held splash"
+        );
+        // After release the next press starts a new splash and stamps.
+        app.world_mut()
+            .get_mut::<Md3RippleState>(entity)
+            .expect("ripple state")
+            .release();
+        press_at(&mut app, PointerButton::Primary, Vec2::new(25.0, 81.25));
+        assert!(
+            (origin_of(&app) - Vec2::new(0.0, 0.125)).length() < 1.0e-6,
+            "press after release stamps the new splash, got {}",
+            origin_of(&app)
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entity must exist; failure is a test failure"
+    )]
+    fn finished_mouse_press_then_same_frame_touch_tap_stamps_touch_origin() {
+        use bevy::camera::NormalizedRenderTarget;
+        use bevy::picking::backend::HitData;
+        use bevy::picking::events::{Pointer, PointerPress};
+        use bevy::picking::pointer::{Location, PointerButton, PointerId};
+        use bevy::prelude::*;
+        use bevy::ui::{ComputedNode, Pressed, UiGlobalTransform};
+
+        // Review sequence (chip deselect tap): a mouse press runs to
+        // completion, then a touch goes down and up within one frame at
+        // a different point. The new splash must open at the touch
+        // point, not at the stale mouse origin. A second touch id
+        // landing while the first is held must not move it either.
+        let mut app = ripple_splash_app();
+        app.add_observer(super::on_md3_ripple_pointer_press);
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::Surface),
+                ComputedNode {
+                    size: Vec2::new(200.0, 100.0),
+                    inverse_scale_factor: 0.5,
+                    ..ComputedNode::default()
+                },
+                UiGlobalTransform::from_translation(Vec2::new(200.0, 200.0)),
+            ))
+            .id();
+        let press_at = |app: &mut App, id: PointerId, position: Vec2| {
+            app.world_mut().trigger(PointerPress {
+                entity,
+                pointer: Pointer::new(
+                    id,
+                    Location {
+                        target: NormalizedRenderTarget::None {
+                            width: 1280,
+                            height: 720,
+                        },
+                        position,
+                    },
+                ),
+                button: PointerButton::Primary,
+                hit: HitData::new(entity, 0.0, None, None),
+                count: 1,
+            });
+        };
+        let point_of = |app: &App| {
+            app.world()
+                .get::<Md3RippleState>(entity)
+                .expect("ripple state")
+                .press_point
+                .expect("press point written")
+                .position
+        };
+        // Mouse press at A runs to completion.
+        press_at(&mut app, PointerId::Mouse, Vec2::new(75.0, 87.5));
+        app.world_mut().entity_mut(entity).insert(Pressed);
+        app.world_mut().flush();
+        tick_ripple_app(&mut app, 0.1);
+        app.world_mut().entity_mut(entity).remove::<Pressed>();
+        app.world_mut().flush();
+        tick_ripple_app(&mut app, 0.25);
+        tick_ripple_app(&mut app, 0.25);
+        assert_eq!(
+            app.world()
+                .get::<Md3RippleState>(entity)
+                .expect("ripple state")
+                .phase,
+            super::Md3RipplePhase::Idle,
+            "mouse splash finished"
+        );
+        // Touch tap at B: down and up within the same frame (no tick
+        // between), exactly like the parity driver's touch steps. The
+        // `Pressed` insertion lands before this observer runs (the
+        // stock button observer dispatches first in a real app), so
+        // the splash is already expanding at elapsed 0 when the stamp
+        // sees it — the just-started exemption must let it stamp.
+        app.world_mut().entity_mut(entity).insert(Pressed);
+        app.world_mut().flush();
+        press_at(&mut app, PointerId::Touch(1), Vec2::new(25.0, 81.25));
+        app.world_mut().entity_mut(entity).remove::<Pressed>();
+        app.world_mut().flush();
+        assert!(
+            (point_of(&app) - Vec2::new(0.0, 6.25)).length() < 1.0e-6,
+            "touch tap stamps the touch point, got {}",
+            point_of(&app)
+        );
+        assert!(
+            (app.world()
+                .get::<Md3RippleState>(entity)
+                .expect("ripple state")
+                .ripple_origin
+                - Vec2::new(0.0, 0.125))
+            .length()
+                < 1.0e-6,
+            "uv origin follows the touch point"
+        );
+        tick_ripple_app(&mut app, 0.25);
+        tick_ripple_app(&mut app, 0.25);
+        // Two touch ids: id 2 goes down at C and is held; id 1 landing
+        // again must not move the running splash.
+        app.world_mut().entity_mut(entity).insert(Pressed);
+        app.world_mut().flush();
+        press_at(&mut app, PointerId::Touch(2), Vec2::new(75.0, 87.5));
+        tick_ripple_app(&mut app, 0.016);
+        press_at(&mut app, PointerId::Touch(1), Vec2::new(25.0, 81.25));
+        assert!(
+            (point_of(&app) - Vec2::new(25.0, 12.5)).length() < 1.0e-6,
+            "second touch id does not move the held splash, got {}",
+            point_of(&app)
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entity must exist; failure is a test failure"
+    )]
+    fn press_point_belongs_to_one_splash_only() {
+        use super::state::Md3RipplePressPoint;
+        use bevy::prelude::*;
+
+        // The absolute press point lives on the ripple state and is
+        // reset by every splash start: a keyboard activation (or an
+        // app-triggered `press`) after a pointer splash must not reuse
+        // the old click point or its creation-time centre — it falls
+        // back to the uv origin over the *current* size.
+        let mut state = Md3RippleState::new(SemanticToken::Surface);
+        state.press_point = Some(Md3RipplePressPoint::new(
+            Vec2::new(10.0, 5.0),
+            Vec2::new(50.0, 25.0),
+        ));
+        state.start_confirmed(Vec2::splat(0.5));
+        assert_eq!(
+            state.press_point, None,
+            "keyboard activation clears the stale pointer press point"
+        );
+        state.press_point = Some(Md3RipplePressPoint::new(
+            Vec2::new(10.0, 5.0),
+            Vec2::new(50.0, 25.0),
+        ));
+        state.press(Vec2::new(0.1, 0.5));
+        assert_eq!(
+            state.press_point, None,
+            "app-triggered press clears the stale pointer press point"
+        );
+        // After a resize the fallback centre follows the new size, not
+        // the old creation centre.
+        state.press_point = Some(Md3RipplePressPoint::new(
+            Vec2::new(10.0, 5.0),
+            Vec2::new(50.0, 25.0),
+        ));
+        state.snap_to_finished();
+        assert_eq!(state.press_point, None, "finishing clears the point");
+        state.start_confirmed(Vec2::splat(0.5));
+        let (origin_px, centre_px) = super::systems::splash_press_point_physical(
+            state.press_point.as_ref(),
+            Vec2::splat(0.5),
+            Vec2::new(400.0, 200.0),
+            2.0,
+        );
+        assert_eq!(origin_px, Vec2::new(200.0, 100.0));
+        assert_eq!(centre_px, Vec2::new(200.0, 100.0));
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture snapshot must exist; failure is a test failure"
+    )]
+    fn splash_alpha_override_wins_the_press_snapshot() {
+        use super::state::Md3RippleSplashAlpha;
+        use crate::effects::Md3StackedHighlights;
+        use bevy::prelude::*;
+        use bevy::ui::Pressed;
+
+        // A rail destination's disc is primary at 12 %
+        // (`navigation_rail.dart:968-975`): the stacked override carries
+        // that alpha into the press-edge snapshot even though no pressed
+        // layer runs at 0.12.
+        let mut app = ripple_splash_app();
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::Surface),
+                Md3StackedHighlights::default()
+                    .with_splash_token(SemanticToken::Primary)
+                    .with_splash_alpha(0.12),
+            ))
+            .id();
+        app.world_mut().entity_mut(entity).insert(Pressed);
+        app.update();
+        let snapshot = app
+            .world()
+            .get::<Md3RippleSplashAlpha>(entity)
+            .expect("press edge writes the splash snapshot")
+            .0;
+        assert!((snapshot - 0.12).abs() < 1.0e-6, "snapshot {snapshot}");
     }
 
     #[test]

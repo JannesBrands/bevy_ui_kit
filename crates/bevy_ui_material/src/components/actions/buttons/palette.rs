@@ -400,6 +400,7 @@ pub(super) fn apply_action_palette(
             disabled: preserved.disabled,
             focused: preserved.focused,
             hover: preserved.hover,
+            transition_secs: preserved.transition_secs,
         });
     }
     if let Some(children) = children {
