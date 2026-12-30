@@ -188,6 +188,162 @@ pub fn srgb_exact_color(fg: Color, backdrop: Color, nominal_alpha: f32) -> Color
     ))
 }
 
+/// Returns a colour landing on Flutter's sRGB blend of `fg` at
+/// `nominal_alpha` over BOTH `backdrop` and `ink` backdrops, with
+/// one shared alpha and per-channel foreground RGB solved in
+/// linear space.
+///
+/// A translucent bar painted over a page surface and over the
+/// label ink beneath it (the picker selection overlay over the
+/// centred row) composites against two different backdrops in
+/// Flutter; solving for the page alone saturates the foreground
+/// RGB to hit that one backdrop byte-exactly, which then tints
+/// the ink beneath it. Here the shared alpha and the per-channel
+/// foreground RGB minimise the maximum byte error across both
+/// ends (each channel's implied alpha differs slightly, so no
+/// single alpha is exact everywhere; the minimax keeps every
+/// channel within a couple of byte levels at both ends for
+/// near-neutral fills). `ink` is treated as opaque.
+#[must_use]
+pub fn srgb_matched_color_two_backdrops(
+    fg: Color,
+    backdrop: Color,
+    ink: Color,
+    nominal_alpha: f32,
+) -> Color {
+    let nominal = nominal_alpha.clamp(0.0, 1.0);
+    if nominal <= 0.0 {
+        return Color::NONE;
+    }
+    if nominal >= 1.0 {
+        return fg.with_alpha(1.0);
+    }
+    let fg_srgb = fg.to_srgba();
+    let bg_srgb = backdrop.to_srgba();
+    let ink_srgb = ink.to_srgba();
+    // Flutter's sRGB-blend targets over each backdrop, in linear space.
+    let blend = |bg: Srgba| {
+        Color::Srgba(Srgba::new(
+            nominal.mul_add(fg_srgb.red - bg.red, bg.red),
+            nominal.mul_add(fg_srgb.green - bg.green, bg.green),
+            nominal.mul_add(fg_srgb.blue - bg.blue, bg.blue),
+            1.0,
+        ))
+        .to_linear()
+    };
+    let out_bg = blend(bg_srgb);
+    let out_ink = blend(ink_srgb);
+    let bg = backdrop.to_linear();
+    let ink_lin = ink.to_linear();
+    let delta_bg = [
+        bg.red - ink_lin.red,
+        bg.green - ink_lin.green,
+        bg.blue - ink_lin.blue,
+    ];
+    let den: f32 = delta_bg.iter().map(|b| b * b).sum();
+    if den <= f32::EPSILON {
+        return srgb_matched_color(fg, backdrop, nominal);
+    }
+    // Byte-space targets and channels for the minimax search.
+    let backs = [
+        [bg.red, bg.green, bg.blue],
+        [ink_lin.red, ink_lin.green, ink_lin.blue],
+    ];
+    let wants = [linear_rgb_to_bytes(out_bg), linear_rgb_to_bytes(out_ink)];
+    // Coarse-to-fine search over the shared alpha.
+    let mut best_alpha = nominal;
+    let mut best = two_backdrop_score((backs, wants), nominal);
+    let mut step = 0.05_f32;
+    for _ in 0..7 {
+        for candidate in [best_alpha - step, best_alpha + step] {
+            let candidate = candidate.clamp(0.001, 0.999);
+            let scored = two_backdrop_score((backs, wants), candidate);
+            if scored.0 < best.0 {
+                best = scored;
+                best_alpha = candidate;
+            }
+        }
+        step /= 2.0;
+    }
+    let (_, values) = best;
+    Color::LinearRgba(bevy::color::LinearRgba::new(
+        values[0], values[1], values[2], best_alpha,
+    ))
+}
+
+/// sRGB byte value (0..=255) of a linear-space channel.
+fn linear_to_byte(linear: f32) -> f32 {
+    let srgb = if linear <= 0.003_130_8 {
+        linear * 12.92
+    } else {
+        1.055_f32.mul_add(linear.powf(1.0 / 2.4), -0.055)
+    };
+    srgb.clamp(0.0, 1.0) * 255.0
+}
+
+fn linear_rgb_to_bytes(color: bevy::color::LinearRgba) -> [f32; 3] {
+    [
+        linear_to_byte(color.red),
+        linear_to_byte(color.green),
+        linear_to_byte(color.blue),
+    ]
+}
+
+/// Inputs to [`two_backdrop_score`]: per-backdrop linear channels and
+/// the byte-space targets for each backdrop.
+type TwoBackdropInputs = ([[f32; 3]; 2], [[f32; 3]; 2]);
+
+/// For a fixed shared alpha, each channel's foreground value
+/// minimising the larger of its two byte errors equalises the
+/// signed errors (both grow monotonically with the value).
+fn best_channel_value(
+    (backs, wants): &TwoBackdropInputs,
+    alpha: f32,
+    channel: usize,
+) -> (f32, f32) {
+    let err = |value: f32| -> (f32, f32) {
+        let mix = |back: f32| linear_to_byte(alpha.mul_add(value - back, back));
+        (
+            mix(backs[0][channel]) - wants[0][channel],
+            mix(backs[1][channel]) - wants[1][channel],
+        )
+    };
+    let (lo_e1, lo_e2) = err(0.0);
+    if lo_e1 + lo_e2 >= 0.0 {
+        return (0.0, lo_e1.abs().max(lo_e2.abs()));
+    }
+    let (hi_e1, hi_e2) = err(1.0);
+    if hi_e1 + hi_e2 <= 0.0 {
+        return (1.0, hi_e1.abs().max(hi_e2.abs()));
+    }
+    let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+    for _ in 0..24 {
+        let mid = f32::midpoint(lo, hi);
+        let (e1, e2) = err(mid);
+        if e1 + e2 > 0.0 {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    let value = f32::midpoint(lo, hi);
+    let (e1, e2) = err(value);
+    (value, e1.abs().max(e2.abs()))
+}
+
+/// Worst byte error across both backdrops and all channels at
+/// `alpha`, with the per-channel foreground values achieving it.
+fn two_backdrop_score(inputs: TwoBackdropInputs, alpha: f32) -> (f32, [f32; 3]) {
+    let mut worst = 0.0_f32;
+    let mut values = [0.0_f32; 3];
+    for (channel, slot) in values.iter_mut().enumerate() {
+        let (value, error) = best_channel_value(&inputs, alpha, channel);
+        *slot = value;
+        worst = worst.max(error);
+    }
+    (worst, values)
+}
+
 #[cfg(test)]
 mod tests {
     use bevy::color::Alpha as _;
@@ -195,7 +351,7 @@ mod tests {
 
     use super::{
         srgb_blended_color, srgb_exact_color, srgb_matched_alpha, srgb_matched_alpha_to,
-        srgb_matched_color, srgb_matched_color_to,
+        srgb_matched_color, srgb_matched_color_to, srgb_matched_color_two_backdrops,
     };
 
     /// Linear-space blend of `fg` at `alpha` over `bg`, back in sRGB
@@ -411,6 +567,54 @@ mod tests {
             painted(full, full.alpha(), Color::WHITE),
             [0, 122, 255],
             "nominal 1 is the foreground"
+        );
+    }
+
+    /// A translucent bar over both the page surface and the black
+    /// label ink beneath it: one shared alpha/RGB must land within
+    /// a couple of byte levels at both ends (the picker selection
+    /// overlay over the centred row).
+    #[test]
+    fn two_backdrops_lands_on_both_ends_light_and_dark() {
+        // Light: tertiarySystemFill-like grey-blue at 12% over a
+        // white scaffold and over black ink.
+        let fg = Color::srgb(118.0 / 255.0, 118.0 / 255.0, 128.0 / 255.0);
+        let solved = srgb_matched_color_two_backdrops(fg, Color::WHITE, Color::BLACK, 0.12);
+        let alpha = solved.alpha();
+        assert!((0.05..0.30).contains(&alpha), "shared alpha {alpha}");
+        for (backdrop, name) in [(Color::WHITE, "scaffold"), (Color::BLACK, "ink")] {
+            let got = painted(solved, alpha, backdrop);
+            let want = flutter_painted(fg, 0.12, backdrop);
+            for (g, w) in got.iter().zip(want) {
+                assert!(
+                    (g - w).abs() <= 2,
+                    "light {name}: painted {got:?}, Flutter {want:?}"
+                );
+            }
+        }
+        // Dark: the same fill family stronger over a near-black
+        // scaffold and under white ink.
+        let dark_bg = Color::srgb(0.07, 0.07, 0.07);
+        let solved_dark = srgb_matched_color_two_backdrops(fg, dark_bg, Color::WHITE, 0.32);
+        let alpha_dark = solved_dark.alpha();
+        for (backdrop, name) in [(dark_bg, "scaffold"), (Color::WHITE, "ink")] {
+            let got = painted(solved_dark, alpha_dark, backdrop);
+            let want = flutter_painted(fg, 0.32, backdrop);
+            for (g, w) in got.iter().zip(want) {
+                assert!(
+                    (g - w).abs() <= 2,
+                    "dark {name}: painted {got:?}, Flutter {want:?}"
+                );
+            }
+        }
+        // Degenerate ends stay sane.
+        assert_eq!(
+            srgb_matched_color_two_backdrops(fg, Color::WHITE, Color::BLACK, 0.0),
+            Color::NONE
+        );
+        assert_eq!(
+            srgb_matched_color_two_backdrops(fg, Color::WHITE, Color::BLACK, 1.0).alpha(),
+            1.0
         );
     }
 
