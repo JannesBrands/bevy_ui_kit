@@ -139,36 +139,22 @@ fn select_cases(all: Vec<CaseSpec>, filter: &[String]) -> Result<Vec<CaseSpec>, 
 }
 
 /// Builds the replay app for one design system and appearance: one
-/// fixed window sized for the largest canvas of that pixel ratio in
-/// the whole case file
-/// (not just the selected cases), that system's plugin and default
-/// theme (Material at Android density with padded tap targets;
-/// Cupertino in light appearance), animations on, and the Inter
-/// font. The window geometry must not depend on `--case` selection,
-/// or a case rendered alone can rasterize a text glyph a
-/// least-significant bit differently from the same case in a full
-/// run.
+/// window that the driver resizes to each case, that system's plugin and
+/// default theme (Material at Android density with padded tap targets;
+/// Cupertino in light appearance), animations on, and the Inter font.
 ///
 /// Each system runs in its own app (see `main`): the two plugins
 /// share the foundation layer, so running them in one app would let
 /// either system's pictures depend on the other's presence.
-fn build_app(
-    cases: Vec<CaseSpec>,
-    out_dir: PathBuf,
-    window_cases: &[CaseSpec],
-    (system, variant): Profile,
-) -> App {
+fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, (system, variant): Profile) -> App {
+    // The driver resizes the window to each case.
     let dpr = variant.dpr;
-    let same_ratio = || {
-        window_cases
-            .iter()
-            .filter(move |case| case.variant.dpr == dpr)
-    };
-    let max_width = same_ratio().map(|case| case.width).max().unwrap_or(1);
-    let max_height = same_ratio().map(|case| case.height).max().unwrap_or(1);
+    let (width, height) = cases
+        .first()
+        .map_or((1, 1), |case| (case.width, case.height));
     let window = Window {
         title: "widget_parity".to_owned(),
-        resolution: WindowResolution::new(max_width * dpr, max_height * dpr)
+        resolution: WindowResolution::new(width * dpr, height * dpr)
             .with_scale_factor_override(dpr as f32),
         resizable: false,
         present_mode: bevy::window::PresentMode::AutoNoVsync,
@@ -324,7 +310,6 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
-    let window_cases = all.clone();
     let selected = match select_cases(all, &cli.case_filter) {
         Ok(cases) => cases,
         Err(error) => {
@@ -354,10 +339,10 @@ fn main() -> AppExit {
             .into_iter()
             .filter(|case| (case.system, case.variant) == profile)
             .collect();
-        return build_app(cases, cli.out_dir, &window_cases, profile).run();
+        return build_app(cases, cli.out_dir, profile).run();
     }
     if let [profile] = profiles[..] {
-        return build_app(selected, cli.out_dir, &window_cases, profile).run();
+        return build_app(selected, cli.out_dir, profile).run();
     }
     run_per_profile(&cli, &selected, &profiles)
 }
