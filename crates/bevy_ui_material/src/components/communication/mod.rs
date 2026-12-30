@@ -1100,15 +1100,17 @@ fn sync_tooltip_nodes_system(
         if (opacity.0 - state.fade).abs() > f32::EPSILON {
             opacity.0 = state.fade;
         }
-        if own_state.is_some() {
-            // `Md3Tooltip::spawn` surfaces are `OverlayPortal`s anchored to
-            // their parent trigger; keep the portal placement (side, centre
-            // alignment, gap) and flip marker in step with runtime
+        {
+            // `Md3Tooltip::spawn` surfaces and action-tooltip holders are
+            // `OverlayPortal`s anchored to their parent trigger; keep the
+            // portal placement (side, centre alignment, gap) and flip
+            // marker in step with runtime
             // `prefer_below`/`vertical_offset_dp`/`flip_to_fit` writes. The
             // foundation portal system turns the placement into absolute
-            // `left`/`top`, flipping and clamping inside the viewport.
-            // Holder surfaces (action tooltips) keep the position their
-            // spawner authored.
+            // `left`/`top`, flipping and clamping inside the viewport
+            // (Flutter's `positionDependentBox`, margin 10 dp, flipping
+            // above when below does not fit). Surfaces without a portal
+            // (host-built in-flow previews) keep their authored position.
             let anchor_entity = parent.map(ChildOf::parent);
             // Flutter measures `verticalOffset` from the trigger centre
             // (`positionDependentBox`, target = childSize.center), while
@@ -1133,7 +1135,9 @@ fn sync_tooltip_nodes_system(
                 })
                 .align(AnchorAlign::Center)
                 .offset(Vec2::new(0.0, main_axis_offset));
+            let mut is_portal = false;
             if let Ok(mut portal) = portals.get_mut(entity) {
+                is_portal = true;
                 if portal.anchor != anchor_entity {
                     portal.anchor = anchor_entity;
                 }
@@ -1141,14 +1145,17 @@ fn sync_tooltip_nodes_system(
                     portal.anchor_placement = Some(desired);
                 }
             }
-            sync_tooltip_flip_marker(
-                &mut commands,
-                entity,
-                state.flip_to_fit,
-                state.effective_flip_margin_dp(),
-                &mut flips,
-            );
-            if !state.is_rich()
+            if is_portal {
+                sync_tooltip_flip_marker(
+                    &mut commands,
+                    entity,
+                    state.flip_to_fit,
+                    state.effective_flip_margin_dp(),
+                    &mut flips,
+                );
+            }
+            if own_state.is_some()
+                && !state.is_rich()
                 && state.text_token_override.is_none()
                 && plain_text_color.is_some()
                 && let Ok(text_children) = children.get(entity)

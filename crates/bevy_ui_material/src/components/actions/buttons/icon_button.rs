@@ -21,12 +21,15 @@ use bevy::text::{FontSize, TextFont};
 use bevy::ui::InteractionDisabled;
 use bevy_ui_foundation::UiOpacity;
 use bevy_ui_foundation::display::BaseBackgroundColor;
+use bevy_ui_foundation::input::{
+    AnchorAlign, AnchorSide, OverlayAnchorPlacement, OverlayFlipToFit, OverlayPortal,
+};
 use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::components::communication::{
     Md3Tooltip, Md3TooltipState, Md3TooltipSurface, TOOLTIP_DESKTOP_HORIZONTAL_PADDING_DP,
     TOOLTIP_DESKTOP_MIN_HEIGHT_DP, TOOLTIP_TOUCH_FONT_SIZE_SP, TOOLTIP_TOUCH_HORIZONTAL_PADDING_DP,
-    TOOLTIP_TOUCH_MIN_HEIGHT_DP,
+    TOOLTIP_TOUCH_MIN_HEIGHT_DP, tooltip_portal_main_axis_offset,
 };
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::assets::Md3IconId;
@@ -1003,6 +1006,37 @@ pub(crate) fn attach_action_tooltip(
 #[derive(bevy::ecs::component::Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Md3ActionTooltipText(pub(crate) Entity);
 
+/// Builds the spawn-time [`OverlayPortal`] of an action tooltip: centred
+/// below (or above) `anchor` at the edge-based `vertical_offset_dp` gap.
+/// `sync_tooltip_nodes_system` re-anchors it to Flutter's centre-based
+/// offset once the anchor's laid-out height is known.
+fn action_tooltip_portal(
+    anchor: Entity,
+    prefer_below: bool,
+    vertical_offset_dp: f32,
+) -> OverlayPortal {
+    OverlayPortal {
+        anchor: Some(anchor),
+        anchor_placement: Some(
+            OverlayAnchorPlacement::new()
+                .side(if prefer_below {
+                    AnchorSide::Below
+                } else {
+                    AnchorSide::Above
+                })
+                .align(AnchorAlign::Center)
+                .offset(bevy::math::Vec2::new(
+                    0.0,
+                    tooltip_portal_main_axis_offset(prefer_below, vertical_offset_dp, 0.0),
+                )),
+        ),
+        dismiss_on_scrim: false,
+        dismiss_on_escape: false,
+        open: true,
+        maintain_state: false,
+    }
+}
+
 /// Like [`attach_action_tooltip`], but the painted bubble hangs below
 /// `anchor` (for icon buttons: the glyph entity) while the tooltip state
 /// stays on `root` for the picking-driven runtime.
@@ -1027,41 +1061,42 @@ pub(crate) fn attach_action_tooltip_anchored(
             .preferred_touch_profile
             .or_else(|| Some(theme.effective_target_platform().uses_touch_profile())),
     );
+    // Flutter positions the bubble with `positionDependentBox`
+    // (`painting/geometry.dart:42-72`): centred on the target centre +
+    // `verticalOffset` (24 dp), kept `margin = 10.0` dp inside the overlay,
+    // flipping above the target when below does not fit. The holder is
+    // therefore an `OverlayPortal` anchored to `anchor` (like
+    // `Md3Tooltip::spawn`): the foundation portal system writes its
+    // absolute `left`/`top`, flipping and clamping inside the viewport,
+    // and `sync_tooltip_nodes_system` re-anchors the centre-based offset
+    // every frame. The holder shrink-wraps the bubble, so the portal
+    // clamps the painted bubble itself — a wider holder would clamp the
+    // holder and still paint the bubble offscreen.
+    let portal = action_tooltip_portal(anchor, state.prefer_below, state.vertical_offset_dp);
+    let flip_marker = state
+        .flip_to_fit
+        .then(|| OverlayFlipToFit::new(state.effective_flip_margin_dp()));
     commands.entity(root).insert(state);
-    // Full-width holder centred under the trigger; the pill inside carries
-    // the bubble painting. (Percent `UiTransform` translation resolves
-    // against the parent in this Bevy version, so it cannot centre a
-    // self-sized bubble.)
-    let holder = commands
-        .spawn((
-            Md3TooltipSurface,
-            Node {
-                position_type: bevy::ui::PositionType::Absolute,
-                // Flutter paints the bubble at target centre +
-                // verticalOffset (24 dp, `positionDependentBox`):
-                // 50% of the anchor height plus the 24 dp offset,
-                // not a fixed gap below the anchor's bottom edge.
-                top: Val::Percent(50.0),
-                // Wider than the trigger on both sides so the centred pill
-                // stays centred under it even when the pill itself is wider
-                // than the trigger (taffy left-packs overflowing row items
-                // and does not centre overflowing column items either).
-                left: Val::Px(-80.0),
-                right: Val::Px(-80.0),
-                margin: UiRect::top(Val::Px(24.0)),
-                // Column + centred alignment: an oversized pill still
-                // centres (a row would pack it to the left and overflow
-                // only to the right).
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                ..Node::default()
-            },
-            Visibility::Hidden,
-            UiOpacity(0.0),
-            Pickable::IGNORE,
-            ChildOf(anchor),
-        ))
-        .id();
+    let mut holder = commands.spawn((
+        Md3TooltipSurface,
+        portal,
+        Node {
+            position_type: bevy::ui::PositionType::Absolute,
+            top: Val::Px(0.0),
+            left: Val::Px(0.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            ..Node::default()
+        },
+        Visibility::Hidden,
+        UiOpacity(0.0),
+        Pickable::IGNORE,
+        ChildOf(anchor),
+    ));
+    if let Some(marker) = flip_marker {
+        holder.insert(marker);
+    }
+    let holder = holder.id();
     let paint = Md3TooltipState::plain_background_color(&scheme);
     let bubble = commands
         .spawn((

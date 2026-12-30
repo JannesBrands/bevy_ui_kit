@@ -3781,11 +3781,19 @@ reason = "The kit does not move focus between tabs with Tab, so the first tab ke
 [[difference]]
 case = "menu_popup"
 shot = "hover"
-area = [0, 71, 124, 105]
-shape = 143
-tone = 143.0
+area = [27, 83, 63, 93]
+shape = 16
+tone = 10.2
 hue = 8.0
-reason = "Tooltip position: sizes now match (32 dp high, 14 sp text, same box colour (112,112,112) and top y72), but Flutter clamps the box into the viewport at an 8 dp margin (box x10..121, positionDependentBox) while the kit action-tooltip holder centres it on the 40 dp button and paints 13 dp offscreen left (box x0..103 measured at the canvas edge). The holder lives in the shared action-tooltip code (icon_button.rs), not the menu files."
+reason = "Tooltip text rasterization only (the bubble box now matches Flutter exactly: x10..121 dp, top y72, clamped by positionDependentBox at the 10 dp margin): at DSF 2 the kit text measures 1 device px narrower and sits 1 device px left (bright-glyph bbox kit x53..208 against flutter x54..209), so the 'Show' glyph edges antialias differently."
+[[difference]]
+case = "menu_popup"
+shot = "hover"
+area = [69, 85, 104, 93]
+shape = 70
+tone = 9.9
+hue = 8.0
+reason = "Tooltip text rasterization only (same clamped box as the preceding entry): the 'menu' glyph edges antialias differently because the kit text is placed at a half-device-pixel offset (bright-glyph centroid kit x128.3 against flutter x129.0 at DSF 2)."
 [[difference]]
 case = "menu_popup"
 shot = "press_100ms"
