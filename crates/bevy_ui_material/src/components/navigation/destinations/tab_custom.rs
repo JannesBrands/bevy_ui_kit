@@ -11,7 +11,7 @@ use super::model::{
     TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP, tab_position_description,
 };
 use super::spawn::{Md3TabVariant, spawn_icon};
-use super::tab_indicator::on_tab_activated;
+use super::tab_indicator::{on_tab_activated, on_tab_numpad_activated};
 use super::tab_layout::{tab_label_token, tab_overlay_tokens};
 use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabSpec};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
@@ -35,7 +35,7 @@ use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
     PositionType, UiRect, Val, widget::Text,
 };
-use bevy::ui_widgets::{Button as UiButton, Tab};
+use bevy::ui_widgets::Button as UiButton;
 
 /// Spawns one tab and installs its selection observer.
 #[allow(
@@ -87,7 +87,7 @@ pub(super) fn spawn_tab(
     // (`tabs.dart` › `Tab.build`, `TabBar` wrapping): the semantics rect is
     // the shrink-wrapped content width at the full strip height, centred
     // in its slot, never the slot itself. The crate mirrors that split:
-    // this entity is the slot (native `Tab` widget, layout, indicator
+    // this entity is the slot (button widget, layout, indicator
     // host, activation observer) and its single content child below
     // carries the tab accessibility meta at the content width. The
     // indicator is painted by the `TabBar` on top of the strip and never
@@ -123,8 +123,16 @@ pub(super) fn spawn_tab(
     }
     .with_corner_radii_array([splash_radius_dp; 4]);
 
+    // Flutter wraps every tab in its own `InkWell` focus node
+    // (`material/tabs.dart:2071-2082`), so sequential traversal stops
+    // on *every* tab: each slot here carries its own `TabIndex(0)`
+    // stop like the navigation-bar destinations, never Bevy's
+    // roving-tabindex `Tab` widget (one stop per strip, arrows move
+    // inside it) — with roving, a second `Tab` left the strip instead
+    // of reaching the next tab (#350). Arrow keys still step between
+    // tabs through the foundation's geometric directional feed,
+    // which gathers every sequential stop.
     let mut tab = parent.spawn((
-        Tab,
         UiButton,
         PickingInteraction::default(),
         Md3TabItem {
@@ -185,6 +193,7 @@ pub(super) fn spawn_tab(
         BackgroundColor(Color::NONE),
     ));
     tab.observe(on_tab_activated);
+    tab.observe(on_tab_numpad_activated);
     // Ripple origin + tap-slop tracking for mouse and touch alike
     // (the shared InkWell-runtime pattern): without the press origin
     // the splash would expand from the slot centre instead of the
@@ -210,8 +219,8 @@ pub(super) fn spawn_tab(
     // scrollable text tab keeps a content floor derived from an explicit
     // scrollable `min_width_dp` (the resolved minimum minus the slot's
     // label padding on each side); with the intrinsic default the floor
-    // is `0`. Clicks pass through to the slot, which owns the native
-    // `Tab` widget and its activation.
+    // is `0`. Clicks pass through to the slot, which owns the button
+    // widget and its activation.
     let content_min_width_dp = if min_width_dp > 0.0 && has_label && !has_icon && !has_custom {
         2.0f32
             .mul_add(-style.resolved_label_padding_dp(), min_width_dp)

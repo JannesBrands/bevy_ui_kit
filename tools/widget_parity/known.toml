@@ -247,6 +247,15 @@ hue = 15.0
 reason = "Rasterization of the label line after the drag: the drag shift itself matches (Components moves -120 dp on both sides from the selected shot), word bboxes match within 1 dp (Typography x187.5..267.5 against 188..268; the clipped Accessibility edge sits +1 dp in the kit, accumulating per-tab text-width rounding), darkest roles match (Components primary), and kit ink is 8-11% lower per word (91/587/720/278 against 108/640/812/310)."
 
 [[difference]]
+case = "tabs_primary_keyboard"
+shot = "focus_second"
+area = [79, 47, 80, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization of the label line with Two focused: the same residual as tabs_primary/rest (One ink bbox kit x125..177 px against Flutter x126..178 px at DPR 2, within 0.5 dp; darkest primary (101,85,143) both sides; kit ink 147010 against 160350, -8%). Focus movement and selection now match Flutter (#350 entries removed); this 1 dp sliver at the n stem is the remaining coverage gap."
+
+[[difference]]
 case = "chip_filter"
 shot = "select_30ms"
 area = [23, 28, 122, 68]
@@ -3678,24 +3687,6 @@ shape = 11
 tone = 9.9
 hue = 4.6
 reason = "Thumb shadow: the halo matches within 3/255 at its outer edge, but the kit shadow reaches further into it above the thumb than Flutter's (as in the slider/rest entries)."
-
-[[difference]]
-case = "tabs_primary_keyboard"
-shot = "focus_second"
-area = [23, 23, 233, 72]
-shape = 23
-tone = 25.7
-hue = 6.3
-reason = "The kit does not move focus between tabs with Tab, so the first tab keeps focus and selection (#350)."
-
-[[difference]]
-case = "tabs_primary_keyboard"
-shot = "entered"
-area = [23, 23, 233, 73]
-shape = 162
-tone = 126.7
-hue = 50.0
-reason = "The kit does not move focus between tabs with Tab, so the first tab keeps focus and selection (#350)."
 
 [[difference]]
 case = "menu_popup"

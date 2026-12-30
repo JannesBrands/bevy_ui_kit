@@ -110,6 +110,9 @@ pub(crate) use systems::{
     unused_imports,
     reason = "re-export keeps the original `destinations::` path reachable for sibling-module imports; see the block comment above"
 )]
-pub(crate) use tab_indicator::{TabVisuals, advance_tab_indicator_animations_system};
+pub(crate) use tab_indicator::{
+    TabVisuals, advance_tab_indicator_animations_system,
+    reveal_focused_tab_in_scrollable_strip_system,
+};
 pub(crate) use tab_view::sync_tab_bar_view_system;
 pub(crate) use visuals::sync_navigation_disabled_system;
