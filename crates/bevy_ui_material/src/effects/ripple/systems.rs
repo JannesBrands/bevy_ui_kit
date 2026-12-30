@@ -14,8 +14,9 @@ use super::idle::{RippleIdleFingerprint, RippleUpdateLocals, material_bits, ripp
 use super::material::Md3RippleMaterial;
 use super::state::{
     DRAGGED_STATE_ALPHA, Md3RippleBackdropRect, Md3RipplePaintTarget, Md3RipplePhase,
-    Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory,
-    PRESSED_STATE_ALPHA, SPARKLE_CONSTANT_SEED, physical_corner_radii, ripple_scale_factor,
+    Md3RipplePressPoint, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState,
+    Md3SplashFactory, PRESSED_STATE_ALPHA, SPARKLE_CONSTANT_SEED, physical_corner_radii,
+    ripple_scale_factor,
 };
 use crate::components::actions::buttons::Md3ActionPaintedSurface;
 use crate::core::a11y::Md3TouchThresholds;
@@ -31,7 +32,9 @@ use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeShadowC
 use crate::foundations::motion::reduced_secs;
 use crate::foundations::scheme_cache::{SchemeMemo, ThemeFingerprint};
 use crate::foundations::state_layer::{StateLayerAlphas, StateLayerTokens};
-use crate::foundations::theme::{Md3SchemeCache, Md3Theme, ThemeContext, nearest_theme_context};
+use crate::foundations::theme::{
+    Md3InkColors, Md3SchemeCache, Md3Theme, ThemeContext, nearest_theme_context,
+};
 use crate::foundations::theme_scope::ScopedThemeQueries;
 use bevy::asset::Assets;
 use bevy::color::LinearRgba;
@@ -105,6 +108,44 @@ const fn resolve_splash_factory(
             None => Md3SplashFactory::DEFAULT,
         },
     }
+}
+
+/// Normalised ripple origin for a window-space contact point (logical
+/// pixels) over a laid-out paint node, or `None` before layout (zero
+/// size) or with a non-finite inverse scale factor. `UiGlobalTransform`
+/// translations and `ComputedNode` sizes are physical pixels, so both
+/// scale by the node's `inverse_scale_factor` into the logical space
+/// the contact point lives in.
+pub(crate) fn ripple_origin_from_contact(
+    contact_dp: Vec2,
+    transform: &UiGlobalTransform,
+    computed: &ComputedNode,
+) -> Option<Vec2> {
+    let scale = computed.inverse_scale_factor;
+    let size = computed.size() * scale;
+    if size.x > 0.0 && size.y > 0.0 {
+        let center = transform.translation * scale;
+        let top_left = center - size * 0.5;
+        Some(((contact_dp - top_left) / size).clamp(Vec2::ZERO, Vec2::ONE))
+    } else {
+        None
+    }
+}
+
+/// Physical-pixel `(press point, creation centre)` for the sparkle
+/// centre tween: the absolute [`Md3RipplePressPoint`] scaled by the
+/// paint node's physical-per-logical factor, or — without one — the
+/// uv origin over the current physical size (identical to the
+/// pre-absolute behaviour for static paint nodes).
+pub(crate) fn splash_press_point_physical(
+    press_point: Option<&Md3RipplePressPoint>,
+    origin_uv: Vec2,
+    physical_size: Vec2,
+    scale_factor: f32,
+) -> (Vec2, Vec2) {
+    press_point.map_or((origin_uv * physical_size, physical_size * 0.5), |point| {
+        (point.position * scale_factor, point.centre * scale_factor)
+    })
 }
 
 /// Advances one [`Md3TouchGestureState`] latch and reports a fresh
@@ -384,16 +425,15 @@ pub fn update_md3_ripple_materials_system(
             && let Some(gesture) = gesture.as_ref()
             && gesture.active
             && let Ok((transform, computed)) = rects.get(paint_entity)
+            && let Some(origin) = ripple_origin_from_contact(gesture.origin, transform, computed)
         {
-            let scale = computed.inverse_scale_factor;
-            let size = computed.size() * scale;
-            if size.x > 0.0 && size.y > 0.0 {
-                let center = transform.translation * scale;
-                let top_left = center - size * 0.5;
-                ripple.ripple_origin =
-                    ((gesture.origin - top_left) / size).clamp(Vec2::ZERO, Vec2::ONE);
-                ripple_locals.origin_synced.insert(entity);
-            }
+            ripple.ripple_origin = origin;
+            let logical_size = computed.size() * computed.inverse_scale_factor;
+            ripple.press_point = Some(Md3RipplePressPoint::new(
+                origin * logical_size,
+                logical_size * 0.5,
+            ));
+            ripple_locals.origin_synced.insert(entity);
         }
 
         // Reduced Motion runs the same state machine at 20x time
@@ -607,6 +647,14 @@ pub fn update_md3_ripple_materials_system(
                     splash_color = Some(tint);
                 } else if let Some(token) = stacked.splash_token {
                     splash_color = Some(resolver(token));
+                } else if stacked.plain_ink_well || stacked.splash_from_theme_ink {
+                    // Plain `InkWell` discs paint the theme splash grey
+                    // (`0x66C8C8C8` light), not the pressed highlight grey
+                    // (`0x66BCBCBC`): Flutter resolves the disc colour from
+                    // `ThemeData.splashColor` independently of the
+                    // highlight (`ink_well.dart:1093-1096`,
+                    // `theme_data.dart:500-502`).
+                    splash_color = Some(theme.ink_colors().splash);
                 }
                 let alpha = composed.to_srgba().alpha;
                 if alpha <= f32::EPSILON {
@@ -632,6 +680,8 @@ pub fn update_md3_ripple_materials_system(
                 splash_color = Some(stacked.layers(None, Color::BLACK)[2].0);
                 if let Some(tint) = stacked.splash_tint {
                     splash_color = Some(tint);
+                } else if stacked.plain_ink_well || stacked.splash_from_theme_ink {
+                    splash_color = Some(Md3InkColors::LIGHT.splash);
                 }
                 let alpha = composed.to_srgba().alpha;
                 (composed, alpha)
@@ -672,6 +722,23 @@ pub fn update_md3_ripple_materials_system(
                         }
                     },
                 );
+                // A plain `InkWell` fade without an explicit pressed
+                // tint/token paints the theme splash grey as its disc
+                // colour, like the stacked branch above
+                // (`ink_well.dart:1093-1096`).
+                if fade.plain_ink_well
+                    && fade.pressed_tint.is_none()
+                    && fade.pressed_token.is_none()
+                    && fade.tint.is_none()
+                {
+                    splash_color = Some(
+                        effective_theme
+                            .as_ref()
+                            .map_or(Md3InkColors::LIGHT.splash, |theme| {
+                                theme.ink_colors().splash
+                            }),
+                    );
+                }
             }
             let hover_duration_secs = fade.hover_duration_secs;
             // Single-source precedence (disabled > dragged > pressed >
@@ -766,10 +833,13 @@ pub fn update_md3_ripple_materials_system(
             effective.pressed = is_pressed;
             let desired = base.target_for_state(&effective);
 
+            let base_transition_secs = base
+                .transition_secs
+                .unwrap_or(HOVER_ELEVATION_TRANSITION_SECS);
             let transition_secs = if reduced_motion {
-                reduced_secs(HOVER_ELEVATION_TRANSITION_SECS)
+                reduced_secs(base_transition_secs)
             } else {
-                HOVER_ELEVATION_TRANSITION_SECS
+                base_transition_secs
             };
             // The level lives on the painted surface; the transition
             // itself stays on the root with the base binding.
@@ -1061,6 +1131,15 @@ pub fn update_md3_ripple_materials_system(
             .map_or(1.0, |computed| computed.inverse_scale_factor);
         let scale_factor = ripple_scale_factor(inverse_scale_factor);
         let physical_radii = physical_corner_radii(ripple.corner_radii_px, inverse_scale_factor);
+        let physical_size = computed_nodes
+            .get(paint_entity)
+            .map_or(Vec2::ZERO, ComputedNode::size);
+        let (splash_origin_px, splash_centre_px) = splash_press_point_physical(
+            ripple.press_point.as_ref(),
+            ripple.splash_origin(factory),
+            physical_size,
+            scale_factor,
+        );
 
         if let Some(existing) = materials.get(node_id)
             && existing.base_color == base_color
@@ -1082,6 +1161,8 @@ pub fn update_md3_ripple_materials_system(
             && existing.border_color_right == border_right
             && existing.border_color_bottom == border_bottom
             && existing.splash_color == splash_color
+            && existing.splash_origin_px == splash_origin_px
+            && existing.splash_centre_px == splash_centre_px
             && existing.backdrop_rect == backdrop_rect_uniform
             && existing.backdrop_rect_radii == backdrop_rect_radii
             && existing.backdrop_rect_color == backdrop_rect_color
@@ -1121,6 +1202,8 @@ pub fn update_md3_ripple_materials_system(
         material.border_color_right = border_right;
         material.border_color_bottom = border_bottom;
         material.splash_color = splash_color;
+        material.splash_origin_px = splash_origin_px;
+        material.splash_centre_px = splash_centre_px;
         material.backdrop_rect = backdrop_rect_uniform;
         material.backdrop_rect_radii = backdrop_rect_radii;
         material.backdrop_rect_color = backdrop_rect_color;

@@ -284,6 +284,29 @@ pub struct Md3StackedHighlights {
     /// `onPrimaryContainer`). Kept as a role so a light/dark switch
     /// re-resolves it like every other scheme colour.
     pub splash_token: Option<SemanticToken>,
+    /// Whether the splash disc paints the effective theme's splash ink
+    /// (`ThemeData.splashColor`, `theme_data.dart:502`) instead of the
+    /// pressed layer's colour, when neither [`Self::splash_tint`] nor
+    /// [`Self::splash_token`] is set. Flutter resolves the disc colour
+    /// independently of the pressed highlight (`ink_well.dart:1093-1096`):
+    /// a plain `InkWell` disc is the splash grey `0x66C8C8C8` (light)
+    /// while its pressed highlight is the darker highlight grey
+    /// `0x66BCBCBC` (`theme_data.dart:500-502`). Plain surfaces paint it
+    /// implicitly; this flag carries the same resolution on an M3-mode
+    /// stack whose layers stay off (a navigation destination whose
+    /// hover/focus paint comes from its own overlay sync — the bar's
+    /// `_IndicatorInkWell` passes no `splashColor`, so its disc is the
+    /// theme splash, `navigation_bar.dart:624-632`). The press-edge
+    /// alpha snapshot likewise reads the ink splash alpha when set.
+    pub splash_from_theme_ink: bool,
+    /// Optional press-edge splash alpha override (`InkWell.splashColor`
+    /// alpha): when set, the press observer snapshots this alpha into
+    /// [`Md3RippleSplashAlpha`](super::ripple::Md3RippleSplashAlpha)
+    /// instead of the plain ink splash alpha or the fade's pressed
+    /// alpha. A rail destination's disc is `primary` at `12 %`
+    /// (`navigation_rail.dart:968-975`), an alpha no pressed-layer
+    /// token carries, so its builder sets the override at spawn.
+    pub splash_alpha: Option<f32>,
     /// Whether the pressed layer paints the plain `InkWell` highlight
     /// (`ThemeData.highlightColor`, resolved from the effective theme
     /// per frame) instead of the M3 pressed token/tint at
@@ -316,6 +339,8 @@ impl Default for Md3StackedHighlights {
             focus_tint: None,
             splash_tint: None,
             splash_token: None,
+            splash_from_theme_ink: false,
+            splash_alpha: None,
             pressed_plain_highlight: false,
         }
     }
@@ -346,6 +371,8 @@ impl Md3StackedHighlights {
             focus_tint: None,
             splash_tint: None,
             splash_token: None,
+            splash_from_theme_ink: false,
+            splash_alpha: None,
             pressed_plain_highlight: false,
         }
     }
@@ -471,6 +498,23 @@ impl Md3StackedHighlights {
     #[must_use]
     pub const fn with_splash_token(mut self, token: SemanticToken) -> Self {
         self.splash_token = Some(token);
+        self
+    }
+
+    /// Marks (or unmarks) the splash disc as painted from the effective
+    /// theme's splash ink (see [`Self::splash_from_theme_ink`]).
+    #[must_use]
+    pub const fn with_splash_from_theme_ink(mut self, from_theme_ink: bool) -> Self {
+        self.splash_from_theme_ink = from_theme_ink;
+        self
+    }
+
+    /// Sets the press-edge splash alpha override (see
+    /// [`Self::splash_alpha`]); non-finite values fall back to the fade's
+    /// pressed alpha at resolution time.
+    #[must_use]
+    pub const fn with_splash_alpha(mut self, alpha: f32) -> Self {
+        self.splash_alpha = Some(fraction_or(alpha, PRESSED_OPACITY));
         self
     }
 

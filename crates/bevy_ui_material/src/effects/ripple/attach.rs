@@ -11,6 +11,7 @@ use super::state::{
     Md3RippleState, Md3SplashFactory, PRESSED_STATE_ALPHA, SPARKLE_CONSTANT_SEED,
     physical_corner_radii, ripple_scale_factor,
 };
+use super::systems::splash_press_point_physical;
 use crate::core::interaction::Md3InteractionState;
 use crate::effects::state_layer::{Md3ResolvedStateTint, Md3StateLayerFade};
 use crate::foundations::color::SemanticToken;
@@ -179,6 +180,10 @@ pub(crate) fn border_side_uniforms(
 /// effective theme (scope > transitional > global) >
 /// [`Md3SplashFactory::DEFAULT`] (WP-28-1/MAT-09). Owners carrying
 /// a [`Md3RipplePaintTarget`] attach the node to the target instead.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one cohesive attach-and-feed pass over every new ripple surface, mirroring the update system"
+)]
 pub fn attach_md3_ripple_materials_system(
     mut commands: Commands,
     theme: Option<Res<Md3Theme>>,
@@ -280,6 +285,15 @@ pub fn attach_md3_ripple_materials_system(
             &rects,
             |source| backgrounds.get(source).ok().map(|background| background.0),
         );
+        let physical_size = computed_nodes
+            .get(paint_entity)
+            .map_or(bevy::math::Vec2::ZERO, ComputedNode::size);
+        let (splash_origin_px, splash_centre_px) = splash_press_point_physical(
+            ripple.press_point.as_ref(),
+            ripple.splash_origin(factory),
+            physical_size,
+            ripple_scale_factor(inverse_scale_factor),
+        );
         let material = Md3RippleMaterial {
             base_color,
             state_layer_color,
@@ -309,6 +323,8 @@ pub fn attach_md3_ripple_materials_system(
             // Initial frame only: the update system re-resolves the
             // pressed splash colour every frame.
             splash_color: state_layer_color,
+            splash_origin_px,
+            splash_centre_px,
             backdrop_rect: backdrop_rect.map_or(Vec4::ZERO, |u| u.2.rect),
             backdrop_rect_radii: backdrop_rect.map_or(Vec4::ZERO, |u| u.2.radii),
             backdrop_rect_color: backdrop_rect.map_or(LinearRgba::NONE, |u| u.2.color),

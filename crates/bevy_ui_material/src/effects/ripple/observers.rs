@@ -7,10 +7,11 @@
 )]
 
 use super::state::{
-    FOCUS_STATE_ALPHA, HOVER_STATE_ALPHA, Md3RipplePhase, Md3RippleSparkleSeed,
-    Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory, PRESSED_STATE_ALPHA, sparkle_seed_for,
+    FOCUS_STATE_ALPHA, HOVER_STATE_ALPHA, Md3RipplePaintTarget, Md3RipplePhase,
+    Md3RipplePressPoint, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState,
+    Md3SplashFactory, PRESSED_STATE_ALPHA, sparkle_seed_for,
 };
-use super::systems::resting_alpha;
+use super::systems::{resting_alpha, ripple_origin_from_contact};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::effects::highlights::{
@@ -27,7 +28,107 @@ use bevy::ecs::observer::On;
 use bevy::ecs::query::{Has, Without};
 use bevy::ecs::system::{Commands, Local, Query, Res};
 use bevy::picking::Pickable;
-use bevy::ui::{Node, PositionType, Pressed, Val};
+use bevy::picking::events::PointerPress;
+use bevy::ui::{ComputedNode, Node, PositionType, Pressed, UiGlobalTransform, Val};
+use bevy_ui_foundation::PointerSpace;
+
+/// Observer: a pointer press stamps the contact point as the splash
+/// origin of the pressed surface.
+///
+/// Flutter creates every splash at the tap position
+/// (`ink_well.dart:1093-1115` › `_createSplash`); the [`Pressed`]
+/// observer below cannot see the contact point, so it starts the
+/// ripple at the centre. The per-frame origin sync in the update
+/// system repairs that from
+/// [`Md3TouchGestureState`](crate::core::interaction::Md3TouchGestureState)
+/// tracking, but only
+/// while the press is still expanding and only on surfaces that carry
+/// the gesture component — a fast tap (down and up between two frames)
+/// and surfaces without gesture tracking (a list tile) kept the centre
+/// origin for the whole splash. This observer stamps the origin
+/// directly from the [`PointerPress`] contact, converted against the
+/// paint node's laid-out rect (the [`Md3RipplePaintTarget`] when the
+/// surface redirects its paint), so the first rendered splash frame
+/// already expands from the finger. Only the press that starts a
+/// splash stamps: secondary/tertiary buttons never start one here, and
+/// a press landing while an earlier press is still held (expanding or
+/// held phase with elapsed time — a second finger) must not move the
+/// running splash's origin. A just-started splash (elapsed `0`, the
+/// press observer may already have run in this same dispatch) still
+/// counts as this press, as does one landing after release (fading
+/// phase). Keyboard activation has no pointer press and keeps the
+/// centre origin, as Flutter's `Offset` centre for intent-activated
+/// splashes does (`ink_well.dart:1199-1203`).
+pub fn on_md3_ripple_pointer_press(
+    press: On<PointerPress>,
+    space: PointerSpace,
+    mut ripples: Query<(
+        &mut Md3RippleState,
+        Option<&Md3RipplePaintTarget>,
+        Has<Md3Disabled>,
+        Option<&Md3InteractionState>,
+    )>,
+    rects: Query<(&UiGlobalTransform, &ComputedNode)>,
+) {
+    let Ok((mut state, paint_target, disabled, interaction)) = ripples.get_mut(press.entity) else {
+        return;
+    };
+    if disabled || interaction.is_some_and(|interaction| interaction.disabled) {
+        return;
+    }
+    if press.button != bevy::picking::pointer::PointerButton::Primary {
+        return;
+    }
+    if matches!(
+        state.phase,
+        Md3RipplePhase::Expanding | Md3RipplePhase::Held
+    ) && state.press_elapsed_secs > 0.0
+    {
+        return;
+    }
+    let paint_entity = paint_target.map_or(press.entity, |target| target.0);
+    let Ok((transform, computed)) = rects.get(paint_entity) else {
+        return;
+    };
+    if let Some(origin) =
+        ripple_origin_from_contact(space.to_dp(press.pointer.position), transform, computed)
+    {
+        state.ripple_origin = origin;
+        // Absolute press point for the sparkle centre tween: logical
+        // pixels from the paint node's top-left, immune to later
+        // resizes of the paint node (a closing chip drawer).
+        let logical_size = computed.size() * computed.inverse_scale_factor;
+        state.press_point = Some(Md3RipplePressPoint::new(
+            origin * logical_size,
+            logical_size * 0.5,
+        ));
+    }
+}
+
+/// Press-edge splash strength (the `Md3RippleSplashAlpha` snapshot):
+/// an explicit stacked splash-alpha override wins, then plain surfaces
+/// read Flutter's `ThemeData.splashColor` alpha (`theme_data.dart:502`,
+/// `ink_well.dart:1095`), and every other surface keeps the resolved
+/// pressed overlay alpha of its fade.
+fn pressed_splash_alpha(
+    stacked: Option<&Md3StackedHighlights>,
+    fade: Option<&Md3StateLayerFade>,
+    theme: Option<&Md3Theme>,
+) -> f32 {
+    Md3RippleSplashAlpha::new(match (stacked, theme) {
+        (Some(stacked), _) if stacked.splash_alpha.is_some() => {
+            stacked.splash_alpha.unwrap_or(PRESSED_STATE_ALPHA)
+        }
+        (Some(stacked), Some(theme)) if stacked.plain_ink_well || stacked.splash_from_theme_ink => {
+            theme.ink_colors().splash.to_srgba().alpha
+        }
+        (_, Some(theme)) if fade.is_some_and(|fade| fade.plain_ink_well) => {
+            theme.ink_colors().splash.to_srgba().alpha
+        }
+        _ => fade.map_or(PRESSED_STATE_ALPHA, |fade| fade.pressed_alpha),
+    })
+    .0
+}
 
 /// Observer: adding [`Pressed`] starts a ripple and raises the state layer.
 ///
@@ -96,18 +197,7 @@ pub fn on_md3_ripple_pressed(
     );
     let origin = state.ripple_origin;
     let current = fade.as_ref().map_or(state.state_alpha, |fade| fade.alpha());
-    // Splash strength snapshot: stacked plain surfaces read Flutter's
-    // ThemeData.splashColor grey (theme_data.dart:502, ink_well.dart:1095);
-    // every other surface keeps the resolved pressed overlay alpha.
-    let pressed_target = Md3RippleSplashAlpha::new(match (stacked, effective_theme.as_ref()) {
-        (Some(stacked), Some(theme)) if stacked.plain_ink_well => {
-            theme.ink_colors().splash.to_srgba().alpha
-        }
-        _ => fade
-            .as_ref()
-            .map_or(PRESSED_STATE_ALPHA, |fade| fade.pressed_alpha),
-    })
-    .0;
+    let pressed_target = pressed_splash_alpha(stacked, fade.as_deref(), effective_theme.as_ref());
     let fade_duration = if effective_theme
         .as_ref()
         .is_some_and(|theme| theme.reduced_motion)

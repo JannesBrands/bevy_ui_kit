@@ -173,6 +173,18 @@ pub struct Md3RippleMaterial {
     /// RGB is read.
     #[uniform(0)]
     pub splash_color: LinearRgba,
+    /// Absolute sparkle press point in physical pixels from the paint
+    /// node's top-left, captured at splash creation
+    /// ([`Md3RipplePressPoint`](super::state::Md3RipplePressPoint)).
+    /// Unlike the uv [`Self::ripple_origin`] it does not drift when the
+    /// paint node resizes mid-splash (a closing chip drawer).
+    #[uniform(0)]
+    pub splash_origin_px: Vec2,
+    /// Paint-node centre at splash creation, physical pixels from the
+    /// top-left: the sparkle centre tween's end point
+    /// (`ink_sparkle.dart:141-144`), likewise resize-immune.
+    #[uniform(0)]
+    pub splash_centre_px: Vec2,
     /// Coloured sibling rect behind the paint target, as
     /// `(min_x, min_y, max_x, max_y)` in physical pixels from the
     /// paint node's top-left (see `Md3RippleBackdropRect`). A
@@ -211,6 +223,8 @@ impl Default for Md3RippleMaterial {
             border_color_right: LinearRgba::NONE,
             border_color_bottom: LinearRgba::NONE,
             splash_color: LinearRgba::WHITE,
+            splash_origin_px: Vec2::ZERO,
+            splash_centre_px: Vec2::ZERO,
             backdrop_rect: Vec4::ZERO,
             backdrop_rect_radii: Vec4::ZERO,
             backdrop_rect_color: LinearRgba::NONE,

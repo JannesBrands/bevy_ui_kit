@@ -322,6 +322,7 @@ pub(super) fn spawn_toggle_cell(
                 confirmed: false,
                 cancelled: false,
                 corner_radii_px: Vec4::splat(toggle_border_radius(toggle_theme)),
+                press_point: None,
             },
             ChildOf(parent),
         ))

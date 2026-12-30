@@ -57,10 +57,12 @@
 //! 144 border_color_right     vec4<f32>  16 B
 //! 160 border_color_bottom    vec4<f32>  16 B
 //! 176 splash_color           vec4<f32>  16 B
-//! 192 backdrop_rect          vec4<f32>  16 B  (min.xy, max.zw; node-top-left px)
-//! 208 backdrop_rect_radii    vec4<f32>  16 B  (tl, tr, br, bl, physical px)
-//! 224 backdrop_rect_color    vec4<f32>  16 B  (sibling surface behind the node)
-//! 240 total                            240 B  (multiple of 16, valid uniform)
+//! 192 splash_origin_px       vec2<f32>   8 B  (absolute press point, physical px)
+//! 200 splash_centre_px       vec2<f32>   8 B  (creation-time centre, physical px)
+//! 208 backdrop_rect          vec4<f32>  16 B  (min.xy, max.zw; node-top-left px)
+//! 224 backdrop_rect_radii    vec4<f32>  16 B  (tl, tr, br, bl, physical px)
+//! 240 backdrop_rect_color    vec4<f32>  16 B  (sibling surface behind the node)
+//! 256 total                            256 B  (multiple of 16, valid uniform)
 //! ```
 //!
 //! Interop note: `corner_radii_px` is a `vec4<f32>` and must be stored as a
@@ -130,6 +132,13 @@ struct Md3RippleMaterial {
     // (pressed overlay / ThemeData.splashColor); only RGB is read, the
     // disc alpha comes from `splash_alpha` × the alpha progress.
     splash_color: vec4<f32>,
+    // Absolute sparkle press point and creation-time centre, physical
+    // px from the node's top-left (see Md3RipplePressPoint). The
+    // sparkle centre mix runs between these absolute points, so a
+    // paint node that resizes mid-splash (a closing chip drawer) does
+    // not drag the disc.
+    splash_origin_px: vec2<f32>,
+    splash_centre_px: vec2<f32>,
     // Coloured sibling rect behind this node (min/max corners in
     // physical px from the node's top-left) with per-corner radii
     // and its background colour: pixels inside the rect assume that
@@ -446,6 +455,17 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     // completes while the 1 s radius crawl is still running.
     let origin_px = material.ripple_origin * size - half_size;
     let ripple_distance = length(p - origin_px);
+    // Creation-time paint size (physical px): both factories capture
+    // their target radius from the reference box at splash creation
+    // (`ink_sparkle.dart:119-121`, `ink_ripple.dart:141`), so a paint
+    // node that later resizes keeps the creation radius. The CPU feeds
+    // the current half size as the fallback centre, making this the
+    // current size whenever no absolute press point was stamped.
+    let creation_size = select(
+        size,
+        material.splash_centre_px * 2.0,
+        length(material.splash_centre_px) > 0.0,
+    );
     let progress = clamp(material.ripple_progress, 0.0, 1.0);
     let alpha_progress = clamp(material.ripple_alpha_progress, 0.0, 1.0);
     // Splash strength is the press-edge snapshot of the resolved pressed
@@ -466,11 +486,21 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         // widget centre as the radius grows. The centre progress is
         // `clamp(2 * radius_scale)` — the 50/50 centre TweenSequence
         // animated by _radiusScale (`ink_sparkle.dart:145-149`).
-        let centre_px = mix(origin_px, vec2<f32>(0.0), clamp(progress * 2.0, 0.0, 1.0));
+        // Absolute mix between the creation-time press point and the
+        // creation-time centre (`ink_sparkle.dart:141-149`), converted
+        // into this shader's centred coordinates against the *current*
+        // half size: a paint node that resized since creation keeps
+        // Flutter's absolute centre instead of drifting with its uv.
+        let centre_px = mix(
+            material.splash_origin_px,
+            material.splash_centre_px,
+            clamp(progress * 2.0, 0.0, 1.0),
+        ) - half_size;
         let centre_distance = length(p - centre_px);
         // _targetRadius is (farthest-corner distance / 2) * 2.3
-        // (`ink_sparkle.dart:119-121,182`), i.e. 1.15 * diagonal.
-        let sparkle_max_radius = length(size) * 1.15;
+        // (`ink_sparkle.dart:119-121,182`), i.e. 1.15 * diagonal of the
+        // creation-time size.
+        let sparkle_max_radius = length(creation_size) * 1.15;
         let sparkle_radius = max(progress * sparkle_max_radius, 0.001);
         // soft_circle with blur 1.0: alpha falls between 0.5R and 1.5R.
         let disc = 1.0 - smoothstep(0.5, 1.5, centre_distance / sparkle_radius);
@@ -522,7 +552,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         // clamps to the final radius at alpha 0. Hard disc edge with a
         // 1 px anti-aliased falloff, matching canvas `drawCircle`; faded
         // by the separate alpha uniform (75 ms in, 150-375 ms out).
-        let target_radius = length(size) * 0.5;
+        let target_radius = length(creation_size) * 0.5;
         let eased = clamp((progress / 0.5 - 0.30) / 0.70, 0.0, 1.0);
         let radius = mix(
             0.30 * target_radius,

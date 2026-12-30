@@ -494,6 +494,7 @@ pub(crate) fn spawn_action_parts(
             corner_radii[2],
             corner_radii[3],
         ),
+        press_point: None,
     };
 
     // The painted template carries the Flutter `Material` geometry; the

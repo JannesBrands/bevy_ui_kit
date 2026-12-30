@@ -298,6 +298,7 @@ pub(super) fn spawn_segment(
                 confirmed: false,
                 cancelled: false,
                 corner_radii_px: bevy::math::Vec4::new(radii[0], radii[1], radii[2], radii[3]),
+                press_point: None,
             },
             ChildOf(parent),
         ))

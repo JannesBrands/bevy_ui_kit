@@ -598,7 +598,7 @@ pub(crate) const fn retargeted_duration(
 /// [`Self::target_for`] (disabled > pressed > hovered > focused > resting),
 /// so an explicit hover level never shadows a pressed level the way the
 /// legacy exclusive hover channel did.
-#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub struct Md3BaseElevation {
     /// The resting elevation level of the surface.
     pub level: ElevationLevel,
@@ -622,6 +622,12 @@ pub struct Md3BaseElevation {
     /// to the separate hover channel, so `pressed`/`focused` keep resolving
     /// above it (`floating_action_button.dart` › `_FABDefaultsM3`).
     pub hover: Option<ElevationLevel>,
+    /// Optional elevation-animation duration in seconds. `None` keeps the
+    /// shared `200 ms` hover-elevation transition; a surface whose
+    /// `Material` carries a shorter `animationDuration` (a chip's
+    /// `pressedAnimationDuration`, 75 ms — `chip.dart:999,1408`) sets its
+    /// own so the shadow reaches the pressed level on Flutter's clock.
+    pub transition_secs: Option<f32>,
 }
 
 impl Md3BaseElevation {
@@ -634,6 +640,7 @@ impl Md3BaseElevation {
             disabled: None,
             focused: None,
             hover: None,
+            transition_secs: None,
         }
     }
 
@@ -671,6 +678,19 @@ impl Md3BaseElevation {
     #[must_use]
     pub const fn with_hover_level(mut self, level: ElevationLevel) -> Self {
         self.hover = Some(level);
+        self
+    }
+
+    /// Sets the elevation-animation duration in seconds (see
+    /// [`Self::transition_secs`]); non-finite or negative values clear the
+    /// override back to the shared transition.
+    #[must_use]
+    pub const fn with_transition_secs(mut self, secs: f32) -> Self {
+        self.transition_secs = if secs.is_finite() && secs >= 0.0 {
+            Some(secs)
+        } else {
+            None
+        };
         self
     }
 
