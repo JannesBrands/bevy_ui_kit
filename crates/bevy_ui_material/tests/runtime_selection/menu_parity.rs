@@ -962,10 +962,13 @@ fn dropdown_menu_outside_pointer_press_closes_but_anchor_press_does_not() {
 
 #[test]
 fn popup_rows_paint_hover_and_pressed_state_layers() {
+    use bevy::color::Alpha as _;
     // Flutter popup rows are plain InkWells: hovering paints the
     // theme hover colour (`onSurface` 4 %), pressing paints the
     // highlight/splash stack. The kit rows carried no fill at all.
     let mut app = test_app();
+    app.world_mut()
+        .init_resource::<bevy::asset::Assets<bevy_ui_material::Md3RippleMaterial>>();
     let parent = root(&mut app);
     let theme = current_theme(&app);
     let (_button, menu) = {
@@ -989,47 +992,73 @@ fn popup_rows_paint_hover_and_pressed_state_layers() {
         .collect();
     assert_eq!(rows.len(), 2, "two rows spawned");
     let row = rows[0];
-    // Effective painted tone of the row fill composited over the panel
-    // surface (the fill colour alone is the same onSurface at every
-    // state; only its solved alpha differs).
-    let blend = |app: &bevy::app::App, entity: Entity| -> f32 {
-        let panel = app
+    // Rows paint hover/pressed through the ripple runtime's stacked
+    // channels (plain InkWell ink for popup rows), not a flat fill:
+    // the row background stays transparent and the material's state
+    // alpha carries the layer.
+    let material_of = |app: &bevy::app::App, entity: Entity| {
+        use bevy::asset::Assets;
+        use bevy::ui_render::prelude::MaterialNode;
+        use bevy_ui_material::Md3RippleMaterial;
+        let handle = app
             .world()
-            .get::<bevy::prelude::BackgroundColor>(menu)
-            .expect("panel background")
+            .get::<MaterialNode<Md3RippleMaterial>>(entity)
+            .expect("row ripple material")
             .0
-            .to_srgba();
-        let color = app
-            .world()
-            .get::<bevy::prelude::BackgroundColor>(entity)
+            .id();
+        app.world()
+            .resource::<Assets<Md3RippleMaterial>>()
+            .get(handle)
+            .expect("fed material")
+            .clone()
+    };
+    let idle = material_of(&app, rows[1]).state_alpha;
+    assert!(
+        idle.abs() < 1.0e-6,
+        "idle row paints no state layer ({idle})"
+    );
+    assert!(
+        app.world()
+            .get::<bevy::prelude::BackgroundColor>(row)
             .expect("row background")
             .0
-            .to_srgba();
-        let mix = |fg: f32, bg: f32| fg.mul_add(color.alpha, bg * (1.0 - color.alpha));
-        mix(color.red, panel.red) + mix(color.green, panel.green) + mix(color.blue, panel.blue)
-    };
-    let idle = blend(&app, rows[1]);
+            .alpha()
+            < 1.0e-6,
+        "row carries no flat fill"
+    );
 
     app.world_mut()
         .get_mut::<Md3InteractionState>(row)
         .expect("row interaction")
         .hovered = true;
-    app.update();
-    let hovered = blend(&app, row);
+    tick(&mut app, Duration::from_millis(60));
+    let hovered = material_of(&app, row).state_alpha;
+    // The opening-focused first row stacks its 12% focus layer under
+    // the 4% hover layer (composed 0.155), above the idle row.
     assert!(
-        hovered < idle,
-        "hovered row paints a darker state-layer fill ({hovered} < {idle})"
+        hovered > idle && hovered < 0.25,
+        "hovered row paints hover over its focus layer ({hovered} over idle {idle})"
     );
 
     app.world_mut()
         .get_mut::<Md3InteractionState>(row)
         .expect("row interaction")
         .pressed = true;
-    app.update();
-    let pressed = blend(&app, row);
+    app.world_mut().entity_mut(row).insert(bevy::ui::Pressed);
+    app.world_mut()
+        .entity_mut(row)
+        .insert(bevy::picking::hover::PickingInteraction::Pressed);
+    app.world_mut().flush();
+    tick(&mut app, Duration::from_millis(250));
+    let pressed_material = material_of(&app, row);
     assert!(
-        pressed < hovered,
-        "pressed fill ({pressed}) is stronger than hover ({hovered})"
+        pressed_material.state_alpha > hovered,
+        "pressed layer ({}) is stronger than hover ({hovered})",
+        pressed_material.state_alpha
+    );
+    assert!(
+        pressed_material.ripple_alpha_progress > 0.0,
+        "pressed row runs its splash"
     );
 }
 
