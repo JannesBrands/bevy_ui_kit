@@ -27,7 +27,7 @@ use bevy::input_focus::InputFocus;
 use bevy::prelude::TextColor;
 use bevy::time::Time;
 use bevy::ui::{
-    BackgroundColor, BorderColor, ComputedNode, Display, Node, Overflow, ScrollPosition,
+    BackgroundColor, BorderColor, BoxShadow, ComputedNode, Display, Node, Overflow, ScrollPosition,
     UiGlobalTransform, Val,
 };
 use bevy::ui_widgets::MenuFocusState;
@@ -75,6 +75,7 @@ pub(crate) fn sync_menu_display_system(
         Option<&mut ScrollPosition>,
         Option<&mut ScrollViewState>,
         Option<&mut Md3ScrollViewport>,
+        Option<&mut BoxShadow>,
     )>,
     mut rows: Query<(&Md3MenuItemIndex, &mut Md3MenuItemFade, &Children)>,
     mut texts: Query<&mut TextColor>,
@@ -103,6 +104,7 @@ pub(crate) fn sync_menu_display_system(
         mut scroll_position,
         mut scroll_view,
         mut md3_viewport,
+        mut shadow,
     ) in &mut menus
     {
         // `TickerMode` gate (WP-27-3/C-L16, WP-29-1/ANIM-15): a muted
@@ -462,6 +464,24 @@ pub(crate) fn sync_menu_display_system(
             if node.width != Val::Auto {
                 node.width = Val::Auto;
             }
+            // Restore the elevation shadow's base alphas (the fade
+            // scaled them while animating), capturing them on the
+            // first settled frame.
+            if let Some(shadow) = shadow.as_deref_mut() {
+                if transition.shadow_count > 0 {
+                    for (index, style) in shadow.0.iter_mut().enumerate().take(4) {
+                        if index < usize::from(transition.shadow_count) {
+                            style.color =
+                                style.color.with_alpha(transition.shadow_base_alpha[index]);
+                        }
+                    }
+                } else {
+                    transition.shadow_count = u8::try_from(shadow.0.len().min(4)).unwrap_or(4);
+                    for (index, style) in shadow.0.iter().take(4).enumerate() {
+                        transition.shadow_base_alpha[index] = style.color.alpha();
+                    }
+                }
+            }
         } else {
             let height_fraction =
                 menu_height_fraction(transition.raw, opening, transition.kind, count);
@@ -496,6 +516,38 @@ pub(crate) fn sync_menu_display_system(
             background.0 = transition
                 .surface_color
                 .with_alpha(transition.surface_color.alpha() * opacity);
+            // Flutter fades the whole Material as one composited layer
+            // (shadow included), so the panel surface is opaque inside
+            // that layer and the shadow never darkens the interior.
+            // Bevy paints the shadow behind the translucent panel
+            // background, where it would show through at half strength
+            // (measured interior (207,202,209) against Flutter
+            // (247,241,249) at 50 ms into the popup opening with the
+            // shadow at full alpha, (223,218,225) with it scaled by the
+            // opacity once). Scaling it by opacity squared (the fade
+            // applied twice, once for the layer and once for the
+            // surface showing through it) keeps the exterior shadow
+            // close while the interior stays light; the button under
+            // the translucent panel still shows through, as in Flutter.
+            if transition.shadow_count == 0
+                && let Some(shadow) = shadow.as_deref()
+            {
+                transition.shadow_count = u8::try_from(shadow.0.len().min(4)).unwrap_or(4);
+                for (index, style) in shadow.0.iter().take(4).enumerate() {
+                    transition.shadow_base_alpha[index] = style.color.alpha();
+                }
+            }
+            if transition.shadow_count > 0
+                && let Some(shadow) = shadow.as_deref_mut()
+            {
+                for (index, style) in shadow.0.iter_mut().enumerate().take(4) {
+                    if index < usize::from(transition.shadow_count) {
+                        style.color = style
+                            .color
+                            .with_alpha(transition.shadow_base_alpha[index] * opacity * opacity);
+                    }
+                }
+            }
             *border = BorderColor::all(
                 transition
                     .border_color
