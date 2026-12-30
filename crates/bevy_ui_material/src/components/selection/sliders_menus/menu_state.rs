@@ -1058,6 +1058,13 @@ pub(crate) struct Md3MenuTransition {
     /// animation scales this width by
     /// [`menu_popup_width_fraction`]; `0.0` until first measured.
     pub(super) measured_width_dp: f32,
+    /// Base alphas of the panel's elevation shadow styles, captured
+    /// while settled. The open/close fade scales them by the same
+    /// opacity as the panel surface (Flutter fades the whole
+    /// `Material`, shadow included); `shadow_count == 0` until captured.
+    pub(super) shadow_base_alpha: [f32; 4],
+    /// Number of valid entries in [`Self::shadow_base_alpha`].
+    pub(super) shadow_count: u8,
     /// Linear controller value, `1.0` fully open and `0.0` fully closed.
     pub(super) raw: f32,
     /// Wall-clock seconds accrued while the menu sat under a disabled

@@ -23,7 +23,11 @@ use bevy_ui_foundation::UiOpacity;
 use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_foundation::numeric::non_negative_or;
 
-use crate::components::communication::{Md3Tooltip, Md3TooltipState, Md3TooltipSurface};
+use crate::components::communication::{
+    Md3Tooltip, Md3TooltipState, Md3TooltipSurface, TOOLTIP_DESKTOP_HORIZONTAL_PADDING_DP,
+    TOOLTIP_DESKTOP_MIN_HEIGHT_DP, TOOLTIP_TOUCH_FONT_SIZE_SP, TOOLTIP_TOUCH_HORIZONTAL_PADDING_DP,
+    TOOLTIP_TOUCH_MIN_HEIGHT_DP,
+};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::assets::Md3IconId;
 use crate::core::states::{Md3Disabled, Md3Selected};
@@ -1010,11 +1014,20 @@ pub(crate) fn attach_action_tooltip_anchored(
     theme: &Md3Theme,
 ) -> Entity {
     let scheme = theme.color_scheme();
-    commands.entity(root).insert(
-        Md3Tooltip::plain(text.to_owned())
-            .with_hover_delay(0.0)
-            .build(),
+    let state = Md3Tooltip::plain(text.to_owned())
+        .with_hover_delay(0.0)
+        .build();
+    // Platform profile like Flutter's `ThemeData.platform` switch
+    // (`tooltip.dart:492-516`): Android/iOS/Fuchsia paint the touch
+    // sizes (32 dp min height, 16 dp horizontal padding, 14 sp text),
+    // desktop platforms the smaller ones. The action-tooltip path
+    // previously hard-coded the desktop sizes for every platform.
+    let touch = state.effective_touch_profile(
+        theme
+            .preferred_touch_profile
+            .or_else(|| Some(theme.effective_target_platform().uses_touch_profile())),
     );
+    commands.entity(root).insert(state);
     // Full-width holder centred under the trigger; the pill inside carries
     // the bubble painting. (Percent `UiTransform` translation resolves
     // against the parent in this Bevy version, so it cannot centre a
@@ -1024,14 +1037,18 @@ pub(crate) fn attach_action_tooltip_anchored(
             Md3TooltipSurface,
             Node {
                 position_type: bevy::ui::PositionType::Absolute,
-                top: Val::Percent(100.0),
+                // Flutter paints the bubble at target centre +
+                // verticalOffset (24 dp, `positionDependentBox`):
+                // 50% of the anchor height plus the 24 dp offset,
+                // not a fixed gap below the anchor's bottom edge.
+                top: Val::Percent(50.0),
                 // Wider than the trigger on both sides so the centred pill
                 // stays centred under it even when the pill itself is wider
                 // than the trigger (taffy left-packs overflowing row items
                 // and does not centre overflowing column items either).
                 left: Val::Px(-80.0),
                 right: Val::Px(-80.0),
-                margin: UiRect::top(Val::Px(8.0)),
+                margin: UiRect::top(Val::Px(24.0)),
                 // Column + centred alignment: an oversized pill still
                 // centres (a row would pack it to the left and overflow
                 // only to the right).
@@ -1049,7 +1066,19 @@ pub(crate) fn attach_action_tooltip_anchored(
     let bubble = commands
         .spawn((
             Node {
-                padding: UiRect::axes(Val::Px(8.0), Val::Px(4.0)),
+                min_height: Val::Px(if touch {
+                    TOOLTIP_TOUCH_MIN_HEIGHT_DP
+                } else {
+                    TOOLTIP_DESKTOP_MIN_HEIGHT_DP
+                }),
+                padding: UiRect::axes(
+                    Val::Px(if touch {
+                        TOOLTIP_TOUCH_HORIZONTAL_PADDING_DP
+                    } else {
+                        TOOLTIP_DESKTOP_HORIZONTAL_PADDING_DP
+                    }),
+                    Val::Px(4.0),
+                ),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 border_radius: BorderRadius::all(Val::Px(4.0)),
@@ -1063,21 +1092,37 @@ pub(crate) fn attach_action_tooltip_anchored(
             ChildOf(holder),
         ))
         .id();
-    let style = TypeScaleToken::BodySmall.style();
+    // Flutter's touch tooltip text is the bodySmall style with its
+    // size overridden to 14 sp (`tooltip.dart:510-516,561`): the
+    // theme typography binding re-applies the token's 12 sp size and
+    // would undo the touch size, so the touch profile carries the
+    // metrics directly and only the desktop profile binds the token.
+    let body_small = TypeScaleToken::BodySmall.style();
     let text_entity = commands
         .spawn((
             Text::new(text),
             TextFont {
-                font_size: FontSize::Px(theme.scaled_sp(style.size_sp)),
+                font_size: FontSize::Px(theme.scaled_sp(if touch {
+                    TOOLTIP_TOUCH_FONT_SIZE_SP
+                } else {
+                    body_small.size_sp
+                })),
+                weight: body_small.font_weight(),
                 ..TextFont::default()
             },
+            bevy::text::LetterSpacing::Px(body_small.tracking_sp),
+            bevy::text::LineHeight::Px(body_small.line_height_sp),
             TextColor(scheme.color(SemanticToken::InverseOnSurface)),
             ThemeTextColor::new(SemanticToken::InverseOnSurface),
-            ThemeTypography::new(TypeScaleToken::BodySmall),
             Pickable::IGNORE,
             ChildOf(bubble),
         ))
         .id();
+    if !touch {
+        commands
+            .entity(text_entity)
+            .insert(ThemeTypography::new(TypeScaleToken::BodySmall));
+    }
     commands
         .entity(root)
         .insert(Md3ActionTooltipText(text_entity));

@@ -630,6 +630,8 @@ impl Md3Menu {
                     open_duration_secs: kind.open_duration_secs(),
                     close_duration_secs: kind.close_duration_secs(),
                     measured_width_dp: 0.0,
+                    shadow_base_alpha: [0.0; 4],
+                    shadow_count: 0,
                     raw: f32::from(u8::from(open)),
                     muted_elapsed_secs: 0.0,
                     full_height_dp,

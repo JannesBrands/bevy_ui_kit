@@ -717,9 +717,17 @@ impl Md3PopupMenuButton {
             .clone()
             .unwrap_or_else(|| "Show menu".to_owned());
         button_builder = button_builder.tooltip(tooltip);
-        if let Some(color) = self.icon_color {
-            button_builder = button_builder.color(color);
-        }
+        // Flutter's `PopupMenuButton` paints its icon in the ambient
+        // `IconTheme` colour (onSurface by default), not the icon
+        // button's variant foreground (`popup_menu.dart:1821`:
+        // `widget.iconColor ?? popupMenuTheme.iconColor ??
+        // iconTheme.color`): the more_vert dots measure (31,30,31)
+        // against the variant's (73,69,78). An explicit builder
+        // colour still wins.
+        let color = self
+            .icon_color
+            .unwrap_or_else(|| theme.color_scheme().on_surface);
+        button_builder = button_builder.color(color);
         let button = button_builder.spawn(commands, parent, theme);
         let menu = self.spawn_menu(commands, button, theme);
         attach_popup_toggle(commands, button, menu, disabled, has_items);
