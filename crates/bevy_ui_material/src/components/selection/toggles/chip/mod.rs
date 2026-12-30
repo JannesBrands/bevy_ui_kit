@@ -5,7 +5,10 @@ mod tokens;
 mod transition;
 
 pub(super) use transition::Md3ChipSelectionAnimation;
+pub(in crate::components::selection) use transition::advance_chip_border_transition_system;
 pub(in crate::components::selection) use transition::advance_chip_selection_system;
+pub(in crate::components::selection) use transition::advance_chip_shadow_suppression_system;
+use transition::{Md3ChipBorderTransition, Md3ChipShadowPendingSuppression};
 
 use bevy_ui_foundation::numeric::positive_or;
 use tokens::{
@@ -22,7 +25,7 @@ use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Selected;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes::Md3ChipThemeData;
-use crate::foundations::elevation::ElevationLevel;
+use crate::foundations::elevation::{ElevationLevel, ThemeShadowColor};
 use crate::foundations::shape::ShapeSpec;
 use crate::foundations::state_property::{Md3StateProperty, resolve_state_property};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
@@ -813,6 +816,7 @@ pub(in crate::components::selection) struct ChipVisuals<'w, 's> {
     pub(super) labels: Query<'w, 's, (), With<Md3ChipLabel>>,
     pub(super) backgrounds: Query<'w, 's, &'static mut BackgroundColor>,
     pub(super) borders: Query<'w, 's, &'static mut BorderColor>,
+    pub(super) shadow_overrides: Query<'w, 's, &'static ThemeShadowColor>,
     pub(super) delete_icons: Query<
         'w,
         's,
@@ -982,6 +986,7 @@ impl ChipVisuals<'_, '_> {
             .copied()
             .find(|child| self.border_overlays.contains(*child));
 
+        let mut border_transitioning = false;
         if let (Some(paint), Some(scheme)) = (paint, scheme) {
             // Capture the visible palette before repainting so the 195 ms
             // selection blend (`chip.dart:1435`) starts from it.
@@ -1051,28 +1056,97 @@ impl ChipVisuals<'_, '_> {
             if let Ok(mut background) = self.backgrounds.get_mut(paint) {
                 background.0 = painted_background;
             }
+            // The shape side animates over the chip `Material`'s 75 ms
+            // shape tween (`chip.dart:999,1408`): a selection flip that
+            // changes the resolved border colour starts the straight
+            // sRGB side lerp instead of snapping (reduced motion and
+            // the disabled palette snap, as before).
+            let to_border = chip_paint_color(tokens.border, scheme);
+            let border_from = border_overlay
+                .and_then(|overlay| self.borders.get(overlay).ok())
+                .map(|border| border.top);
+            let start_border_transition = !disabled
+                && !reduced_motion
+                && border_overlay.is_some()
+                && border_from.is_some_and(|from| from != to_border);
             // Where the frame border is transparent, the paint ring
             // itself carries the container colour (Bevy's background
             // fills only the padding box, so the ring would otherwise
             // show the backdrop 1 dp inside the painted edge); where a
-            // side is drawn, the paint border stays transparent and the
-            // foreground overlay is the only border painter, so the
-            // ring blends exactly once.
+            // side is drawn settled, the paint border stays transparent
+            // and the foreground overlay is the only border painter, so
+            // the ring blends exactly once. While the side lerps it is
+            // translucent mid-flight and must blend over the fill (as
+            // Flutter's shape fill extends under its side), not over
+            // the page/shadow beneath the chip, so the ring carries
+            // the fill for the duration of the transition too.
             if let Ok(mut paint_border) = self.borders.get_mut(paint) {
-                *paint_border =
-                    BorderColor::all(if matches!(tokens.border, ChipPaint::Transparent) {
+                *paint_border = BorderColor::all(
+                    if matches!(tokens.border, ChipPaint::Transparent) || start_border_transition {
                         painted_background
                     } else {
                         Color::NONE
-                    });
+                    },
+                );
             }
-            if let Some(overlay) = border_overlay
+            if start_border_transition
+                && let Some(overlay) = border_overlay
+                && let Some(from_border) = border_from
+            {
+                border_transitioning = true;
+                commands.entity(entity).insert(Md3ChipBorderTransition::new(
+                    from_border,
+                    to_border,
+                    overlay,
+                    painted_background,
+                    chip_paint_token(tokens.border),
+                ));
+            } else if let Some(overlay) = border_overlay
                 && let Ok(mut border) = self.borders.get_mut(overlay)
             {
-                *border = BorderColor::all(chip_paint_color(tokens.border, scheme));
+                *border = BorderColor::all(to_border);
+            }
+            // Shadow casting follows the selection (see the spawn-side
+            // resolution): a selected flat filter/choice chip casts the
+            // default shadow while it press-elevates, an unselected one
+            // resolves `shadowColor` to transparent. Losing cast status
+            // defers the suppression until the elevation transition has
+            // run back to 0 (`Md3ChipShadowPendingSuppression`): Flutter
+            // lerps both elevation and shadow colour over the same
+            // 75 ms, so the shadow fades out instead of vanishing in
+            // one frame at the toggle.
+            let casts_shadow = (state.elevated
+                && matches!(
+                    state.kind,
+                    Md3ChipKind::Assist
+                        | Md3ChipKind::Filter
+                        | Md3ChipKind::Choice
+                        | Md3ChipKind::Suggestion
+                ))
+                || (selected && matches!(state.kind, Md3ChipKind::Filter | Md3ChipKind::Choice));
+            if casts_shadow {
+                commands
+                    .entity(paint)
+                    .remove::<ThemeShadowColor>()
+                    .remove::<Md3ChipShadowPendingSuppression>();
+            } else if self
+                .shadow_overrides
+                .get(paint)
+                .is_ok_and(|over| over.0 == Color::NONE)
+            {
+                commands
+                    .entity(paint)
+                    .remove::<Md3ChipShadowPendingSuppression>();
+            } else {
+                commands
+                    .entity(paint)
+                    .insert(Md3ChipShadowPendingSuppression {
+                        shadow: scheme.color(SemanticToken::Shadow),
+                    });
             }
         }
         if disabled {
+            commands.entity(entity).remove::<Md3ChipBorderTransition>();
             if let Some(paint) = paint {
                 commands
                     .entity(paint)
@@ -1120,6 +1194,13 @@ impl ChipVisuals<'_, '_> {
                 commands.entity(paint).insert(ThemeBorderColor::new(bg));
             } else {
                 commands.entity(paint).remove::<ThemeBorderColor>();
+            }
+            // While the shape-side lerp above runs, the overlay's theme
+            // binding stays off so the theme sync cannot overwrite the
+            // blended colour mid-flight; the transition restores it at
+            // settle.
+            if border_transitioning {
+                commands.entity(border_target).remove::<ThemeBorderColor>();
             }
         }
 

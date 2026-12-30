@@ -323,6 +323,7 @@ impl Md3Chip {
                     confirmed: false,
                     cancelled: false,
                     corner_radii_px: ripple_radii,
+                    press_point: None,
                 },
                 Md3StateLayerFade::default(),
                 // Plain `InkWell` highlights: `RawChip`'s `InkWell` sets
@@ -377,9 +378,14 @@ impl Md3Chip {
                 || !matches!(chip_kind, Md3ChipKind::Input | Md3ChipKind::Plain))
         {
             let pressed = theme_data.press_elevation.unwrap_or(ElevationLevel::Level1);
-            commands
-                .entity(entity)
-                .insert(Md3BaseElevation::new(resting_elevation).with_pressed_level(pressed));
+            commands.entity(entity).insert(
+                Md3BaseElevation::new(resting_elevation)
+                    .with_pressed_level(pressed)
+                    // The chip `Material` animates elevation over
+                    // `pressedAnimationDuration` (75 ms, `chip.dart:999,1408`),
+                    // not the shared 200 ms theme-change duration.
+                    .with_transition_secs(0.075),
+            );
         }
 
         // The painted surface centred in the tap target: background,
@@ -461,21 +467,26 @@ impl Md3Chip {
             ))
             .id();
         commands.entity(entity).insert(Md3RipplePaintTarget(paint));
-        // Shadow colour: Flutter's flat chip defaults resolve
-        // `shadowColor` to transparent (only the elevated variants use
-        // the scheme shadow role; `action_chip.dart:309-311`,
-        // `filter_chip.dart:364-366`, `choice_chip.dart:331-333`;
-        // `InputChip` and plain `Chip` never cast). The elevation
-        // *value* still animates on press (`pressElevation`), but a
-        // flat chip paints no shadow at any elevation.
-        let casts_shadow = elevated
+        // Shadow colour: a flat chip's `shadowColor` defaults resolve to
+        // transparent (`action_chip.dart:309-311`,
+        // `filter_chip.dart:364-366`, `choice_chip.dart:331-333`), but
+        // `RawChip` paints `selectedShadowColor` while selected
+        // (`chip.dart:1406`), which no M3 defaults class overrides, so a
+        // selected flat filter/choice chip casts the `Material` default
+        // shadow while it press-elevates to 1 dp (`pressElevation`,
+        // `filter_chip.dart:329`). Elevated variants cast at rest.
+        // `InputChip` and plain `Chip` have no default press elevation
+        // and never cast. Selection flips re-evaluate this in the
+        // visuals sync (`apply_visuals`).
+        let casts_shadow = (elevated
             && matches!(
                 chip_kind,
                 Md3ChipKind::Assist
                     | Md3ChipKind::Filter
                     | Md3ChipKind::Choice
                     | Md3ChipKind::Suggestion
-            );
+            ))
+            || (selected && matches!(chip_kind, Md3ChipKind::Filter | Md3ChipKind::Choice));
         if !casts_shadow {
             commands
                 .entity(paint)
@@ -801,6 +812,7 @@ impl Md3Chip {
                         confirmed: false,
                         cancelled: false,
                         corner_radii_px: delete_radii,
+                        press_point: None,
                     },
                     Md3StateLayerFade::default(),
                     Md3StackedHighlights::plain(),

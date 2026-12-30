@@ -18,8 +18,8 @@ use bevy::prelude::{Entity, Node, Text};
 use std::time::Duration;
 
 use bevy::ui::{
-    BackgroundColor, BorderRadius, BoxShadow, Display, InteractionDisabled, Pressed, UiTransform,
-    Val,
+    BackgroundColor, BorderColor, BorderRadius, BoxShadow, Display, InteractionDisabled, Pressed,
+    UiTransform, Val,
 };
 
 use bevy_ui_material::components::selection::{Md3Chip, Md3ChipDeleted, Md3ChipKind};
@@ -118,10 +118,9 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
     assert!(!chip_state(&app, chip).selected);
     assert_eq!(*toggles.lock().expect("toggle log"), vec![true, false]);
     assert_matches!(app.world().entity(chip).get::<Md3Selected>(), None);
-    assert_eq!(
-        border_token(&app, overlay),
-        Some(SemanticToken::OutlineVariant)
-    );
+    // The shape side animates over 75 ms (`chip.dart:999,1408`): the
+    // outlineVariant binding is held off while the side lerps and is
+    // restored at settle (asserted after the checkmark asserts below).
     assert_eq!(
         background_token(&app, paint),
         Some(SemanticToken::Surface),
@@ -146,6 +145,30 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
         app.world().get::<Text>(checkmark).expect("checkmark").0,
         CHECK_GLYPH,
         "the glyph survives until the reverse run settles"
+    );
+    tick(&mut app, Duration::from_millis(30));
+    {
+        use bevy::color::Alpha as _;
+        let midway = app
+            .world()
+            .get::<BorderColor>(overlay)
+            .expect("overlay border")
+            .top
+            .alpha();
+        assert!(
+            (0.3..0.8).contains(&midway),
+            "mid-lerp border alpha ({midway}) is between the transparent and outline endpoints"
+        );
+        assert_eq!(
+            border_token(&app, overlay),
+            None,
+            "the theme binding stays off while the side lerps"
+        );
+    }
+    tick(&mut app, Duration::from_millis(100));
+    assert_eq!(
+        border_token(&app, overlay),
+        Some(SemanticToken::OutlineVariant)
     );
     tick(&mut app, Duration::from_millis(200));
     let settled_checkmark = app.world().get::<Node>(checkmark).expect("checkmark node");
@@ -270,7 +293,7 @@ fn chip_variants_follow_the_crate_contract() {
         .expect("chip border overlay is the paint node's last child");
     assert_eq!(
         app.world()
-            .get::<bevy::prelude::BorderColor>(disabled_overlay)
+            .get::<BorderColor>(disabled_overlay)
             .expect("disabled chip border")
             .top,
         disabled_color(&scheme, 0.12)

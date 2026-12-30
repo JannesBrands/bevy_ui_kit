@@ -69,6 +69,14 @@ impl Plugin for Md3SelectionPlugin {
                 toggles::advance_chip_selection_system
                     .after(toggles::advance_selection_transitions_system)
                     .after(toggles::sync_chip_state_system),
+                // The shape-side lerp starts in the chip sync above and
+                // paints after it in the same frame.
+                toggles::advance_chip_border_transition_system
+                    .after(toggles::sync_chip_state_system),
+                // Deferred shadow suppression settles after the ripple
+                // update (Update schedule) advanced elevation this frame.
+                toggles::advance_chip_shadow_suppression_system
+                    .after(toggles::advance_chip_border_transition_system),
                 sliders_menus::sync_slider_native_value_system,
                 sliders_menus::advance_slider_value_indicators_system,
                 sliders_menus::sync_slider_track_geometry_system

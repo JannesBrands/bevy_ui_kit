@@ -22,7 +22,7 @@
 use bevy::color::Alpha;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::Children;
+use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Query, Res};
 use bevy::math::Vec2;
@@ -315,6 +315,226 @@ pub(in crate::components::selection) fn advance_chip_selection_system(
                     Display::None
                 };
             }
+        }
+    }
+}
+
+/// Duration of Flutter's chip shape animation in seconds
+/// (`pressedAnimationDuration`, `chip.dart:999`, passed as the
+/// `Material` `animationDuration` at `chip.dart:1408`): the shape —
+/// including its `side` colour — lerps over 75 ms through
+/// `AnimatedPhysicalModel` (`Curves.fastOutSlowIn`,
+/// `material.dart:521`).
+pub(super) const CHIP_SHAPE_ANIMATION_SECS: f32 = 0.075;
+
+/// Straight (non-premultiplied) sRGB mix, mirroring Dart's `Color.lerp`
+/// (`BorderSide.lerp` lerps its colour this way): a transition between
+/// a transparent side and an opaque one passes through colours darker
+/// than both endpoints, which is exactly the mid-toggle border tone
+/// Flutter paints.
+fn straight_mix(from: bevy::color::Color, to: bevy::color::Color, t: f32) -> bevy::color::Color {
+    use bevy::color::Alpha as _;
+    if t <= 0.0 {
+        return from;
+    }
+    if t >= 1.0 {
+        return to;
+    }
+    let from = from.to_srgba();
+    let to = to.to_srgba();
+    let mix = |a: f32, b: f32| a.mul_add(1.0 - t, b * t);
+    bevy::color::Color::Srgba(bevy::color::Srgba::new(
+        mix(from.red, to.red).clamp(0.0, 1.0),
+        mix(from.green, to.green).clamp(0.0, 1.0),
+        mix(from.blue, to.blue).clamp(0.0, 1.0),
+        mix(from.alpha(), to.alpha()).clamp(0.0, 1.0),
+    ))
+}
+
+/// In-flight shape-side colour transition of one chip, started by the
+/// visuals sync when a selection flip changes the resolved border
+/// colour. Lives on the chip root; paints the foreground border
+/// overlay until it settles, then removes itself and restores the
+/// overlay's theme binding.
+#[derive(Component, Debug, Clone, Copy)]
+pub(in crate::components::selection) struct Md3ChipBorderTransition {
+    /// Border colour at the start of the transition.
+    pub(super) from: bevy::color::Color,
+    /// Border colour the transition heads towards.
+    pub(super) to: bevy::color::Color,
+    /// Seconds elapsed in the current transition.
+    pub(super) elapsed_secs: f32,
+    /// Foreground overlay entity whose `BorderColor` is painted.
+    pub(super) target: Entity,
+    /// Fill colour under the border, assumed backdrop for solving the
+    /// straight-lerped colour into Bevy's linear blend (the actual
+    /// underpaint also carries the splash/highlight stack).
+    pub(super) backdrop: bevy::color::Color,
+    /// Theme role to rebind on the target at settle (`None` for a direct
+    /// colour with no binding).
+    pub(super) border_token: Option<crate::foundations::color::SemanticToken>,
+}
+
+impl Md3ChipBorderTransition {
+    /// Creates a transition from `from` to `to` on `target`.
+    pub(super) const fn new(
+        from: bevy::color::Color,
+        to: bevy::color::Color,
+        target: Entity,
+        backdrop: bevy::color::Color,
+        border_token: Option<crate::foundations::color::SemanticToken>,
+    ) -> Self {
+        Self {
+            from,
+            to,
+            elapsed_secs: 0.0,
+            target,
+            backdrop,
+            border_token,
+        }
+    }
+
+    /// Advances the transition by `delta_secs` and returns the blended
+    /// colour to paint (`to` once settled).
+    pub(super) fn advance(&mut self, delta_secs: f32) -> bevy::color::Color {
+        if delta_secs.is_finite() && delta_secs > 0.0 {
+            self.elapsed_secs = (self.elapsed_secs + delta_secs).min(CHIP_SHAPE_ANIMATION_SECS);
+        }
+        let t = crate::foundations::motion::FAST_OUT_SLOW_IN;
+        let progress = bevy_ui_foundation::numeric::cubic_bezier_ease_const(
+            t[0],
+            t[1],
+            t[2],
+            t[3],
+            (self.elapsed_secs / CHIP_SHAPE_ANIMATION_SECS).clamp(0.0, 1.0),
+        );
+        if progress >= 1.0 {
+            self.to
+        } else {
+            straight_mix(self.from, self.to, progress)
+        }
+    }
+
+    /// Returns `true` once the transition reached its target colour.
+    pub(super) fn is_settled(&self) -> bool {
+        self.elapsed_secs >= CHIP_SHAPE_ANIMATION_SECS
+    }
+}
+
+/// Advances chip border transitions after the chip state sync wrote the
+/// new selection's palette: paints each in-flight overlay border with
+/// the straight-lerped colour and settles it onto its target (then the
+/// theme binding is restored). Reduced Motion snaps in one frame, like
+/// every other chip controller here.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "registered by selection/runtime.rs through the pub(in crate::components::selection) re-export in the private toggles module (toggles/mod.rs); pub(crate) on the definition keeps the effective ceiling at that re-export, pub would expose the system in the public API"
+)]
+pub(crate) fn advance_chip_border_transition_system(
+    time: Option<Res<Time>>,
+    theme: Option<Res<Md3Theme>>,
+    mut transitions: Query<(Entity, &mut Md3ChipBorderTransition)>,
+    mut borders: Query<&mut bevy::ui::BorderColor>,
+    mut commands: bevy::ecs::system::Commands,
+) {
+    use bevy::color::Alpha as _;
+    let delta = time.map_or(0.0, |time| time.delta_secs());
+    let reduced_motion = theme.is_some_and(|theme| theme.reduced_motion);
+    for (entity, mut transition) in &mut transitions {
+        let painted = if reduced_motion {
+            transition.to
+        } else {
+            let lerped = transition.advance(delta);
+            // Bevy blends the border in linear space; solve the
+            // straight-lerped colour so the blend over the fill
+            // lands on Flutter's sRGB-blended result. At settle the
+            // authored target paints verbatim.
+            if transition.is_settled() || lerped.alpha() >= 1.0 {
+                lerped
+            } else {
+                bevy_ui_foundation::srgb_exact_color(lerped, transition.backdrop, lerped.alpha())
+            }
+        };
+        let settled = reduced_motion || transition.is_settled();
+        if let Ok(mut border) = borders.get_mut(transition.target) {
+            let color = painted;
+            let expected = bevy::ui::BorderColor::all(color);
+            if *border != expected {
+                *border = expected;
+            }
+        }
+        if settled {
+            if let Some(token) = transition.border_token {
+                commands
+                    .entity(transition.target)
+                    .insert(crate::foundations::theme::ThemeBorderColor::new(token));
+            }
+            commands.entity(entity).remove::<Md3ChipBorderTransition>();
+        }
+    }
+}
+
+/// Marker on a chip paint surface whose shadow suppression is deferred
+/// until its elevation transition settles at 0: losing cast status at
+/// a selection flip must not drop the shadow in one frame while the
+/// press elevation is still animating back down (Flutter lerps both
+/// elevation and shadow colour over the same 75 ms,
+/// `chip.dart:999,1408`). Carries the scheme shadow colour being
+/// faded to transparent by the suppression system.
+#[derive(Component, Debug, Clone, Copy)]
+pub(in crate::components::selection) struct Md3ChipShadowPendingSuppression {
+    /// Scheme shadow colour at full alpha (the fade's start point).
+    pub(super) shadow: bevy::color::Color,
+}
+
+/// Suppresses deferred chip shadows once the painted elevation has
+/// settled at level 0: inserts the transparent `ThemeShadowColor` the
+/// visuals sync held off, then removes the marker. Runs after the
+/// ripple update advanced the elevation transition this frame.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "registered by selection/runtime.rs through the pub(in crate::components::selection) re-export in the private toggles module (toggles/mod.rs); pub(crate) on the definition keeps the effective ceiling at that re-export, pub would expose the system in the public API"
+)]
+pub(crate) fn advance_chip_shadow_suppression_system(
+    mut pending: Query<(Entity, &Md3ChipShadowPendingSuppression, &ChildOf)>,
+    elevations: Query<&crate::foundations::elevation::ThemeElevation>,
+    transitions: Query<&crate::effects::ripple::Md3ElevationTransition>,
+    shadow_overrides: Query<&crate::foundations::elevation::ThemeShadowColor>,
+    mut commands: bevy::ecs::system::Commands,
+) {
+    use bevy::color::{Alpha as _, Color};
+    for (paint, marker, parent) in &mut pending {
+        let level_settled = elevations.get(paint).is_ok_and(|elevation| {
+            elevation.level == crate::foundations::elevation::ElevationLevel::Level0
+        });
+        let transition = transitions.get(parent.parent()).ok();
+        let transition_settled = transition.is_none_or(|transition| !transition.is_active());
+        if level_settled && transition_settled {
+            commands
+                .entity(paint)
+                .insert(crate::foundations::elevation::ThemeShadowColor::new(
+                    Color::NONE,
+                ))
+                .remove::<Md3ChipShadowPendingSuppression>();
+            continue;
+        }
+        // Fade the shadow colour with the elevation itself: Flutter
+        // lerps elevation and shadow colour over the same tween, so
+        // the cast shadow darkens by (dp fraction) x (colour alpha
+        // fraction), not by dp alone.
+        let factor = transition.map_or(1.0, |transition| {
+            if transition.from_dp > f32::EPSILON {
+                (transition.current_dp() / transition.from_dp).clamp(0.0, 1.0)
+            } else {
+                1.0
+            }
+        });
+        let faded = marker.shadow.with_alpha(marker.shadow.alpha() * factor);
+        let current = shadow_overrides.get(paint).ok().map(|over| over.0);
+        if current != Some(faded) {
+            commands
+                .entity(paint)
+                .insert(crate::foundations::elevation::ThemeShadowColor::new(faded));
         }
     }
 }
