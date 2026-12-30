@@ -530,3 +530,218 @@ fn settled_toggle_is_not_rewritten_on_idle_frames() {
         app.world().resource::<IdleProbe>().changed
     );
 }
+
+/// The thumb child of a switch: the only painted child smaller
+/// than the track (16 dp at rest, transitional size mid-travel);
+/// the reaction disc is 0-sized at rest and the outline unpainted.
+fn switch_thumb_color(app: &App, switch: Entity) -> bevy::color::Color {
+    use bevy::prelude::Node;
+    use bevy::ui::{BackgroundColor, Val};
+    super::descendants(app, switch)
+        .into_iter()
+        .find_map(|child| {
+            let node = app.world().get::<Node>(child)?;
+            let thumb_sized = matches!(node.width, Val::Px(width) if (1.0..40.0).contains(&width))
+                && matches!(node.height, Val::Px(height) if (1.0..30.0).contains(&height));
+            if thumb_sized {
+                let color = app.world().get::<BackgroundColor>(child)?.0;
+                (color != bevy::color::Color::NONE).then_some(color)
+            } else {
+                None
+            }
+        })
+        .expect("switch thumb child")
+}
+
+/// Paints of `entity`'s subtree after a focus-highlight flip: the
+/// policy gate change alone (no state/interaction change) must
+/// repaint the focused toggle whose paint reads `focused`.
+fn focused_toggle(app: &mut App, entity: Entity) {
+    use bevy::input_focus::{FocusCause, InputFocus};
+    app.world_mut().init_resource::<InputFocus>();
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(entity, FocusCause::Navigated);
+    app.update();
+    app.update();
+    assert!(
+        interaction(app, entity).focused,
+        "the toggle holds raw focus"
+    );
+}
+
+#[test]
+fn switch_thumb_repaints_when_focus_highlight_flips() {
+    use bevy_ui_material::core::a11y::Md3FocusRingPolicy;
+
+    let (mut app, _window) = picking_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let switch = {
+        let mut commands = app.world_mut().commands();
+        Md3Switch::new(false).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    settle(&mut app, switch);
+    focused_toggle(&mut app, switch);
+    let focused_color = switch_thumb_color(&app, switch);
+
+    // A pointer press elsewhere flips the highlight mode to touch:
+    // the thumb must shed its focused colour even though neither the
+    // switch state nor its interaction state changed.
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = true;
+    for _ in 0..3 {
+        app.update();
+    }
+    let resting_color = switch_thumb_color(&app, switch);
+    assert_ne!(
+        resting_color, focused_color,
+        "the thumb sheds its focused colour when the highlight flips off"
+    );
+
+    // A key press flips it back: the focused colour returns.
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = false;
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(
+        switch_thumb_color(&app, switch),
+        focused_color,
+        "the thumb regains its focused colour on the flip back"
+    );
+}
+
+#[test]
+fn checkbox_border_repaints_when_focus_highlight_flips() {
+    use bevy::ui::BorderColor;
+    use bevy_ui_material::core::a11y::Md3FocusRingPolicy;
+
+    let (mut app, _window) = picking_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let checkbox = {
+        let mut commands = app.world_mut().commands();
+        Md3Checkbox::new().spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    settle(&mut app, checkbox);
+    focused_toggle(&mut app, checkbox);
+    let border_colors = |app: &App| -> Vec<bevy::color::Color> {
+        super::descendants(app, checkbox)
+            .into_iter()
+            .filter_map(|child| app.world().get::<BorderColor>(child))
+            .map(|border| border.top)
+            .filter(|color| *color != bevy::color::Color::NONE)
+            .collect()
+    };
+    let focused_colors = border_colors(&app);
+    assert!(!focused_colors.is_empty(), "the checkbox paints a border");
+
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = true;
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_ne!(
+        border_colors(&app),
+        focused_colors,
+        "the checkbox border sheds its focused colour on the flip"
+    );
+}
+
+#[test]
+fn radio_ring_repaints_when_focus_highlight_flips() {
+    use bevy::ui::BorderColor;
+    use bevy_ui_material::core::a11y::Md3FocusRingPolicy;
+
+    let (mut app, _window) = picking_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let radio = {
+        let mut commands = app.world_mut().commands();
+        let group = commands
+            .spawn((
+                bevy::prelude::Node::default(),
+                bevy_ui_material::components::selection::Md3RadioGroupState::new(1),
+                bevy::ecs::hierarchy::ChildOf(parent),
+            ))
+            .id();
+        Md3RadioButton::new(0)
+            .group(group)
+            .spawn(&mut commands, group, &theme)
+    };
+    app.update();
+    settle(&mut app, radio);
+    focused_toggle(&mut app, radio);
+    let ring_colors = |app: &App| -> Vec<bevy::color::Color> {
+        super::descendants(app, radio)
+            .into_iter()
+            .filter_map(|child| app.world().get::<BorderColor>(child))
+            .map(|border| border.top)
+            .filter(|color| *color != bevy::color::Color::NONE)
+            .collect()
+    };
+    let focused_colors = ring_colors(&app);
+    assert!(!focused_colors.is_empty(), "the radio paints a ring");
+
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = true;
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_ne!(
+        ring_colors(&app),
+        focused_colors,
+        "the radio ring sheds its focused colour on the flip"
+    );
+}
+
+/// Mid-travel, the animated switch thumb colour must already use the
+/// resting tokens when focus highlight is suppressed: a focused
+/// switch toggled under touch mode colours its travelling thumb
+/// exactly like an unfocused one.
+#[test]
+fn switch_thumb_colour_mid_travel_ignores_suppressed_focus() {
+    use bevy::ui_widgets::Activate;
+    use bevy_ui_material::core::a11y::Md3FocusRingPolicy;
+
+    let (mut app, _window) = picking_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let plain = {
+        let mut commands = app.world_mut().commands();
+        Md3Switch::new(false).spawn(&mut commands, parent, &theme)
+    };
+    let focused = {
+        let mut commands = app.world_mut().commands();
+        Md3Switch::new(false).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    settle(&mut app, plain);
+    settle(&mut app, focused);
+    focused_toggle(&mut app, focused);
+    // Touch highlight mode: focused paint suppressed.
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = true;
+
+    for entity in [plain, focused] {
+        app.world_mut().trigger(Activate { entity });
+    }
+    app.update();
+    // Half-way through the 300 ms thumb travel both thumbs lerp
+    // between the same resting tokens.
+    tick(&mut app, Duration::from_millis(150));
+    app.update();
+    assert_eq!(
+        switch_thumb_color(&app, focused),
+        switch_thumb_color(&app, plain),
+        "mid-travel thumb colours match: suppressed focus adds no tint"
+    );
+}
