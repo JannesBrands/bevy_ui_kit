@@ -3932,15 +3932,6 @@ hue = 0.9
 reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
 
 [[difference]]
-case = "menu_popup"
-shot = "hover"
-area = [28, 28, 68, 68]
-shape = 6
-tone = 6.0
-hue = 1.0
-reason = "Hover disc tint: the kit disc measures (239,233,241) at (34,34)dp, exactly the onSurfaceVariant 8% state layer of the M3 icon-button defaults; Flutter paints (233,228,235) there because its InkWell stacks the hover highlight over the hover splash disc instead of one layer. Same mechanism on the standalone icon_button case; the painted disc is shared button code, not menu code."
-
-[[difference]]
 case = "cupertino_date_picker"
 shot = "drag_100ms"
 area = [274, 43, 279, 47]
