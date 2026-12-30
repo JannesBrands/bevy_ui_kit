@@ -663,6 +663,9 @@ pub(in crate::components::selection) struct RadioVisuals<'w, 's> {
     pub(super) children: Query<'w, 's, &'static Children>,
     pub(super) parents: Query<'w, 's, &'static ChildOf>,
     pub(super) interactions: Query<'w, 's, &'static Md3InteractionState>,
+    /// Focus-highlight policy: pointer-acquired focus paints no
+    /// focused fill variant (Flutter's `onShowFocusHighlight` gate).
+    pub(super) focus_policy: Option<Res<'w, crate::core::a11y::Md3FocusRingPolicy>>,
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) rings: Query<'w, 's, &'static mut BorderColor, With<Md3RadioRing>>,
     pub(super) dots: Query<'w, 's, &'static mut BackgroundColor, With<Md3RadioDot>>,
@@ -751,16 +754,27 @@ impl RadioVisuals<'_, '_> {
                 commands.entity(child).remove::<(Md3Selected, Checked)>();
             }
 
+            // Pointer-acquired focus paints no focused fill variant
+            // (Flutter's `onShowFocusHighlight` gate); the stored
+            // flag stays raw.
+            let paint_interaction = Md3InteractionState {
+                focused: live_interaction.focused
+                    && !self
+                        .focus_policy
+                        .as_deref()
+                        .is_some_and(|policy| policy.pointer_focus),
+                ..live_interaction
+            };
             let border_token = radio_fill_token_for_state(
                 selected,
-                live_interaction,
+                paint_interaction,
                 style.and_then(|style| style.fill_color.as_ref()),
                 style.and_then(|style| style.theme_fill_color.as_ref()),
             );
             // WP-27-1: the ring side colour (when themed) governs the
             // ring border only; the dot keeps the fill token below.
             let ring_token =
-                theme_methods::themed_side_token(style, live_interaction, border_token);
+                theme_methods::themed_side_token(style, paint_interaction, border_token);
             let button_children: Vec<Entity> = self.children.get(child).map_or_else(
                 |_| Vec::new(),
                 |children| children.iter().copied().collect(),

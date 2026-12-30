@@ -672,6 +672,10 @@ pub(super) struct Md3CheckboxStyleProperties {
 #[derive(SystemParam)]
 pub(in crate::components::selection) struct CheckboxVisuals<'w, 's> {
     pub(super) roots: Query<'w, 's, (&'static Md3InteractionState, &'static Children)>,
+    /// Focus-highlight policy: pointer-acquired focus paints no
+    /// focused border/fill variant (Flutter's
+    /// `onShowFocusHighlight` gate).
+    pub(super) focus_policy: Option<Res<'w, crate::core::a11y::Md3FocusRingPolicy>>,
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) children: Query<'w, 's, &'static Children>,
     pub(super) plate_markers: Query<'w, 's, (), With<Md3CheckboxMarkPlate>>,
@@ -742,6 +746,17 @@ impl CheckboxVisuals<'_, '_> {
         if style_interaction != *interaction {
             commands.entity(entity).insert(style_interaction);
         }
+        // Pointer-acquired focus paints no focused border/fill
+        // variant (Flutter's `onShowFocusHighlight` gate); the
+        // stored flag above stays raw.
+        let style_interaction = Md3InteractionState {
+            focused: style_interaction.focused
+                && !self
+                    .focus_policy
+                    .as_deref()
+                    .is_some_and(|policy| policy.pointer_focus),
+            ..style_interaction
+        };
         if selected {
             commands.entity(entity).insert(Md3Selected);
         } else {

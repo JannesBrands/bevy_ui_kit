@@ -699,6 +699,9 @@ pub(in crate::components::selection) struct SwitchVisuals<'w, 's> {
         With<Md3SwitchThumbIcon>,
     >,
     pub(super) interactions: Query<'w, 's, &'static Md3InteractionState>,
+    /// Focus-highlight policy: pointer-acquired focus paints no
+    /// focused thumb variant (Flutter's `onShowFocusHighlight` gate).
+    pub(super) focus_policy: Option<Res<'w, crate::core::a11y::Md3FocusRingPolicy>>,
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
     pub(super) track_markers: Query<'w, 's, (), With<Md3SwitchTrack>>,
@@ -792,12 +795,26 @@ impl SwitchVisuals<'_, '_> {
         // default thumb token follows the live interaction
         // (hovered/focused/pressed variants of `_SwitchDefaultsM3`),
         // not just `checked`.
-        let thumb_token = switch_default_thumb_token(checked, live_interaction);
+        // Pointer-acquired focus paints no focused thumb variant:
+        // Flutter resolves the thumb colour from the highlight-gated
+        // focused state (`switch.dart` `_SwitchDefaultsM3` over
+        // `FocusableActionDetector.onShowFocusHighlight`), so a touch
+        // tap leaves the resting selected thumb. The stored flag
+        // itself stays raw, like the focus ring's mirror.
+        let paint_interaction = Md3InteractionState {
+            focused: live_interaction.focused
+                && !self
+                    .focus_policy
+                    .as_deref()
+                    .is_some_and(|policy| policy.pointer_focus),
+            ..live_interaction
+        };
+        let thumb_token = switch_default_thumb_token(checked, paint_interaction);
         // WP-2 + WP-24-5: carried builder properties win over the
         // effective theme properties on every repaint, resolved
         // against the live interaction (WP-3/T12).
         let (track_token, thumb_token, outline_token) = {
-            let style_interaction = live_interaction;
+            let style_interaction = paint_interaction;
             let style = self.styles.get(entity).ok();
             let track = resolve_state_property(
                 style.and_then(|style| style.track.as_ref()),
