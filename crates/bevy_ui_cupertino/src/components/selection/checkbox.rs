@@ -79,7 +79,7 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Rot2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerCancel, PointerPress, PointerRelease};
-use bevy::picking::hover::PickingInteraction;
+use bevy::picking::hover::{HoverMap, PickingInteraction};
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::{BackgroundColor, BorderColor, EntityEvent};
 use bevy::time::Time;
@@ -1244,6 +1244,7 @@ fn on_cupertino_checkbox_value_change(
 /// the tri-state truth even though reconciliation is frozen).
 pub(super) fn sync_cupertino_checkbox_bevy_system(
     focus: Option<Res<InputFocus>>,
+    hover_map: Option<Res<HoverMap>>,
     mut checkboxes: Query<(
         Entity,
         &mut CupertinoCheckboxState,
@@ -1276,10 +1277,14 @@ pub(super) fn sync_cupertino_checkbox_bevy_system(
         picking,
     ) in &mut checkboxes
     {
+        // A touch-only-covered checkbox never hovers (Flutter annotates
+        // hover only for hovering pointers); its press still paints.
         let hovered = matches!(
             picking,
             Some(PickingInteraction::Hovered | PickingInteraction::Pressed)
-        );
+        ) && !hover_map
+            .as_deref()
+            .is_some_and(|map| bevy_ui_foundation::is_touch_only_hover(map, entity));
         let focused = focus
             .as_deref()
             .and_then(InputFocus::get)
