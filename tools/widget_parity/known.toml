@@ -3955,3 +3955,1119 @@ shape = 6
 tone = 6.0
 hue = 1.0
 reason = "Hover disc tint: the kit disc measures (239,233,241) at (34,34)dp, exactly the onSurfaceVariant 8% state layer of the M3 icon-button defaults; Flutter paints (233,228,235) there because its InkWell stacks the hover highlight over the hover splash disc instead of one layer. Same mechanism on the standalone icon_button case; the painted disc is shared button code, not menu code."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "drag_100ms"
+area = [274, 43, 279, 47]
+shape = 62
+tone = 18.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "drag_100ms"
+area = [68, 67, 84, 71]
+shape = 97
+tone = 12.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "drag_100ms"
+area = [72, 93, 74, 96]
+shape = 70
+tone = 10.2
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "drag_100ms"
+area = [93, 195, 96, 200]
+shape = 115
+tone = 15.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "drag_200ms"
+area = [274, 43, 279, 47]
+shape = 62
+tone = 18.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "drag_200ms"
+area = [74, 67, 77, 70]
+shape = 102
+tone = 13.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "drag_200ms"
+area = [72, 93, 74, 96]
+shape = 70
+tone = 10.2
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "release_100ms"
+area = [274, 43, 279, 47]
+shape = 62
+tone = 18.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "release_100ms"
+area = [74, 67, 77, 70]
+shape = 102
+tone = 13.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "release_100ms"
+area = [72, 93, 74, 96]
+shape = 70
+tone = 10.2
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "rest"
+area = [80, 43, 279, 47]
+shape = 101
+tone = 18.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "rest"
+area = [67, 194, 104, 199]
+shape = 98
+tone = 13.0
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "rest"
+area = [94, 212, 101, 215]
+shape = 115
+tone = 20.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "settled"
+area = [274, 43, 279, 47]
+shape = 62
+tone = 18.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "settled"
+area = [74, 67, 77, 70]
+shape = 102
+tone = 13.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker"
+shot = "settled"
+area = [72, 93, 74, 96]
+shape = 70
+tone = 10.2
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_100ms"
+area = [55, 50, 95, 57]
+shape = 115
+tone = 20.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_100ms"
+area = [59, 67, 196, 78]
+shape = 115
+tone = 20.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_100ms"
+area = [307, 126, 308, 141]
+shape = 76
+tone = 19.4
+hue = 1.0
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_100ms"
+area = [50, 192, 127, 197]
+shape = 115
+tone = 27.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_100ms"
+area = [67, 211, 70, 213]
+shape = 115
+tone = 13.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_200ms"
+area = [236, 43, 251, 47]
+shape = 64
+tone = 21.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_200ms"
+area = [55, 50, 95, 57]
+shape = 115
+tone = 20.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_200ms"
+area = [59, 67, 260, 78]
+shape = 115
+tone = 20.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_200ms"
+area = [307, 126, 308, 141]
+shape = 76
+tone = 19.4
+hue = 1.0
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_200ms"
+area = [50, 192, 127, 197]
+shape = 115
+tone = 27.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "drag_200ms"
+area = [67, 211, 70, 213]
+shape = 115
+tone = 13.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "release_100ms"
+area = [236, 43, 251, 47]
+shape = 64
+tone = 21.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "release_100ms"
+area = [55, 50, 95, 57]
+shape = 115
+tone = 20.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "release_100ms"
+area = [59, 67, 260, 78]
+shape = 115
+tone = 20.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "release_100ms"
+area = [307, 126, 308, 141]
+shape = 76
+tone = 19.4
+hue = 1.0
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "release_100ms"
+area = [50, 192, 127, 197]
+shape = 115
+tone = 27.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "release_100ms"
+area = [67, 211, 70, 213]
+shape = 115
+tone = 13.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "rest"
+area = [55, 50, 95, 57]
+shape = 115
+tone = 20.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "rest"
+area = [59, 67, 260, 78]
+shape = 115
+tone = 20.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "rest"
+area = [307, 126, 308, 141]
+shape = 76
+tone = 19.4
+hue = 1.0
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "rest"
+area = [50, 192, 127, 197]
+shape = 115
+tone = 27.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "rest"
+area = [67, 211, 70, 213]
+shape = 115
+tone = 13.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "settled"
+area = [236, 43, 251, 47]
+shape = 64
+tone = 21.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "settled"
+area = [55, 50, 95, 57]
+shape = 115
+tone = 20.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "settled"
+area = [59, 67, 260, 78]
+shape = 115
+tone = 20.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "settled"
+area = [307, 126, 308, 141]
+shape = 76
+tone = 19.4
+hue = 1.0
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "settled"
+area = [50, 192, 127, 197]
+shape = 115
+tone = 27.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_datetime"
+shot = "settled"
+area = [67, 211, 70, 213]
+shape = 115
+tone = 13.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "drag_100ms"
+area = [167, 43, 176, 47]
+shape = 75
+tone = 8.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "drag_100ms"
+area = [124, 50, 126, 54]
+shape = 96
+tone = 14.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "drag_100ms"
+area = [179, 124, 184, 135]
+shape = 100
+tone = 19.9
+hue = 0.8
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "drag_100ms"
+area = [174, 188, 176, 195]
+shape = 76
+tone = 12.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "drag_200ms"
+area = [126, 43, 176, 47]
+shape = 79
+tone = 8.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "drag_200ms"
+area = [132, 123, 184, 141]
+shape = 108
+tone = 25.8
+hue = 0.8
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "drag_200ms"
+area = [174, 188, 176, 195]
+shape = 76
+tone = 12.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "release_100ms"
+area = [126, 43, 176, 47]
+shape = 79
+tone = 8.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "release_100ms"
+area = [132, 123, 184, 141]
+shape = 108
+tone = 25.8
+hue = 0.8
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "release_100ms"
+area = [174, 188, 176, 195]
+shape = 76
+tone = 12.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "rest"
+area = [167, 43, 176, 47]
+shape = 75
+tone = 8.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "rest"
+area = [118, 67, 128, 77]
+shape = 96
+tone = 19.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "rest"
+area = [133, 124, 184, 135]
+shape = 100
+tone = 19.9
+hue = 0.8
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "rest"
+area = [174, 188, 176, 195]
+shape = 76
+tone = 12.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "settled"
+area = [126, 43, 176, 47]
+shape = 79
+tone = 8.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "settled"
+area = [132, 123, 184, 141]
+shape = 108
+tone = 25.8
+hue = 0.8
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_date_picker_time"
+shot = "settled"
+area = [174, 188, 176, 195]
+shape = 76
+tone = 12.1
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "drag_100ms"
+area = [132, 176, 134, 180]
+shape = 82
+tone = 11.9
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "drag_200ms"
+area = [155, 42, 161, 45]
+shape = 86
+tone = 23.8
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "release_100ms"
+area = [155, 42, 161, 45]
+shape = 86
+tone = 23.8
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "rest"
+area = [172, 124, 174, 136]
+shape = 68
+tone = 17.4
+hue = 0.3
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "rest"
+area = [134, 197, 137, 200]
+shape = 92
+tone = 12.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "rest"
+area = [157, 220, 162, 221]
+shape = 63
+tone = 9.0
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "settled"
+area = [155, 42, 161, 45]
+shape = 86
+tone = 23.8
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "settled_snap"
+area = [171, 120, 198, 137]
+shape = 109
+tone = 19.7
+hue = 0.4
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "settled_snap"
+area = [139, 197, 140, 200]
+shape = 88
+tone = 12.0
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "snap_300ms"
+area = [155, 42, 161, 45]
+shape = 86
+tone = 23.8
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "snap_mid_100ms"
+area = [181, 116, 184, 119]
+shape = 130
+tone = 13.1
+hue = 0.3
+reason = "Band split at the half-item release: the straddling row is cut at the band's top edge and its tip paints inside the band like Flutter (verified on this shot and by pixel count: the black 'y' tip inside the band matches in both), also for the default picker whose centre opacity 0.447 takes the split path. Remaining distance is copy rasterization at the split edge."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "snap_mid_100ms"
+area = [193, 134, 198, 146]
+shape = 94
+tone = 20.4
+hue = 0.4
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "snap_mid_300ms"
+area = [165, 42, 196, 45]
+shape = 86
+tone = 22.2
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "snap_mid_300ms"
+area = [196, 126, 198, 138]
+shape = 70
+tone = 17.7
+hue = 0.4
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_picker"
+shot = "snap_mid_300ms"
+area = [139, 198, 140, 201]
+shape = 95
+tone = 12.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "rest"
+area = [206, 123, 208, 137]
+shape = 86
+tone = 18.9
+hue = 0.4
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "rest"
+area = [134, 197, 137, 200]
+shape = 92
+tone = 12.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "rest"
+area = [157, 220, 162, 221]
+shape = 63
+tone = 9.0
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "settled"
+area = [132, 176, 134, 180]
+shape = 82
+tone = 11.9
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "tap_100ms"
+area = [128, 113, 234, 134]
+shape = 225
+tone = 58.3
+hue = 0.9
+reason = "Mid-flight magnifier split: the straddling rows are cut at the band edges and painted magnified inside / dimmed outside like Flutter (verified on this shot), but the copy glyphs rasterize at slightly different sub-pixel positions than Flutter's warped rows during the flight; settled and rest shots match within tolerance."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "tap_100ms"
+area = [166, 145, 181, 148]
+shape = 137
+tone = 22.9
+hue = 0.3
+reason = "Mid-flight magnifier split: the straddling rows are cut at the band edges and painted magnified inside / dimmed outside like Flutter (verified on this shot), but the copy glyphs rasterize at slightly different sub-pixel positions than Flutter's warped rows during the flight; settled and rest shots match within tolerance."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "tap_100ms"
+area = [134, 193, 135, 196]
+shape = 90
+tone = 15.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "tap_100ms"
+area = [166, 219, 169, 222]
+shape = 84
+tone = 18.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "tap_200ms"
+area = [166, 126, 194, 137]
+shape = 168
+tone = 32.8
+hue = 0.8
+reason = "Mid-flight magnifier split: the straddling rows are cut at the band edges and painted magnified inside / dimmed outside like Flutter (verified on this shot), but the copy glyphs rasterize at slightly different sub-pixel positions than Flutter's warped rows during the flight; settled and rest shots match within tolerance."
+
+[[difference]]
+case = "cupertino_picker_magnifier"
+shot = "tap_200ms"
+area = [132, 181, 147, 186]
+shape = 73
+tone = 12.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_picker_magnifier_rest"
+shot = "rest"
+area = [157, 115, 200, 138]
+shape = 117
+tone = 32.4
+hue = 1.0
+reason = "Rest band clip at magnification 1.5: Flutter clips the neighbours' cylindrical parts at the band edges at rest too (inCenter is inclusive), verified on this shot — 'May' is cut at the band top and 'July' at the bottom on both sides. The kit paints the same clipped parts through its band/outside copies; the remaining distance is rasterization of the clipped glyphs at the edges."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_100ms"
+area = [239, 45, 246, 46]
+shape = 86
+tone = 12.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_100ms"
+area = [70, 65, 256, 79]
+shape = 114
+tone = 26.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_100ms"
+area = [73, 92, 165, 100]
+shape = 96
+tone = 18.8
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_100ms"
+area = [65, 122, 286, 143]
+shape = 225
+tone = 57.6
+hue = 1.2
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_100ms"
+area = [77, 166, 82, 172]
+shape = 113
+tone = 19.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_100ms"
+area = [70, 188, 82, 197]
+shape = 115
+tone = 27.0
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [239, 45, 246, 46]
+shape = 86
+tone = 12.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [72, 51, 76, 54]
+shape = 83
+tone = 11.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [74, 66, 256, 79]
+shape = 114
+tone = 20.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [70, 92, 165, 108]
+shape = 109
+tone = 22.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [64, 122, 286, 143]
+shape = 225
+tone = 57.8
+hue = 1.2
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [68, 159, 81, 172]
+shape = 110
+tone = 19.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [78, 192, 83, 197]
+shape = 111
+tone = 20.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "drag_200ms"
+area = [72, 209, 84, 213]
+shape = 98
+tone = 18.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [239, 45, 246, 46]
+shape = 86
+tone = 12.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [72, 51, 76, 54]
+shape = 83
+tone = 11.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [74, 66, 256, 79]
+shape = 114
+tone = 20.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [70, 92, 165, 108]
+shape = 109
+tone = 22.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [64, 122, 286, 143]
+shape = 225
+tone = 57.8
+hue = 1.2
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [68, 159, 81, 172]
+shape = 110
+tone = 19.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [78, 192, 83, 197]
+shape = 111
+tone = 20.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "release_100ms"
+area = [72, 209, 84, 213]
+shape = 98
+tone = 18.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "rest"
+area = [239, 45, 246, 46]
+shape = 86
+tone = 12.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "rest"
+area = [150, 66, 256, 79]
+shape = 114
+tone = 18.4
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "rest"
+area = [69, 92, 165, 108]
+shape = 108
+tone = 23.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "rest"
+area = [69, 122, 286, 143]
+shape = 225
+tone = 54.6
+hue = 1.2
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "rest"
+area = [69, 160, 81, 172]
+shape = 91
+tone = 16.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "rest"
+area = [70, 188, 83, 197]
+shape = 114
+tone = 22.9
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "rest"
+area = [72, 209, 84, 214]
+shape = 115
+tone = 21.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [239, 45, 246, 46]
+shape = 86
+tone = 12.7
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [72, 51, 76, 54]
+shape = 83
+tone = 11.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [74, 66, 256, 79]
+shape = 114
+tone = 20.3
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [70, 92, 165, 108]
+shape = 109
+tone = 22.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [64, 122, 286, 143]
+shape = 225
+tone = 57.8
+hue = 1.2
+reason = "Centre-row glyphs: same position, weight and colour as the reference — ink bounding boxes on the centred rows measured within 1 px, with 6-11% less ink on full glyphs (Bevy's linear-space glyph coverage); the overlay fill is solved against both the scaffold and the ink backdrops (within ~2 levels at both ends), so no tint remains. This fragment is part of that row's rasterization difference."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [68, 159, 81, 172]
+shape = 110
+tone = 19.6
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [78, 192, 83, 197]
+shape = 111
+tone = 20.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+[[difference]]
+case = "cupertino_timer_picker"
+shot = "settled"
+area = [72, 209, 84, 213]
+shape = 98
+tone = 18.5
+hue = 0.0
+reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."

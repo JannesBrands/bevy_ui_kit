@@ -5597,6 +5597,409 @@
           "shot": "selected"
         }
       ]
+    },
+    {
+      "id": "cupertino_picker",
+      "system": "cupertino",
+      "size": [
+        360,
+        264
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            132
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            100
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_100ms"
+        },
+        {
+          "touch_move": [
+            180,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_200ms"
+        },
+        {
+          "touch_up": [
+            180,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "release_100ms"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "shot": "snap_300ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled"
+        },
+        {
+          "touch_down": [
+            180,
+            132
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            84
+          ]
+        },
+        {
+          "touch_up": [
+            180,
+            84
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "snap_mid_100ms"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "shot": "snap_mid_300ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled_snap"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_picker_magnifier",
+      "system": "cupertino",
+      "size": [
+        360,
+        264
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            164
+          ]
+        },
+        {
+          "touch_up": [
+            180,
+            164
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "tap_100ms"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "tap_200ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_picker_magnifier_rest",
+      "system": "cupertino",
+      "size": [
+        360,
+        264
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_date_picker",
+      "system": "cupertino",
+      "size": [
+        360,
+        264
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            90,
+            132
+          ]
+        },
+        {
+          "touch_move": [
+            90,
+            100
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_100ms"
+        },
+        {
+          "touch_move": [
+            90,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_200ms"
+        },
+        {
+          "touch_up": [
+            90,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "release_100ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_date_picker_time",
+      "system": "cupertino",
+      "size": [
+        360,
+        264
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            80,
+            132
+          ]
+        },
+        {
+          "touch_move": [
+            80,
+            100
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_100ms"
+        },
+        {
+          "touch_move": [
+            80,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_200ms"
+        },
+        {
+          "touch_up": [
+            80,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "release_100ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_date_picker_datetime",
+      "system": "cupertino",
+      "size": [
+        360,
+        264
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            250,
+            132
+          ]
+        },
+        {
+          "touch_move": [
+            250,
+            100
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_100ms"
+        },
+        {
+          "touch_move": [
+            250,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_200ms"
+        },
+        {
+          "touch_up": [
+            250,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "release_100ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled"
+        }
+      ]
+    },
+    {
+      "id": "cupertino_timer_picker",
+      "system": "cupertino",
+      "size": [
+        360,
+        264
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            81,
+            132
+          ]
+        },
+        {
+          "touch_move": [
+            81,
+            100
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_100ms"
+        },
+        {
+          "touch_move": [
+            81,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "drag_200ms"
+        },
+        {
+          "touch_up": [
+            81,
+            68
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "release_100ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled"
+        }
+      ]
     }
   ]
 }

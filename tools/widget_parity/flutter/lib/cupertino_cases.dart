@@ -297,4 +297,115 @@ final Map<String, WidgetBuilder> cupertinoCases = <String, WidgetBuilder>{
         onValueChanged: (_) {},
         disabledChildren: const <int>{0, 1, 2},
       ),
+  'cupertino_picker': (_) {
+    final FixedExtentScrollController controller = FixedExtentScrollController(
+      initialItem: 4,
+    );
+    return CupertinoPicker(
+      scrollController: controller,
+      itemExtent: 32,
+      onSelectedItemChanged: (int _) {},
+      children: const <Widget>[
+        Text('Apple'),
+        Text('Banana'),
+        Text('Cherry'),
+        Text('Date'),
+        Text('Elderberry'),
+        Text('Fig'),
+        Text('Grape'),
+        Text('Honeydew'),
+        Text('Kiwi'),
+        Text('Lemon'),
+        Text('Mango'),
+        Text('Nectarine'),
+      ],
+    );
+  },
+  'cupertino_picker_magnifier': (_) {
+    final FixedExtentScrollController controller = FixedExtentScrollController(
+      initialItem: 4,
+    );
+    return CupertinoPicker(
+      scrollController: controller,
+      itemExtent: 32,
+      useMagnifier: true,
+      magnification: 1.1,
+      onSelectedItemChanged: (int _) {},
+      children: const <Widget>[
+        Text('Apple'),
+        Text('Banana'),
+        Text('Cherry'),
+        Text('Date'),
+        Text('Elderberry'),
+        Text('Fig'),
+        Text('Grape'),
+        Text('Honeydew'),
+        Text('Kiwi'),
+        Text('Lemon'),
+        Text('Mango'),
+        Text('Nectarine'),
+      ],
+    );
+  },
+  'cupertino_picker_magnifier_rest': (_) {
+    final FixedExtentScrollController controller = FixedExtentScrollController(
+      initialItem: 1,
+    );
+    return CupertinoPicker(
+      scrollController: controller,
+      itemExtent: 32,
+      useMagnifier: true,
+      magnification: 1.5,
+      onSelectedItemChanged: (int _) {},
+      children: const <Widget>[Text('May'), Text('June'), Text('July')],
+    );
+  },
+  'cupertino_date_picker': (_) {
+    DateTime value = DateTime(2024, 6, 15, 12, 30);
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          CupertinoDatePicker(
+            mode: CupertinoDatePickerMode.date,
+            initialDateTime: value,
+            onDateTimeChanged: (DateTime newValue) =>
+                setState(() => value = newValue),
+          ),
+    );
+  },
+  'cupertino_date_picker_time': (_) {
+    DateTime value = DateTime(2024, 6, 15, 14, 30);
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          CupertinoDatePicker(
+            mode: CupertinoDatePickerMode.time,
+            initialDateTime: value,
+            onDateTimeChanged: (DateTime newValue) =>
+                setState(() => value = newValue),
+          ),
+    );
+  },
+  'cupertino_date_picker_datetime': (_) {
+    DateTime value = DateTime(2024, 6, 15, 14, 30);
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          CupertinoDatePicker(
+            mode: CupertinoDatePickerMode.dateAndTime,
+            initialDateTime: value,
+            onDateTimeChanged: (DateTime newValue) =>
+                setState(() => value = newValue),
+          ),
+    );
+  },
+  'cupertino_timer_picker': (_) {
+    Duration value = const Duration(hours: 1, minutes: 23, seconds: 45);
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          CupertinoTimerPicker(
+            mode: CupertinoTimerPickerMode.hms,
+            initialTimerDuration: value,
+            onTimerDurationChanged: (Duration newValue) =>
+                setState(() => value = newValue),
+          ),
+    );
+  },
 };
