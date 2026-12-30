@@ -3,10 +3,19 @@
 //! popup trigger tooltip dismiss on press.
 
 use super::common::shared::seed_rect;
-use super::common::{children_of, current_theme, hit_data, pointer, press_pointer, root, test_app};
+use super::common::{
+    activate, children_of, current_theme, hit_data, pointer, press_pointer, root, test_app,
+    test_app_with_step,
+};
+use super::descendants;
+
+use std::time::Duration;
+
+use bevy::color::Alpha as _;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::{Node, Vec2};
 use bevy::ui::Val;
+use bevy_ui_material::core::assets::Md3ButtonIcon;
 
 use bevy_ui_material::MenuItem as UiMenuItem;
 use bevy_ui_material::components::selection::{
@@ -191,5 +200,122 @@ fn popup_button_press_dismisses_its_tooltip() {
     assert!(
         tooltip.hover_dismissed,
         "the dismissal latches for the rest of the hover"
+    );
+}
+
+#[test]
+fn popup_button_icon_uses_on_surface_and_tooltip_uses_touch_sizes_on_android() {
+    // Flutter `PopupMenuButton` paints its icon in the ambient
+    // `IconTheme` colour (onSurface, `popup_menu.dart:1821`), not the
+    // icon-button variant foreground; and the tooltip takes the
+    // platform sizes for the theme's target platform (Android:
+    // 32 dp height, 16 dp horizontal padding, 14 sp text —
+    // `tooltip.dart:492-516`).
+    let mut app = test_app();
+    app.world_mut()
+        .resource_mut::<bevy_ui_material::Md3Theme>()
+        .platform = Some(bevy_ui_material::Md3TargetPlatform::Android);
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let (button, _menu) = {
+        let mut commands = app.world_mut().commands();
+        Md3PopupMenuButton::new()
+            .items([Md3MenuItem::new("a", "Alpha")])
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.world_mut().flush();
+
+    let scheme = theme.color_scheme();
+    let glyph = descendants(&app, button)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3ButtonIcon>(*entity).is_some())
+        .expect("popup button glyph");
+    let glyph_color = app
+        .world()
+        .get::<bevy::prelude::TextColor>(glyph)
+        .expect("glyph color")
+        .0;
+    assert_eq!(
+        glyph_color, scheme.on_surface,
+        "more_vert paints onSurface (iconTheme.color), not onSurfaceVariant"
+    );
+
+    let bubble = descendants(&app, button)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<Node>(*entity)
+                .is_some_and(|node| node.min_height == Val::Px(32.0))
+        })
+        .expect("touch-height tooltip bubble");
+    let bubble_node = app.world().get::<Node>(bubble).expect("bubble node");
+    assert_eq!(
+        bubble_node.padding.left,
+        Val::Px(16.0),
+        "touch horizontal padding"
+    );
+    let bubble_text = descendants(&app, bubble)
+        .into_iter()
+        .find_map(|entity| {
+            app.world()
+                .get::<bevy::text::TextFont>(entity)
+                .map(|font| font.font_size)
+        })
+        .expect("tooltip text");
+    assert_eq!(
+        bubble_text,
+        bevy::text::FontSize::Px(14.0),
+        "touch tooltip text size"
+    );
+}
+
+#[test]
+fn popup_opening_fades_the_panel_shadow_with_the_surface() {
+    // Flutter fades the whole popup Material — shadow included — over
+    // the 300 ms route (`popup_menu.dart:772-778`): mid-opening the
+    // elevation shadow alpha scales with the panel opacity instead
+    // of staying fully dark behind the translucent panel.
+    let mut app = test_app_with_step(Duration::from_millis(10));
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let (button, menu) = {
+        let mut commands = app.world_mut().commands();
+        Md3PopupMenuButton::new()
+            .items([
+                Md3MenuItem::new("a", "Alpha"),
+                Md3MenuItem::new("b", "Beta"),
+                Md3MenuItem::new("c", "Gamma"),
+            ])
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.world_mut().flush();
+    app.update();
+    app.update();
+    let settled_alpha = app
+        .world()
+        .get::<bevy::ui::BoxShadow>(menu)
+        .and_then(|shadow| shadow.0.first())
+        .map_or(0.0, |style| style.color.alpha());
+    assert!(
+        settled_alpha > 0.0,
+        "settled panel carries an elevation shadow"
+    );
+
+    activate(&mut app, button);
+    for _ in 0..5 {
+        app.update();
+    }
+    let fading_alpha = app
+        .world()
+        .get::<bevy::ui::BoxShadow>(menu)
+        .expect("panel shadow while opening")
+        .0
+        .first()
+        .expect("shadow style")
+        .color
+        .alpha();
+    assert!(
+        fading_alpha > 0.0 && fading_alpha < settled_alpha * 0.75,
+        "shadow alpha fades with the panel ({fading_alpha} against settled {settled_alpha})"
     );
 }

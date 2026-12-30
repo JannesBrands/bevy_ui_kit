@@ -3780,22 +3780,12 @@ reason = "The kit does not move focus between tabs with Tab, so the first tab ke
 
 [[difference]]
 case = "menu_popup"
-shot = "rest"
-area = [46, 40, 50, 56]
-shape = 44
-tone = 32.6
-hue = 7.9
-reason = "More-vert dots: the three dots sit in the same place with the same ink colour, but the kit's Material Symbols more_vert glyph covers different pixels than Flutter's Material Icons more_vert at this size."
-
-[[difference]]
-case = "menu_popup"
 shot = "hover"
-area = [4, 28, 124, 105]
+area = [0, 71, 124, 105]
 shape = 143
 tone = 143.0
 hue = 8.0
-reason = "Tooltip geometry: both sides paint the 'Show menu' tooltip (the kit default now matches Flutter's showMenuTooltip), but its box lands a few dp apart between the two renderers' tooltip layout."
-
+reason = "Tooltip position: sizes now match (32 dp high, 14 sp text, same box colour (112,112,112) and top y72), but Flutter clamps the box into the viewport at an 8 dp margin (box x10..121, positionDependentBox) while the kit action-tooltip holder centres it on the 40 dp button and paints 13 dp offscreen left (box x0..103 measured at the canvas edge). The holder lives in the shared action-tooltip code (icon_button.rs), not the menu files."
 [[difference]]
 case = "menu_popup"
 shot = "press_100ms"
@@ -3812,7 +3802,7 @@ area = [20, 23, 140, 72]
 shape = 58
 tone = 48.6
 hue = 2.0
-reason = "Panel fade tone at 50 ms: the kit panel measures (207,202,209) against Flutter (247,241,249) at (100,40)dp — the linear-space alpha fade over the canvas (plus the elevation shadow inside the clipped box) darkens the partially open panel; the width/height factors and item fades now match."
+reason = "Panel fade tone at 50 ms: interior measures (231,226,233) against Flutter (247,241,249) at (100,40)dp, while the exterior shadow now matches ((251,245,253) against (248,242,250) below the panel) and the button dots show through the translucent panel as in Flutter. Cause: Bevy paints the scaled shadow behind the translucent surface (plus the hovered row fill over it), where Flutter fades the composited Material as one layer; the shadow alpha is therefore scaled by the opacity squared, which cannot match interior and exterior at once."
 
 [[difference]]
 case = "menu_popup"
@@ -3932,15 +3922,6 @@ hue = 0.4
 reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
 
 [[difference]]
-case = "menu_popup"
-shot = "closed_after_select"
-area = [46, 40, 50, 56]
-shape = 44
-tone = 32.6
-hue = 7.9
-reason = "More-vert dots: the three dots sit in the same place with the same ink colour, but the kit's Material Symbols more_vert glyph covers different pixels than Flutter's Material Icons more_vert at this size."
-
-[[difference]]
 case = "dropdown_menu"
 shot = "rest"
 area = [42, 21, 47, 26]
@@ -4047,3 +4028,12 @@ shape = 109
 tone = 6.0
 hue = 0.9
 reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "menu_popup"
+shot = "hover"
+area = [28, 28, 68, 68]
+shape = 6
+tone = 6.0
+hue = 1.0
+reason = "Hover disc tint: the kit disc measures (239,233,241) at (34,34)dp, exactly the onSurfaceVariant 8% state layer of the M3 icon-button defaults; Flutter paints (233,228,235) there because its InkWell stacks the hover highlight over the hover splash disc instead of one layer. Same mechanism on the standalone icon_button case; the painted disc is shared button code, not menu code."
