@@ -190,6 +190,8 @@ mod time_picker_ui_scale;
 mod time_pickers;
 #[path = "runtime_selection/toggle_parity.rs"]
 mod toggle_parity;
+#[path = "runtime_selection/touch_hover.rs"]
+mod touch_hover;
 #[path = "runtime_selection/wp28_1_directional.rs"]
 mod wp28_1_directional;
 #[path = "runtime_selection/wp28_1_submenu_portal.rs"]
