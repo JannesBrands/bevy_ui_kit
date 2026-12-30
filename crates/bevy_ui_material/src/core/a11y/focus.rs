@@ -120,6 +120,41 @@ pub struct Md3FocusRingPolicy {
     pub pointer_focus: bool,
 }
 
+/// Whether the focus highlight currently paints: `false` while
+/// [`Md3FocusRingPolicy::pointer_focus`] suppresses it (focus last
+/// acquired by a pointer press, until a key press clears the policy).
+///
+/// The single gate every paint site that reads the raw
+/// `Md3InteractionState.focused` flag must apply through
+/// [`highlighted_focus`]. Flutter's counterpart is
+/// `FocusableActionDetector.onShowFocusHighlight`
+/// (`widgets/actions.dart`): the toggleables never request focus on
+/// tap (`widgets/toggleable.dart`), and touch/stylus pointer events
+/// additionally switch `FocusManager` to touch highlight mode
+/// (`widgets/focus_manager.dart` `_HighlightModeManager`; mouse,
+/// trackpad and unknown kinds stay traditional). The kit focuses on
+/// click — mouse or touch — and suppresses the highlight through
+/// this policy instead, so a keyboard-focused toggle loses its disc
+/// on any pointer press here where Flutter keeps it after a mouse
+/// press (known difference, out of scope for the touch fix).
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "re-exported crate-wide through the private a11y module, like the tab-stop helpers"
+)]
+pub(crate) fn focus_highlight_shown(policy: Option<&Md3FocusRingPolicy>) -> bool {
+    !policy.is_some_and(|policy| policy.pointer_focus)
+}
+
+/// `focused` as paint may read it: raw focus AND the highlight
+/// currently shown (see [`focus_highlight_shown`]).
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "re-exported crate-wide through the private a11y module, like the tab-stop helpers"
+)]
+pub(crate) fn highlighted_focus(focused: bool, policy: Option<&Md3FocusRingPolicy>) -> bool {
+    focused && focus_highlight_shown(policy)
+}
+
 /// Observer: a pointer press hides the keyboard focus indicator.
 ///
 /// The observer is global because clicking anywhere leaves Flutter's

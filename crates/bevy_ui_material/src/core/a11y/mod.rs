@@ -36,6 +36,7 @@ pub use focus::{
     handle_md3_keyboard_traversal_system, resolve_keyboard_action,
     sync_focus_interaction_state_system, sync_focus_ring_system, sync_focus_ring_visual_system,
 };
+pub(crate) use focus::{focus_highlight_shown, highlighted_focus};
 #[allow(
     deprecated,
     reason = "the deprecated apply_ime_edit shim stays re-exported until its planned 0.2.0 removal (found-text-input WP-5/T17)"

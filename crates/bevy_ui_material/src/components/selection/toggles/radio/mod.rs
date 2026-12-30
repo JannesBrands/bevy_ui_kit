@@ -754,15 +754,13 @@ impl RadioVisuals<'_, '_> {
                 commands.entity(child).remove::<(Md3Selected, Checked)>();
             }
 
-            // Pointer-acquired focus paints no focused fill variant
-            // (Flutter's `onShowFocusHighlight` gate); the stored
-            // flag stays raw.
+            // The fill resolves from the highlight-gated focused
+            // flag (`highlighted_focus`); the stored flag stays raw.
             let paint_interaction = Md3InteractionState {
-                focused: live_interaction.focused
-                    && !self
-                        .focus_policy
-                        .as_deref()
-                        .is_some_and(|policy| policy.pointer_focus),
+                focused: crate::core::a11y::highlighted_focus(
+                    live_interaction.focused,
+                    self.focus_policy.as_deref(),
+                ),
                 ..live_interaction
             };
             let border_token = radio_fill_token_for_state(
@@ -1233,9 +1231,15 @@ pub(crate) fn sync_radio_group_state_system(
         (Entity, Option<&Md3RadioButtonGroup>, &ChildOf),
         (Changed<Md3InteractionState>, With<Md3RadioButtonState>),
     >,
+    focused_buttons: Query<
+        (Option<&Md3RadioButtonGroup>, &ChildOf, &Md3InteractionState),
+        With<Md3RadioButtonState>,
+    >,
     groups: Query<(Entity, &Md3RadioGroupState)>,
     mut syncs: Query<&mut ControlledSync<Option<usize>>>,
     theme: Option<Res<Md3Theme>>,
+    policy: Option<Res<crate::core::a11y::Md3FocusRingPolicy>>,
+    mut last_highlight: bevy::ecs::system::Local<Option<bool>>,
     mut commands: Commands,
 ) {
     // A disabled repaint writes fixed colours and drops the theme
@@ -1272,6 +1276,23 @@ pub(crate) fn sync_radio_group_state_system(
         let owner = marker.map_or_else(|| parent.parent(), |marker| marker.0);
         if !repainted.contains(&owner) && !owners.contains(&owner) {
             owners.push(owner);
+        }
+    }
+    // A highlight-mode flip repaints only the focused button's group
+    // (its ring/dot read the gated flag); value-compared because the
+    // press observer rewrites the policy every press.
+    let highlight_shown = crate::core::a11y::focus_highlight_shown(policy.as_deref());
+    let highlight_flipped = last_highlight.is_some_and(|shown| shown != highlight_shown);
+    *last_highlight = Some(highlight_shown);
+    if highlight_flipped {
+        for (marker, parent, interaction) in &focused_buttons {
+            if !interaction.focused {
+                continue;
+            }
+            let owner = marker.map_or_else(|| parent.parent(), |marker| marker.0);
+            if !repainted.contains(&owner) && !owners.contains(&owner) {
+                owners.push(owner);
+            }
         }
     }
     for owner in owners {

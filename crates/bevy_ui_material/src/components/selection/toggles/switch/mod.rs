@@ -795,18 +795,13 @@ impl SwitchVisuals<'_, '_> {
         // default thumb token follows the live interaction
         // (hovered/focused/pressed variants of `_SwitchDefaultsM3`),
         // not just `checked`.
-        // Pointer-acquired focus paints no focused thumb variant:
-        // Flutter resolves the thumb colour from the highlight-gated
-        // focused state (`switch.dart` `_SwitchDefaultsM3` over
-        // `FocusableActionDetector.onShowFocusHighlight`), so a touch
-        // tap leaves the resting selected thumb. The stored flag
-        // itself stays raw, like the focus ring's mirror.
+        // The thumb resolves from the highlight-gated focused flag
+        // (`highlighted_focus`); the stored flag stays raw.
         let paint_interaction = Md3InteractionState {
-            focused: live_interaction.focused
-                && !self
-                    .focus_policy
-                    .as_deref()
-                    .is_some_and(|policy| policy.pointer_focus),
+            focused: crate::core::a11y::highlighted_focus(
+                live_interaction.focused,
+                self.focus_policy.as_deref(),
+            ),
             ..live_interaction
         };
         let thumb_token = switch_default_thumb_token(checked, paint_interaction);
@@ -1180,11 +1175,19 @@ pub(crate) fn sync_switch_state_system(
     )>,
     mut syncs: Query<&mut ControlledSync<bool>>,
     theme: Option<Res<Md3Theme>>,
+    policy: Option<Res<crate::core::a11y::Md3FocusRingPolicy>>,
+    mut last_highlight: bevy::ecs::system::Local<Option<bool>>,
     mut commands: Commands,
 ) {
     // See `sync_checkbox_state_system`: disabled switches write fixed
     // colours, so a theme change must repaint them too (issue #29).
     let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
+    // A highlight-mode flip repaints only the focused switch (its
+    // thumb colour reads the gated flag); the flip is value-compared
+    // because the press observer rewrites the policy every press.
+    let highlight_shown = crate::core::a11y::focus_highlight_shown(policy.as_deref());
+    let highlight_flipped = last_highlight.is_some_and(|shown| shown != highlight_shown);
+    *last_highlight = Some(highlight_shown);
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let pending: Vec<(Entity, bool, bool, bool, bool, Vec<Entity>)> = changed
         .iter()
@@ -1192,6 +1195,10 @@ pub(crate) fn sync_switch_state_system(
             theme_dirty
                 || state.is_changed()
                 || interaction.as_ref().is_some_and(DetectChanges::is_changed)
+                || (highlight_flipped
+                    && interaction
+                        .as_ref()
+                        .is_some_and(|interaction| interaction.focused))
         })
         .map(|(entity, state, children, _)| {
             (

@@ -746,15 +746,13 @@ impl CheckboxVisuals<'_, '_> {
         if style_interaction != *interaction {
             commands.entity(entity).insert(style_interaction);
         }
-        // Pointer-acquired focus paints no focused border/fill
-        // variant (Flutter's `onShowFocusHighlight` gate); the
-        // stored flag above stays raw.
+        // The resolvers below read the highlight-gated focused flag
+        // (`highlighted_focus`); the stored flag above stays raw.
         let style_interaction = Md3InteractionState {
-            focused: style_interaction.focused
-                && !self
-                    .focus_policy
-                    .as_deref()
-                    .is_some_and(|policy| policy.pointer_focus),
+            focused: crate::core::a11y::highlighted_focus(
+                style_interaction.focused,
+                self.focus_policy.as_deref(),
+            ),
             ..style_interaction
         };
         if selected {
@@ -1128,12 +1126,20 @@ pub(crate) fn sync_checkbox_state_system(
     )>,
     mut syncs: Query<&mut ControlledSync<Option<bool>>>,
     theme: Option<Res<Md3Theme>>,
+    policy: Option<Res<crate::core::a11y::Md3FocusRingPolicy>>,
+    mut last_highlight: bevy::ecs::system::Local<Option<bool>>,
     mut commands: Commands,
 ) {
     // A disabled repaint writes fixed colours and drops the theme
     // bindings, so a theme change must repaint it too (issue #29); the
     // chip sync tracks the theme the same way.
     let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
+    // A highlight-mode flip repaints only the focused checkbox (its
+    // border/fill read the gated flag); value-compared because the
+    // press observer rewrites the policy every press.
+    let highlight_shown = crate::core::a11y::focus_highlight_shown(policy.as_deref());
+    let highlight_flipped = last_highlight.is_some_and(|shown| shown != highlight_shown);
+    *last_highlight = Some(highlight_shown);
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let pending: Vec<(Entity, Md3CheckboxValue, bool, bool)> = changed
         .iter()
@@ -1141,6 +1147,10 @@ pub(crate) fn sync_checkbox_state_system(
             theme_dirty
                 || state.is_changed()
                 || interaction.as_ref().is_some_and(DetectChanges::is_changed)
+                || (highlight_flipped
+                    && interaction
+                        .as_ref()
+                        .is_some_and(|interaction| interaction.focused))
         })
         .map(|(entity, state, _)| (entity, state.value, state.error, state.disabled))
         .collect();
