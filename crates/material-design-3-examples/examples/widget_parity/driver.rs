@@ -29,7 +29,7 @@ use bevy_ui_cupertino::CupertinoThemeData;
 use bevy_ui_material::{Md3ScaffoldMessenger, Md3SnackbarQueue, Md3Theme};
 
 use crate::FontHandles;
-use crate::capture::{ShotOutcome, new_outcome, poll_outcome, request_cropped_screenshot};
+use crate::capture::{ShotOutcome, new_outcome, poll_outcome, request_screenshot};
 use crate::cases::{CaseSpec, DesignSystem, Step, wait_ticks};
 use crate::cupertino_widgets::spawn_cupertino_widget;
 use crate::input::{InputWriters, clear_inputs, emit_step};
@@ -402,6 +402,11 @@ fn begin_case(
     }
     ctx.state.last_root_size = None;
     ctx.state.stable_frames = 0;
+    // The window is the screen of the case, like the Flutter test view:
+    // overlays, sheets and media queries follow it.
+    if let Ok(mut window) = world.windows.get_mut(ctx.window_entity) {
+        window.resolution.set(case.width as f32, case.height as f32);
+    }
     let mut writers = InputWriters {
         window_events: &mut world.window_events,
         cursor_moves: &mut world.cursor_moves,
@@ -590,7 +595,7 @@ fn shot_settle(
     let path = ctx.state.out_dir.join(&case.id).join(format!("{name}.png"));
     if let Some(outcome) = &ctx.state.shot_outcome {
         let dpr = case.variant.dpr;
-        request_cropped_screenshot(commands, path, case.width * dpr, case.height * dpr, outcome);
+        request_screenshot(commands, path, case.width * dpr, case.height * dpr, outcome);
     }
     ctx.state.settle_frames = 0;
     ctx.state.stage = Stage::ShotWait;
