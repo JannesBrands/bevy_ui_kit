@@ -13,11 +13,13 @@ use bevy_ui_cupertino::{
     CupertinoActionSheet, CupertinoActionSheetAction, CupertinoActionSheetState,
     CupertinoActivated, CupertinoActivityIndicator, CupertinoAlertDialog,
     CupertinoAlertDialogState, CupertinoButton, CupertinoCheckbox, CupertinoClearButtonMode,
-    CupertinoColors, CupertinoDialogAction, CupertinoDialogActionActivated, CupertinoIcon,
-    CupertinoListSection, CupertinoListTile, CupertinoNavigationBar, CupertinoPageScaffold,
+    CupertinoColors, CupertinoDatePicker, CupertinoDatePickerMode, CupertinoDateTime,
+    CupertinoDialogAction, CupertinoDialogActionActivated, CupertinoIcon, CupertinoListSection,
+    CupertinoListTile, CupertinoNavigationBar, CupertinoPageScaffold, CupertinoPicker,
     CupertinoRadio, CupertinoSearchTextField, CupertinoSegmentedControl, CupertinoSlider,
     CupertinoSlidingSegmentedControl, CupertinoSwitch, CupertinoTabBar, CupertinoTabItem,
-    CupertinoTextField, CupertinoThemeData, CupertinoWidgetContent,
+    CupertinoTextField, CupertinoThemeData, CupertinoTimerPicker, CupertinoTimerPickerMode,
+    CupertinoWidgetContent,
 };
 
 /// Spawns the Cupertino case widget as a child of the case root.
@@ -318,6 +320,72 @@ pub(crate) fn spawn_cupertino_widget(
         "cupertino_search_text_field" => {
             let _ = CupertinoSearchTextField::new().spawn(commands, root, theme);
         }
+        // Flutter: CupertinoPicker(itemExtent: 32, children: fruit names)
+        // with a FixedExtentScrollController held by a StatefulBuilder
+        // at initial item 4.
+        "cupertino_picker" => {
+            let _ = CupertinoPicker::new()
+                .items(PICKER_FRUITS)
+                .item_extent(32.0)
+                .initial_index(4)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: the same picker with useMagnifier: true and
+        // magnification: 1.1.
+        "cupertino_picker_magnifier" => {
+            let _ = CupertinoPicker::new()
+                .items(PICKER_FRUITS)
+                .item_extent(32.0)
+                .initial_index(4)
+                .use_magnifier(true)
+                .magnification(1.1)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: the magnifier picker at magnification 1.5 with
+        // the "May" descender directly above the selection (rest
+        // band-clip coverage).
+        "cupertino_picker_magnifier_rest" => {
+            let _ = CupertinoPicker::new()
+                .items(["May", "June", "July"])
+                .item_extent(32.0)
+                .initial_index(1)
+                .use_magnifier(true)
+                .magnification(1.5)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoDatePicker(mode: date, initialDateTime:
+        // 2024-06-15 12:30) held by a StatefulBuilder.
+        "cupertino_date_picker" => {
+            let _ = CupertinoDatePicker::new(
+                CupertinoDatePickerMode::Date,
+                CupertinoDateTime::new(2024, 6, 15, 12, 30, 0),
+            )
+            .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoDatePicker(mode: time, initialDateTime:
+        // 2024-06-15 14:30) held by a StatefulBuilder.
+        "cupertino_date_picker_time" => {
+            let _ = CupertinoDatePicker::new(
+                CupertinoDatePickerMode::Time,
+                CupertinoDateTime::new(2024, 6, 15, 14, 30, 0),
+            )
+            .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoDatePicker(mode: dateAndTime,
+        // initialDateTime: 2024-06-15 14:30) held by a StatefulBuilder.
+        "cupertino_date_picker_datetime" => {
+            let _ = CupertinoDatePicker::new(
+                CupertinoDatePickerMode::DateAndTime,
+                CupertinoDateTime::new(2024, 6, 15, 14, 30, 0),
+            )
+            .spawn(commands, root, theme);
+        }
+        // Flutter: CupertinoTimerPicker(mode: hms, initialTimerDuration:
+        // 1h 23m 45s) held by a StatefulBuilder.
+        "cupertino_timer_picker" => {
+            let _ = CupertinoTimerPicker::new(CupertinoTimerPickerMode::Hms, 3_600 + 23 * 60 + 45)
+                .spawn(commands, root, theme);
+        }
         _ => return false,
     }
     true
@@ -391,6 +459,21 @@ fn dismiss_on_action_activated(
         }
     }
 }
+/// Fruit labels of the `cupertino_picker` cases, in order.
+const PICKER_FRUITS: [&str; 12] = [
+    "Apple",
+    "Banana",
+    "Cherry",
+    "Date",
+    "Elderberry",
+    "Fig",
+    "Grape",
+    "Honeydew",
+    "Kiwi",
+    "Lemon",
+    "Mango",
+    "Nectarine",
+];
 
 /// Spawns a list section inside a wrapper that fills the offered
 /// height with the section background colour.
