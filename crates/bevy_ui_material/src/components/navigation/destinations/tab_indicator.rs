@@ -31,9 +31,6 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
-use bevy::input::ButtonState;
-use bevy::input::keyboard::{KeyCode, KeyboardInput};
-use bevy::input_focus::{FocusedInput, InputFocus};
 use bevy::text::TextColor;
 use bevy::time::Time;
 use bevy::ui::{
@@ -75,6 +72,11 @@ pub(crate) struct TabVisuals<'w, 's> {
     pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
     pub(super) stacked: Query<'w, 's, &'static mut Md3StackedHighlights>,
     pub(super) interactions: Query<'w, 's, &'static mut Md3InteractionState>,
+    /// Disabled markers the meta sync reads: a tab is disabled for
+    /// accessibility when its slot carries either marker (the same
+    /// contract `on_tab_activated` enforces).
+    pub(super) disabled_tabs: Query<'w, 's, (), With<InteractionDisabled>>,
+    pub(super) md3_disabled_tabs: Query<'w, 's, (), With<Md3Disabled>>,
 }
 
 impl TabVisuals<'_, '_> {
@@ -163,20 +165,25 @@ impl TabVisuals<'_, '_> {
             } else {
                 commands.entity(sibling).remove::<Md3Selected>();
             }
-            // Keep the accessibility selection in step with the visual
-            // one (spawn only seeds `Md3A11yMeta::selected`). The meta
-            // rides the content child that carries the tab semantics
-            // (Flutter's `Semantics` around the shrink-wrapped label), so
-            // sync the slot's direct children alongside the slot itself.
+            // Keep the accessibility selection and disabled state in
+            // step with the visual one (spawn only seeds
+            // `Md3A11yMeta::selected`). The meta rides the slot (the
+            // focused entity) and its content child (the annotation
+            // source at the content width), so sync both.
+            let disabled =
+                self.disabled_tabs.contains(sibling) || self.md3_disabled_tabs.contains(sibling);
             let mut meta_entities = vec![sibling];
             if let Ok(children) = self.children.get(sibling) {
                 meta_entities.extend(children.iter().copied());
             }
             for meta_entity in meta_entities {
-                if let Ok(mut meta) = self.metas.get_mut(meta_entity)
-                    && meta.selected != selected
-                {
-                    meta.selected = selected;
+                if let Ok(mut meta) = self.metas.get_mut(meta_entity) {
+                    if meta.selected != selected {
+                        meta.selected = selected;
+                    }
+                    if meta.disabled != disabled {
+                        meta.disabled = disabled;
+                    }
                 }
             }
 
@@ -471,32 +478,6 @@ pub(super) fn on_tab_activated(
     });
 }
 
-/// Observer that forwards a focused `NumpadEnter` press to the tab's
-/// `Activate` observer.
-///
-/// Flutter's default shortcuts map `numpadEnter` to `ActivateIntent`
-/// alongside `enter` (`widgets/app.dart:1274-1276`), which an
-/// `InkWell` answers with its tap handler. Bevy's button observer
-/// handles only `Enter`/`Space`, so without this bridge the numpad
-/// key would select nothing in a dispatched app (#350). The disabled
-/// gate lives in [`on_tab_activated`], reached through the triggered
-/// `Activate`.
-pub(super) fn on_tab_numpad_activated(
-    mut input: On<FocusedInput<KeyboardInput>>,
-    mut commands: Commands,
-) {
-    if input.input.key_code != KeyCode::NumpadEnter
-        || input.input.state != ButtonState::Pressed
-        || input.input.repeat
-    {
-        return;
-    }
-    input.propagate(false);
-    commands.trigger(Activate {
-        entity: input.focused_entity,
-    });
-}
-
 /// Observer that mirrors host `ValueChange` selection requests into
 /// [`Md3TabsState`].
 ///
@@ -531,128 +512,6 @@ pub(super) fn on_md3_tablist_value_changed(
         entity: owner,
         index,
     });
-}
-
-/// Scrolls a focused tab into view in a scrollable strip, without
-/// selecting it.
-///
-/// Flutter's sequential traversal requests the newly focused node
-/// with a keep-visible alignment (`focus_traversal.dart:601-634`
-/// forward, `:657-663` backward, and the directional twin at
-/// `:1232-1263`), so tabbing or arrowing to an offscreen tab pans
-/// the strip just enough to reveal it. Selection centring is a
-/// separate behaviour (`_scrollToCurrentIndex`, `tabs.dart:1830`)
-/// and stays in [`advance_tab_indicator_animations_system`]. The
-/// reveal is instant, matching `ensureVisible`'s default zero
-/// duration, and writes only when the focused tab is actually
-/// outside the visible window; the system itself runs only on
-/// frames where [`InputFocus`] changed. Pointer-acquired focus
-/// never reveals: Flutter only scrolls for traversal requests,
-/// and a tap that focuses a tab must not pan the strip (the
-/// `Md3FocusRingPolicy` pointer latch is the kit's record of that
-/// distinction; any key press clears it in the traversal system,
-/// which this system is ordered after).
-pub(crate) fn reveal_focused_tab_in_scrollable_strip_system(
-    focus: Option<Res<InputFocus>>,
-    policy: Option<Res<crate::core::a11y::Md3FocusRingPolicy>>,
-    theme: Option<Res<Md3Theme>>,
-    parents: Query<&ChildOf>,
-    items: Query<&Md3TabItem>,
-    visuals: TabVisuals,
-    mut strips: Query<
-        (
-            Option<&Md3TabsStyle>,
-            &mut Md3ScrollViewport,
-            Option<&mut ScrollPosition>,
-            &ComputedNode,
-        ),
-        With<Md3TabStripScroll>,
-    >,
-) {
-    let (Some(focus), Some(theme)) = (focus, theme) else {
-        return;
-    };
-    if !focus.is_changed() || policy.is_some_and(|policy| policy.pointer_focus) {
-        return;
-    }
-    let Some(slot) = focus.get() else {
-        return;
-    };
-    let Ok(item) = items.get(slot) else {
-        return;
-    };
-    let Ok(parent) = parents.get(slot) else {
-        return;
-    };
-    let strip = parent.parent();
-    let Ok((style, mut viewport, scroll_position, strip_node)) = strips.get_mut(strip) else {
-        return;
-    };
-    let content_hint = viewport.content_size.x;
-    let Some(layout) = build_tab_layout(
-        strip,
-        strip_node,
-        &visuals.children,
-        &visuals.tab_nodes,
-        &visuals.globals,
-        &visuals.label_nodes,
-        theme.direction.is_rtl(),
-        content_hint,
-    ) else {
-        return;
-    };
-    let Some(rect) = layout.rect_for(item.index) else {
-        return;
-    };
-    let declared_viewport = viewport.viewport_size.x;
-    let viewport_width = if declared_viewport > 0.0 {
-        declared_viewport
-    } else {
-        strip_node.content_size().x * strip_node.inverse_scale_factor
-    };
-    if !viewport_width.is_finite()
-        || viewport_width <= 0.0
-        || layout.content_width <= viewport_width
-    {
-        return;
-    }
-    // Same scroll-content coordinate adjustment as the selection
-    // centring (`centered_tab_offset_for_layout`): measured rects
-    // carry the full leading inset, scroll offsets only the excess
-    // over `TabBar.padding`'s start inset.
-    let padding_start = style.map_or(0.0, |style| style.resolved_padding_horizontal_dp());
-    let padding_start = if padding_start.is_finite() && padding_start > 0.0 {
-        padding_start
-    } else {
-        0.0
-    };
-    let leading_excess = (layout.leading_offset_dp - padding_start).max(0.0);
-    let left = rect.left - leading_excess;
-    let right = left + rect.width;
-    let current_x = scroll_position
-        .as_deref()
-        .map_or(viewport.offset.x, |position| position.0.x);
-    if !current_x.is_finite() {
-        return;
-    }
-    let desired = if right > current_x + viewport_width {
-        right - viewport_width
-    } else if left < current_x {
-        left
-    } else {
-        return;
-    };
-    let max_offset = (layout.content_width - viewport_width).max(0.0);
-    let desired = desired.clamp(0.0, max_offset);
-    if (desired - current_x).abs() <= 0.01 {
-        return;
-    }
-    viewport.offset.x = desired;
-    if let Some(mut position) = scroll_position
-        && (position.0.x - desired).abs() > 0.01
-    {
-        position.0.x = desired;
-    }
 }
 
 /// Advances the tab active-indicator slide, the strip's selection scroll, and
@@ -786,12 +645,39 @@ pub(crate) fn advance_tab_indicator_animations_system(
                 }
             }
         }
+        // A disabled toggle alone does not move the tracker: detect
+        // metas whose disabled flag lags the slot markers so the
+        // repaint below resyncs them (reads only; writes stay in
+        // `sync_strip` on an actual difference).
+        let mut a11y_disabled_stale = false;
+        if let Ok(children) = visuals.children.get(strip) {
+            for child in children.iter().copied() {
+                if !visuals.items.contains(child) {
+                    continue;
+                }
+                let disabled = visuals.disabled_tabs.contains(child)
+                    || visuals.md3_disabled_tabs.contains(child);
+                let stale = |entity: Entity| {
+                    visuals
+                        .metas
+                        .get(entity)
+                        .is_ok_and(|meta| meta.disabled != disabled)
+                };
+                // Runs every frame: no allocation here.
+                a11y_disabled_stale |= stale(child)
+                    || visuals
+                        .children
+                        .get(child)
+                        .is_ok_and(|content| content.iter().copied().any(stale));
+            }
+        }
         if let Some(mut tracker) = tracker
             && (tracker.selected_index != state.selected_index
                 || tracker.variant != state.variant
                 || tracker.scrollable != state.scrollable
                 || tracker.fractional_value != state.fractional_value
-                || state.fractional_value.is_some())
+                || state.fractional_value.is_some()
+                || a11y_disabled_stale)
         {
             let cached_layout = layout_cache.get(&strip).map(|(_, layout)| layout);
             if let Some(fractional) = state.fractional_value {

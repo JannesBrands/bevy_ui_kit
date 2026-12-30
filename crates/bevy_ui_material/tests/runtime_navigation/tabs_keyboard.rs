@@ -496,3 +496,115 @@ fn secondary_tabs_traverse_with_tab_and_select_with_enter() {
         1
     );
 }
+
+/// Issue #364 review: assistive technology follows keyboard focus
+/// to the focused *slot*, so the slot itself must be announced as a
+/// named tab with its selected/disabled state — not as an unnamed
+/// button (the pre-#350 `Tab` widget put `Role::Tab` + `Selectable`
+/// state on the slot; the kit meta rides the content child as a
+/// `container: false` annotation that merges upward, so the tab is
+/// announced exactly once, on the slot).
+#[test]
+fn focused_tab_slot_announces_tab_name_selection_and_disabled_state() {
+    let (mut app, window) = full_window_app();
+    app.world_mut()
+        .resource_mut::<bevy_a11y::AccessibilityRequested>()
+        .set(true);
+    let tabs = spawn_sized_tabs(&mut app, |parent, theme| {
+        Md3Tabs::new(["Overview", "Projects", "Planning"]).spawn(parent, theme)
+    });
+    let settle = |app: &mut App| {
+        app.update();
+        app.update();
+        app.update();
+    };
+    settle(&mut app);
+    let items: Vec<Entity> = tab_items(&mut app).into_iter().map(|(e, _)| e).collect();
+    assert_eq!(items.len(), 3);
+
+    let node_of = |app: &App, entity: Entity| {
+        app.world()
+            .entity(entity)
+            .get::<bevy_a11y::AccessibilityNode>()
+            .map(|node| node.0.clone())
+            .expect("a11y node published after sync")
+    };
+
+    tap_tab(&mut app, window, false);
+    tap_tab(&mut app, window, false);
+    settle(&mut app);
+    assert_eq!(app.world().resource::<InputFocus>().get(), Some(items[1]));
+
+    let focused = node_of(&app, items[1]);
+    assert_eq!(focused.role(), accesskit::Role::Tab, "focused slot role");
+    assert_eq!(
+        focused.label(),
+        Some("Projects Tab 2 of 3"),
+        "focused slot name"
+    );
+    assert_ne!(
+        focused.is_selected(),
+        Some(true),
+        "unselected tab does not publish selected"
+    );
+    assert!(!focused.is_disabled());
+
+    // No double announcement: the content child's node is hidden by
+    // the upward annotation merge into the slot boundary.
+    let content = super::common::children_of(&app, items[1])[0];
+    let child_node = app
+        .world()
+        .entity(content)
+        .get::<bevy_a11y::AccessibilityNode>();
+    assert!(
+        child_node.is_none_or(|node| node.0.is_hidden()),
+        "content child node must be hidden (merged into the slot)"
+    );
+
+    // Selection follows the keyboard.
+    tap_key(&mut app, window, KeyCode::Enter);
+    settle(&mut app);
+    assert_eq!(
+        node_of(&app, items[1]).is_selected(),
+        Some(true),
+        "Enter selects"
+    );
+    assert_ne!(node_of(&app, items[0]).is_selected(), Some(true));
+
+    // Selection follows activation (the event a click emits).
+    app.world_mut()
+        .trigger(bevy::ui_widgets::Activate { entity: items[2] });
+    settle(&mut app);
+    assert_eq!(
+        node_of(&app, items[2]).is_selected(),
+        Some(true),
+        "activation selects"
+    );
+    assert_ne!(node_of(&app, items[1]).is_selected(), Some(true));
+
+    // Selection follows programmatic state replacement.
+    let mut state = *app
+        .world()
+        .entity(tabs)
+        .get::<Md3TabsState>()
+        .expect("tabs state");
+    assert!(state.select(0));
+    app.world_mut().entity_mut(tabs).insert(state);
+    settle(&mut app);
+    assert_eq!(
+        node_of(&app, items[0]).is_selected(),
+        Some(true),
+        "programmatic selection"
+    );
+    assert_ne!(node_of(&app, items[2]).is_selected(), Some(true));
+
+    // Disabled is exposed on the slot node.
+    app.world_mut()
+        .entity_mut(items[0])
+        .insert(bevy::ui::InteractionDisabled);
+    settle(&mut app);
+    assert!(
+        node_of(&app, items[0]).is_disabled(),
+        "disabled tab publishes disabled"
+    );
+}
