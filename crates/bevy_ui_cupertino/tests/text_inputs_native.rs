@@ -27,6 +27,8 @@
 mod pointer;
 #[path = "text_inputs_native/soft_keyboard.rs"]
 mod soft_keyboard;
+#[path = "text_inputs_native/tab_traversal.rs"]
+mod tab_traversal;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

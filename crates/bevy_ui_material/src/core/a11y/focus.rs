@@ -660,7 +660,9 @@ pub fn handle_md3_keyboard_traversal_system(
     // group for this focus yet, or this system used standalone
     // without the probe — the delegation below is the one stepping
     // engine (WP-6/A-10, WP-22-1/F-01).
-    let gate_current = current.filter(|entity| !primary_windows.contains(*entity));
+    let gate_current = current
+        .filter(|entity| !primary_windows.contains(*entity))
+        .and_then(|entity| gatherable.tab_stop_of(entity).or(Some(entity)));
     let bevy_tab_owns = probes
         .native_tab_navigation
         .as_deref()
@@ -709,11 +711,45 @@ pub fn handle_md3_keyboard_traversal_system(
                 // field, so the ring sync correctly hid the ring). The
                 // explicit list has no such ambiguity: `step` is a pure
                 // function of the registered order.
+                // #351: focus can rest on a descendant of a stop (a
+                // text field's native editor child) rather than on
+                // the stop itself. Neither the explicit order nor
+                // upstream navigation positions a descendant, so
+                // resolve it to its ancestor stop first; the
+                // sequential tier below then steps from the ancestor.
+                let ancestor_stop = current
+                    .filter(|entity| {
+                        traversal
+                            .as_deref()
+                            .is_none_or(|resource| resource.position(*entity).is_none())
+                            && !tabs.contains(*entity)
+                    })
+                    .and_then(|entity| gatherable.ancestor_tab_stop(entity))
+                    .filter(|ancestor| {
+                        traversal
+                            .as_deref()
+                            .is_some_and(|resource| resource.position(*ancestor).is_some())
+                            || tabs.contains(*ancestor)
+                    });
+                let effective_current = ancestor_stop.or(current);
                 let stepped = traversal
                     .as_deref()
-                    .and_then(|resource| resource.step(current, forward));
+                    .and_then(|resource| resource.step(effective_current, forward));
                 if let Some(next) = stepped {
                     focus.set(next, FocusCause::Navigated);
+                } else if let Some(current_entity) = current.filter(|_| ancestor_stop.is_some()) {
+                    // Descendant focus with no explicit order entry:
+                    // the shared foundation step from the ancestor
+                    // stop (upstream navigation over a temporary
+                    // ancestor focus — tree order and modal traps
+                    // included; upstream from the descendant itself
+                    // would return its first stop).
+                    let _ = gatherable.step_tab_from_descendant_focus(
+                        &tab_navigation,
+                        &mut focus,
+                        current_entity,
+                        forward,
+                    );
                 } else {
                     let action = if forward {
                         NavAction::Next

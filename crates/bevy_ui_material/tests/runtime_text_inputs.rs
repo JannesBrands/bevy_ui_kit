@@ -243,6 +243,8 @@ mod search_animation_and_clear;
 mod search_core;
 #[path = "runtime_text_inputs/soft_keyboard_hints.rs"]
 mod soft_keyboard_hints;
+#[path = "runtime_text_inputs/tab_traversal.rs"]
+mod tab_traversal;
 #[path = "runtime_text_inputs/visual_navigation.rs"]
 mod visual_navigation;
 #[path = "runtime_text_inputs/wp10_native_projection.rs"]
