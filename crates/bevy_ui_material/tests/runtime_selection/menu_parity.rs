@@ -28,6 +28,7 @@ use bevy_ui_material::components::selection::{
 };
 use bevy_ui_material::core::assets::{Md3ButtonIcon, Md3IconId};
 use bevy_ui_material::core::events::{Activate, DismissReason};
+use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
 use bevy_ui_material::foundations::visual_density::Md3VisualDensity;
 
@@ -956,5 +957,143 @@ fn dropdown_menu_outside_pointer_press_closes_but_anchor_press_does_not() {
     assert_eq!(
         *dismissals.lock().expect("dismiss log"),
         vec![DismissReason::OutsideClick]
+    );
+}
+
+#[test]
+fn popup_rows_paint_hover_and_pressed_state_layers() {
+    // Flutter popup rows are plain InkWells: hovering paints the
+    // theme hover colour (`onSurface` 4 %), pressing paints the
+    // highlight/splash stack. The kit rows carried no fill at all.
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let (_button, menu) = {
+        let mut commands = app.world_mut().commands();
+        Md3PopupMenuButton::new()
+            .items([
+                Md3MenuItem::new("a", "Alpha"),
+                Md3MenuItem::new("b", "Beta"),
+            ])
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.world_mut().flush();
+    app.world_mut()
+        .get_mut::<Md3MenuState>(menu)
+        .expect("menu state")
+        .open();
+    app.update();
+    let rows: Vec<_> = children_of(&app, menu)
+        .into_iter()
+        .filter(|child| app.world().get::<UiMenuItem>(*child).is_some())
+        .collect();
+    assert_eq!(rows.len(), 2, "two rows spawned");
+    let row = rows[0];
+    // Effective painted tone of the row fill composited over the panel
+    // surface (the fill colour alone is the same onSurface at every
+    // state; only its solved alpha differs).
+    let blend = |app: &bevy::app::App, entity: Entity| -> f32 {
+        let panel = app
+            .world()
+            .get::<bevy::prelude::BackgroundColor>(menu)
+            .expect("panel background")
+            .0
+            .to_srgba();
+        let color = app
+            .world()
+            .get::<bevy::prelude::BackgroundColor>(entity)
+            .expect("row background")
+            .0
+            .to_srgba();
+        let mix = |fg: f32, bg: f32| fg.mul_add(color.alpha, bg * (1.0 - color.alpha));
+        mix(color.red, panel.red) + mix(color.green, panel.green) + mix(color.blue, panel.blue)
+    };
+    let idle = blend(&app, rows[1]);
+
+    app.world_mut()
+        .get_mut::<Md3InteractionState>(row)
+        .expect("row interaction")
+        .hovered = true;
+    app.update();
+    let hovered = blend(&app, row);
+    assert!(
+        hovered < idle,
+        "hovered row paints a darker state-layer fill ({hovered} < {idle})"
+    );
+
+    app.world_mut()
+        .get_mut::<Md3InteractionState>(row)
+        .expect("row interaction")
+        .pressed = true;
+    app.update();
+    let pressed = blend(&app, row);
+    assert!(
+        pressed < hovered,
+        "pressed fill ({pressed}) is stronger than hover ({hovered})"
+    );
+}
+
+#[test]
+fn dropdown_menu_panel_opens_and_closes_instantly() {
+    // Flutter `DropdownMenu` builds its `MenuAnchor` without
+    // `animated: true` (`dropdown_menu.dart:1316`, `menu_anchor.dart:286`):
+    // the panel is fully settled in the first frame after opening, and
+    // gone in the first frame after closing — no 500 ms height run.
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let dropdown = {
+        let mut commands = app.world_mut().commands();
+        Md3DropdownMenu::new("Fruit")
+            .items([
+                Md3MenuItem::new("Apple", "Apple"),
+                Md3MenuItem::new("Banana", "Banana"),
+            ])
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.world_mut().flush();
+    let menu = app
+        .world()
+        .get::<Md3DropdownMenuState>(dropdown)
+        .expect("dropdown state")
+        .menu;
+    let caret = descendants(&app, dropdown)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<bevy::prelude::Text>(*entity)
+                .is_some_and(|text| text.0 == "\u{E5C5}")
+        })
+        .expect("dropdown caret");
+
+    activate(&mut app, caret);
+    app.update();
+    app.update();
+    assert!(
+        app.world()
+            .get::<Md3MenuState>(menu)
+            .expect("menu state")
+            .is_open()
+    );
+    assert_eq!(
+        app.world().get::<Node>(menu).expect("menu node").height,
+        Val::Auto,
+        "panel settles in the first frame (no opening animation run)"
+    );
+
+    app.world_mut()
+        .get_mut::<Md3MenuState>(menu)
+        .expect("menu state")
+        .close();
+    app.update();
+    assert_eq!(
+        app.world().get::<Node>(menu).expect("menu node").height,
+        Val::Auto,
+        "panel closes in the first frame"
+    );
+    assert_eq!(
+        app.world().get::<Node>(menu).expect("menu node").display,
+        bevy::ui::Display::None,
+        "closed panel unmounts immediately"
     );
 }

@@ -12,7 +12,9 @@
 )]
 
 use super::menu::Md3Menu;
-use super::menu_state::{Md3MenuAnchor, Md3MenuItemIndex, Md3MenuState, Md3MenuTransition};
+use super::menu_state::{
+    Md3MenuAnchor, Md3MenuItemIndex, Md3MenuKind, Md3MenuState, Md3MenuTransition,
+};
 use crate::core::interaction::Md3InteractionState;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
@@ -20,18 +22,24 @@ use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::Query;
 use bevy::ui::BackgroundColor;
 
-/// Repaints popup-row highlight fills (md-inputs WP-8/T08).
+/// Repaints popup-row highlight and state-layer fills (md-inputs
+/// WP-8/T08).
 ///
 /// A popup row paints the `onSurface` 12 % fill
 /// (`dropdown_menu.dart:943,970-975`) when it is the selected or
 /// `initialValue` row, carries its own selected flag, or is the transient
 /// search highlight (`Md3MenuState::highlighted_index`, set by
-/// `DropdownMenu` search).
+/// `DropdownMenu` search). On top of that fill the row paints its
+/// interaction state layer like Flutter's row widgets: pressed
+/// (`MenuItemButton` overlay 10 % plus splash, nominal 12 %;
+/// `menu_defaults_m3.g.dart:140-151`) wins over the highlight, hover
+/// (8 % for `MenuItemButton`, 4 % for a plain-`InkWell` popup item)
+/// over the focus layer (10 % / 12 %).
 ///
 /// Splitting the row repaint out of `sync_menu_display_system`
 /// keeps both queries conflict-free and lets a highlight change on a
 /// settled, open panel repaint in the same frame. Disabled rows and inline
-/// (non-popup) previews never paint the fill.
+/// (non-popup) previews never paint a fill.
 pub(crate) fn sync_menu_highlight_system(
     menus: Query<(&Md3MenuState, &Md3MenuTransition, &Children)>,
     mut rows: Query<(
@@ -48,6 +56,9 @@ pub(crate) fn sync_menu_highlight_system(
         let base_highlight = state.selected_index.or(state.initial_selected_index);
         let highlighted_index = state.highlighted_index;
         let highlight_color = transition.highlight_color;
+        let hover_color = transition.hover_color;
+        let pressed_color = transition.pressed_color;
+        let focused_color = transition.focused_color;
         let child_entities: Vec<Entity> = children.iter().copied().collect();
         for child in child_entities {
             let Ok((index_marker, mut background, interaction)) = rows.get_mut(child) else {
@@ -59,11 +70,26 @@ pub(crate) fn sync_menu_highlight_system(
                 && (interaction.is_some_and(|row_state| row_state.selected)
                     || base_highlight == Some(index)
                     || highlighted_index == Some(index));
-            let desired = if highlighted {
-                highlight_color
-            } else {
-                Color::NONE
-            };
+            let desired =
+                if !popup_anchor || interaction.is_some_and(|row_state| row_state.disabled) {
+                    Color::NONE
+                } else if interaction.is_some_and(|row_state| row_state.pressed) {
+                    pressed_color
+                } else if highlighted {
+                    highlight_color
+                } else if interaction.is_some_and(|row_state| row_state.hovered) {
+                    hover_color
+                } else if transition.kind != Md3MenuKind::PopupMenu
+                    && interaction.is_some_and(|row_state| row_state.focused)
+                {
+                    // Popup rows are plain InkWells whose first row takes
+                    // native menu focus on open without painting Flutter's
+                    // focus colour; anchored `MenuItemButton` rows paint
+                    // their focused overlay.
+                    focused_color
+                } else {
+                    Color::NONE
+                };
             if background.0 != desired {
                 background.0 = desired;
             }

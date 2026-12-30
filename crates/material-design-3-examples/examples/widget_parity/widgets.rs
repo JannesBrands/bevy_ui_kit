@@ -12,15 +12,15 @@ use bevy::ui::{BorderColor, BorderRadius, BoxShadow, PositionType, ShadowStyle, 
 
 use bevy_ui_material::{
     Md3AppBar, Md3Badge, Md3BottomAppBar, Md3ButtonIcon, Md3Card, Md3Checkbox, Md3Chip,
-    Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction, Md3ExtendedFab, Md3Fab, Md3IconId,
-    Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3ProgressIndicator, Md3RadioButton,
-    Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider,
-    Md3Snackbar, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip, SemanticToken, ThemeTextColor,
-    TypeScaleToken,
+    Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction, Md3DropdownMenu, Md3ExtendedFab,
+    Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3PopupMenuButton,
+    Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot,
+    Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip,
+    SemanticToken, ThemeTextColor, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::navigation::destinations::Md3TabSpec,
     components::navigation::{Md3AppBarVariant, Md3NavigationDestination, Md3Tabs},
-    components::selection::Md3RadioGroupState,
+    components::selection::{Md3MenuItem, Md3RadioGroupState},
     components::text_inputs::{Md3Search, Md3TextFieldVariant},
     core::events::Activate,
     material_symbol_glyph, md_elevated_button, md_filled_button, md_icon_button,
@@ -716,6 +716,30 @@ pub(crate) fn spawn_widget(
                     .items([menu, search, favorite])
                     .spawn(parent, theme);
             });
+        }
+        // Flutter: PopupMenuButton<String>(onSelected:, itemBuilder:)
+        // with One/Two/Three entries and the default more_vert icon.
+        "menu_popup" => {
+            let _ = Md3PopupMenuButton::new()
+                .items([
+                    Md3MenuItem::new("one", "One"),
+                    Md3MenuItem::new("two", "Two"),
+                    Md3MenuItem::new("three", "Three"),
+                ])
+                .spawn(commands, root, theme);
+        }
+        // Flutter: DropdownMenu<String>(label: Text('Fruit'),
+        // initialSelection: 'Banana', dropdownMenuEntries: Apple/
+        // Banana/Cherry).
+        "dropdown_menu" => {
+            let _ = Md3DropdownMenu::new("Fruit")
+                .items([
+                    Md3MenuItem::new("Apple", "Apple"),
+                    Md3MenuItem::new("Banana", "Banana"),
+                    Md3MenuItem::new("Cherry", "Cherry"),
+                ])
+                .selected_index(1)
+                .spawn(commands, root, theme);
         }
         _ => return false,
     }

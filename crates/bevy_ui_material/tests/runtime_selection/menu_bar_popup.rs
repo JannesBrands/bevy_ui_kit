@@ -291,9 +291,19 @@ fn initial_value_highlights_and_scrolls_selected_row_into_view() {
         .expect("row background")
         .0
         .alpha();
+    // The 12 % fill is sRGB-matched over the panel surface: solved
+    // against `surfaceContainer` its linear-blend alpha lands above
+    // the nominal 0.12 so the painted bytes equal Flutter's blend.
+    let scheme = theme.color_scheme();
+    let expected = bevy_ui_material::foundations::state_layer::srgb_matched_color(
+        scheme.on_surface,
+        scheme.surface_container,
+        0.12,
+    )
+    .alpha();
     assert!(
-        (highlighted - 0.12).abs() < 1e-6,
-        "the initial row paints the selected 12% fill, got {highlighted}"
+        (highlighted - expected).abs() < 1e-6,
+        "the initial row paints the sRGB-matched 12% fill (alpha {expected}), got {highlighted}"
     );
 }
 

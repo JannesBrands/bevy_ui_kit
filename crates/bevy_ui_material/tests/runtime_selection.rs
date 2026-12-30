@@ -160,6 +160,8 @@ mod menu_dividers;
 mod menu_keyboard;
 #[path = "runtime_selection/menu_parity.rs"]
 mod menu_parity;
+#[path = "runtime_selection/menu_parity_dropdown.rs"]
+mod menu_parity_dropdown;
 #[path = "runtime_selection/menus_and_dropdowns.rs"]
 mod menus_and_dropdowns;
 #[path = "runtime_selection/modal_pickers.rs"]

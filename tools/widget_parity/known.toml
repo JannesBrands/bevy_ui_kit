@@ -3777,3 +3777,273 @@ shape = 162
 tone = 126.7
 hue = 50.0
 reason = "The kit does not move focus between tabs with Tab, so the first tab keeps focus and selection (#350)."
+
+[[difference]]
+case = "menu_popup"
+shot = "rest"
+area = [46, 40, 50, 56]
+shape = 44
+tone = 32.6
+hue = 7.9
+reason = "More-vert dots: the three dots sit in the same place with the same ink colour, but the kit's Material Symbols more_vert glyph covers different pixels than Flutter's Material Icons more_vert at this size."
+
+[[difference]]
+case = "menu_popup"
+shot = "hover"
+area = [4, 28, 124, 105]
+shape = 143
+tone = 143.0
+hue = 8.0
+reason = "Tooltip geometry: both sides paint the 'Show menu' tooltip (the kit default now matches Flutter's showMenuTooltip), but its box lands a few dp apart between the two renderers' tooltip layout."
+
+[[difference]]
+case = "menu_popup"
+shot = "press_100ms"
+area = [29, 29, 67, 67]
+shape = 51
+tone = 41.7
+hue = 8.4
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle on the icon button, but the speckles land on different pixels (same mechanism as the fab press entries); the idle/hover ink colours match."
+
+[[difference]]
+case = "menu_popup"
+shot = "opening_50ms"
+area = [20, 23, 140, 72]
+shape = 58
+tone = 48.6
+hue = 2.0
+reason = "Panel fade tone at 50 ms: the kit panel measures (207,202,209) against Flutter (247,241,249) at (100,40)dp — the linear-space alpha fade over the canvas (plus the elevation shadow inside the clipped box) darkens the partially open panel; the width/height factors and item fades now match."
+
+[[difference]]
+case = "menu_popup"
+shot = "opening_150ms"
+area = [35, 49, 68, 62]
+shape = 170
+tone = 84.5
+hue = 3.1
+reason = "Rasterization: the label glyphs sit in the same place on both sides but are covered differently by the two renderers (same mechanism as the textfield glyph entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "opening_150ms"
+area = [37, 97, 69, 110]
+shape = 37
+tone = 23.1
+hue = 1.0
+reason = "Rasterization: the label glyphs sit in the same place on both sides but are covered differently by the two renderers (same mechanism as the textfield glyph entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "open"
+area = [25, 187, 30, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "open"
+area = [130, 187, 135, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "hover_item"
+area = [25, 187, 30, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "hover_item"
+area = [130, 187, 135, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "press_item_100ms"
+area = [25, 128, 89, 175]
+shape = 192
+tone = 106.7
+hue = 5.1
+reason = "Pressed row: Flutter's InkWell highlight/splash stack is still expanding at 100 ms (speckles land on different pixels, same mechanism as the fab press entries) where the kit paints its flat pressed layer; the settled press colour matches."
+
+[[difference]]
+case = "menu_popup"
+shot = "press_item_100ms"
+area = [82, 129, 108, 175]
+shape = 7
+tone = 4.8
+hue = 3.2
+reason = "Pressed row: Flutter's InkWell highlight/splash stack is still expanding at 100 ms (speckles land on different pixels, same mechanism as the fab press entries) where the kit paints its flat pressed layer; the settled press colour matches."
+
+[[difference]]
+case = "menu_popup"
+shot = "press_item_100ms"
+area = [25, 187, 30, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "press_item_100ms"
+area = [130, 187, 135, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "closing_50ms"
+area = [23, 127, 137, 177]
+shape = 192
+tone = 111.8
+hue = 4.0
+reason = "Closing phase: at 50 ms Flutter's pressed-row highlight is still fading with the route's reverse curve (row measures (223,219,224) at (120,160)dp) while the kit row already shows the flat 12% highlight (216,211,218); panel geometry matches."
+
+[[difference]]
+case = "menu_popup"
+shot = "closing_50ms"
+area = [25, 187, 30, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "closing_50ms"
+area = [130, 187, 135, 190]
+shape = 2
+tone = 0.9
+hue = 0.4
+reason = "Shadow falloff below the bottom corners: the kit shadow is slightly too light there (Bevy's separable rounded-box-shadow loses coverage below the corners where Flutter's drawShadow coverage follows the distance to the shape; same mechanism as the card_elevation_12 and fab entries)."
+
+[[difference]]
+case = "menu_popup"
+shot = "closed_after_select"
+area = [46, 40, 50, 56]
+shape = 44
+tone = 32.6
+hue = 7.9
+reason = "More-vert dots: the three dots sit in the same place with the same ink colour, but the kit's Material Symbols more_vert glyph covers different pixels than Flutter's Material Icons more_vert at this size."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "rest"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the 'F' stem of the floated 'Fruit' label is covered differently by the two renderers at the same place."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "hover_field"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the 'F' stem of the floated 'Fruit' label is covered differently by the two renderers at the same place."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "press_field_100ms"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "opening_50ms"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "press_item_100ms"
+area = [36, 183, 110, 231]
+shape = 187
+tone = 62.2
+hue = 1.9
+reason = "Pressed row: the kit paints the flat pressed state layer where Flutter's InkWell splash/highlight stack is still expanding at 100 ms, and the speckles land on different pixels (same mechanism as the fab press entries)."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "press_item_100ms"
+area = [42, 21, 47, 26]
+shape = 110
+tone = 7.9
+hue = 3.7
+reason = "Rasterization: the 'F' stem of the floated 'Fruit' label is covered differently by the two renderers at the same place."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "closing_50ms"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "opening_250ms"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "open"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "hover_item"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "closing_550ms"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
+
+[[difference]]
+case = "dropdown_menu"
+shot = "selected"
+area = [42, 21, 47, 26]
+shape = 109
+tone = 6.0
+hue = 0.9
+reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
