@@ -169,6 +169,12 @@ impl Plugin for Md3NavigationPlugin {
                 // executor scheduling (load-dependent flakes).
                 destinations::advance_tab_indicator_animations_system
                     .after(sync_theme_colors_system),
+                // Focus-reveal for scrollable strips (#350) lands its
+                // offset before the selection-centring advance reads
+                // the live position this frame.
+                destinations::reveal_focused_tab_in_scrollable_strip_system
+                    .after(crate::core::a11y::handle_md3_keyboard_traversal_system)
+                    .before(destinations::advance_tab_indicator_animations_system),
                 // TabBarView ↔ tabs sync (md-nav WP-14): fractional
                 // writes land before the indicator advance paints them;
                 // the foundation scroll sync may run either side (one

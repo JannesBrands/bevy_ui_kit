@@ -45,6 +45,7 @@ use bevy::ui::{Checked, Display, Val};
 
 use bevy_ui_material::components::Md3TabsState;
 use bevy_ui_material::components::containment::{Md3DialogState, Md3SheetState};
+use bevy_ui_material::components::navigation::destinations::Md3TabItem;
 use bevy_ui_material::components::selection::{
     Md3CheckboxState, Md3MenuItem, Md3RadioGroupState, Md3SliderState, Md3SwitchState,
 };
@@ -57,7 +58,7 @@ use bevy_ui_material::{
     Checkbox, Dialog, Md3BottomSheet, Md3Checkbox, Md3Dialog, Md3Menu, Md3RadioButton, Md3Search,
     Md3Slider, Md3Switch, Md3Tabs, Md3TextField, MenuItem, MenuPopup, ModalDialog,
     ModalDialogBarrier, RadioButton, RadioGroup, RequestClose, SelectedTab, Slider, SliderRange,
-    SliderStep, SliderValue, Tab, TabList, TextInput, ValueChange,
+    SliderStep, SliderValue, TextInput, ValueChange,
 };
 
 /// Returns the first descendant of `root` (including `root`) carrying `T`.
@@ -344,13 +345,22 @@ fn tabs_native_tablist_value_change_updates_selection_and_selected_tab() {
     });
 
     // WP-7: the divider is an extra strip child; tab entities are the
-    // ones carrying the native Tab widget.
+    // ones carrying `Md3TabItem`. Since #350 the strip deliberately
+    // carries no Bevy `Tab`/`TabList`: their roving tabindex parks
+    // every non-selected tab off the tab order, while Flutter stops
+    // on every tab's own `InkWell` focus node. The `SelectedTab`
+    // mirror and the host `ValueChange` adoption below stay.
     let tab_entities: Vec<_> = children_of(&app, tabs)
         .into_iter()
-        .filter(|entity| app.world().entity(*entity).contains::<Tab>())
+        .filter(|entity| app.world().entity(*entity).contains::<Md3TabItem>())
         .collect();
     assert_eq!(tab_entities.len(), 3);
-    assert!(app.world().entity(tabs).contains::<TabList>());
+    assert!(
+        !app.world()
+            .entity(tabs)
+            .contains::<bevy_ui_material::TabList>(),
+        "no roving TabList on the strip (#350)"
+    );
     assert_eq!(
         app.world()
             .get::<SelectedTab>(tabs)
@@ -359,7 +369,10 @@ fn tabs_native_tablist_value_change_updates_selection_and_selected_tab() {
         Some(tab_entities[0])
     );
     for tab in &tab_entities {
-        assert!(app.world().entity(*tab).contains::<Tab>());
+        assert!(
+            !app.world().entity(*tab).contains::<bevy_ui_material::Tab>(),
+            "no roving Tab widget on a tab slot (#350)"
+        );
     }
 
     let selections = observe_selection(&mut app, tabs);

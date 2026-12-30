@@ -32,7 +32,7 @@ use bevy::ui::{
     OverflowAxis, PositionType, Pressed, RelativeCursorPosition, ScrollPosition, UiRect, Val,
     ZIndex,
 };
-use bevy::ui_widgets::{SelectedTab, TabList, tablist_self_update};
+use bevy::ui_widgets::SelectedTab;
 use bevy_ui_foundation::numeric::finite_or;
 use bevy_ui_foundation::{
     DragStartBehavior, GestureConfig, GesturePointerKind, PointerSpace, ScrollAxis,
@@ -936,7 +936,6 @@ impl<A: Bundle> Md3Tabs<A> {
             state,
             style,
             alignment,
-            TabList::default(),
             Md3A11yMeta::new(Md3A11yRole::TabList)
                 .with_label(md3_builtin_label(&theme.locale, Md3BuiltInLabel::Tabs)),
             Node {
@@ -1103,11 +1102,14 @@ impl<A: Bundle> Md3Tabs<A> {
                 ));
             });
         }
-        // Seed the native tab list with the initial MD3 selection so keyboard
-        // navigation and clicks on the strip start from the visible tab.
+        // Seed the `SelectedTab` mirror with the initial MD3 selection.
+        // The strip carries no Bevy `TabList`: its roving-tabindex
+        // derived state parks every non-selected tab off the tab order,
+        // which is not Flutter's per-tab `InkWell` focus (#350 — see
+        // `tab_custom::spawn_tab`). A host `ValueChange` request is
+        // still adopted through `on_md3_tablist_value_changed`.
         root.insert(SelectedTab(tab_entities.get(selected_index).copied()));
-        root.observe(tablist_self_update)
-            .observe(on_md3_tablist_value_changed);
+        root.observe(on_md3_tablist_value_changed);
         owner
     }
 }

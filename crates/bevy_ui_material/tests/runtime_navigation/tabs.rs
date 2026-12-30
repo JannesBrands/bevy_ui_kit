@@ -11,7 +11,7 @@ use super::{
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::input::keyboard::{Key, KeyCode};
-use bevy::input_focus::FocusedInput;
+use bevy::input_focus::{FocusedInput, InputFocus};
 use std::time::Duration;
 
 use bevy::picking::events::{PointerClick, PointerDrag, PointerPress};
@@ -78,10 +78,11 @@ fn tabs_native_value_change_selects_repaints_and_dedupes_keyboard_activation() {
 
     let selections = observe_selection(&mut app, tabs);
 
-    // Native `TabPlugin` contract: a selection request is emitted as
-    // `ValueChange<Option<Entity>>` from the list
-    // (`bevy_ui_widgets-0.20.1/src/tabs.rs`, `tab_on_key_input`). The crate
-    // adopts it in `on_md3_tablist_value_changed` (`destinations.rs:1777-1807`).
+    // Host selection-request contract: a request is emitted as
+    // `ValueChange<Option<Entity>>` from the strip and adopted in
+    // `on_md3_tablist_value_changed`. The strip's own keyboard path
+    // is the per-tab button `Activate` (#350), covered by
+    // `tab_traverses_every_tab_and_activation_keys_select_the_focused_tab`.
     app.world_mut().trigger(ValueChange::<Option<Entity>> {
         source: tabs,
         value: Some(items[1].0),
@@ -140,10 +141,10 @@ fn tabs_native_value_change_selects_repaints_and_dedupes_keyboard_activation() {
     app.update();
     assert_eq!(selections.lock().expect("selection log").len(), 1);
 
-    // Keyboard Enter reaches *both* native paths: `ButtonPlugin` emits
-    // `Activate` (`button.rs:39-58`) and `TabPlugin` emits `ValueChange`
-    // (`tabs.rs:tab_on_key_input`). Both route into the same `select` guard, so
-    // exactly one `Md3SelectionChanged` is emitted.
+    // Keyboard Enter on a focused tab reaches the slot's `Activate`
+    // observer (here synthesized as `FocusedInput`, the dispatch
+    // shape), which routes into the same `select` guard, so exactly
+    // one `Md3SelectionChanged` is emitted.
     focus(&mut app, items[2].0);
     app.world_mut().trigger(FocusedInput::new(
         items[2].0,
@@ -610,7 +611,7 @@ fn touch_only_hover_paints_no_tab_state_layer() {
     // the pointer-focus policy is active; keyboard focus (policy
     // cleared) paints it again.
     app.world_mut()
-        .resource_mut::<bevy::input_focus::InputFocus>()
+        .resource_mut::<InputFocus>()
         .set(inactive, bevy::input_focus::FocusCause::Navigated);
     app.world_mut()
         .resource_mut::<Md3FocusRingPolicy>()
