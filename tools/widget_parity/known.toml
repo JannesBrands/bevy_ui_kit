@@ -3554,42 +3554,6 @@ gap = 33
 reason = "Ink sparkle speckles: the press splash scatters single bright dots over the flat fill at random places, which differ between the renderers."
 
 [[difference]]
-case = "checkbox_dark"
-shot = "selected"
-area = [27, 27, 69, 69]
-shape = 24
-tone = 24.0
-hue = 8.0
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
-case = "switch_dark"
-shot = "selected"
-area = [52, 27, 85, 69]
-shape = 24
-tone = 23.8
-hue = 8.0
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
-case = "switch_dark"
-shot = "selected"
-area = [53, 37, 75, 59]
-shape = 24
-tone = 24.0
-hue = 2.0
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
-case = "radio_dark"
-shot = "selected"
-area = [27, 27, 69, 69]
-shape = 24
-tone = 30.0
-hue = 8.0
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
 case = "textfield_outlined_dark"
 shot = "focus"
 area = [57, 22, 65, 23]
@@ -3678,51 +3642,6 @@ shape = 160
 tone = 29.7
 hue = 2.4
 reason = "Home glyph: same colour, centre and y-band; Material Symbols (kit) and Material Icons (Flutter) draw different outlines."
-
-[[difference]]
-case = "switch_baseline_dark"
-shot = "selected"
-area = [52, 27, 85, 69]
-shape = 24
-tone = 23.8
-hue = 8.0
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
-case = "switch_baseline_dark"
-shot = "selected"
-area = [53, 37, 75, 59]
-shape = 25
-tone = 25.0
-hue = 2.0
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
-case = "checkbox_dpr1"
-shot = "selected"
-area = [26, 26, 70, 70]
-shape = 15
-tone = 15.0
-hue = 2.2
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
-case = "switch_dpr3"
-shot = "selected"
-area = [52, 36, 76, 60]
-shape = 34
-tone = 34.0
-hue = 34.0
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
-
-[[difference]]
-case = "switch_dpr3"
-shot = "selected"
-area = [53, 27, 85, 69]
-shape = 15
-tone = 15.0
-hue = 2.3
-reason = "After a touch tap the kit keeps the hover state layer (and the switch thumb its hovered colour); Flutter shows none for touch (#349)."
 
 [[difference]]
 case = "button_filled_keyboard"
