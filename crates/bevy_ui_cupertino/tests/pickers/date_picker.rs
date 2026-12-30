@@ -896,14 +896,23 @@ fn unbounded_date_column_virtualizes_to_a_slot_pool() {
                 .is_some_and(|item| item.logical_index == Some(target_index))
         })
         .expect("centred pool slot");
+    // Centred original hides behind its band copy at full opacity.
     assert_eq!(
         app.world()
             .entity(centred)
             .get::<CupertinoWheelItemText>()
             .unwrap()
             .opacity,
-        1.0
+        0.0
     );
+    let band_colour = super::helpers::band_copy_color(
+        &mut app,
+        date_wheel,
+        bevy_ui_cupertino::components::pickers::BandContainerKind::Band,
+        &target_label,
+    )
+    .expect("centred band copy");
+    assert_eq!(band_colour.to_srgba().alpha, 1.0);
     assert_eq!(
         app.world()
             .entity(date_wheel)

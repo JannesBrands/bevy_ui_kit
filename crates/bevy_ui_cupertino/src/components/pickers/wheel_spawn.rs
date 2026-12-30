@@ -15,8 +15,8 @@
 //! foundation scroll range and Bevy's measured range agree.
 
 use super::wheel_paint::{
-    TimerColumnLayout, cylindrical_center_offset_px, drum_edge_opacity, row_scales,
-    row_translation_x, timer_number_width_px,
+    TimerColumnLayout, cylindrical_center_offset_px, drum_edge_opacity, estimated_picker_width_px,
+    row_scales, row_translation_x, timer_number_width_px,
 };
 use super::{
     AlignItems, BorderRadius, ChildOf, Commands, Component, CupertinoChangeReportingBehavior,
@@ -24,14 +24,15 @@ use super::{
     CupertinoSelectionOverlayContext, CupertinoTimerColumn, CupertinoWheelState,
     DEFAULT_ITEM_EXTENT, Entity, FontSize, Justify, JustifyContent, Node, Pickable, PositionType,
     SELECTION_OVERLAY_HORIZONTAL_MARGIN, SELECTION_OVERLAY_RADIUS, TIMER_PICKER_FONT_MAGNIFICATION,
-    Text, TextColor, TextFont, TextLayout, Val, WHEEL_PERSPECTIVE, estimate_picker_text_width,
-    usize_to_f32,
+    Text, TextColor, TextFont, TextLayout, Val, WHEEL_PERSPECTIVE, usize_to_f32,
 };
-use crate::foundations::theme::{CupertinoBgColor, CupertinoTextColor, CupertinoThemeData};
+use crate::foundations::theme::{CupertinoTextColor, CupertinoThemeData};
+use bevy::color::Color;
 use bevy::math::Vec2;
+use bevy::prelude::Visibility;
 use bevy::text::LetterSpacing;
-use bevy::ui::UiTransform;
 use bevy::ui::Val2;
+use bevy::ui::{BackgroundColor, Overflow, UiTransform};
 use bevy_ui_foundation::UiOpacity;
 use bevy_ui_foundation::VirtualItemBuildFn;
 use std::sync::Arc;
@@ -131,8 +132,60 @@ pub struct CupertinoWheelLayout {
     /// paint (the timer unit label's `left` derives from it — audit
     /// P03-2 — so a font-size-only theme edit must bust the cache).
     pub paint_picker_font_size: f32,
+    /// Laid-out row line height (logical px) measured by the last
+    /// full paint, `0.0` until measured: centred (date/timer) rows
+    /// derive their top pad from it, so a cacheable wheel must not
+    /// park its paint pass before the first text layout reports.
+    pub paint_line_height: f32,
+    /// Colour binding of the default selection overlay bar, when
+    /// the default bar was spawned (`None` for custom overlay
+    /// builders, which own their subtree): the paint sync re-solves
+    /// its translucent fill against the scaffold backdrop
+    /// (`wheel_paint::overlay_fill_color`) whenever the backdrop
+    /// (light/dark) changes.
+    pub(super) overlay_color: Option<CupertinoDynamicColor>,
+    /// Widest laid-out timer row width per unit font size (the
+    /// monotonic measured cache behind the timer number width,
+    /// `0.0` until a row was laid out).
+    pub measured_row_width_ratio: f32,
+    /// Widest laid-out timer unit-label width per unit font size
+    /// (same cache discipline as [`Self::measured_row_width_ratio`]).
+    pub measured_unit_width_ratio: f32,
     /// Whether any full paint pass ran for this layout yet.
     pub paint_primed: bool,
+    /// Magnifier band clip containers `[top-outside, band,
+    /// bottom-outside]` in drum order, when the wheel magnifies
+    /// (`useMagnifier`): their copy slots paint the magnified band
+    /// portion and the dimmed outside portions of straddling rows
+    /// while the wheel is between items (see
+    /// [`CupertinoWheelBandCopy`]); `None` otherwise.
+    pub band_containers: Option<[Entity; 3]>,
+}
+
+/// Which magnifier-band clip region a container/copy belongs to
+/// (top outside part, the band itself, bottom outside part).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BandContainerKind {
+    /// Drum region above the magnifier band.
+    TopOutside,
+    /// The magnifier band itself.
+    Band,
+    /// Drum region below the magnifier band.
+    BottomOutside,
+}
+
+/// Marker on one pre-spawned magnifier copy slot (a text-only copy
+/// of a pool row), painted only while its row straddles the band
+/// edge or sits inside the band mid-scroll.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CupertinoWheelBandCopy {
+    /// Wheel root the copy belongs to.
+    pub wheel: Entity,
+    /// Region the copy paints into.
+    pub kind: BandContainerKind,
+    /// Slot index within its region (band slots recycle over the
+    /// rows intersecting the band; outside regions hold one copy).
+    pub slot: usize,
 }
 
 /// Selection-overlay overrides for one wheel (Flutter's
@@ -237,6 +290,19 @@ pub(super) fn spawn_wheel_column(
         },
     );
 
+    // Magnifier band clip containers + copy slots (painted for
+    // inCenter rows whenever the split path is active — magnifier
+    // on or centre opacity < 1 — also at rest). Builder-built rows
+    // keep the whole-row behaviour: their subtrees cannot be copied
+    // into the band/outside clips.
+    let band_containers = if state.splits_at_band() && params.item_builder.is_none() {
+        Some(spawn_band_containers(
+            commands, wheel, theme, state, font_style, font_kind, legal_px,
+        ))
+    } else {
+        None
+    };
+
     // Timer wheels paint their unit as a separate label node beside
     // the centred number (Flutter `_buildLabel`, 17 pt w600 — WP-12
     // C34), not appended to the row text.
@@ -256,20 +322,10 @@ pub(super) fn spawn_wheel_column(
         );
     }
 
-    commands.entity(wheel).insert(CupertinoWheelLayout {
-        column,
-        spacer,
-        overlay: None,
-        item_offset,
-        paint_offset_items: f32::NAN,
-        paint_height: 0.0,
-        paint_width: 0.0,
-        paint_count: 0,
-        paint_anchor: 0,
-        paint_picker_font_size: 0.0,
-        paint_primed: false,
-    });
-
+    // Selection overlay: the builder hook spawns its own; otherwise
+    // the default bar is spawned here and bound into the layout.
+    let mut overlay_entity = None;
+    let mut overlay_color = None;
     if params.show_overlay {
         if let Some(builder) = &params.selection_overlay_builder {
             let context = CupertinoSelectionOverlayContext {
@@ -280,9 +336,10 @@ pub(super) fn spawn_wheel_column(
             };
             let _ = builder(commands, wheel, context);
         } else {
-            let overlay = spawn_selection_overlay(
+            let (overlay, binding) = spawn_selection_overlay(
                 commands,
                 wheel,
+                theme,
                 height,
                 legal_px,
                 item_extent,
@@ -291,21 +348,28 @@ pub(super) fn spawn_wheel_column(
                 params.overlay,
                 state,
             );
-            commands.entity(wheel).insert(CupertinoWheelLayout {
-                column,
-                spacer,
-                overlay: Some(overlay),
-                item_offset,
-                paint_offset_items: f32::NAN,
-                paint_height: 0.0,
-                paint_width: 0.0,
-                paint_count: 0,
-                paint_anchor: 0,
-                paint_picker_font_size: 0.0,
-                paint_primed: false,
-            });
+            overlay_entity = Some(overlay);
+            overlay_color = Some(binding);
         }
     }
+    commands.entity(wheel).insert(CupertinoWheelLayout {
+        column,
+        spacer,
+        overlay: overlay_entity,
+        item_offset,
+        paint_offset_items: f32::NAN,
+        paint_height: 0.0,
+        paint_width: 0.0,
+        paint_count: 0,
+        paint_anchor: 0,
+        paint_picker_font_size: 0.0,
+        paint_line_height: 0.0,
+        overlay_color,
+        measured_row_width_ratio: 0.0,
+        measured_unit_width_ratio: 0.0,
+        paint_primed: false,
+        band_containers,
+    });
 }
 
 /// Converts a pool anchor to `f32` layout units, clamped to the
@@ -464,6 +528,7 @@ fn spawn_pool_rows(commands: &mut Commands, spawn: PoolRowsSpawn<'_>) {
             spawn.params.timer_unit_word.as_deref(),
             font_size,
             width_px,
+            letter_spacing,
             (
                 spawn.params.overlay_column_index,
                 spawn.params.overlay_column_count,
@@ -535,6 +600,7 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
             item_extent,
             state.diameter_ratio(),
             state.squeeze(),
+            state.perspective(),
         )
         - item_extent / 2.0;
     let (off_axis_factor, content_shift) = row.timer_layout.map_or_else(
@@ -542,7 +608,7 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
         |layout| {
             (
                 layout.off_axis_factor,
-                layout.row_shift_px(&label, row.font_size),
+                layout.row_shift_px(&label, row.font_size, row.letter_spacing),
             )
         },
     );
@@ -600,7 +666,14 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
             commands.entity(slot_entity).insert(updated);
         }
     } else {
-        let dimmed = row.base.scaled_alpha(opacity);
+        // Spawn-frame dimming matches the paint sync's solved colour
+        // (sRGB opacity layer re-solved for Bevy's linear blend over
+        // the scaffold backdrop; see `dimmed_row_color`).
+        let dimmed = super::wheel_paint::dimmed_row_color(
+            row.theme.resolved_color(&row.base),
+            row.theme.resolved_scaffold_background_color(),
+            opacity,
+        );
         commands.spawn((
             Text::new(label),
             TextFont {
@@ -613,9 +686,20 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
                 ..TextFont::default()
             },
             LetterSpacing::Px(row.letter_spacing),
-            TextColor(row.theme.resolved_color(&dimmed)),
-            CupertinoTextColor(dimmed),
-            TextLayout::justify(Justify::Center),
+            TextColor(dimmed),
+            CupertinoTextColor(CupertinoDynamicColor::new(dimmed)),
+            // Date/timer row labels never wrap (Flutter's items are
+            // single-line): shape them unbounded and let the paint
+            // sync's justification/padding place them, instead of
+            // shaping against the row width.
+            if matches!(
+                row.font_kind,
+                CupertinoWheelFontStyle::DateTimePicker | CupertinoWheelFontStyle::TimerPicker
+            ) {
+                TextLayout::new(Justify::Center, bevy::text::LineBreak::NoWrap)
+            } else {
+                TextLayout::justify(Justify::Center)
+            },
             row_node,
             Pickable::IGNORE,
             transform,
@@ -635,7 +719,7 @@ fn wheel_row_scales(state: &CupertinoWheelState, distance: f32) -> Vec2 {
         state.diameter_ratio(),
         state.squeeze(),
         state.perspective(),
-        state.use_magnifier(),
+        state.splits_at_band(),
         state.magnification(),
     )
 }
@@ -648,13 +732,14 @@ fn spawn_timer_layout(
     word: Option<&str>,
     font_size: f32,
     width_px: f32,
+    letter_spacing: f32,
     slot: (usize, usize),
 ) -> TimerColumnLayout {
     let word = word.unwrap_or_else(|| super::timer_unit_word(column, state.selected_index()));
     TimerColumnLayout::new(
         width_px,
-        timer_number_width_px(state, font_size),
-        estimate_picker_text_width(word, font_size),
+        timer_number_width_px(state, font_size, 0.0, letter_spacing),
+        estimated_picker_width_px(word, font_size, letter_spacing),
         slot.0,
         slot.1,
     )
@@ -694,6 +779,7 @@ fn spawn_timer_unit_label(
         initial_word,
         theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION,
         state.paint_width_px(None),
+        theme.text_theme.picker.letter_spacing,
         (position, column_count),
     );
     commands.spawn((
@@ -761,6 +847,7 @@ pub(super) struct CupertinoWheelUnitLabel {
 fn spawn_selection_overlay(
     commands: &mut Commands,
     wheel: Entity,
+    theme: &CupertinoThemeData,
     height: f32,
     legal_px: f32,
     item_extent: f32,
@@ -768,7 +855,7 @@ fn spawn_selection_overlay(
     cap_end: bool,
     overlay: WheelOverlayParams,
     state: &CupertinoWheelState,
-) -> Entity {
+) -> (Entity, CupertinoDynamicColor) {
     // Flutter `picker.dart:326` / `_buildSelectionOverlay`: the overlay
     // is as tall as `itemExtent * magnification` unconditionally — a
     // non-unit magnification sizes the bar even when the viewport's
@@ -797,7 +884,21 @@ fn spawn_selection_overlay(
     } else {
         0.0
     };
-    commands
+    let binding = overlay
+        .color
+        .unwrap_or(CupertinoColors::TERTIARY_SYSTEM_FILL);
+    // The translucent fill is solved against the scaffold backdrop
+    // at spawn (Flutter composites it in sRGB over the scaffold);
+    // the paint sync re-solves it on backdrop changes from the
+    // binding kept on the wheel layout. No `CupertinoBgColor`
+    // marker: the theme colour sync would re-resolve the binding
+    // to the unsolved translucent colour.
+    let fill = super::wheel_paint::overlay_fill_color(
+        theme.resolved_color(&binding),
+        theme.resolved_scaffold_background_color(),
+        theme.resolved_color(&CupertinoColors::LABEL),
+    );
+    let entity = commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
@@ -808,15 +909,120 @@ fn spawn_selection_overlay(
                 border_radius: BorderRadius::px(start_radius, end_radius, end_radius, start_radius),
                 ..Node::default()
             },
-            CupertinoBgColor(
-                overlay
-                    .color
-                    .unwrap_or(CupertinoColors::TERTIARY_SYSTEM_FILL),
-            ),
+            BackgroundColor(fill),
             Pickable::IGNORE,
             ChildOf(wheel),
         ))
-        .id()
+        .id();
+    (entity, binding)
+}
+
+/// Spawns the magnifier band's three clip containers (top outside
+/// part, band, bottom outside part) with their hidden copy slots,
+/// as children of the wheel root (screen-space like the selection
+/// overlay: tops are `legal + screen top`). The paint sync owns
+/// their tops/heights and copy contents while scrolling; at rest
+/// every copy stays hidden and the containers paint nothing.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "band spawn mirrors the wheel column fields"
+)]
+fn spawn_band_containers(
+    commands: &mut Commands,
+    wheel: Entity,
+    _theme: &CupertinoThemeData,
+    state: &CupertinoWheelState,
+    font_style: &crate::foundations::theme::CupertinoTextStyle,
+    font_kind: CupertinoWheelFontStyle,
+    legal_px: f32,
+) -> [Entity; 3] {
+    let height = state.drum_height();
+    let item_extent = state.item_extent();
+    let band_height = item_extent * state.magnification();
+    let top_height = ((height - band_height) / 2.0).max(0.0);
+    // Slot counts from Flutter's inCenter geometry: row tops are
+    // one item extent apart, so the band interval (width
+    // 2 * extent * m) holds at most floor(2m) + 1 tops and each
+    // outside half (width extent * m) at most ceil(m). The paint
+    // sync grows the pools further if the magnification is raised
+    // at runtime past the spawn sizing.
+    let magnification = state.magnification().max(0.0);
+    let band_slots = super::f32_to_usize(2.0 * magnification) + 1;
+    let outside_slots = super::f32_to_usize(magnification.ceil()).max(1);
+    let specs = [
+        (
+            BandContainerKind::TopOutside,
+            0.0_f32,
+            top_height,
+            outside_slots,
+        ),
+        (BandContainerKind::Band, top_height, band_height, band_slots),
+        (
+            BandContainerKind::BottomOutside,
+            top_height + band_height,
+            top_height,
+            outside_slots,
+        ),
+    ];
+    let font_size = match font_kind {
+        CupertinoWheelFontStyle::TimerPicker => {
+            font_style.font_size * TIMER_PICKER_FONT_MAGNIFICATION
+        }
+        CupertinoWheelFontStyle::Picker | CupertinoWheelFontStyle::DateTimePicker => {
+            font_style.font_size
+        }
+    };
+    let mut containers = [Entity::PLACEHOLDER; 3];
+    for (index, (kind, screen_top, container_height, slots)) in specs.into_iter().enumerate() {
+        let container = commands
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: Val::Px(legal_px + screen_top),
+                    left: Val::Px(0.0),
+                    width: Val::Percent(100.0),
+                    height: Val::Px(container_height),
+                    overflow: Overflow::hidden(),
+                    ..Node::default()
+                },
+                Pickable::IGNORE,
+                ChildOf(wheel),
+            ))
+            .id();
+        containers[index] = container;
+        for slot in 0..slots {
+            commands.spawn((
+                Text::new(""),
+                TextFont {
+                    font: font_style.font_source(),
+                    font_size: FontSize::Px(font_size),
+                    weight: bevy::text::FontWeight(font_style.font_weight),
+                    style: font_style.font_style.unwrap_or_default(),
+                    font_features: font_style.font_features.clone().unwrap_or_default(),
+                    font_variations: font_style.resolved_font_variations(),
+                    ..TextFont::default()
+                },
+                LetterSpacing::Px(font_style.letter_spacing),
+                TextColor(Color::WHITE),
+                TextLayout::justify(Justify::Center),
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: Val::Px(0.0),
+                    left: Val::Px(0.0),
+                    width: Val::Percent(100.0),
+                    height: Val::Px(item_extent),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..Node::default()
+                },
+                Visibility::Hidden,
+                Pickable::IGNORE,
+                CupertinoWheelBandCopy { wheel, kind, slot },
+                ChildOf(container),
+            ));
+        }
+    }
+    containers
 }
 
 /// Per-column parameters shared by the date/timer column spawns.

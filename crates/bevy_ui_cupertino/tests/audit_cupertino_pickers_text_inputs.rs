@@ -103,16 +103,23 @@ fn assert_no_edge_sliced_rows(app: &App, picker_root: Entity, context: &str) {
             if *wheel != wheel_entity || marker.opacity <= 0.05 || marker.label.is_empty() {
                 continue;
             }
-            let screen_top = to_screen(*top);
-            let screen_bottom = screen_top + row_extent;
+            // Flutter paints rows out to the cylinder limb squashed by
+            // the projection and clipped by the drum bounds: the
+            // *transformed* span (node box scaled about its centre by
+            // the stored paint scale) is what must stay inside the
+            // drum, never the unscaled node box.
+            let centre = to_screen(*top) + row_extent / 2.0;
+            let half = row_extent * marker.scale / 2.0;
+            let screen_top = centre - half;
+            let screen_bottom = centre + half;
             let crosses_top = screen_top < -1.0 && screen_bottom > 1.0;
             let crosses_bottom = screen_top < drum - 1.0 && screen_bottom > drum + 1.0;
             let fully_outside = screen_bottom <= 1.0 || screen_top >= drum - 1.0;
             assert!(
                 !crosses_top && !crosses_bottom && !fully_outside,
-                "{context}: row {:?} (logical {:?}) spans {screen_top:.1}..{screen_bottom:.1} \
-                 against drum height {drum:.1} at opacity {:.3} — glyphs must be faded/hidden \
-                 or clipped cleanly at the drum edge, never sliced or painted outside",
+                "{context}: row {:?} (logical {:?}) transformed span {screen_top:.1}..{screen_bottom:.1} \
+                 against drum height {drum:.1} at opacity {:.3} — a painted row must fit the drum \
+                 after its cylindrical scale, never slice through the edge or paint outside it",
                 marker.label,
                 marker.logical_index,
                 marker.opacity,

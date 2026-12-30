@@ -95,9 +95,13 @@ fn date_state_measures_localized_labels_and_text_scale() {
     let month_en = english.measured_column_content_width(CupertinoDateColumn::Month, 21.0);
     assert!(month_en > 0.0);
     // Doubling the font size (a large text scale at the style level)
-    // doubles the measured content width.
+    // nearly doubles the measured content width: the advances scale
+    // with the font size, the absolute letter-spacing term does not.
     let month_big = english.measured_column_content_width(CupertinoDateColumn::Month, 42.0);
-    assert!((month_big - month_en - month_en).abs() < 0.01);
+    assert!(
+        month_big < 2.0 * month_en && month_big > 1.9 * month_en,
+        "month at 42pt {month_big} should nearly double the 21pt width {month_en}"
+    );
     // Russian wide month names measure wider than English at the
     // same font size (Cyrillic advances).
     let russian = english.clone().with_locale(Locale::parse("ru-RU").unwrap());

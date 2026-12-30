@@ -17,17 +17,18 @@ use bevy::prelude::{Node, Text};
 use bevy::ui::Val;
 
 use bevy_ui_cupertino::components::pickers::{
-    CupertinoPicker, CupertinoWheelItemText, DEFAULT_ITEM_EXTENT, OVER_AND_UNDER_CENTER_OPACITY,
+    CupertinoPicker, CupertinoWheelItemText, CupertinoWheelLayout, DEFAULT_ITEM_EXTENT,
+    OVER_AND_UNDER_CENTER_OPACITY,
 };
-use bevy_ui_cupertino::foundations::theme::CupertinoBgColor;
 
 use super::common::{children_of, pickers_test_app, wheel};
 use super::{jump_wheel_to, spawn_picker};
 
 fn selection_overlay(app: &App, entity: Entity) -> Entity {
-    children_of(app, entity)
-        .into_iter()
-        .find(|child| app.world().entity(*child).contains::<CupertinoBgColor>())
+    app.world()
+        .entity(entity)
+        .get::<CupertinoWheelLayout>()
+        .and_then(|layout| layout.overlay)
         .expect("selection overlay")
 }
 

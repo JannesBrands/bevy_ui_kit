@@ -176,6 +176,15 @@ pub struct CupertinoDatePickerState {
     /// 300 ms animation finishes (Flutter `selectedAmPm`,
     /// `date_picker.dart:701`).
     pub(super) selected_am_pm: u32,
+    /// Widest laid-out row width per column (width per unit font
+    /// size), measured from pooled rows by the paint sync and
+    /// indexed by [`CupertinoDateColumn`] declaration order: the
+    /// monotonic cache behind
+    /// [`Self::measured_column_content_width`]'s refinement over
+    /// the character-class estimate (Flutter measures every label
+    /// with `TextPainter` at build time; Bevy can only measure
+    /// rows that have pooled).
+    pub(super) measured_content_ratios: [f32; 8],
 }
 
 /// Manual `Debug`: the predicate field is a closure trait object and
@@ -279,6 +288,7 @@ impl CupertinoDatePickerState {
             // the same number (Flutter `date_picker.dart:741-746`).
             meridiem_region: (initial.hour % 24) / 12,
             selected_am_pm: (initial.hour % 24) / 12,
+            measured_content_ratios: [0.0; 8],
         };
         state.refresh_range();
         state

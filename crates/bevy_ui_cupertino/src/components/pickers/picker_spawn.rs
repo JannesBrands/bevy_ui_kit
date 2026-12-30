@@ -16,8 +16,24 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
 use bevy::text::{FontSize, FontWeight, Justify, LetterSpacing, TextLayout};
 use bevy::ui::PositionType;
-use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollPhysics};
+use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollConfig, ScrollPhysics};
 use bevy_ui_foundation::{IntoUiElement, ScrollView, Styled};
+
+/// Scroll config of one wheel drum: zero hit slop on every device
+/// kind, mirroring `DragStartBehavior.down`
+/// (`cupertino/picker.dart:379`, also used by every date/timer
+/// column through `CupertinoPicker.builder`): the first drag update
+/// carries the pointer's full displacement since the press, with no
+/// slop deducted and no arena delay.
+#[must_use]
+pub(super) fn wheel_scroll_config() -> ScrollConfig {
+    ScrollConfig {
+        mouse_hit_slop_px: Some(0.0),
+        touch_hit_slop_px: Some(0.0),
+        pen_hit_slop_px: Some(0.0),
+        ..ScrollConfig::default()
+    }
+}
 
 /// Spawns one wheel column of a multi-column picker (date or timer).
 ///
@@ -101,6 +117,7 @@ pub(super) fn spawn_picker_column(
     // No `with_initial_item`: the spawn offset already sits on
     // `selected` (see the plain-picker spawn).
     let mut view = ScrollView::vertical()
+        .scroll_config(wheel_scroll_config())
         .fixed_extent_snap(snap)
         .physics(if enabled {
             ScrollPhysics::Bouncing

@@ -333,11 +333,15 @@ fn single_digit_numbers_have_no_leading_zero_and_end_at_the_same_edge() {
             global_centre(&app, row).x - global_centre(&app, wheel).x
         };
         // The rows next to the selected one have the same scale, about 1.
-        let digit = 0.56 * 21.0 * 34.0 / 32.0;
+        // End-aligned means the narrower `9` centres half the width
+        // difference (two narrow `1`s vs one `9`) further right.
+        let font_size = 21.0 * 34.0 / 32.0;
+        let expected = 2.0_f32.mul_add(0.41, -0.62) * font_size / 2.0;
         let distance = shift("9") - shift("11");
         assert!(
-            (distance - digit / 2.0).abs() < 1.0,
-            "{column:?}: 9 sits half a digit further right than 11, got {distance}"
+            (distance - expected).abs() < 1.0,
+            "{column:?}: 9 sits the end-alignment offset further right than 11, \
+             got {distance}, expected {expected}"
         );
     }
 }

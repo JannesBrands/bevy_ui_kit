@@ -11,14 +11,22 @@
 //! (`jumpToItem`/`animateToItem`); the selection sync reports the
 //! crossings they cause.
 
-use super::{Commands, CupertinoWheelState, Entity, Query, WHEEL_TAP_TO_ITEM_DURATION_SECS};
+use super::{
+    Commands, CupertinoTimerColumn, CupertinoWheelState, Entity, Query,
+    WHEEL_TAP_TO_ITEM_DURATION_SECS, timer_unit_word,
+};
 use crate::components::selection::pointer_local;
+use crate::foundations::localization::CupertinoLocalizations;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::observer::On;
+use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
 use bevy::picking::events::PointerClick;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollViewState};
-use bevy_ui_foundation::{EasingCurve, PointerSpace, SemanticsDecrement, SemanticsIncrement};
+use bevy_ui_foundation::{
+    EasingCurve, PointerSpace, SemanticsDecrement, SemanticsIncrement, SemanticsProperties,
+};
 
 /// Attaches the tap, keyboard, and semantics observers of one wheel.
 /// (Drag/wheel input is the foundation scroll stack's, registered by
@@ -42,9 +50,22 @@ fn on_wheel_tap(
         &mut ScrollViewState,
         &FixedExtentSnap,
     )>,
+    trackers: Query<&bevy_ui_foundation::ScrollDragTracker>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     space: PointerSpace,
 ) {
+    // A press that turned into a scroll drag lost the gesture arena
+    // to the wheel's drag recognizer, so the release must not also
+    // count as a tap-to-item (Flutter's child tap recognizer loses
+    // the same arena, `cupertino/picker.dart` `_handleChildTap`).
+    // `PointerClick` dispatches before `PointerDragEnd`, so the
+    // tracker still reports the finished drag here.
+    if trackers
+        .get(click.entity)
+        .is_ok_and(bevy_ui_foundation::ScrollDragTracker::is_scrolling)
+    {
+        return;
+    }
     let Ok((mut wheel, mut state, snap)) = wheels.get_mut(click.entity) else {
         return;
     };
@@ -185,4 +206,127 @@ fn step_wheel_semantics(
         next
     };
     let _ = super::jump_picker_to_item(&mut state, snap, next);
+}
+
+/// Keeps every wheel's tab stop in sync with its enabled flag: enabled
+/// wheels are `TabIndex(0)` keyboard stops, disabled wheels have none
+/// (spawn inserts the initial stop; runtime `set_enabled` flips land here).
+pub(super) fn sync_wheel_tab_index_system(
+    mut wheels: Query<(Entity, &CupertinoWheelState, Option<&TabIndex>)>,
+    mut commands: Commands,
+) {
+    for (entity, wheel, tab_index) in &mut wheels {
+        if wheel.is_enabled() {
+            if tab_index != Some(&TabIndex(0)) {
+                commands.entity(entity).insert(TabIndex(0));
+            }
+        } else if tab_index.is_some() {
+            commands.entity(entity).remove::<TabIndex>();
+        }
+    }
+}
+
+/// Unit word painted beside the centred row of a timer wheel,
+/// localized through the effective localizations when present
+/// (WP-12/13 + WP-28-1/CUP-F09; Flutter's `timerPickerHourLabel` /
+/// `MinuteLabel` / `SecondLabel` methods).
+pub(super) fn localized_timer_unit_word(
+    localizations: Option<&CupertinoLocalizations>,
+    column: CupertinoTimerColumn,
+    value: usize,
+) -> String {
+    let Some(loc) = localizations else {
+        return timer_unit_word(column, value).to_owned();
+    };
+    let hour = u32::try_from(value).unwrap_or_default();
+    let label = match column {
+        CupertinoTimerColumn::Hour => loc.timer_picker_hour_label(hour),
+        CupertinoTimerColumn::Minute => loc.timer_picker_minute_label(hour),
+        CupertinoTimerColumn::Second => loc.timer_picker_second_label(hour),
+    };
+    label.unwrap_or_else(|| timer_unit_word(column, value).to_owned())
+}
+
+/// Mirrors the selection into a wheel's accessibility node (adjustable
+/// spin-button): numeric index within range + selected label.
+///
+/// The label is borrowed straight from the central label list; the
+/// owned fallback only fires for label-less hand-built wheels.
+/// `value` replaces the announced value of the wheel's own labels.
+pub(super) fn sync_wheel_accessibility(
+    state: &CupertinoWheelState,
+    fallback_label: Option<&str>,
+    value: Option<&str>,
+    properties: &mut Mut<SemanticsProperties>,
+) {
+    let count = state.item_count();
+    let selected = u32::try_from(state.selected_index()).unwrap_or(u32::MAX);
+    let expected = f64::from(selected);
+    if properties
+        .numeric_value
+        .is_none_or(|value| value.total_cmp(&expected) != std::cmp::Ordering::Equal)
+    {
+        properties.numeric_value = Some(expected);
+    }
+    // Looping wheels have no maximum (Flutter: the loop does not
+    // count as max, C33); bounded wheels clamp to the last index.
+    if state.looping() {
+        if properties.numeric_max.is_some() {
+            properties.numeric_max = None;
+        }
+    } else {
+        let max = u32::try_from(count.saturating_sub(1)).unwrap_or(u32::MAX);
+        let expected_max = f64::from(max);
+        if properties
+            .numeric_max
+            .is_none_or(|value| value.total_cmp(&expected_max) != std::cmp::Ordering::Equal)
+        {
+            properties.numeric_max = Some(expected_max);
+        }
+    }
+    let announced = state.selected_label().or(fallback_label);
+    if let Some(label) = announced
+        && properties.label.as_deref() != Some(label)
+    {
+        properties.label = Some(label.to_owned());
+    }
+    // WP-12 C33: textual value = the selected row's screen-reader
+    // label; Increment/Decrement track neighbour existence (always
+    // on looping wheels) via the properties' `can_increment` /
+    // `can_decrement` (WP-5/A-07).
+    let semantics_value = value
+        .or_else(|| state.selected_semantics_label())
+        .or(fallback_label);
+    if properties.value.as_deref() != semantics_value {
+        properties.value = semantics_value.map(str::to_owned);
+    }
+    // Flutter `_RenderCupertinoPickerSemantics` carries the adjacent
+    // rows' labels as increased/decreased value; AccessKit has no
+    // node carrier, so the data-only SemanticsProperties fields track
+    // them live from the wheel's central/lazy labels.
+    let (decreased, increased) = state.neighbor_semantics_labels();
+    if properties.decreased_value != decreased {
+        properties.decreased_value = decreased;
+    }
+    if properties.increased_value != increased {
+        properties.increased_value = increased;
+    }
+    if properties
+        .numeric_min
+        .is_none_or(|value| value.total_cmp(&0.0) != std::cmp::Ordering::Equal)
+    {
+        properties.numeric_min = Some(0.0);
+    }
+    let can_increment = state.looping() || state.selected_index() + 1 < count;
+    let can_decrement = state.looping() || state.selected_index() > 0;
+    if properties.can_increment != Some(can_increment) {
+        properties.can_increment = Some(can_increment);
+    }
+    if properties.can_decrement != Some(can_decrement) {
+        properties.can_decrement = Some(can_decrement);
+    }
+    let disabled = !state.is_enabled();
+    if properties.is_disabled() != disabled {
+        properties.disabled = Some(disabled);
+    }
 }

@@ -75,9 +75,12 @@ mod date_time;
 mod metrics;
 mod picker;
 mod picker_spawn;
+mod programmatic_syncs;
+mod selection_sync;
 mod systems;
 mod timer_picker;
 mod wheel;
+mod wheel_fonts;
 mod wheel_observers;
 mod wheel_paint;
 mod wheel_selection;
@@ -120,11 +123,13 @@ pub use self::picker::{
     CupertinoWheelKind, CupertinoWheelTarget,
 };
 use self::picker::{wheel_pickable, wheel_semantics_properties};
-use self::picker_spawn::{spawn_picker_column, spawn_picker_separator};
+use self::picker_spawn::{spawn_picker_column, spawn_picker_separator, wheel_scroll_config};
+use self::programmatic_syncs::{
+    sync_date_column_programmatic_system, sync_timer_column_programmatic_system,
+};
+use self::selection_sync::sync_wheel_selection_system;
 use self::systems::{
-    sync_date_column_programmatic_system, sync_date_picker_localizations_system,
-    sync_date_picker_scope_locale_system, sync_timer_column_programmatic_system,
-    sync_wheel_fonts_system, sync_wheel_selection_system, sync_wheel_tab_index_system,
+    sync_date_picker_localizations_system, sync_date_picker_scope_locale_system,
     sync_wheel_visuals_system,
 };
 use self::timer_picker::timer_unit_word;
@@ -133,11 +138,13 @@ pub use self::timer_picker::{
 };
 pub use self::wheel::CupertinoWheelState;
 use self::wheel::normalize_visible_items;
-use self::wheel_observers::attach_wheel_observers;
+use self::wheel_fonts::sync_wheel_fonts_system;
+use self::wheel_observers::{attach_wheel_observers, sync_wheel_tab_index_system};
 pub use self::wheel_selection::{animate_picker_to_item, jump_picker_to_item};
 use self::wheel_selection::{normalize_date_settle, report_wheel_change, tap_picker_to_item};
 pub use self::wheel_spawn::{
-    CupertinoWheelFontStyle, CupertinoWheelItemText, CupertinoWheelLayout,
+    BandContainerKind, CupertinoWheelBandCopy, CupertinoWheelFontStyle, CupertinoWheelItemText,
+    CupertinoWheelLayout,
 };
 use self::wheel_spawn::{
     CupertinoWheelUnitLabel, PickerColumnParams, WheelOverlayParams, WheelSpawnParams,
