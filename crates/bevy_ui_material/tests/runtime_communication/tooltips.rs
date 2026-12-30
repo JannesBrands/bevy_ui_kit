@@ -1049,3 +1049,128 @@ fn tooltip_portal_centers_flips_and_clamps_in_layout() {
         "tooltip stays inside the viewport: {rect:?}"
     );
 }
+
+/// An action tooltip (icon button) near a window edge stays inside the
+/// window with Flutter's 10 dp margin, and flips above its button when
+/// below does not fit (#359).
+///
+/// Source: Flutter `positionDependentBox` (`painting/geometry.dart:42-72`)
+/// via `Tooltip` (`material/tooltip.dart:451-472`, 24 dp vertical offset
+/// from the target centre, `preferBelow`).
+#[test]
+fn action_tooltip_clamps_at_both_edges_and_flips_up_in_layout() {
+    use bevy::ecs::hierarchy::{ChildOf, Children};
+    use bevy::ecs::query::With;
+    use bevy::ui::{Node, PositionType, Val};
+
+    use bevy_ui_material::components::actions::buttons::Md3IconButton;
+    use bevy_ui_material::components::communication::Md3TooltipSurface;
+    use bevy_ui_material::core::assets::Md3IconId;
+
+    // (wrapper left, wrapper top) for the left edge, the right edge and
+    // the bottom edge of an 800x600 window; the button footprint is 48 dp.
+    for (index, &(left, top)) in [(0.0, 290.0), (752.0, 290.0), (376.0, 552.0)]
+        .iter()
+        .enumerate()
+    {
+        let mut app = test_app_with_ui();
+        let (button, holder) = {
+            let theme = current_theme(&app);
+            let mut commands = app.world_mut().commands();
+            let root = commands
+                .spawn(Node {
+                    width: Val::Px(800.0),
+                    height: Val::Px(600.0),
+                    ..Node::default()
+                })
+                .id();
+            let wrapper = commands
+                .spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(left),
+                        top: Val::Px(top),
+                        width: Val::Px(48.0),
+                        height: Val::Px(48.0),
+                        ..Node::default()
+                    },
+                    ChildOf(root),
+                ))
+                .id();
+            let button = Md3IconButton::new(Md3IconId::Settings)
+                .tooltip("Show menu information please")
+                .spawn(&mut commands, wrapper, &theme);
+            app.world_mut().flush();
+            let holder = app
+                .world_mut()
+                .query_filtered::<Entity, With<Md3TooltipSurface>>()
+                .single(app.world())
+                .expect("one action tooltip holder");
+            // No font is loaded in this harness, so the text measures 0 dp
+            // wide; give the painted bubble a fixed width so the clamp
+            // geometry does not depend on text measurement.
+            let bubble = app.world().get::<Children>(holder).expect("bubble")[0];
+            app.world_mut()
+                .get_mut::<Node>(bubble)
+                .expect("bubble node")
+                .min_width = Val::Px(160.0);
+            (button, holder)
+        };
+        app.world_mut()
+            .entity_mut(button)
+            .insert(PickingInteraction::Hovered);
+        for _ in 0..8 {
+            pump(&mut app, 0.05);
+        }
+        assert!(
+            tooltip_state(&app, button).is_visible(),
+            "action tooltip shows on hover at ({left}, {top})"
+        );
+        let rect = laid_out_rect(&app, holder);
+        assert!(
+            rect.width() > 28.0 && rect.height() > 0.0,
+            "action tooltip bubble has laid-out size at ({left}, {top}): {rect:?}"
+        );
+        if index == 0 {
+            // Centring on the button (centre x24) would cross the left
+            // margin, so the bubble clamps to x10 like Flutter.
+            assert_close(
+                rect.min.x,
+                10.0,
+                1.5,
+                "action tooltip clamps to the 10 dp left viewport margin",
+            );
+        } else if index == 1 {
+            assert_close(
+                rect.max.x,
+                790.0,
+                1.5,
+                "action tooltip clamps to the 10 dp right viewport margin",
+            );
+            assert!(
+                rect.min.x >= 8.5,
+                "action tooltip stays inside the viewport: {rect:?}"
+            );
+        } else {
+            // Bottom edge: below does not fit, so the bubble flips above
+            // the button; its bottom sits the 24 dp vertical offset above
+            // the button centre (centre y576 - 24 = 552).
+            assert_close(
+                rect.max.y,
+                552.0,
+                1.5,
+                "action tooltip flips above the bottom-edge button",
+            );
+            assert_close(
+                rect.center().x,
+                400.0,
+                1.5,
+                "action tooltip is centred on the button",
+            );
+            assert!(
+                rect.min.y >= 8.5,
+                "action tooltip stays inside the viewport: {rect:?}"
+            );
+        }
+    }
+}
