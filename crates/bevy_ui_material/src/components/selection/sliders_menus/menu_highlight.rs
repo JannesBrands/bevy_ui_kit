@@ -16,9 +16,11 @@ use super::menu_state::{
     Md3MenuAnchor, Md3MenuItemIndex, Md3MenuKind, Md3MenuState, Md3MenuTransition,
 };
 use crate::core::interaction::Md3InteractionState;
+use crate::effects::ripple::Md3RippleState;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
+use bevy::ecs::query::Has;
 use bevy::ecs::system::Query;
 use bevy::ui::BackgroundColor;
 
@@ -34,7 +36,9 @@ use bevy::ui::BackgroundColor;
 /// (`MenuItemButton` overlay 10 % plus splash, nominal 12 %;
 /// `menu_defaults_m3.g.dart:140-151`) wins over the highlight, hover
 /// (8 % for `MenuItemButton`, 4 % for a plain-`InkWell` popup item)
-/// over the focus layer (10 % / 12 %).
+/// over the focus layer (10 % / 12 %). Rows carrying the ripple
+/// runtime paint those state layers through their stacked channels
+/// instead; this system then keeps only the selected-row fill.
 ///
 /// Splitting the row repaint out of `sync_menu_display_system`
 /// keeps both queries conflict-free and lets a highlight change on a
@@ -46,6 +50,7 @@ pub(crate) fn sync_menu_highlight_system(
         &Md3MenuItemIndex,
         &mut BackgroundColor,
         Option<&Md3InteractionState>,
+        Has<Md3RippleState>,
     )>,
 ) {
     for (state, transition, children) in &menus {
@@ -61,7 +66,8 @@ pub(crate) fn sync_menu_highlight_system(
         let focused_color = transition.focused_color;
         let child_entities: Vec<Entity> = children.iter().copied().collect();
         for child in child_entities {
-            let Ok((index_marker, mut background, interaction)) = rows.get_mut(child) else {
+            let Ok((index_marker, mut background, interaction, has_ripple)) = rows.get_mut(child)
+            else {
                 continue;
             };
             let index = index_marker.0;
@@ -73,6 +79,28 @@ pub(crate) fn sync_menu_highlight_system(
             let desired =
                 if !popup_anchor || interaction.is_some_and(|row_state| row_state.disabled) {
                     Color::NONE
+                } else if has_ripple {
+                    // Rows on the ripple runtime paint hover/pressed/focus
+                    // through the stacked channels (and the expanding
+                    // splash over them); this flat fill keeps only the
+                    // selected-row background, exactly like Flutter's
+                    // `Ink` under the dropdown entry's InkWell
+                    // (`dropdown.dart:234-239`) and the dropdown-menu
+                    // focused-entry background (`dropdown_menu.dart:970-975`).
+                    // A popup row's transient highlight is the stacked
+                    // focus channel's job (a popup item's selected-row
+                    // `ColoredBox` stays, `popup_menu.dart:742`); painting
+                    // the flat fill under the disc would double-count it.
+                    let keep_fill = highlighted
+                        && (matches!(
+                            transition.kind,
+                            Md3MenuKind::Dropdown | Md3MenuKind::DropdownMenu
+                        ) || interaction.is_some_and(|row_state| row_state.selected));
+                    if keep_fill {
+                        highlight_color
+                    } else {
+                        Color::NONE
+                    }
                 } else if interaction.is_some_and(|row_state| row_state.pressed) {
                     pressed_color
                 } else if highlighted {

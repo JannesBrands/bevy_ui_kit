@@ -24,6 +24,9 @@ use crate::core::interaction::{
 };
 use crate::core::layout::Md3ScrollViewport;
 use crate::core::states::Md3Disabled;
+use crate::effects::highlights::Md3StackedHighlights;
+use crate::effects::ripple::Md3RippleState;
+use crate::effects::state_layer::Md3StateLayerFade;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes::Md3MenuThemeData;
 use crate::foundations::component_themes_rest::{Md3MenuAnchorThemeData, Md3MenuStyleData};
@@ -839,9 +842,36 @@ impl Md3Menu {
             // `Button` as well made both click observers emit `Activate`
             // (`button.rs:60-113` and `menu.rs:341-360`), so a single click
             // activated the entry twice.
+            //
+            // Press feedback rides the shared ripple runtime like
+            // Flutter's row ink: a plain `InkWell` stack for popup-menu
+            // items (`popup_menu.dart:453-459`) and legacy dropdown items
+            // (`dropdown.dart:228-239`), the `MenuItemButton` overlay
+            // tokens (onSurface 8 %/10 %/10 %) for menu-anchor and
+            // dropdown-menu rows (`menu_anchor.dart:4140-4165`). The
+            // selected-row fill stays a plain background (below);
+            // hover/pressed/focus paint through the stacked channels.
+            let row_stacked = match kind {
+                Md3MenuKind::PopupMenu | Md3MenuKind::Dropdown => Md3StackedHighlights::plain(),
+                Md3MenuKind::MenuAnchor | Md3MenuKind::DropdownMenu => {
+                    Md3StackedHighlights::default()
+                        .with_hover_token(SemanticToken::OnSurface)
+                        .with_focus_token(SemanticToken::OnSurface)
+                        .with_pressed_token(SemanticToken::OnSurface)
+                }
+            };
             let row = commands
                 .spawn((
                     UiMenuItem,
+                    Md3RippleState {
+                        base_token: SemanticToken::Surface,
+                        base_alpha: 0.0,
+                        state_layer_token: SemanticToken::OnSurface,
+                        ..Md3RippleState::new(SemanticToken::Surface)
+                    }
+                    .with_corner_radii_array([0.0; 4]),
+                    Md3StateLayerFade::default(),
+                    row_stacked,
                     Md3MenuItemIndex(index),
                     Md3MenuItemFade {
                         index,
