@@ -15,271 +15,41 @@
 //! * Font and tab-stop syncs are unchanged from the pre-WP-3 stack.
 
 use super::{
-    Changed, Commands, CupertinoColors, CupertinoDateColumn, CupertinoDatePickerState,
-    CupertinoPickerSelectedIndex, CupertinoTextColor, CupertinoThemeData, CupertinoTimerColumn,
-    CupertinoTimerPickerState, CupertinoWheelFontStyle, CupertinoWheelItemText, CupertinoWheelKind,
-    CupertinoWheelLayout, CupertinoWheelState, CupertinoWheelTarget, CupertinoWheelUnitLabel,
-    DATE_COLUMN_SCROLL_DURATION_SECS, EasingCurve, Entity, Node, Query, Res,
-    TIMER_PICKER_FONT_MAGNIFICATION, Text, TextColor, Val, animate_picker_to_item,
-    normalize_date_settle, report_wheel_change, timer_unit_word, usize_to_f32,
-};
-use crate::components::shared::{
-    TextScaleInputs, effective_letter_spacing, effective_text_style, project_text_font,
-    scaled_size_for_factor, style_binding_color,
+    AlignItems, BandContainerKind, Changed, Commands, CupertinoColors, CupertinoDateColumn,
+    CupertinoDatePickerState, CupertinoDynamicColor, CupertinoTextColor, CupertinoThemeData,
+    CupertinoTimerPickerState, CupertinoWheelItemText, CupertinoWheelKind, CupertinoWheelLayout,
+    CupertinoWheelState, CupertinoWheelTarget, CupertinoWheelUnitLabel, DATE_PICKER_COLUMN_PAD_DP,
+    DATE_PICKER_WIDTH, Entity, JustifyContent, Node, PositionType, Query, Res,
+    TIMER_PICKER_FONT_MAGNIFICATION, Text, TextColor, Val, usize_to_f32,
 };
 use crate::foundations::colors::CupertinoThemeScope;
-use crate::foundations::font_registry::CupertinoFontRegistry;
 use crate::foundations::localization::CupertinoLocalizations;
 use crate::foundations::localization_scope::{
     CupertinoLocalizationInputs, CupertinoLocalizationScope, scoped_localizations,
 };
 use crate::foundations::scope::scope_locale;
 use bevy::a11y::AccessibilityNode;
-use bevy::ecs::change_detection::{DetectChanges as _, Mut, Ref};
+use bevy::ecs::change_detection::{DetectChanges as _, Ref};
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::lifecycle::RemovedComponents;
 use bevy::ecs::query::{Added, Or, Without};
 use bevy::ecs::system::ParamSet;
-use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
-use bevy::text::{FontSize, FontWeight, LetterSpacing, TextFont};
-use bevy::ui::{ComputedNode, ScrollPosition, UiTransform, Val2};
+use bevy::text::{Justify, LetterSpacing, TextFont, TextLayout, TextLayoutInfo};
+use bevy::ui::{BackgroundColor, ComputedNode, ScrollPosition, UiRect, UiTransform, Val2};
 use bevy_ui_foundation::SemanticsProperties;
-use bevy_ui_foundation::numeric::{i32_to_f32, non_negative_or};
-use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollAxis, ScrollPhysics, ScrollViewState};
+use bevy_ui_foundation::numeric::i32_to_f32;
+use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollAxis, ScrollViewState};
 use bevy_ui_foundation::{UiOpacity, VirtualListBuilder};
 
+use super::wheel_observers::{localized_timer_unit_word, sync_wheel_accessibility};
 use super::wheel_paint::{
-    TimerColumnLayout, cylindrical_center_offset_px, drum_edge_opacity, row_scales,
-    row_translation_x, timer_label_width_px, timer_number_width_px,
+    BandCopyData, BandRowKind, TimerColumnLayout, band_row_kind, band_row_needs_outside_copy,
+    cylindrical_center_offset_px, date_column_text_alignment, dimmed_row_color, drum_edge_opacity,
+    magnified_center_offset_px, row_scales, row_translation_x, timer_label_width_px,
+    timer_number_width_px,
 };
 
-// ── Selection sync ────────────────────────────────────────────────────────
-
-/// Mirrors foundation scroll state into each wheel adapter and reports
-/// selection changes.
-///
-/// Per wheel: the drum height is re-measured from `ComputedNode` (C25 — a
-/// 150 dp parent re-centres the drum at 75 dp and re-pins the scroll extents
-/// so the snap range follows), physics/enabled are kept in step with the
-/// adapter, and the adapter caches are refreshed from
-/// `ScrollViewState`/`FixedExtentSnap`.
-///
-/// Index crossings report per `changeReportingBehavior` (haptics unless
-/// tap-suppressed), settle edges normalize date columns, and
-/// [`CupertinoPickerSelectedIndex`] follows the representative index. Runs
-/// after the foundation sync pass in the plugin chain, so same-frame
-/// settlements report in the same frame.
-#[allow(
-    clippy::too_many_lines,
-    reason = "one cohesive per-wheel sync: measure, mirror, report, settle"
-)]
-pub(super) fn sync_wheel_selection_system(
-    mut wheels: Query<(
-        Entity,
-        &mut CupertinoWheelState,
-        &CupertinoWheelTarget,
-        &mut ScrollViewState,
-        Option<&mut FixedExtentSnap>,
-        Option<&bevy_ui_foundation::ScrollDragTracker>,
-        Option<&ComputedNode>,
-        Option<&mut CupertinoPickerSelectedIndex>,
-    )>,
-    mut dates: Query<&mut CupertinoDatePickerState>,
-    mut timers: Query<&mut CupertinoTimerPickerState>,
-    mut commands: Commands,
-) {
-    for (
-        _entity,
-        mut wheel,
-        target,
-        mut state,
-        mut snap_opt,
-        tracker,
-        computed,
-        selected_component,
-    ) in &mut wheels
-    {
-        let count = wheel.item_count();
-
-        // C25: drum height from the laid-out parent extent. Re-pin
-        // the scroll extents when it moves so max_offset stays
-        // `(count - 1) * extent` under the new viewport. CUP-04:
-        // the range is pivot-relative — `min_extent` carries the
-        // first row's (negative) pixel offset and the content
-        // extent ends at the last row's pixel offset + viewport
-        // (identical to the historical values at pivot `0`).
-        if let Some(computed) = computed {
-            let measured =
-                FixedExtentSnap::viewport_extent_from_computed(computed, ScrollAxis::Vertical);
-            if measured > 0.0
-                && wheel
-                    .measured_height_px()
-                    .is_none_or(|height| (height - measured).abs() > 0.5)
-            {
-                wheel.set_measured_height_px(Some(measured));
-                state.min_extent.y = wheel.pixel_min_offset();
-                let content = if count > 0 {
-                    wheel.pixel_max_offset() + measured
-                } else {
-                    measured
-                };
-                state.set_extents(
-                    Vec2::ZERO.with_y(measured),
-                    Vec2::ZERO.with_y(content.max(measured)),
-                );
-            }
-        }
-
-        // Enabled flips keep physics + snap policy in step.
-        let expected_physics = if wheel.is_enabled() {
-            ScrollPhysics::Bouncing
-        } else {
-            ScrollPhysics::NeverScrollable
-        };
-        if state.physics != expected_physics {
-            state.physics = expected_physics;
-        }
-        if let Some(snap) = snap_opt.as_deref_mut()
-            && snap.enabled != wheel.is_enabled()
-        {
-            snap.enabled = wheel.is_enabled();
-        }
-        let snap = snap_opt
-            .as_deref()
-            .copied()
-            .unwrap_or_else(|| wheel.snap_mirror());
-
-        let dragging = tracker.is_some_and(bevy_ui_foundation::ScrollDragTracker::is_active);
-        let moving = state.is_animating()
-            || snap.snapping_target().is_some()
-            || state.scroll_velocity != Vec2::ZERO
-            || dragging;
-        let was_moving = wheel.was_moving;
-        let previous_selected = wheel.selected_index();
-
-        wheel.apply_scroll_snapshot(&state, &snap, dragging);
-        let selected = wheel.selected_index();
-        let selected_changed = count > 0 && selected != previous_selected;
-
-        if selected_changed
-            && wheel.change_reporting_behavior()
-                == super::CupertinoChangeReportingBehavior::OnScrollUpdate
-        {
-            wheel.mark_reported(selected);
-            report_wheel_change(
-                *target,
-                selected,
-                wheel.suppresses_haptics(),
-                &mut dates,
-                &mut timers,
-                &mut commands,
-            );
-        }
-        if !moving
-            && wheel.change_reporting_behavior()
-                == super::CupertinoChangeReportingBehavior::OnScrollEnd
-            && selected != wheel.reported_index()
-            && count > 0
-        {
-            wheel.mark_reported(selected);
-            report_wheel_change(
-                *target,
-                selected,
-                wheel.suppresses_haptics(),
-                &mut dates,
-                &mut timers,
-                &mut commands,
-            );
-        }
-
-        // Settle edge (motion -> idle, or an instant jump): date
-        // columns normalize + report once; tap suppression lifts
-        // only after this frame's crossings had their chance to
-        // report through the suppressed path.
-        let settle_edge = (selected_changed || was_moving) && !moving;
-        if settle_edge {
-            normalize_date_settle(*target, &mut dates, &mut commands);
-        }
-        if !moving {
-            wheel.set_suppress_haptics(false);
-        }
-        wheel.was_moving = moving;
-
-        if let Some(mut component) = selected_component
-            && component.index != selected
-        {
-            component.index = selected;
-        }
-    }
-}
-
-// ── Programmatic column syncs ─────────────────────────────────────────────
-
-/// Animates one column wheel toward `desired` when it is not already
-/// there or heading there (shared by the date/timer syncs).
-fn animate_column_toward(
-    wheel: &CupertinoWheelState,
-    state: &mut ScrollViewState,
-    snap: &FixedExtentSnap,
-    dragging: bool,
-    desired: usize,
-    duration_secs: f32,
-    curve: EasingCurve,
-) {
-    if dragging || wheel.item_count() == 0 {
-        return;
-    }
-    let Ok(desired_i) = i64::try_from(desired) else {
-        return;
-    };
-    // A wheel already flying programmatically must not be retargeted
-    // by the crossings of its own flight: each crossing reports into
-    // the owner state, making the *intermediate* index the desired
-    // one for a frame. When the wheel's current selection already
-    // equals that intermediate desire, the running flight (started
-    // for the final target) owns the wheel — the pre-WP-3 guard.
-    if state.is_animating() && wheel.selected_index() == desired {
-        return;
-    }
-    let current_logical = snap.logical_index_for_offset(state.offset.y);
-    let desired_logical = snap.nearest_representative_index(desired_i, current_logical);
-    let desired_px = snap.offset_for_index(desired_logical);
-    if state.is_animating()
-        && let Some(target) = state.animation_target()
-        && (target.y - desired_px).abs() <= wheel.item_extent() / 2.0
-    {
-        return;
-    }
-    if !state.is_animating()
-        && snap.snapping_target().is_none()
-        && (state.offset.y - desired_px).abs() <= wheel.item_extent() / 2.0
-    {
-        return;
-    }
-    let _ = animate_picker_to_item(state, snap, desired_i, duration_secs, curve);
-}
-
-/// Re-localizes date pickers governed by a theme scope (WP-24-7/CUP-F02).
-///
-/// A [`CupertinoThemeScope`] governing a date picker supplies its locale
-/// (Flutter's nearest `CupertinoTheme` governing descendants,
-/// `cupertino/theme.dart:69-73`): the owner state's locale follows the scope
-/// snapshot, and every date-column wheel regenerates its labels/semantics
-/// (materialized columns) or swaps its lazy label provider (medium/year
-/// columns) from the updated state. Month names, weekday prefixes, and
-/// medium-date rows then repaint in the scoped locale on the next visuals
-/// pass.
-///
-/// Removing the scope falls back to the global theme's current locale.
-/// Without a scope edit the spawn-time snapshot (`date_spawn`) stands
-/// untouched — a global locale edit alone never rewrites a live picker (the
-/// documented snapshot policy) — and idle frames return after draining the
-/// removal store.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the locale sync shares one gated pass over the scope dirty signals, owner states, and column wheels"
-)]
 pub(super) fn sync_date_picker_scope_locale_system(
     theme: Option<Res<CupertinoThemeData>>,
     mut owners: Query<(Entity, &mut CupertinoDatePickerState)>,
@@ -382,275 +152,6 @@ pub(super) fn sync_date_picker_localizations_system(
     refresh_date_picker_wheels(&mut wheels, &updated);
 }
 
-/// Animates date-picker column wheels toward a programmatically changed
-/// [`CupertinoDatePickerState`] (200 ms `easeInOut`; meridiem 300 ms
-/// `easeOut`). Wheels that caused the change already sit on the new index
-/// and are left alone, as are wheels mid-drag.
-///
-/// The day column's weekday prefixes (`show_day_of_week`) are computed
-/// from the selected year/month at spawn, so a month/year edit also
-/// regenerates the day wheel's materialized labels and semantics
-/// labels (Flutter rebuilds the day column for the new month);
-/// without the weekday the plain day numbers compare equal and no
-/// write lands.
-pub(super) fn sync_date_column_programmatic_system(
-    owners: Query<(Entity, &CupertinoDatePickerState), Changed<CupertinoDatePickerState>>,
-    mut wheels: Query<(
-        &mut CupertinoWheelState,
-        &CupertinoWheelTarget,
-        &mut ScrollViewState,
-        &FixedExtentSnap,
-        Option<&bevy_ui_foundation::ScrollDragTracker>,
-    )>,
-) {
-    for (owner, state) in &owners {
-        for (mut wheel, target, mut scroll, snap, tracker) in &mut wheels {
-            if target.owner != owner {
-                continue;
-            }
-            let CupertinoWheelKind::DateColumn(column) = target.kind else {
-                continue;
-            };
-            if column == CupertinoDateColumn::Day && wheel.label_provider.is_none() {
-                let labels = state.column_labels(column);
-                if wheel.labels != labels {
-                    wheel.labels.clone_from(&labels);
-                    wheel
-                        .semantics_labels
-                        .clone_from(&state.column_semantics_labels(column));
-                }
-            }
-            let Some(desired) = state.selected_index(column) else {
-                continue;
-            };
-            let (duration, curve) = state.column_scroll_animation(column);
-            animate_column_toward(
-                &wheel,
-                &mut scroll,
-                snap,
-                tracker.is_some_and(bevy_ui_foundation::ScrollDragTracker::is_active),
-                desired,
-                duration,
-                curve,
-            );
-        }
-    }
-}
-
-/// Animates timer-picker column wheels toward a programmatically changed
-/// [`CupertinoTimerPickerState`] (200 ms `easeInOut`, like the date
-/// columns). This is the mirror of
-/// [`sync_date_column_programmatic_system`]: without it,
-/// `set_duration_secs` would update the state while the wheels stayed
-/// parked on the old duration. Wheels that caused the change already sit
-/// on the new index and are left alone, as are wheels mid-drag.
-pub(super) fn sync_timer_column_programmatic_system(
-    owners: Query<(Entity, &CupertinoTimerPickerState), Changed<CupertinoTimerPickerState>>,
-    mut wheels: Query<(
-        &CupertinoWheelState,
-        &CupertinoWheelTarget,
-        &mut ScrollViewState,
-        &FixedExtentSnap,
-        Option<&bevy_ui_foundation::ScrollDragTracker>,
-    )>,
-) {
-    for (owner, state) in &owners {
-        for (wheel, target, mut scroll, snap, tracker) in &mut wheels {
-            if target.owner != owner {
-                continue;
-            }
-            let CupertinoWheelKind::TimerColumn(column) = target.kind else {
-                continue;
-            };
-            let Some(desired) = state.selected_index(column) else {
-                continue;
-            };
-            animate_column_toward(
-                wheel,
-                &mut scroll,
-                snap,
-                tracker.is_some_and(bevy_ui_foundation::ScrollDragTracker::is_active),
-                desired,
-                DATE_COLUMN_SCROLL_DURATION_SECS,
-                EasingCurve::EaseInOut,
-            );
-        }
-    }
-}
-
-// ── Fonts & tab stops ─────────────────────────────────────────────────────
-
-/// Re-derives wheel row font sizes/weights/tracking from the bound theme
-/// styles when any text-scale input changes (WP-16 live text scaling; WP-3
-/// subtree gate).
-///
-/// Idle frames return unless the theme, media query, a subtree scaler, or a
-/// scope changed (or was removed). Writes land only on divergence, and the
-/// base size always comes from the theme style, never back-computed from a
-/// previously scaled size.
-///
-/// Timer rows re-derive from `pickerTextStyle` magnified by 34/32, date rows
-/// from `dateTimePickerTextStyle` — but both stay at scale 1.0 under
-/// Flutter's `withNoTextScaling` wrappers (re-audit C-05), while plain-picker
-/// rows follow the resolved ambient scale. Timer unit labels keep their fixed
-/// 17 pt/w600 base, with tracking inherited from the picker style.
-pub(super) fn sync_wheel_fonts_system(
-    theme: Res<CupertinoThemeData>,
-    registry: Option<Res<CupertinoFontRegistry>>,
-    mut scale_inputs: TextScaleInputs<'_, '_>,
-    mut items: Query<
-        (
-            Entity,
-            &mut CupertinoWheelItemText,
-            &mut TextFont,
-            Option<&mut LetterSpacing>,
-        ),
-        Without<CupertinoWheelUnitLabel>,
-    >,
-    mut units: Query<
-        (
-            Entity,
-            &CupertinoWheelUnitLabel,
-            &mut TextFont,
-            Option<&mut LetterSpacing>,
-        ),
-        Without<CupertinoWheelItemText>,
-    >,
-    mut layouts: Query<&mut CupertinoWheelLayout>,
-) {
-    if !scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale())) {
-        return;
-    }
-    // WP-26-5 (CUP-F01/F05): rows project the whole effective style
-    // (slant/features/variations/font/weight) and the media-query
-    // overrides (`boldText`, `letterSpacingOverride`); the marker's
-    // base colour follows the scoped style colour so the paint
-    // sync's opacity dimming re-derives from it.
-    let registry = registry.as_deref();
-    let bold_text = scale_inputs.bold_text();
-    let letter_override = scale_inputs.letter_spacing_override();
-    for (entity, mut item, mut font, spacing) in &mut items {
-        // Flutter wraps every date/timer build in
-        // `MediaQuery.withNoTextScaling` (`date_picker.dart:1318,
-        // 1761,2104,2941`): date rows stay at their style size and
-        // timer rows at style size × 34/32 regardless of the ambient
-        // text scale (re-audit C-05). Only plain-picker rows follow
-        // the live ambient scale, resolved per row through the
-        // subtree scalers/scopes.
-        // WP-24-7/CUP-F02: the bound styles resolve through the
-        // nearest theme scope snapshot when one governs the row.
-        let text_theme = scale_inputs.text_theme_for(entity, &theme);
-        let (style, size) = match item.font_style {
-            CupertinoWheelFontStyle::Picker => {
-                let style = &text_theme.picker;
-                (
-                    style,
-                    scaled_size_for_factor(style.font_size, scale_inputs.factor(entity, &theme)),
-                )
-            }
-            CupertinoWheelFontStyle::DateTimePicker => {
-                let style = &text_theme.date_time_picker;
-                (style, non_negative_or(style.font_size, 0.0))
-            }
-            CupertinoWheelFontStyle::TimerPicker => {
-                let style = &text_theme.picker;
-                (
-                    style,
-                    non_negative_or(style.font_size, 0.0) * TIMER_PICKER_FONT_MAGNIFICATION,
-                )
-            }
-        };
-        if font.font_size != FontSize::Px(size) {
-            font.font_size = FontSize::Px(size);
-        }
-        let scoped_theme = scale_inputs.theme_for(entity, &theme);
-        let effective = effective_text_style(style, &scoped_theme);
-        project_text_font(font.reborrow(), &effective, bold_text, registry, None);
-        let base = style_binding_color(&effective);
-        if item.base != base {
-            item.base = base;
-            // A parked wheel skips its paint pass, so request one.
-            if let Ok(mut layout) = layouts.get_mut(item.wheel) {
-                layout.paint_primed = false;
-            }
-        }
-        if let Some(mut spacing) = spacing
-            && *spacing != LetterSpacing::Px(effective_letter_spacing(&effective, letter_override))
-        {
-            *spacing = LetterSpacing::Px(effective_letter_spacing(&effective, letter_override));
-        }
-    }
-    // Timer unit labels are explicitly styled at 17 pt
-    // (`_kTimerPickerLabelFontSize`, `date_picker.dart:54,2483-2486`)
-    // under the same no-text-scaling wrapper: fixed, never scaled.
-    let unit_size = 17.0;
-    for (unit_entity, _unit, mut font, spacing) in &mut units {
-        // WP-24-7/CUP-F02 + WP-26-5 (CUP-F01/F05): the unit label's
-        // slant/features/font/tracking inherit the picker style of
-        // the nearest scope governing it (its 17 pt/w600 base stays
-        // explicit), with the media overrides applied.
-        let scoped_theme = scale_inputs.theme_for(unit_entity, &theme);
-        let picker = effective_text_style(&scoped_theme.text_theme.picker, &scoped_theme);
-        let unit_spacing = LetterSpacing::Px(effective_letter_spacing(&picker, letter_override));
-        if font.font_size != FontSize::Px(unit_size) {
-            font.font_size = FontSize::Px(unit_size);
-        }
-        project_text_font(
-            font.reborrow(),
-            &picker,
-            bold_text,
-            registry,
-            Some(FontWeight(600)),
-        );
-        if let Some(mut spacing) = spacing
-            && *spacing != unit_spacing
-        {
-            *spacing = unit_spacing;
-        }
-    }
-}
-
-/// Keeps every wheel's tab stop in sync with its enabled flag: enabled
-/// wheels are `TabIndex(0)` keyboard stops, disabled wheels have none
-/// (spawn inserts the initial stop; runtime `set_enabled` flips land here).
-pub(super) fn sync_wheel_tab_index_system(
-    mut wheels: Query<(Entity, &CupertinoWheelState, Option<&TabIndex>)>,
-    mut commands: Commands,
-) {
-    for (entity, wheel, tab_index) in &mut wheels {
-        if wheel.is_enabled() {
-            if tab_index != Some(&TabIndex(0)) {
-                commands.entity(entity).insert(TabIndex(0));
-            }
-        } else if tab_index.is_some() {
-            commands.entity(entity).remove::<TabIndex>();
-        }
-    }
-}
-
-// ── Paint sync ────────────────────────────────────────────────────────────
-
-/// Unit word painted beside the centred row of a timer wheel,
-/// localized through the effective localizations when present
-/// (WP-12/13 + WP-28-1/CUP-F09; Flutter's `timerPickerHourLabel` /
-/// `MinuteLabel` / `SecondLabel` methods).
-fn localized_timer_unit_word(
-    localizations: Option<&CupertinoLocalizations>,
-    column: CupertinoTimerColumn,
-    value: usize,
-) -> String {
-    let Some(loc) = localizations else {
-        return timer_unit_word(column, value).to_owned();
-    };
-    let hour = u32::try_from(value).unwrap_or_default();
-    let label = match column {
-        CupertinoTimerColumn::Hour => loc.timer_picker_hour_label(hour),
-        CupertinoTimerColumn::Minute => loc.timer_picker_minute_label(hour),
-        CupertinoTimerColumn::Second => loc.timer_picker_second_label(hour),
-    };
-    label.unwrap_or_else(|| timer_unit_word(column, value).to_owned())
-}
-
 /// Cylindrical paint sync (WP-3/C26/C27): positions pool rows from the
 /// foundation scroll offset.
 ///
@@ -684,7 +185,7 @@ pub(super) fn sync_wheel_visuals_system(
         Option<&mut SemanticsProperties>,
         Option<&VirtualListBuilder>,
     )>,
-    dates: Query<&CupertinoDatePickerState>,
+    mut dates: Query<&mut CupertinoDatePickerState>,
     timers: Query<&CupertinoTimerPickerState>,
     loc_scopes: Query<&CupertinoLocalizationScope>,
     parents: Query<&ChildOf>,
@@ -698,10 +199,38 @@ pub(super) fn sync_wheel_visuals_system(
             &mut CupertinoWheelItemText,
             Option<&mut Text>,
             Option<&mut TextColor>,
+            Option<&TextFont>,
+            Option<&LetterSpacing>,
+            Option<&mut TextLayout>,
+            Option<&TextLayoutInfo>,
+            Option<&ComputedNode>,
             &mut Node,
             &mut UiTransform,
         )>,
-        Query<(&CupertinoWheelUnitLabel, &mut Text, &mut Node), Without<CupertinoWheelItemText>>,
+        Query<
+            (
+                &CupertinoWheelUnitLabel,
+                &mut Text,
+                Option<&TextLayoutInfo>,
+                Option<&ComputedNode>,
+                &mut Node,
+            ),
+            Without<CupertinoWheelItemText>,
+        >,
+        Query<&ComputedNode>,
+        Query<&mut BackgroundColor>,
+        Query<(
+            Entity,
+            &super::CupertinoWheelBandCopy,
+            Option<&mut Text>,
+            Option<&mut TextColor>,
+            Option<&mut TextFont>,
+            Option<&mut LetterSpacing>,
+            Option<&mut TextLayout>,
+            &mut Node,
+            &mut UiTransform,
+            &mut bevy::prelude::Visibility,
+        )>,
     )>,
     theme: Res<CupertinoThemeData>,
     localizations: Option<Res<CupertinoLocalizations>>,
@@ -799,6 +328,77 @@ pub(super) fn sync_wheel_visuals_system(
             CupertinoWheelKind::Picker | CupertinoWheelKind::TimerColumn(_) => None,
         };
 
+        // Date columns: Flutter's per-item `Align`/`Padding` placement
+        // (row text justification + pad) and the layout delegate's
+        // column slots — measured content plus 2×12 dp pads, leftover
+        // width split between the first and last columns, the whole
+        // picker (`max(320, total)`) centred in a wider parent
+        // (`_DatePickerLayoutDelegate`, `date_picker.dart:105-150`).
+        // The slot share is re-derived from the measured owner width
+        // so a parent-filled picker follows its laid-out width;
+        // writes land only on divergence. A picker showing the `:`
+        // separator keeps its spawn shares (the separator node has no
+        // wheel to re-measure through).
+        let date_alignment = date_owner.as_ref().map(|(column, owner_state)| {
+            let columns = owner_state.columns();
+            let position = columns.iter().position(|candidate| candidate == column);
+            let alignment = date_column_text_alignment(
+                owner_state.mode(),
+                position.unwrap_or(0),
+                columns.len(),
+            );
+            let alignment = if theme.direction.is_rtl() {
+                alignment.mirrored()
+            } else {
+                alignment
+            };
+            let content_width = owner_state.measured_column_content_width(
+                *column,
+                theme.text_theme.date_time_picker.font_size,
+            );
+            (alignment, content_width, columns, position)
+        });
+        if let Some((_, _, columns, Some(position))) = &date_alignment
+            && !columns.contains(&CupertinoDateColumn::TimeSeparator)
+            && let Ok(owner_node) = node_access.p3().get(target.owner)
+        {
+            let owner_width = owner_node.size().x * owner_node.inverse_scale_factor;
+            if owner_width > 0.0 && owner_width.is_finite() {
+                let font_size = theme.text_theme.date_time_picker.font_size;
+                let pad2 = DATE_PICKER_COLUMN_PAD_DP * 2.0;
+                let contents: Vec<f32> = columns
+                    .iter()
+                    .map(|column| {
+                        date_owner.as_ref().map_or(0.0, |(_, owner_state)| {
+                            owner_state.measured_column_content_width(*column, font_size)
+                        })
+                    })
+                    .collect();
+                let total: f32 = contents.iter().map(|c| c + pad2).sum();
+                let max_width = total.max(DATE_PICKER_WIDTH);
+                let remaining = max_width.min(owner_width);
+                let extra = remaining - total;
+                let edge = *position == 0 || *position + 1 == columns.len();
+                let slot = (contents.get(*position).copied().unwrap_or(0.0)
+                    + pad2
+                    + if edge { extra / 2.0 } else { 0.0 })
+                .max(0.0);
+                let share = Val::Percent(100.0 * slot / owner_width);
+                if let Ok(mut wheel_node) = node_access.p0().get_mut(wheel_entity) {
+                    if wheel_node.width != share {
+                        wheel_node.width = share;
+                    }
+                    if *position == 0 {
+                        let margin_left = ((owner_width - remaining) / 2.0).max(0.0);
+                        if wheel_node.margin.left != Val::Px(margin_left) {
+                            wheel_node.margin.left = Val::Px(margin_left);
+                        }
+                    }
+                }
+            }
+        }
+        let backdrop = theme.resolved_scaffold_background_color();
+
         // Paint cache: when the fractional offset, drum height,
         // column width, item count, and pool anchor are unchanged
         // since the last full pass, every row's cylindrical
@@ -814,7 +414,17 @@ pub(super) fn sync_wheel_visuals_system(
         // label instead of leaving it parked on the old measure.
         let picker_font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
         let cacheable = !matches!(target.kind, CupertinoWheelKind::DateColumn(_));
+        // Centred (timer) rows derive their top pad from the laid-out
+        // line height, which only exists after the first text layout:
+        // don't park the pass until a paint has measured it (the
+        // font-size key below re-busts the cache on theme edits).
+        let centred_kind = matches!(
+            target.kind,
+            CupertinoWheelKind::DateColumn(_) | CupertinoWheelKind::TimerColumn(_)
+        );
         if cacheable
+            && (!centred_kind || layout.paint_line_height > 0.0)
+            && !theme.is_changed()
             && !loc_changed
             && layout.paint_primed
             && layout.paint_offset_items.to_bits() == rep_frac.to_bits()
@@ -860,8 +470,19 @@ pub(super) fn sync_wheel_visuals_system(
                 let position = columns.iter().position(|candidate| *candidate == column);
                 Some(TimerColumnLayout::new(
                     width_px,
-                    timer_number_width_px(state, picker_font_size),
-                    timer_label_width_px(loc, column, picker_font_size),
+                    timer_number_width_px(
+                        state,
+                        picker_font_size,
+                        layout.measured_row_width_ratio,
+                        theme.text_theme.picker.letter_spacing,
+                    ),
+                    timer_label_width_px(
+                        loc,
+                        column,
+                        picker_font_size,
+                        layout.measured_unit_width_ratio,
+                        theme.text_theme.picker.letter_spacing,
+                    ),
                     position.unwrap_or(0),
                     columns.len(),
                 ))
@@ -872,8 +493,42 @@ pub(super) fn sync_wheel_visuals_system(
             timer_layout.map_or_else(|| state.off_axis_factor(), |layout| layout.off_axis_factor);
 
         let mut selected_label: Option<String> = None;
-        for (item_entity, mut item, mut text, mut text_color, mut node, mut transform) in
-            &mut node_access.p1()
+        let mut measured_line_height: Option<f32> = None;
+        let mut measured_row_width: f32 = 0.0;
+        // Magnifier band split (Flutter `_paintChildWithMagnifier`,
+        // `list_wheel_viewport.dart:888`): taken whenever the
+        // magnifier is on OR the centre opacity is below 1, at every
+        // offset including rest — at rest the neighbours count as
+        // inCenter and their cylindrical parts clip to the band
+        // halves. Measured on the date-picker rest shot (m=1.119):
+        // the "May" descender above the selection ends 22 dp above
+        // the drum centre, clear of the band top at 17.9 dp, so no
+        // glyph crosses there; the split only becomes visible once
+        // `32 * m / 2` passes the descender depth (~m > 1.375 for
+        // 21 pt text in a 32 dp extent). Copies are static at rest:
+        // application writes land only on divergence and the parked
+        // paint pass is cache-gated above.
+        let band_active = state.splits_at_band();
+        // Several rows can be inCenter on the same side at once
+        // (magnification >= 1: row tops one extent apart in an
+        // interval of width m extents), so outside copies collect
+        // per row, never a single overwriting slot.
+        let mut band_copies: Vec<BandCopyData> = Vec::new();
+        let mut top_outside_copies: Vec<BandCopyData> = Vec::new();
+        let mut bottom_outside_copies: Vec<BandCopyData> = Vec::new();
+        for (
+            item_entity,
+            mut item,
+            mut text,
+            mut text_color,
+            row_font,
+            row_spacing,
+            mut text_layout,
+            text_info,
+            row_computed,
+            mut node,
+            mut transform,
+        ) in &mut node_access.p1()
         {
             if item.wheel != wheel_entity {
                 continue;
@@ -907,20 +562,37 @@ pub(super) fn sync_wheel_visuals_system(
             }
 
             let distance = usize_to_f32(item.index) + anchor_f32 - rep_frac;
+            // Magnifier band split (Flutter `_paintChildWithMagnifier`):
+            // inCenter text rows paint through their copies instead —
+            // the original hides (opacity 0) and the band/outside copies
+            // below carry the magnified-inside / dimmed-outside
+            // parts. Builder rows keep whole-row painting (their
+            // subtrees cannot be copied).
+            let band_kind = if band_active {
+                band_row_kind(distance, height, extent, state.magnification())
+            } else {
+                BandRowKind::Outside
+            };
+            let copyable_row = text.is_some() && item.built.is_none() && logical.is_some();
+            let band_hidden = band_active && copyable_row && band_kind != BandRowKind::Outside;
             // Audit P01-1/P02-1/P03-1: rows whose cylindrical span
             // crosses or leaves the drum cull to opacity 0 (never
             // sliced at the edge); inside rows keep the centre/
             // neighbour split verbatim.
-            let opacity = logical.map_or(0.0, |index| {
-                drum_edge_opacity(
-                    state.item_opacity(index),
-                    distance,
-                    height,
-                    extent,
-                    state.diameter_ratio(),
-                    state.squeeze(),
-                )
-            });
+            let opacity = if band_hidden {
+                0.0
+            } else {
+                logical.map_or(0.0, |index| {
+                    drum_edge_opacity(
+                        state.item_opacity(index),
+                        distance,
+                        height,
+                        extent,
+                        state.diameter_ratio(),
+                        state.squeeze(),
+                    )
+                })
+            };
             let valid = logical.is_none_or(|index| {
                 date_owner
                     .as_ref()
@@ -940,25 +612,103 @@ pub(super) fn sync_wheel_visuals_system(
             // A text-theme colour edit lands in `item.base`
             // through the font sync while the wheel is parked;
             // repaint when the effective base diverges from the
-            // last painted one, not only on opacity/validity.
+            // last painted one, not only on opacity/validity. The
+            // dimmed colour is solved against the scaffold backdrop
+            // (Flutter's sRGB opacity layer vs Bevy's linear blend)
+            // and compared against the live `TextColor`, so a
+            // backdrop (light/dark) switch repaints even when the
+            // binding is unchanged. The marker carries the solved
+            // colour as a constant binding so the theme colour sync
+            // re-resolves to the same solved value instead of the
+            // unsolved translucent binding; the paint pass re-solves
+            // it on the next theme change (the cache bust above).
+            let desired_color = dimmed_row_color(theme.resolved_color(&base), backdrop, opacity);
+            let colour_changed = text_color
+                .as_ref()
+                .is_some_and(|current| current.0 != desired_color);
             if (item.opacity - opacity).abs() > f32::EPSILON
                 || item.valid != valid
                 || item.painted_base != base
+                || colour_changed
             {
                 item.opacity = opacity;
                 item.valid = valid;
                 item.painted_base = base;
                 if let Some(text_color) = text_color.as_deref_mut() {
-                    let dimmed = base.scaled_alpha(opacity);
-                    text_color.0 = theme.resolved_color(&dimmed);
-                    commands
-                        .entity(item_entity)
-                        .insert(CupertinoTextColor(dimmed));
+                    text_color.0 = desired_color;
+                    commands.entity(item_entity).insert(CupertinoTextColor(
+                        CupertinoDynamicColor::new(desired_color),
+                    ));
                 } else {
                     commands.entity(item_entity).insert(UiOpacity(opacity));
                 }
                 if !valid {
                     commands.entity(item_entity).remove::<AccessibilityNode>();
+                }
+            }
+
+            // Date-column text placement (Flutter's per-item
+            // `Align` + `Padding`): justification and pad are
+            // written only on divergence. Date/timer items are
+            // also centred vertically in the extent (Flutter's
+            // `Align`); Bevy top-aligns the line box in the fixed
+            // row box, so the top pad carries half the slack
+            // (plain-picker items sit at the extent top in Flutter
+            // too, and keep a zero top pad).
+            if let Some((alignment, _, _, _)) = &date_alignment {
+                // Read immutably first: `as_deref_mut` alone would
+                // mark the layout changed on every pass.
+                let justify = alignment.justify();
+                let justify_stale = text_layout
+                    .as_ref()
+                    .is_some_and(|layout| layout.justify != justify);
+                if justify_stale && let Some(layout) = text_layout.as_deref_mut() {
+                    layout.justify = justify;
+                }
+            }
+            let centred_rows = matches!(
+                target.kind,
+                CupertinoWheelKind::DateColumn(_) | CupertinoWheelKind::TimerColumn(_)
+            );
+            if centred_rows || date_alignment.is_some() {
+                let (pad_left, pad_right) = date_alignment
+                    .as_ref()
+                    .map_or((0.0, 0.0), |align| align.0.padding_px(width_px, align.1));
+                let pad_top = if centred_rows {
+                    match (&text_info, &row_computed) {
+                        (Some(info), Some(computed)) => {
+                            // Widest laid-out row width feeds the
+                            // owner's measured column cache (Flutter
+                            // measures every label with TextPainter;
+                            // pooled rows converge on the same value).
+                            let row_width = info.size.x * computed.inverse_scale_factor;
+                            if row_width > measured_row_width && row_width.is_finite() {
+                                measured_row_width = row_width;
+                            }
+                            super::wheel_paint::row_line_height_px(
+                                info,
+                                computed.inverse_scale_factor,
+                            )
+                            .map_or(0.0, |line_height| {
+                                if measured_line_height.is_none() {
+                                    measured_line_height = Some(line_height);
+                                }
+                                ((extent - line_height) / 2.0).max(0.0)
+                            })
+                        }
+                        _ => 0.0,
+                    }
+                } else {
+                    0.0
+                };
+                let desired_padding = UiRect::new(
+                    Val::Px(pad_left),
+                    Val::Px(pad_right),
+                    Val::Px(pad_top),
+                    Val::Px(0.0),
+                );
+                if node.padding != desired_padding {
+                    node.padding = desired_padding;
                 }
             }
 
@@ -970,7 +720,7 @@ pub(super) fn sync_wheel_visuals_system(
                     state.diameter_ratio(),
                     state.squeeze(),
                     state.perspective(),
-                    state.use_magnifier(),
+                    state.splits_at_band(),
                     state.magnification(),
                 )
             } else {
@@ -980,7 +730,11 @@ pub(super) fn sync_wheel_visuals_system(
                 item.scale = scale_xy.y;
             }
             let content_shift = timer_layout.map_or(0.0, |layout| {
-                layout.row_shift_px(&item.label, picker_font_size)
+                layout.row_shift_px(
+                    &item.label,
+                    picker_font_size,
+                    theme.text_theme.picker.letter_spacing,
+                )
             });
             let desired_translation = Val2::new(
                 Val::Px(row_translation_x(
@@ -1004,6 +758,7 @@ pub(super) fn sync_wheel_visuals_system(
                     extent,
                     state.diameter_ratio(),
                     state.squeeze(),
+                    state.perspective(),
                 )
                 - extent / 2.0;
             if node.top != Val::Px(desired_top) {
@@ -1026,6 +781,288 @@ pub(super) fn sync_wheel_visuals_system(
             {
                 desired_label.clone_into(&mut text.0);
             }
+
+            // Collect this row's band/outside copy data (applied
+            // after the loop; the original row is hidden above).
+            if band_hidden && let Some(font) = row_font {
+                let top_px = desired_top;
+                let translation_x = match desired_translation.x {
+                    Val::Px(x) => x,
+                    _ => 0.0,
+                };
+                let data = BandCopyData {
+                    label: item.label.clone(),
+                    base,
+                    font: font.clone(),
+                    letter_spacing: row_spacing.copied(),
+                    justify: text_layout
+                        .as_deref()
+                        .map_or(Justify::Center, |layout| layout.justify),
+                    distance,
+                    content_shift,
+                    off_axis_factor,
+                    padding: node.padding,
+                    scale_xy,
+                    translation_x,
+                    screen_top_cyl: top_px - legal_px,
+                };
+                match band_kind {
+                    BandRowKind::InCenterTop => {
+                        if band_row_needs_outside_copy(
+                            band_kind,
+                            distance,
+                            height,
+                            extent,
+                            state.magnification(),
+                        ) {
+                            top_outside_copies.push(data.clone());
+                        }
+                        band_copies.push(data);
+                    }
+                    BandRowKind::InCenterBottom => {
+                        if band_row_needs_outside_copy(
+                            band_kind,
+                            distance,
+                            height,
+                            extent,
+                            state.magnification(),
+                        ) {
+                            bottom_outside_copies.push(data.clone());
+                        }
+                        band_copies.push(data);
+                    }
+                    BandRowKind::Outside => {}
+                }
+            }
+        }
+
+        if let Some(line_height) = measured_line_height
+            && layout.paint_line_height.to_bits() != line_height.to_bits()
+        {
+            layout.paint_line_height = line_height;
+        }
+
+        if measured_row_width > 0.0
+            && let Some((column, _)) = &date_owner
+            && let Ok(mut owner) = dates.get_mut(target.owner)
+        {
+            owner.record_measured_content_width(
+                *column,
+                measured_row_width,
+                theme.text_theme.date_time_picker.font_size,
+            );
+        }
+
+        // Timer number width cache (see `timer_number_width_px`):
+        // the widest pooled row this pass, as a font-size ratio.
+        if measured_row_width > 0.0 && picker_font_size > 0.0 {
+            let ratio = measured_row_width / picker_font_size;
+            if ratio > layout.measured_row_width_ratio {
+                layout.measured_row_width_ratio = ratio;
+            }
+        }
+
+        // Magnifier band copies (Flutter `_paintChildWithMagnifier`):
+        // containers follow the legal offset; copies paint the
+        // inCenter rows' band and clipped outside parts whenever
+        // the split path is active (also at rest, where the copies
+        // are static), and stay hidden otherwise.
+        if layout.band_containers.is_some() {
+            let magnification = state.magnification();
+            let band_height = extent * magnification;
+            let band_top_screen = height / 2.0 - band_height / 2.0;
+            let band_bottom_screen = band_top_screen + band_height;
+            if let Some(containers) = layout.band_containers {
+                let specs = [
+                    (0.0_f32, band_top_screen),
+                    (band_top_screen, band_height),
+                    (band_bottom_screen, (height - band_bottom_screen).max(0.0)),
+                ];
+                for (container, (screen_top, container_height)) in containers.iter().zip(specs) {
+                    if let Ok(mut node) = node_access.p0().get_mut(*container) {
+                        let desired_top = Val::Px(legal_px + screen_top);
+                        if node.top != desired_top {
+                            node.top = desired_top;
+                        }
+                        if node.height != Val::Px(container_height) {
+                            node.height = Val::Px(container_height);
+                        }
+                    }
+                }
+            }
+            // Grow the copy pools when the collected rows outnumber
+            // the spawned slots (the magnification was raised at
+            // runtime past the spawn sizing): steady state spawns
+            // nothing, and surplus slots stay hidden below.
+            if band_active && let Some(containers) = layout.band_containers {
+                let needed = [
+                    (
+                        BandContainerKind::TopOutside,
+                        top_outside_copies.len(),
+                        containers[0],
+                    ),
+                    (BandContainerKind::Band, band_copies.len(), containers[1]),
+                    (
+                        BandContainerKind::BottomOutside,
+                        bottom_outside_copies.len(),
+                        containers[2],
+                    ),
+                ];
+                let mut existing = [0_usize; 3];
+                for (_, copy, ..) in &mut node_access.p5() {
+                    if copy.wheel == wheel_entity {
+                        let slot_count = match copy.kind {
+                            BandContainerKind::TopOutside => &mut existing[0],
+                            BandContainerKind::Band => &mut existing[1],
+                            BandContainerKind::BottomOutside => &mut existing[2],
+                        };
+                        *slot_count = (*slot_count).max(copy.slot + 1);
+                    }
+                }
+                for (kind_index, (kind, need, container)) in needed.into_iter().enumerate() {
+                    for slot in existing[kind_index]..need {
+                        commands.spawn((
+                            Text::new(""),
+                            TextFont::default(),
+                            LetterSpacing::Px(0.0),
+                            TextColor(bevy::prelude::Color::WHITE),
+                            TextLayout::justify(Justify::Center),
+                            Node {
+                                position_type: PositionType::Absolute,
+                                top: Val::Px(0.0),
+                                left: Val::Px(0.0),
+                                width: Val::Percent(100.0),
+                                height: Val::Px(extent),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                ..Node::default()
+                            },
+                            bevy::prelude::Visibility::Hidden,
+                            bevy::picking::Pickable::IGNORE,
+                            super::CupertinoWheelBandCopy {
+                                wheel: wheel_entity,
+                                kind,
+                                slot,
+                            },
+                            ChildOf(container),
+                        ));
+                    }
+                }
+            }
+            for (
+                _copy_entity,
+                copy,
+                mut text,
+                mut color,
+                mut font,
+                mut spacing,
+                mut copy_layout,
+                mut node,
+                mut transform,
+                mut visibility,
+            ) in &mut node_access.p5()
+            {
+                if copy.wheel != wheel_entity {
+                    continue;
+                }
+                let data = if band_active {
+                    match copy.kind {
+                        BandContainerKind::Band => band_copies.get(copy.slot),
+                        BandContainerKind::TopOutside => top_outside_copies.get(copy.slot),
+                        BandContainerKind::BottomOutside => bottom_outside_copies.get(copy.slot),
+                    }
+                } else {
+                    None
+                };
+                let Some(data) = data else {
+                    if *visibility != bevy::prelude::Visibility::Hidden {
+                        *visibility = bevy::prelude::Visibility::Hidden;
+                    }
+                    continue;
+                };
+                if text.as_ref().is_some_and(|t| t.0 != data.label)
+                    && let Some(text) = text.as_deref_mut()
+                {
+                    data.label.clone_into(&mut text.0);
+                }
+                if font.as_ref().is_some_and(|f| **f != data.font)
+                    && let Some(font) = font.as_deref_mut()
+                {
+                    *font = data.font.clone();
+                }
+                if let (Some(current), Some(ls)) = (spacing.as_ref(), data.letter_spacing.as_ref())
+                    && **current != *ls
+                    && let Some(spacing) = spacing.as_deref_mut()
+                {
+                    *spacing = *ls;
+                }
+                if copy_layout
+                    .as_ref()
+                    .is_some_and(|layout| layout.justify != data.justify)
+                    && let Some(layout) = copy_layout.as_deref_mut()
+                {
+                    layout.justify = data.justify;
+                }
+                let base_resolved = theme.resolved_color(&data.base);
+                let desired_color = if copy.kind == BandContainerKind::Band {
+                    dimmed_row_color(base_resolved, backdrop, 1.0)
+                } else {
+                    dimmed_row_color(
+                        base_resolved,
+                        backdrop,
+                        state.over_and_under_center_opacity(),
+                    )
+                };
+                if color.as_ref().is_some_and(|c| c.0 != desired_color)
+                    && let Some(color) = color.as_deref_mut()
+                {
+                    color.0 = desired_color;
+                }
+                let (desired_top, desired_scale, desired_translation) = match copy.kind {
+                    BandContainerKind::Band => {
+                        let centre = height / 2.0
+                            + magnified_center_offset_px(data.distance, extent, magnification);
+                        (
+                            centre - extent / 2.0 - band_top_screen,
+                            Vec2::splat(magnification),
+                            Val2::new(
+                                Val::Px(row_translation_x(
+                                    width_px,
+                                    data.off_axis_factor,
+                                    magnification,
+                                    data.content_shift,
+                                )),
+                                Val::Px(0.0),
+                            ),
+                        )
+                    }
+                    BandContainerKind::TopOutside => (
+                        data.screen_top_cyl,
+                        data.scale_xy,
+                        Val2::new(Val::Px(data.translation_x), Val::Px(0.0)),
+                    ),
+                    BandContainerKind::BottomOutside => (
+                        data.screen_top_cyl - band_bottom_screen,
+                        data.scale_xy,
+                        Val2::new(Val::Px(data.translation_x), Val::Px(0.0)),
+                    ),
+                };
+                let desired_top = Val::Px(desired_top);
+                if node.top != desired_top {
+                    node.top = desired_top;
+                }
+                if node.padding != data.padding {
+                    node.padding = data.padding;
+                }
+                if transform.scale != desired_scale || transform.translation != desired_translation
+                {
+                    transform.scale = desired_scale;
+                    transform.translation = desired_translation;
+                }
+                if *visibility != bevy::prelude::Visibility::Visible {
+                    *visibility = bevy::prelude::Visibility::Visible;
+                }
+            }
         }
 
         let desired_unit_left =
@@ -1034,9 +1071,22 @@ pub(super) fn sync_wheel_visuals_system(
         // value (localized through the effective localizations) and
         // keep its content-space top centred like the rows; its
         // `left` comes from the group layout computed above.
-        for (unit, mut text, mut node) in &mut node_access.p2() {
+        for (unit, mut text, unit_info, unit_computed, mut node) in &mut node_access.p2() {
             if unit.wheel != wheel_entity {
                 continue;
+            }
+            // Widest laid-out unit word feeds the timer label width
+            // cache (per unit of the 17 pt paint size).
+            if let (Some(info), Some(computed)) = (&unit_info, &unit_computed)
+                && info.size.x > 0.0
+            {
+                let width = info.size.x * computed.inverse_scale_factor;
+                if width > 0.0 && width.is_finite() {
+                    let ratio = width / super::TIMER_PICKER_LABEL_FONT_SIZE_DP;
+                    if ratio > layout.measured_unit_width_ratio {
+                        layout.measured_unit_width_ratio = ratio;
+                    }
+                }
             }
             let desired = localized_timer_unit_word(
                 effective_loc.as_ref(),
@@ -1065,6 +1115,23 @@ pub(super) fn sync_wheel_visuals_system(
                 node.top = desired_top;
             }
         }
+        // Overlay fill re-solves against the scaffold backdrop
+        // whenever it (or the theme) changed: written only on
+        // divergence, so a parked wheel stays quiet.
+        if let Some(overlay) = layout.overlay
+            && let Some(binding) = layout.overlay_color
+        {
+            let desired = super::wheel_paint::overlay_fill_color(
+                theme.resolved_color(&binding),
+                backdrop,
+                theme.resolved_color(&CupertinoColors::LABEL),
+            );
+            if let Ok(mut background) = node_access.p4().get_mut(overlay)
+                && background.0 != desired
+            {
+                background.0 = desired;
+            }
+        }
 
         // Timer semantics value follows the effective
         // localizations live (WP-28-1/CUP-F09): the spawn snapshot
@@ -1091,90 +1158,6 @@ pub(super) fn sync_wheel_visuals_system(
                 properties,
             );
         }
-    }
-}
-
-/// Mirrors the selection into a wheel's accessibility node (adjustable
-/// spin-button): numeric index within range + selected label.
-///
-/// The label is borrowed straight from the central label list; the
-/// owned fallback only fires for label-less hand-built wheels.
-/// `value` replaces the announced value of the wheel's own labels.
-fn sync_wheel_accessibility(
-    state: &CupertinoWheelState,
-    fallback_label: Option<&str>,
-    value: Option<&str>,
-    properties: &mut Mut<SemanticsProperties>,
-) {
-    let count = state.item_count();
-    let selected = u32::try_from(state.selected_index()).unwrap_or(u32::MAX);
-    let expected = f64::from(selected);
-    if properties
-        .numeric_value
-        .is_none_or(|value| value.total_cmp(&expected) != std::cmp::Ordering::Equal)
-    {
-        properties.numeric_value = Some(expected);
-    }
-    // Looping wheels have no maximum (Flutter: the loop does not
-    // count as max, C33); bounded wheels clamp to the last index.
-    if state.looping() {
-        if properties.numeric_max.is_some() {
-            properties.numeric_max = None;
-        }
-    } else {
-        let max = u32::try_from(count.saturating_sub(1)).unwrap_or(u32::MAX);
-        let expected_max = f64::from(max);
-        if properties
-            .numeric_max
-            .is_none_or(|value| value.total_cmp(&expected_max) != std::cmp::Ordering::Equal)
-        {
-            properties.numeric_max = Some(expected_max);
-        }
-    }
-    let announced = state.selected_label().or(fallback_label);
-    if let Some(label) = announced
-        && properties.label.as_deref() != Some(label)
-    {
-        properties.label = Some(label.to_owned());
-    }
-    // WP-12 C33: textual value = the selected row's screen-reader
-    // label; Increment/Decrement track neighbour existence (always
-    // on looping wheels) via the properties' `can_increment` /
-    // `can_decrement` (WP-5/A-07).
-    let semantics_value = value
-        .or_else(|| state.selected_semantics_label())
-        .or(fallback_label);
-    if properties.value.as_deref() != semantics_value {
-        properties.value = semantics_value.map(str::to_owned);
-    }
-    // Flutter `_RenderCupertinoPickerSemantics` carries the adjacent
-    // rows' labels as increased/decreased value; AccessKit has no
-    // node carrier, so the data-only SemanticsProperties fields track
-    // them live from the wheel's central/lazy labels.
-    let (decreased, increased) = state.neighbor_semantics_labels();
-    if properties.decreased_value != decreased {
-        properties.decreased_value = decreased;
-    }
-    if properties.increased_value != increased {
-        properties.increased_value = increased;
-    }
-    if properties
-        .numeric_min
-        .is_none_or(|value| value.total_cmp(&0.0) != std::cmp::Ordering::Equal)
-    {
-        properties.numeric_min = Some(0.0);
-    }
-    let can_increment = state.looping() || state.selected_index() + 1 < count;
-    let can_decrement = state.looping() || state.selected_index() > 0;
-    if properties.can_increment != Some(can_increment) {
-        properties.can_increment = Some(can_increment);
-    }
-    if properties.can_decrement != Some(can_decrement) {
-        properties.can_decrement = Some(can_decrement);
-    }
-    let disabled = !state.is_enabled();
-    if properties.is_disabled() != disabled {
-        properties.disabled = Some(disabled);
     }
 }
 

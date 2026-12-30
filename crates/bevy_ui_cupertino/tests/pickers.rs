@@ -58,6 +58,8 @@ mod timer_picker;
 mod wheel_and_picker;
 #[path = "pickers/wheel_and_picker_wp30.rs"]
 mod wheel_and_picker_wp30;
+#[path = "pickers/wheel_font_idle.rs"]
+mod wheel_font_idle;
 
 /// Spawns a picker and settles the command queue.
 fn spawn_picker(app: &mut App, picker: &CupertinoPicker) -> Entity {

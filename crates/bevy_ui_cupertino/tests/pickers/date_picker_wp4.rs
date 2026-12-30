@@ -11,7 +11,6 @@
 )]
 
 use bevy::app::App;
-use bevy::prelude::TextColor;
 use bevy_a11y::AccessibilityNode;
 
 use bevy_ui_cupertino::components::pickers::{
@@ -20,10 +19,10 @@ use bevy_ui_cupertino::components::pickers::{
     CupertinoWheelLayout, CupertinoWheelMotionPhase, CupertinoWheelTarget,
     TIMER_PICKER_FONT_MAGNIFICATION, is_leap_year,
 };
-use bevy_ui_cupertino::foundations::colors::CupertinoColors;
+use bevy_ui_cupertino::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use bevy_ui_cupertino::foundations::theme::{CupertinoTextColor, CupertinoThemeData};
 
-use super::common::{children_of, descendants_with, pickers_test_app, wheel};
+use super::common::{children_of, descendants_with, pickers_test_app, theme, wheel};
 use super::date_picker::{date_column_wheel, spawn_date_picker};
 use super::settle;
 
@@ -233,10 +232,19 @@ fn predicate_invalid_rows_paint_inactive_gray_without_a11y_node() {
         .entity(saturday)
         .get::<CupertinoTextColor>()
         .expect("saturday slot colour binding");
+    // Off-centre rows paint inactiveGray through Flutter's sRGB
+    // opacity layer; the binding carries the colour re-solved for
+    // Bevy's linear blend over the scaffold backdrop.
+    let theme = theme(&app);
+    let expected = bevy_ui_foundation::color_blend::srgb_matched_color(
+        theme.resolved_color(&CupertinoColors::INACTIVE_GRAY),
+        theme.resolved_scaffold_background_color(),
+        item.opacity,
+    );
     assert_eq!(
         bound.0,
-        CupertinoColors::INACTIVE_GRAY.scaled_alpha(item.opacity),
-        "invalid rows bind inactiveGray"
+        CupertinoDynamicColor::new(expected),
+        "invalid rows bind the backdrop-solved inactiveGray"
     );
     assert!(
         app.world()
@@ -253,14 +261,19 @@ fn predicate_invalid_rows_paint_inactive_gray_without_a11y_node() {
         .get::<CupertinoWheelItemText>()
         .expect("monday slot marker");
     assert!(item.valid, "Monday row stays valid");
+    let expected = bevy_ui_foundation::color_blend::srgb_matched_color(
+        theme.resolved_color(&item.base),
+        theme.resolved_scaffold_background_color(),
+        item.opacity,
+    );
     assert_eq!(
         app.world()
             .entity(monday)
             .get::<CupertinoTextColor>()
             .expect("monday slot colour binding")
             .0,
-        item.base.scaled_alpha(item.opacity),
-        "valid rows keep the style colour"
+        CupertinoDynamicColor::new(expected),
+        "valid rows keep the backdrop-solved style colour"
     );
 }
 
@@ -485,32 +498,36 @@ fn date_picker_rows_repaint_when_the_text_style_colour_changes() {
     );
     settle(&mut app);
     let day_wheel = date_column_wheel(&app, picker, CupertinoDateColumn::Day);
-    let centred_text_colour = |app: &App| {
+    let centred_text_colour = |app: &mut App| {
         let selected = app
             .world()
             .entity(day_wheel)
             .get::<bevy_ui_cupertino::components::pickers::CupertinoWheelState>()
             .expect("day wheel state")
             .selected_index();
-        descendants_with::<CupertinoWheelItemText>(app, picker)
+        let label = descendants_with::<CupertinoWheelItemText>(&*app, picker)
             .into_iter()
-            .find(|row| {
+            .find_map(|row| {
                 let item = app
                     .world()
-                    .entity(*row)
+                    .entity(row)
                     .get::<CupertinoWheelItemText>()
                     .unwrap();
-                item.wheel == day_wheel && item.logical_index == Some(selected)
+                (item.wheel == day_wheel && item.logical_index == Some(selected))
+                    .then(|| item.label.clone())
             })
-            .and_then(|row| {
-                app.world()
-                    .entity(row)
-                    .get::<TextColor>()
-                    .map(|colour| colour.0)
-            })
-            .expect("centred day row text colour")
+            .expect("centred day row label");
+        // The centred original hides behind its band copy; the copy
+        // carries the visible paint.
+        super::helpers::band_copy_color(
+            app,
+            day_wheel,
+            bevy_ui_cupertino::components::pickers::BandContainerKind::Band,
+            &label,
+        )
+        .expect("centred day row band copy colour")
     };
-    let before = centred_text_colour(&app);
+    let before = centred_text_colour(&mut app);
     assert_ne!(
         before,
         CupertinoColors::SYSTEM_RED.color,
@@ -526,10 +543,75 @@ fn date_picker_rows_repaint_when_the_text_style_colour_changes() {
 
     let theme = app.world().resource::<CupertinoThemeData>().clone();
     assert_eq!(
-        centred_text_colour(&app),
+        centred_text_colour(&mut app),
         theme.resolved_color(&CupertinoColors::SYSTEM_RED),
         "parked day rows repaint with the new text style colour"
     );
+}
+
+/// Band copies mirror the source row's text justification:
+/// date columns justify per-column (never plain centred), so a
+/// centred copy left at the spawn default would paint the centred
+/// day row shifted horizontally.
+#[test]
+fn band_copies_mirror_date_column_justification() {
+    use bevy::prelude::TextLayout;
+    use bevy::text::Justify;
+    use bevy_ui_cupertino::components::pickers::BandContainerKind;
+
+    let mut app = pickers_test_app();
+    let picker = spawn_date_picker(
+        &mut app,
+        &CupertinoDatePicker::new(
+            CupertinoDatePickerMode::Date,
+            CupertinoDateTime::new(2024, 6, 15, 0, 0, 0),
+        ),
+    );
+    settle(&mut app);
+    let day_wheel = date_column_wheel(&app, picker, CupertinoDateColumn::Day);
+    let selected = app
+        .world()
+        .entity(day_wheel)
+        .get::<bevy_ui_cupertino::components::pickers::CupertinoWheelState>()
+        .expect("day wheel state")
+        .selected_index();
+    let (label, original_justify) = descendants_with::<CupertinoWheelItemText>(&app, picker)
+        .into_iter()
+        .find_map(|row| {
+            let item = app
+                .world()
+                .entity(row)
+                .get::<CupertinoWheelItemText>()
+                .unwrap();
+            (item.wheel == day_wheel && item.logical_index == Some(selected)).then(|| {
+                (
+                    item.label.clone(),
+                    app.world()
+                        .entity(row)
+                        .get::<TextLayout>()
+                        .map_or(Justify::Center, |layout| layout.justify),
+                )
+            })
+        })
+        .expect("centred day row");
+    assert_ne!(
+        original_justify,
+        Justify::Center,
+        "day column justifies per-column, not centred"
+    );
+    let mut query = app.world_mut().query::<(
+        &bevy_ui_cupertino::components::pickers::CupertinoWheelBandCopy,
+        &bevy::prelude::Text,
+        &TextLayout,
+    )>();
+    let copy_justify = query
+        .iter(app.world_mut())
+        .find(|(copy, text, _)| {
+            copy.wheel == day_wheel && copy.kind == BandContainerKind::Band && text.0 == label
+        })
+        .map(|(_, _, layout)| layout.justify)
+        .expect("centred day band copy");
+    assert_eq!(copy_justify, original_justify);
 }
 
 #[test]

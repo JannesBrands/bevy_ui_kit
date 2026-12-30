@@ -122,10 +122,13 @@ pub const TIMER_PICKER_LABEL_FONT_SIZE_DP: f32 = 17.0;
 /// a per-character advance model (the same spawn-time strategy as the
 /// segmented controls' `approximate_label_intrinsic_width`).
 ///
-/// Digits and letters advance by fixed fractions of the font size, spaces
-/// and punctuation are narrower, and every other character (accented,
-/// Cyrillic, …) takes a wide advance so longer localized labels measure
-/// wider.
+/// ASCII letters and digits advance by per-character fractions of
+/// the font size (the metrics of the system sans the Cupertino text
+/// styles name: wide `W`/`M`/`m`/`w`, narrow `i`/`l`/`1`/`t`), spaces
+/// and punctuation are narrower, and every other character
+/// (accented, Cyrillic, …) takes a wide advance so longer localized
+/// labels measure wider. Letter spacing is not included (callers
+/// measuring laid-out rows get it from the layout itself).
 ///
 /// Invalid font sizes yield `0.0`.
 #[must_use]
@@ -136,12 +139,39 @@ pub fn estimate_picker_text_width(text: &str, font_size_dp: f32) -> f32 {
     let units: f32 = text
         .chars()
         .map(|character| match character {
-            ' ' => 0.30,
-            '0'..='9' => 0.56,
-            'A'..='Z' => 0.70,
-            'a'..='z' => 0.54,
+            ' ' => 0.28,
             ':' | '.' | ',' | '\'' | '’' => 0.32,
-            _ => 0.65,
+            '0' | 'Z' => 0.63,
+            '1' => 0.41,
+            '2' | 'b' | 'd' | 'g' | 'p' | 'q' => 0.61,
+            '3' | '6' | '8' | '9' => 0.62,
+            '4' | 'B' | 'T' => 0.65,
+            '5' | 'F' | 'h' | 'n' | 'u' => 0.59,
+            '7' | 'J' | 'L' | 'c' => 0.57,
+            'a' | 'v' | 'y' => 0.56,
+            'e' => 0.58,
+            'f' => 0.37,
+            'i' | 'j' | 'l' => 0.24,
+            'k' | 'x' | 'z' => 0.55,
+            'm' => 0.88,
+            'o' | 'E' => 0.60,
+            'r' => 0.38,
+            's' => 0.53,
+            't' => 0.33,
+            'w' => 0.82,
+            'A' | 'V' => 0.69,
+            'C' => 0.73,
+            'D' => 0.72,
+            'G' | 'N' => 0.75,
+            'H' | 'U' => 0.74,
+            'I' => 0.27,
+            'K' => 0.67,
+            'M' => 0.90,
+            'O' | 'Q' => 0.76,
+            'P' | 'R' | 'S' => 0.64,
+            'W' => 0.99,
+            'X' | 'Y' => 0.68,
+            _ => 0.66,
         })
         .sum();
     units * font_size_dp

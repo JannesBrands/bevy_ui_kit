@@ -78,9 +78,10 @@ fn slot_texts(app: &App, column: Entity) -> Vec<String> {
 
 /// Returns the selection overlay of a wheel root.
 fn selection_overlay(app: &App, entity: Entity) -> Entity {
-    children_of(app, entity)
-        .into_iter()
-        .find(|child| app.world().entity(*child).contains::<CupertinoBgColor>())
+    app.world()
+        .entity(entity)
+        .get::<CupertinoWheelLayout>()
+        .and_then(|layout| layout.overlay)
         .expect("selection overlay")
 }
 
@@ -510,23 +511,24 @@ fn picker_spawns_drum_items_and_selection_overlay() {
         overlay_node.border_radius.top_left.x,
         Val::Px(SELECTION_OVERLAY_RADIUS)
     );
-    assert_eq!(
-        app.world()
-            .entity(overlay)
-            .get::<CupertinoBgColor>()
-            .unwrap()
-            .0,
-        CupertinoColors::TERTIARY_SYSTEM_FILL
-    );
+    // The bar's fill is the tertiarySystemFill binding re-solved
+    // against the scaffold backdrop (Flutter composites the
+    // translucent fill in sRGB; Bevy blends in linear space).
     let background = app
         .world()
         .entity(overlay)
         .get::<BackgroundColor>()
         .unwrap()
         .0;
+    let resolved = theme(&app).resolved_color(&CupertinoColors::TERTIARY_SYSTEM_FILL);
     assert_eq!(
         background,
-        theme(&app).resolved_color(&CupertinoColors::TERTIARY_SYSTEM_FILL)
+        bevy_ui_foundation::color_blend::srgb_matched_color_two_backdrops(
+            resolved,
+            theme(&app).resolved_scaffold_background_color(),
+            theme(&app).resolved_color(&CupertinoColors::LABEL),
+            resolved.to_srgba().alpha,
+        )
     );
 }
 
@@ -597,14 +599,24 @@ fn wheel_pool_recycles_slot_labels_after_a_jump() {
                 .is_some_and(|item| item.logical_index == Some(19))
         })
         .expect("centred pool slot");
+    // The centred original hides behind its band copy, which
+    // paints the recycled label at full opacity.
     assert_eq!(
         app.world()
             .entity(centred)
             .get::<CupertinoWheelItemText>()
             .unwrap()
             .opacity,
-        1.0
+        0.0
     );
+    let band_colour = super::helpers::band_copy_color(
+        &mut app,
+        picker,
+        bevy_ui_cupertino::components::pickers::BandContainerKind::Band,
+        "Item 19",
+    )
+    .expect("centred band copy");
+    assert_eq!(band_colour.to_srgba().alpha, 1.0);
     assert_eq!(
         app.world()
             .entity(picker)
@@ -660,25 +672,39 @@ fn empty_picker_spawns_no_rows() {
 
 #[test]
 fn non_center_rows_are_dimmed() {
+    use bevy_ui_cupertino::components::pickers::BandContainerKind;
+
     let mut app = pickers_test_app();
     let picker = spawn_picker(&mut app, &CupertinoPicker::new().items(["A", "B", "C"]));
     let column = wheel_column(&app, picker);
     let rows = children_of(&app, column);
-    assert_eq!(
+    let opacity_of = |app: &App, row: Entity| {
         app.world()
-            .entity(rows[0])
+            .entity(row)
             .get::<CupertinoWheelItemText>()
             .unwrap()
-            .opacity,
-        1.0
-    );
-    assert_eq!(
-        app.world()
-            .entity(rows[1])
-            .get::<CupertinoWheelItemText>()
-            .unwrap()
-            .opacity,
-        OVER_AND_UNDER_CENTER_OPACITY
+            .opacity
+    };
+    // A (centred) and B (one below) are inCenter at rest: their
+    // originals hide (opacity 0) behind their copies — A's band copy
+    // at full opacity, B's bottom-outside copy dimmed to the centre
+    // opacity. C (two below) is outside: its original paints dimmed.
+    assert_eq!(opacity_of(&app, rows[0]), 0.0);
+    assert_eq!(opacity_of(&app, rows[1]), 0.0);
+    assert_eq!(opacity_of(&app, rows[2]), OVER_AND_UNDER_CENTER_OPACITY);
+    let centred = super::helpers::band_copy_color(&mut app, picker, BandContainerKind::Band, "A")
+        .expect("centred band copy");
+    assert_eq!(centred.to_srgba().alpha, 1.0);
+    let dimmed =
+        super::helpers::band_copy_color(&mut app, picker, BandContainerKind::BottomOutside, "B")
+            .expect("below-centre outside copy");
+    // Its alpha is the linear-space solve of the 0.447 sRGB blend
+    // over the scaffold, so it sits above the nominal opacity but
+    // below the centred copy's full opacity.
+    let dimmed_alpha = dimmed.to_srgba().alpha;
+    assert!(
+        dimmed_alpha > OVER_AND_UNDER_CENTER_OPACITY && dimmed_alpha < 1.0,
+        "outside copy dimmed toward centre opacity, got {dimmed_alpha}"
     );
 }
 
@@ -699,20 +725,30 @@ fn theme_change_repaints_the_selection_overlay() {
     let mut app = pickers_test_app();
     let picker = spawn_picker(&mut app, &CupertinoPicker::new().items(["A", "B"]));
     let overlay = selection_overlay(&app, picker);
+    // The painted fill is the binding re-solved against the
+    // scaffold backdrop of the active brightness.
+    let solved = |brightness: CupertinoBrightness| {
+        let mut theme = CupertinoThemeData::default();
+        theme.brightness = Some(brightness);
+        let resolved = CupertinoColors::TERTIARY_SYSTEM_FILL.resolve(
+            brightness,
+            false,
+            CupertinoUserInterfaceLevel::Base,
+        );
+        bevy_ui_foundation::color_blend::srgb_matched_color_two_backdrops(
+            resolved,
+            theme.resolved_scaffold_background_color(),
+            theme.resolved_color(&CupertinoColors::LABEL),
+            resolved.to_srgba().alpha,
+        )
+    };
     let light = app
         .world()
         .entity(overlay)
         .get::<BackgroundColor>()
         .unwrap()
         .0;
-    assert_eq!(
-        light,
-        CupertinoColors::TERTIARY_SYSTEM_FILL.resolve(
-            CupertinoBrightness::Light,
-            false,
-            CupertinoUserInterfaceLevel::Base
-        )
-    );
+    assert_eq!(light, solved(CupertinoBrightness::Light));
 
     app.world_mut()
         .resource_mut::<CupertinoThemeData>()
@@ -725,14 +761,7 @@ fn theme_change_repaints_the_selection_overlay() {
         .get::<BackgroundColor>()
         .unwrap()
         .0;
-    assert_eq!(
-        dark,
-        CupertinoColors::TERTIARY_SYSTEM_FILL.resolve(
-            CupertinoBrightness::Dark,
-            false,
-            CupertinoUserInterfaceLevel::Base
-        )
-    );
+    assert_eq!(dark, solved(CupertinoBrightness::Dark));
     assert_ne!(light, dark);
 }
 
@@ -1146,4 +1175,43 @@ fn picker_wheel_tap_with_ui_scale() {
     });
     settle(&mut app);
     assert_eq!(wheel(&app, picker).selected_index(), 7);
+}
+
+/// A release that ends a scroll drag must not also fire tap-to-item:
+/// the drag won the gesture arena, so the click at the release point
+/// (above the centre here, which would target a row further back)
+/// is ignored and the wheel settles where the drag left it.
+#[test]
+fn picker_release_after_drag_does_not_tap_to_item() {
+    let mut app = pickers_test_app();
+    let labels: Vec<String> = (0..12).map(|index| format!("Item {index}")).collect();
+    let picker = spawn_picker(
+        &mut app,
+        &CupertinoPicker::new()
+            .items(labels.iter().map(String::as_str))
+            .initial_index(5),
+    );
+    // Drag up two items (the wheel tracks the pointer immediately:
+    // `DragStartBehavior.down`, no slop deduction).
+    drag(&mut app, picker, Vec2::new(0.0, -64.0));
+    app.update();
+    assert_eq!(wheel(&app, picker).selected_index(), 7);
+
+    // The release click lands at the pointer origin (above the
+    // drum); a tap-to-item flight would pull the wheel back towards
+    // the first rows. It must be ignored because the drag scrolled.
+    app.world_mut().trigger(PointerClick {
+        entity: picker,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+        duration: Duration::from_millis(10),
+        count: 1,
+    });
+    settle(&mut app);
+    assert_eq!(
+        wheel(&app, picker).selected_index(),
+        7,
+        "a drag release must not tap-to-item"
+    );
 }

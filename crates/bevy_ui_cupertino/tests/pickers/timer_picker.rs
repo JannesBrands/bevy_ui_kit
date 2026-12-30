@@ -500,7 +500,7 @@ fn timer_words_follow_resource_and_scope_at_runtime() {
 /// (tag, unit column, base colour, size, weight, tracking, and the
 /// centred row's painted colour); returns the centred-row count.
 fn assert_rows_bind_style(
-    app: &App,
+    app: &mut App,
     root: Entity,
     theme: &CupertinoThemeData,
     style: &CupertinoTextStyle,
@@ -512,14 +512,30 @@ fn assert_rows_bind_style(
     assert!(!rows.is_empty(), "pool slots spawned");
     let mut centre_rows = 0_usize;
     for row in &rows {
-        let item = app
-            .world()
-            .entity(*row)
-            .get::<CupertinoWheelItemText>()
-            .expect("row item text");
-        assert_eq!(item.font_style, font_style);
-        assert_eq!(item.unit_column.is_some(), has_unit);
-        assert_eq!(item.base, base, "row colour binds the expected style");
+        let (row_font_style, row_has_unit, row_base, wheel_entity, label, is_centred) = {
+            let item = app
+                .world()
+                .entity(*row)
+                .get::<CupertinoWheelItemText>()
+                .expect("row item text");
+            let selected = app
+                .world()
+                .entity(item.wheel)
+                .get::<CupertinoWheelState>()
+                .expect("wheel state")
+                .selected_index();
+            (
+                item.font_style,
+                item.unit_column.is_some(),
+                item.base,
+                item.wheel,
+                item.label.clone(),
+                item.logical_index == Some(selected),
+            )
+        };
+        assert_eq!(row_font_style, font_style);
+        assert_eq!(row_has_unit, has_unit);
+        assert_eq!(row_base, base, "row colour binds the expected style");
         let font = app
             .world()
             .entity(*row)
@@ -539,16 +555,17 @@ fn assert_rows_bind_style(
             app.world().entity(*row).get::<LetterSpacing>().copied(),
             Some(LetterSpacing::Px(style.letter_spacing))
         );
-        let selected = app
-            .world()
-            .entity(item.wheel)
-            .get::<CupertinoWheelState>()
-            .expect("wheel state")
-            .selected_index();
-        if item.logical_index == Some(selected) {
+        if is_centred {
             centre_rows += 1;
+            // The centred original hides behind its band copy,
+            // which paints the bound colour at full opacity.
             assert_eq!(
-                app.world().entity(*row).get::<TextColor>().map(|c| c.0),
+                super::helpers::band_copy_color(
+                    app,
+                    wheel_entity,
+                    bevy_ui_cupertino::components::pickers::BandContainerKind::Band,
+                    &label,
+                ),
                 Some(theme.resolved_color(&base)),
                 "centred row paints the bound colour at full opacity"
             );
@@ -587,7 +604,7 @@ fn timer_columns_and_unit_label_read_the_picker_text_style() {
         &CupertinoTimerPicker::new(CupertinoTimerPickerMode::Hms, 3_661),
     );
     let centre_rows = assert_rows_bind_style(
-        &app,
+        &mut app,
         timer,
         &distinct,
         &distinct.text_theme.picker,
@@ -643,7 +660,7 @@ fn timer_columns_and_unit_label_read_the_picker_text_style() {
     };
     app.update();
     assert_rows_bind_style(
-        &app,
+        &mut app,
         date,
         &distinct,
         &distinct.text_theme.date_time_picker,

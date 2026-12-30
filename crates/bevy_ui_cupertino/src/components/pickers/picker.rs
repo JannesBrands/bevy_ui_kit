@@ -121,6 +121,7 @@ pub struct CupertinoPicker {
     off_axis_factor: f32,
     squeeze: f32,
     use_magnifier: bool,
+    over_and_under_center_opacity: f32,
     background_color: Option<CupertinoDynamicColor>,
     width: Option<f32>,
     height: Option<f32>,
@@ -158,6 +159,7 @@ impl CupertinoPicker {
             off_axis_factor: 0.0,
             squeeze: super::PICKER_SQUEEZE,
             use_magnifier: false,
+            over_and_under_center_opacity: super::OVER_AND_UNDER_CENTER_OPACITY,
             background_color: None,
             width: None,
             height: None,
@@ -341,6 +343,20 @@ impl CupertinoPicker {
         self
     }
 
+    /// Sets the opacity of the rows above and under the centred row
+    /// (Flutter's `overAndUnderCenterOpacity`, default 0.447). At
+    /// `1.0` (with the magnifier off) no row is dimmed and no row is
+    /// split at the magnifier band edges.
+    #[must_use]
+    pub const fn over_and_under_center_opacity(mut self, opacity: f32) -> Self {
+        self.over_and_under_center_opacity = if opacity.is_finite() {
+            opacity.clamp(0.0, 1.0)
+        } else {
+            super::OVER_AND_UNDER_CENTER_OPACITY
+        };
+        self
+    }
+
     /// Paints the picker root with `color` (Flutter
     /// `backgroundColor`); unset keeps the transparent default.
     #[must_use]
@@ -470,6 +486,7 @@ impl CupertinoPicker {
             .with_looping(self.looping)
             .with_enabled(self.enabled);
         let mut view = ScrollView::vertical()
+            .scroll_config(super::wheel_scroll_config())
             .fixed_extent_snap(snap)
             .physics(if self.enabled {
                 ScrollPhysics::Bouncing
@@ -525,6 +542,7 @@ impl CupertinoPicker {
             .with_magnification(self.magnification)
             .with_off_axis_factor(self.off_axis_factor)
             .with_use_magnifier(self.use_magnifier)
+            .with_over_and_under_center_opacity(self.over_and_under_center_opacity)
             .with_change_reporting_behavior(self.change_reporting_behavior)
             .with_initial_index(initial_index);
         wheel.labels.clone_from(&self.items);

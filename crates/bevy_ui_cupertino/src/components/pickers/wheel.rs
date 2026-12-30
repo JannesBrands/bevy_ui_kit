@@ -30,10 +30,10 @@
 
 use super::{
     Component, CupertinoChangeReportingBehavior, CupertinoPickerChanged, CupertinoWheelMotionPhase,
-    DEFAULT_ITEM_EXTENT, DEFAULT_VISIBLE_ITEMS, EasingCurve, Entity, PICKER_SQUEEZE, TimedCurve,
-    WHEEL_DIAMETER_RATIO, WHEEL_MAX_DT_SECS, WHEEL_MAX_VELOCITY_PX_PER_SEC, WHEEL_PERSPECTIVE,
-    WHEEL_POOL_BUFFER_SLOTS, WHEEL_TAP_TO_ITEM_DURATION_SECS, f32_to_i64, f32_to_usize, u32_to_f32,
-    usize_to_f32,
+    DEFAULT_ITEM_EXTENT, DEFAULT_VISIBLE_ITEMS, EasingCurve, Entity, OVER_AND_UNDER_CENTER_OPACITY,
+    PICKER_SQUEEZE, TimedCurve, WHEEL_DIAMETER_RATIO, WHEEL_MAX_DT_SECS,
+    WHEEL_MAX_VELOCITY_PX_PER_SEC, WHEEL_PERSPECTIVE, WHEEL_POOL_BUFFER_SLOTS,
+    WHEEL_TAP_TO_ITEM_DURATION_SECS, f32_to_i64, f32_to_usize, u32_to_f32, usize_to_f32,
 };
 use std::sync::Arc;
 
@@ -133,6 +133,7 @@ pub struct CupertinoWheelState {
     magnification: f32,
     off_axis_factor: f32,
     use_magnifier: bool,
+    over_and_under_center_opacity: f32,
     change_reporting_behavior: CupertinoChangeReportingBehavior,
     reported_index: usize,
     /// Explicit drum height override (`None` keeps the slot-count
@@ -204,6 +205,7 @@ impl CupertinoWheelState {
             magnification: 1.0,
             off_axis_factor: 0.0,
             use_magnifier: false,
+            over_and_under_center_opacity: OVER_AND_UNDER_CENTER_OPACITY,
             change_reporting_behavior: CupertinoChangeReportingBehavior::OnScrollUpdate,
             reported_index: 0,
             height_px: None,
@@ -476,6 +478,39 @@ impl CupertinoWheelState {
     #[must_use]
     pub const fn use_magnifier(&self) -> bool {
         self.use_magnifier
+    }
+
+    /// Sets the opacity of the rows above and under the centred row
+    /// (Flutter's `overAndUnderCenterOpacity` on
+    /// `RenderListWheelViewport`, default
+    /// [`OVER_AND_UNDER_CENTER_OPACITY`]). Values clamp to `0.0..=1.0`;
+    /// non-finite values fall back to the default.
+    #[must_use]
+    pub const fn with_over_and_under_center_opacity(mut self, opacity: f32) -> Self {
+        self.over_and_under_center_opacity = if opacity.is_finite() {
+            opacity.clamp(0.0, 1.0)
+        } else {
+            OVER_AND_UNDER_CENTER_OPACITY
+        };
+        self
+    }
+
+    /// Opacity of the rows above and under the centred row.
+    #[must_use]
+    pub const fn over_and_under_center_opacity(&self) -> f32 {
+        self.over_and_under_center_opacity
+    }
+
+    /// Whether the wheel paints through Flutter's magnifier split
+    /// (`_paintChildWithMagnifier`,
+    /// `list_wheel_viewport.dart:888`): taken when the magnifier is on
+    /// OR the centre opacity is below 1 — so a default
+    /// `CupertinoPicker` (magnifier off, opacity 0.447) splits rows at
+    /// the band edges too, while opacity 1 without the magnifier
+    /// paints whole cylindrical rows.
+    #[must_use]
+    pub const fn splits_at_band(&self) -> bool {
+        self.use_magnifier || self.over_and_under_center_opacity < 1.0
     }
 
     /// Sets the horizontal offset of the projection/magnifier centre
