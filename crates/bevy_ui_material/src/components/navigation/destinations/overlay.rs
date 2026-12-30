@@ -3,10 +3,17 @@
 //! overlay node at the sRGB blend result over the pill colour.
 
 use super::model::{Md3NavigationIndicatorStyle, Md3NavigationItem};
-use super::spawn::{Md3DestinationOverlay, Md3DestinationOverlayKind, Md3DestinationOverlayStyle};
+use super::spawn::{
+    Md3DestinationLayout, Md3DestinationOverlay, Md3DestinationOverlayKind,
+    Md3DestinationOverlayStyle,
+};
 use crate::core::a11y::Md3FocusRingPolicy;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
+use crate::effects::Md3RippleState;
+use crate::effects::highlights::Md3StackedHighlights;
+use crate::effects::ripple::Md3RipplePaintTarget;
+use crate::foundations::color::SemanticToken;
 use crate::foundations::state_layer::{srgb_blended_color, srgb_matched_color_to};
 use crate::foundations::state_property::Md3StateProperty;
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, resolve_scheme};
@@ -14,7 +21,7 @@ use bevy::color::{Alpha as _, Color};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::{Has, With};
-use bevy::ecs::system::{Query, Res, ResMut};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ui::{BackgroundColor, InteractionDisabled};
 
 /// Resolves one bar/rail destination overlay colour against the
@@ -147,6 +154,7 @@ pub(crate) fn sync_navigation_destination_overlay_system(
             Option<&Md3InteractionState>,
             Has<InteractionDisabled>,
             Has<Md3Disabled>,
+            Has<Md3RippleState>,
             &Md3DestinationOverlayStyle,
         ),
         With<Md3NavigationItem>,
@@ -164,7 +172,7 @@ pub(crate) fn sync_navigation_destination_overlay_system(
     let pointer_focus = policy.as_deref().is_some_and(|policy| policy.pointer_focus);
     let mut specs: std::collections::HashMap<Entity, Option<(Color, f32)>> =
         std::collections::HashMap::new();
-    for (entity, interaction, interaction_disabled, disabled, style) in &items {
+    for (entity, interaction, interaction_disabled, disabled, has_ripple, style) in &items {
         if style.kind == Md3DestinationOverlayKind::Drawer {
             continue;
         }
@@ -175,6 +183,16 @@ pub(crate) fn sync_navigation_destination_overlay_system(
                 let mut state = *state;
                 if pointer_focus {
                     state.focused = false;
+                }
+                // Destinations carrying the ripple runtime paint their
+                // pressed channel through the splash/highlight stack
+                // (the bar's disc is the theme splash over a transparent
+                // pressed highlight, the rail's is primary at 12 % over
+                // the plain pressed grey), so this flat paint resolves
+                // hover/focus only for them.
+                if has_ripple {
+                    state.pressed = false;
+                    state.dragged = false;
                 }
                 destination_overlay_spec(style.kind, style.overlay_color, state, &scheme)
             })
@@ -211,4 +229,87 @@ pub(crate) fn sync_navigation_destination_overlay_system(
             background.0 = desired;
         }
     }
+}
+
+/// Attaches Flutter's `_IndicatorInkWell` splash runtime to one bar/rail
+/// destination (`navigation_bar.dart:624-666`,
+/// `navigation_rail.dart:976-1055`): a contained ink response clipped
+/// (via `rectCallback`) to the indicator rect, painted through the
+/// ripple material on the overlay node. The hover/focus highlights stay
+/// with the sync above (which resolves the themed `overlayColor` per
+/// frame); this stack paints only what that sync must not: the bar's
+/// disc is the theme splash over a transparent pressed highlight
+/// (`highlightColor: Colors.transparent`), while the rail's disc is
+/// `primary` at 12 % over the plain pressed highlight grey the rail
+/// inherits (`navigation_rail.dart:968-996`). Drawer rows keep their
+/// overlay-only paint (no indicator overlay node spawns for them).
+#[allow(
+    clippy::too_many_arguments,
+    reason = "spawn-time attach mirrors the destination spawn inputs"
+)]
+pub(super) fn attach_destination_splash(
+    commands: &mut Commands,
+    owner: Entity,
+    layout: Md3DestinationLayout,
+    overlay: Entity,
+    radius_dp: f32,
+    overlay_color: Option<Md3StateProperty<Color>>,
+    primary: Color,
+) {
+    let stacked = match layout {
+        Md3DestinationLayout::Bar => {
+            let mut stacked = Md3StackedHighlights::default()
+                .with_hover_alpha(0.0)
+                .with_focus_alpha(0.0)
+                .with_pressed_alpha(0.0)
+                .with_splash_from_theme_ink(true);
+            // A themed `overlayColor` resolves the disc colour at the
+            // press (`ink_well.dart:1093-1096`); the property colours
+            // are host constants, so resolving the pressed channel at
+            // spawn is exact.
+            if let Some(color) = overlay_color.as_ref().and_then(|property| {
+                property
+                    .resolve(Md3InteractionState {
+                        pressed: true,
+                        ..Md3InteractionState::default()
+                    })
+                    .copied()
+            }) {
+                stacked = stacked
+                    .with_splash_tint(color)
+                    .with_splash_alpha(color.alpha())
+                    .with_splash_from_theme_ink(false);
+            }
+            stacked
+        }
+        Md3DestinationLayout::RailCollapsed | Md3DestinationLayout::RailExpanded => {
+            // `primary` becomes the plain colour at the nominal 12 %
+            // splash alpha when the scheme primary is opaque, and is
+            // used as-is when it carries its own alpha
+            // (`navigation_rail.dart:969-975`).
+            let primary_alpha = primary.alpha();
+            let splash_alpha = if primary_alpha < 1.0 {
+                primary_alpha
+            } else {
+                0.12
+            };
+            Md3StackedHighlights::default()
+                .with_hover_alpha(0.0)
+                .with_focus_alpha(0.0)
+                .with_pressed_plain_highlight(true)
+                .with_splash_token(SemanticToken::Primary)
+                .with_splash_alpha(splash_alpha)
+        }
+        Md3DestinationLayout::Drawer => return,
+    };
+    let ripple = Md3RippleState {
+        base_token: SemanticToken::Surface,
+        base_alpha: 0.0,
+        state_layer_token: SemanticToken::OnSurface,
+        ..Md3RippleState::new(SemanticToken::Surface)
+    }
+    .with_corner_radii_array([radius_dp; 4]);
+    commands
+        .entity(owner)
+        .insert((ripple, stacked, Md3RipplePaintTarget(overlay)));
 }
