@@ -20,7 +20,7 @@ use bevy::prelude::{
 use bevy::text::{FontSize, TextFont};
 use bevy::ui::InteractionDisabled;
 use bevy_ui_foundation::UiOpacity;
-use bevy_ui_foundation::display::BaseBackgroundColor;
+use bevy_ui_foundation::display::{BaseBackgroundColor, BaseTextColor};
 use bevy_ui_foundation::input::{
     AnchorAlign, AnchorSide, OverlayAnchorPlacement, OverlayFlipToFit, OverlayPortal,
 };
@@ -36,7 +36,7 @@ use crate::core::assets::Md3IconId;
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::ElevationLevel;
-use crate::foundations::theme::{Md3Theme, ThemeTextColor};
+use crate::foundations::theme::Md3Theme;
 use crate::foundations::theme_geometry_sync::Md3ThemeGeometryBinding;
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 use crate::foundations::visual_density::Md3VisualDensity;
@@ -910,10 +910,20 @@ impl Md3IconButton {
         // Spec `color` wins over the style icon colour (spec → style).
         surface.icon_color = spec.color.or(style.icon_color);
         surface.border_color_override = style.side_color_for(spawn_state);
-        surface.state_layer_tint = style.overlay_color;
-        surface.state_layer_hover_tint = style.hover_overlay_color;
-        surface.state_layer_focus_tint = style.focused_overlay_color;
-        surface.state_layer_pressed_tint = style.pressed_overlay_color;
+        // Flutter's M3 `IconButton` routes its `color` parameter through
+        // `IconButton.styleFrom(foregroundColor:)`, whose overlay fallback
+        // is that same colour (`icon_button.dart:674-685`): an explicit
+        // colour therefore washes hover/pressed/focus in its own RGB (this
+        // is what darkens a `PopupMenuButton` trigger, whose ambient
+        // IconTheme colour arrives as `color`, issue #367). A style
+        // overlay tint still wins per channel; without an explicit colour
+        // the variant token resolution below stays untouched, so a plain
+        // icon button keeps its `onSurfaceVariant` hover wash.
+        let overlay_fallback = if spec.disabled { None } else { spec.color };
+        surface.state_layer_tint = style.overlay_color.or(overlay_fallback);
+        surface.state_layer_hover_tint = style.hover_overlay_color.or(overlay_fallback);
+        surface.state_layer_focus_tint = style.focused_overlay_color.or(overlay_fallback);
+        surface.state_layer_pressed_tint = style.pressed_overlay_color.or(overlay_fallback);
         surface.state_layer_alpha_scale = style.overlay_alpha;
         surface.shadow_color = style.shadow_for(spawn_state);
         surface.surface_tint_color = style.surface_tint_for(spawn_state);
@@ -1147,8 +1157,17 @@ pub(crate) fn attach_action_tooltip_anchored(
             },
             bevy::text::LetterSpacing::Px(body_small.tracking_sp),
             bevy::text::LineHeight::Px(body_small.line_height_sp),
-            TextColor(scheme.color(SemanticToken::InverseOnSurface)),
-            ThemeTextColor::new(SemanticToken::InverseOnSurface),
+            // Flutter's plain tooltip default text style is white in light
+            // brightness and black in dark (`material/tooltip.dart` ›
+            // `TooltipState.build`), not a scheme role: the
+            // `InverseOnSurface` token measured (245,239,247) against
+            // Flutter's (255,255,255) in the popup-menu hover parity shot
+            // (issue #367). No `ThemeTextColor` binding, so theme sync
+            // cannot repaint a token over it; `sync_tooltip_nodes_system`
+            // repaints this colour (and its base below) on brightness
+            // flips, like the plain `Md3Tooltip` spawn path.
+            TextColor(Md3TooltipState::text_color(&scheme)),
+            BaseTextColor(Md3TooltipState::text_color(&scheme)),
             Pickable::IGNORE,
             ChildOf(bubble),
         ))

@@ -1,7 +1,10 @@
-use super::common::{assert_close, pump, spawn_widget, test_app_with_raised_clamp, tooltip_state};
+use super::common::{
+    assert_close, pump, spawn_widget, test_app_with_raised_clamp, test_app_with_ui, tooltip_state,
+};
 
 use super::{EPS, click_pointer, observe_activate, observe_dismissed};
 
+use bevy::app::App;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -20,6 +23,7 @@ use bevy_ui_material::components::communication::{
     Md3TooltipTriggered, Md3TooltipVisibility, fast_out_slow_in,
 };
 
+use bevy_ui_material::Md3Theme;
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3FocusRing};
 
 #[test]
@@ -788,5 +792,97 @@ fn tooltip_tap_to_dismiss_can_be_disabled() {
     assert!(
         tooltip_state(&app, tooltip).is_visible(),
         "enableTapToDismiss=false keeps the hover-visible tooltip on press"
+    );
+}
+
+/// Issue #367: an action tooltip (icon button / popup menu trigger) paints
+/// Flutter's plain-tooltip default text colour -- white in light
+/// brightness, black in dark (`material/tooltip.dart` ›
+/// `TooltipState.build`) -- not the `InverseOnSurface` token the action
+/// path used to bind, which measured (245,239,247) against Flutter's
+/// (255,255,255) in the popup-menu hover parity shot. The colour carries
+/// no theme-token binding; the tooltip sync repaints it on a brightness
+/// flip, like the plain `Md3Tooltip` spawn path.
+#[test]
+fn action_tooltip_text_is_white_in_light_and_black_in_dark() {
+    use bevy::prelude::{Text, TextColor};
+
+    use bevy_ui_material::components::actions::buttons::Md3IconButton;
+    use bevy_ui_material::core::assets::Md3IconId;
+    use bevy_ui_material::foundations::theme::ThemeTextColor;
+
+    let mut app = test_app_with_ui();
+    let _button = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3IconButton::new(Md3IconId::MoreVert)
+            .tooltip("Show menu")
+            .spawn(commands, parent, theme)
+    });
+
+    let text_entity = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Text)>();
+        query
+            .iter(world)
+            .find(|(_, text)| text.0 == "Show menu")
+            .map(|(entity, _)| entity)
+            .expect("action tooltip text entity")
+    };
+    assert!(
+        app.world()
+            .entity(text_entity)
+            .get::<ThemeTextColor>()
+            .is_none(),
+        "action tooltip text carries no scheme-role binding"
+    );
+    let rgb = |app: &App| {
+        let color = app
+            .world()
+            .entity(text_entity)
+            .get::<TextColor>()
+            .expect("tooltip text colour")
+            .0
+            .to_srgba();
+        (color.red, color.green, color.blue)
+    };
+    let (light_r, light_g, light_b) = rgb(&app);
+    assert_close(
+        light_r,
+        1.0,
+        1e-4,
+        "light action tooltip text is Colors.white (red)",
+    );
+    assert_close(
+        light_g,
+        1.0,
+        1e-4,
+        "light action tooltip text is Colors.white (green)",
+    );
+    assert_close(
+        light_b,
+        1.0,
+        1e-4,
+        "light action tooltip text is Colors.white (blue)",
+    );
+
+    app.world_mut().resource_mut::<Md3Theme>().system_is_dark = true;
+    pump(&mut app, 0.02);
+    let (dark_r, dark_g, dark_b) = rgb(&app);
+    assert_close(
+        dark_r,
+        0.0,
+        1e-4,
+        "dark action tooltip text repaints to Colors.black (red)",
+    );
+    assert_close(
+        dark_g,
+        0.0,
+        1e-4,
+        "dark action tooltip text repaints to Colors.black (green)",
+    );
+    assert_close(
+        dark_b,
+        0.0,
+        1e-4,
+        "dark action tooltip text repaints to Colors.black (blue)",
     );
 }

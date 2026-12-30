@@ -18,9 +18,12 @@ use bevy_ui_material::components::actions::{
     Md3SegmentItem, Md3SegmentedButton, Md3SegmentedButtonState, SegmentedButton,
 };
 
+use bevy::color::Color;
 use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_material::components::communication::{Md3TooltipState, Md3TooltipSurface};
+use bevy_ui_material::components::selection::{Md3MenuItem, Md3PopupMenuButton};
 use bevy_ui_material::core::assets::Md3IconId;
+use bevy_ui_material::effects::{Md3StackedHighlights, Md3StateLayerFade};
 use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
 
 use bevy_ui_material::effects::{ACTION_PALETTE_TRANSITION_SECS, Md3ActionPaletteTransition};
@@ -771,4 +774,63 @@ fn tooltip_bubble_keeps_the_plain_tooltip_colour() {
             "frame {frame}"
         );
     }
+}
+
+#[test]
+fn popup_menu_button_hover_wash_uses_ambient_icon_theme_rgb() {
+    // Issue #367: Flutter's `PopupMenuButton` passes the ambient
+    // `IconTheme` colour as the internal `IconButton.color`
+    // (`popup_menu.dart:1783`), and `IconButton.styleFrom` turns that
+    // colour into the overlay fallback (`icon_button.dart:674-685`), so
+    // the hover disc washes in black RGB at 8 % -- (233,228,235) over the
+    // light surface -- instead of one stacked layer. A plain icon button
+    // without an explicit colour keeps the M3 default token wash
+    // (`onSurfaceVariant`, (239,233,241)); an explicit `color` feeds the
+    // wash in its own RGB, like `styleFrom`'s fallback.
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let (popup_button, _menu) = {
+        let mut commands = app.world_mut().commands();
+        Md3PopupMenuButton::new()
+            .items([Md3MenuItem::new("a", "Alpha")])
+            .spawn(&mut commands, parent, &theme)
+    };
+    let plain_button = {
+        let mut commands = app.world_mut().commands();
+        Md3IconButton::new(Md3IconId::Favorite).spawn(&mut commands, parent, &theme)
+    };
+    let tinted = Color::srgb_u8(0x12, 0x34, 0x56);
+    let coloured_button = {
+        let mut commands = app.world_mut().commands();
+        Md3IconButton::new(Md3IconId::Favorite)
+            .color(tinted)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.world_mut().flush();
+    app.update();
+
+    let hover_tints = |app: &App, entity: Entity| {
+        let fade = app.world().get::<Md3StateLayerFade>(entity).expect("fade");
+        let stacked = app
+            .world()
+            .get::<Md3StackedHighlights>(entity)
+            .expect("stacked highlights");
+        (fade.hover_tint, stacked.hover_tint)
+    };
+    assert_eq!(
+        hover_tints(&app, popup_button),
+        (Some(Color::BLACK), Some(Color::BLACK)),
+        "popup trigger hover wash is the ambient IconTheme black, not the variant token"
+    );
+    assert_eq!(
+        hover_tints(&app, plain_button),
+        (None, None),
+        "a plain icon button keeps the onSurfaceVariant token wash"
+    );
+    assert_eq!(
+        hover_tints(&app, coloured_button),
+        (Some(tinted), Some(tinted)),
+        "an explicit icon colour feeds the hover wash RGB (styleFrom fallback)"
+    );
 }
