@@ -9,6 +9,7 @@ use crate::core::events::{DismissReason, Md3Dismissed};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::ElevationLevel;
 use crate::foundations::motion::{EasingToken, sample_cubic};
+use crate::foundations::state_layer::srgb_matched_color;
 use crate::foundations::theme::LayoutDirection;
 use crate::usize_to_f32;
 use bevy::color::Color;
@@ -120,6 +121,11 @@ pub enum Md3MenuKind {
     /// `DropdownMenu` attached panel: intrinsic width (anchor-width floor
     /// applied by the anchor sync), 500 ms opening.
     Dropdown,
+    /// Flutter `DropdownMenu` panel: the `MenuAnchor` it builds does not
+    /// pass `animated: true` (`dropdown_menu.dart:1316-1324` with
+    /// `menu_anchor.dart:286`), so the panel opens and closes instantly
+    /// — no height/opacity animation at all.
+    DropdownMenu,
 }
 
 /// Whether a `PopupMenu` surface opens over or under its button.
@@ -214,6 +220,21 @@ impl Md3MenuKind {
         match self {
             Self::PopupMenu => MENU_POPUP_OPEN_SECS,
             Self::MenuAnchor | Self::Dropdown => MENU_OPEN_SECS,
+            Self::DropdownMenu => 0.0,
+        }
+    }
+
+    /// Closing duration in seconds for this kind: the popup route
+    /// reverses over its full 300 ms transition
+    /// (`popup_menu.dart:1015`), anchored menus close over
+    /// `MENU_CLOSE_SECS`, and a `DropdownMenu` panel closes
+    /// instantly (`animated: false`).
+    #[must_use]
+    pub const fn close_duration_secs(self) -> f32 {
+        match self {
+            Self::PopupMenu => MENU_POPUP_OPEN_SECS,
+            Self::MenuAnchor | Self::Dropdown => MENU_CLOSE_SECS,
+            Self::DropdownMenu => 0.0,
         }
     }
 
@@ -1030,6 +1051,13 @@ pub(crate) struct Md3MenuTransition {
     pub(super) kind: Md3MenuKind,
     /// Opening duration in seconds for this surface's kind.
     pub(super) open_duration_secs: f32,
+    /// Closing duration in seconds for this surface's kind.
+    pub(super) close_duration_secs: f32,
+    /// Last settled panel width in logical pixels, measured from the
+    /// laid-out panel while its width was `Auto`. The popup width
+    /// animation scales this width by
+    /// [`menu_popup_width_fraction`]; `0.0` until first measured.
+    pub(super) measured_width_dp: f32,
     /// Linear controller value, `1.0` fully open and `0.0` fully closed.
     pub(super) raw: f32,
     /// Wall-clock seconds accrued while the menu sat under a disabled
@@ -1060,6 +1088,20 @@ pub(crate) struct Md3MenuTransition {
     /// the display sync repaints row backgrounds from this colour
     /// whenever the highlight moves (md-inputs WP-8/T08).
     pub(super) highlight_color: Color,
+    /// Row state-layer fill while hovered (`MenuItemButton` M3 overlay
+    /// `onSurface` 8 %, `menu_defaults_m3.g.dart:144-148`; popup items
+    /// use the plain `InkWell` hover `onSurface` 4 %,
+    /// `theme_data.dart:562`), sRGB-matched over the panel surface.
+    pub(super) hover_color: Color,
+    /// Row state-layer fill while pressed (`MenuItemButton` M3 overlay
+    /// `onSurface` 10 % plus its splash, measured at the nominal 12 %
+    /// sRGB blend; popup items paint the `InkWell` highlight/splash
+    /// stack, measured near 10 %), sRGB-matched over the panel.
+    pub(super) pressed_color: Color,
+    /// Row state-layer fill while focused (`MenuItemButton` M3 overlay
+    /// `onSurface` 10 %; popup items use the plain `InkWell` focus
+    /// colour at 12 %), sRGB-matched over the panel surface.
+    pub(super) focused_color: Color,
     /// Panel background role, kept so a theme change can re-resolve
     /// `surface_color` (and the disabled-row backdrop) for the new
     /// scheme instead of keeping the spawn palette.
@@ -1111,7 +1153,25 @@ pub(crate) struct Md3MenuItemFade {
 /// `_TweenCurve(0.35, 1, curve: FlippedCurve(Easing.emphasizedAccelerate))`
 /// (`menu_anchor.dart:111-114`), so a closing panel shrinks to 35 % of its
 /// height as it vanishes.
-pub(super) fn menu_height_fraction(raw: f32, opening: bool) -> f32 {
+///
+/// A `PopupMenu` panel instead follows the popup route: its controller
+/// is linear forward and `Interval(0, 2/3)` in reverse
+/// (`popup_menu.dart:44-45,995-1001`), and the panel height is
+/// `Interval(0, unit * item_count)` of that curved value with
+/// `unit = 1 / (item_count + 1.5)` (`popup_menu.dart:772-774`); the
+/// panel stays at full height until the curved value drops below the
+/// interval end, then shrinks to nothing at the end of the close.
+pub(super) fn menu_height_fraction(
+    raw: f32,
+    opening: bool,
+    kind: Md3MenuKind,
+    count: usize,
+) -> f32 {
+    if kind == Md3MenuKind::PopupMenu {
+        let unit = 1.0 / (usize_to_f32(count) + 1.5);
+        let v = menu_popup_curved_value(raw, opening);
+        return interval_progress(v, 0.0, unit * usize_to_f32(count));
+    }
     if opening {
         sample_cubic([0.3, 0.0, 0.0, 1.0], raw)
     } else {
@@ -1120,12 +1180,42 @@ pub(super) fn menu_height_fraction(raw: f32, opening: bool) -> f32 {
     }
 }
 
+/// Popup panel width fraction for a controller `raw` value:
+/// `Interval(0, unit)` of the route's curved value with
+/// `unit = 1 / (count + 1.5)` (`popup_menu.dart:772`), so the panel
+/// reaches full width in the first `unit` of the curved run and the
+/// visible box grows from the panel's left edge (the layout delegate
+/// positions the width-factored box at the button's left,
+/// `popup_menu.dart:849-867`).
+pub(super) fn menu_popup_width_fraction(raw: f32, opening: bool, count: usize) -> f32 {
+    let unit = 1.0 / (usize_to_f32(count) + 1.5);
+    interval_progress(menu_popup_curved_value(raw, opening), 0.0, unit)
+}
+
+/// The popup route's curved animation value for a controller `raw`:
+/// linear forward, `Interval(0, 2/3)` in reverse
+/// (`popup_menu.dart:44-45,995-1001`).
+fn menu_popup_curved_value(raw: f32, opening: bool) -> f32 {
+    let raw = raw.clamp(0.0, 1.0);
+    if opening {
+        raw
+    } else {
+        interval_progress(raw, 0.0, 2.0 / 3.0)
+    }
+}
+
 /// Panel opacity fraction for a controller `raw` value.
 ///
 /// Forward is `Interval(0, 50/500)` — fully opaque after the first 50 ms of
 /// the 500 ms opening (`menu_anchor.dart:118`). Reverse is
 /// `FlippedCurve(Interval(100/150, 1))` (`menu_anchor.dart:121`).
-pub(super) fn menu_opacity_fraction(raw: f32, opening: bool) -> f32 {
+///
+/// A `PopupMenu` panel fades over `Interval(0, 1/3)` of the route's
+/// curved value (`popup_menu.dart:771`).
+pub(super) fn menu_opacity_fraction(raw: f32, opening: bool, kind: Md3MenuKind) -> f32 {
+    if kind == Md3MenuKind::PopupMenu {
+        return interval_progress(menu_popup_curved_value(raw, opening), 0.0, 1.0 / 3.0);
+    }
     if opening {
         interval_progress(raw, 0.0, 50.0 / 500.0)
     } else {
@@ -1143,7 +1233,25 @@ pub(super) fn menu_opacity_fraction(raw: f32, opening: bool) -> f32 {
 /// Forward intervals start at `index * 0.5 / (count - 1)` and last half the
 /// run; reverse intervals start at `index * (1/3) / (count - 1)` and last a
 /// third of the run (`menu_anchor.dart:596-625`).
-pub(super) fn menu_item_opacity(raw: f32, opening: bool, index: usize, count: usize) -> f32 {
+///
+/// A `PopupMenu` item fades over `Interval((index + 1) * unit,
+/// (index + 1) * unit + 1.5 * unit)` of the route's curved value with
+/// `unit = 1 / (count + 1.5)`, in both directions (the per-item
+/// `CurvedAnimation` carries no reverse curve,
+/// `popup_menu.dart:708-714`).
+pub(super) fn menu_item_opacity(
+    raw: f32,
+    opening: bool,
+    index: usize,
+    count: usize,
+    kind: Md3MenuKind,
+) -> f32 {
+    if kind == Md3MenuKind::PopupMenu {
+        let unit = 1.0 / (usize_to_f32(count) + 1.5);
+        let start = unit * usize_to_f32(index + 1);
+        let end = 1.5f32.mul_add(unit, start).min(1.0);
+        return interval_progress(menu_popup_curved_value(raw, opening), start, end);
+    }
     if count <= 1 {
         return 1.0;
     }
@@ -1157,11 +1265,45 @@ pub(super) fn menu_item_opacity(raw: f32, opening: bool, index: usize, count: us
     }
 }
 
+/// Nominal `(hovered, pressed, focused)` `onSurface` alphas for a row
+/// state layer, per surface kind: `MenuItemButton` M3 overlays are
+/// 8 % / 10 % / 10 % (`menu_defaults_m3.g.dart:140-151`; the pressed
+/// paint stacks the splash over the 10 % overlay and measures at the
+/// 12 % sRGB blend), while a `PopupMenuItem` is a plain `InkWell`
+/// (hover 4 % `theme_data.dart:562`, focus 12 %).
+pub(super) const fn menu_row_state_alphas(kind: Md3MenuKind) -> (f32, f32, f32) {
+    match kind {
+        Md3MenuKind::PopupMenu => (0.04, 0.10, 0.12),
+        Md3MenuKind::MenuAnchor | Md3MenuKind::Dropdown | Md3MenuKind::DropdownMenu => {
+            (0.08, 0.12, 0.10)
+        }
+    }
+}
+
+/// Resolves the `(highlighted, hovered, pressed, focused)` row fills
+/// for one panel: each is `on_surface` at its nominal alpha, solved
+/// so Bevy's linear blend over `backdrop` (the tinted panel surface)
+/// lands on Flutter's sRGB blend.
+pub(super) fn menu_row_colors(
+    kind: Md3MenuKind,
+    on_surface: Color,
+    backdrop: Color,
+) -> (Color, Color, Color, Color) {
+    let (hover, pressed, focused) = menu_row_state_alphas(kind);
+    (
+        srgb_matched_color(on_surface, backdrop, 0.12),
+        srgb_matched_color(on_surface, backdrop, hover),
+        srgb_matched_color(on_surface, backdrop, pressed),
+        srgb_matched_color(on_surface, backdrop, focused),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        Md3MenuItem, initial_menu_scroll_offset_dp, menu_elevation_level_for_dp,
-        menu_opacity_fraction, menu_stepped_width_dp,
+        Md3MenuItem, Md3MenuKind, initial_menu_scroll_offset_dp, menu_elevation_level_for_dp,
+        menu_height_fraction, menu_item_opacity, menu_opacity_fraction, menu_popup_width_fraction,
+        menu_stepped_width_dp,
     };
     use crate::foundations::elevation::ElevationLevel;
 
@@ -1172,15 +1314,68 @@ mod tests {
         // drops below 1/3, then fades to 0 at raw 0. The previous
         // `1 - interval(raw, 2/3, 1)` vanished at close start and
         // reappeared while shrinking.
-        assert!((menu_opacity_fraction(1.0, false) - 1.0).abs() < 1e-6);
-        assert!((menu_opacity_fraction(0.75, false) - 1.0).abs() < 1e-6);
-        assert!((menu_opacity_fraction(0.5, false) - 1.0).abs() < 1e-6);
-        assert!((menu_opacity_fraction(0.25, false) - 0.75).abs() < 1e-6);
-        assert!(menu_opacity_fraction(0.0, false).abs() < 1e-6);
+        assert!((menu_opacity_fraction(1.0, false, Md3MenuKind::MenuAnchor) - 1.0).abs() < 1e-6);
+        assert!((menu_opacity_fraction(0.75, false, Md3MenuKind::MenuAnchor) - 1.0).abs() < 1e-6);
+        assert!((menu_opacity_fraction(0.5, false, Md3MenuKind::MenuAnchor) - 1.0).abs() < 1e-6);
+        assert!((menu_opacity_fraction(0.25, false, Md3MenuKind::MenuAnchor) - 0.75).abs() < 1e-6);
+        assert!(menu_opacity_fraction(0.0, false, Md3MenuKind::MenuAnchor).abs() < 1e-6);
         // Forward leg unchanged: `Interval(0, 50/500)`.
-        assert!(menu_opacity_fraction(0.0, true).abs() < 1e-6);
-        assert!((menu_opacity_fraction(0.05, true) - 0.5).abs() < 1e-6);
-        assert!((menu_opacity_fraction(0.1, true) - 1.0).abs() < 1e-6);
+        assert!(menu_opacity_fraction(0.0, true, Md3MenuKind::MenuAnchor).abs() < 1e-6);
+        assert!((menu_opacity_fraction(0.05, true, Md3MenuKind::MenuAnchor) - 0.5).abs() < 1e-6);
+        assert!((menu_opacity_fraction(0.1, true, Md3MenuKind::MenuAnchor) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn popup_curves_follow_the_popup_route_intervals() {
+        // Flutter `_PopupMenu`: linear route forward, `Interval(0, 2/3)`
+        // reverse; height `Interval(0, n/(n+1.5))`, panel opacity
+        // `Interval(0, 1/3)`, item `i` over
+        // `((i+1)u, (i+1)u + 1.5u)` with `u = 1/(n+1.5)`
+        // (`popup_menu.dart:44-45,708-774,995-1001`). Three items:
+        // u = 1/4.5, height interval ends at 2/3.
+        let kind = Md3MenuKind::PopupMenu;
+        // Opening at raw 1/6 (50 ms of 300 ms): height 25 %, panel
+        // opacity 50 %, first item mid-fade ((1/6 - u) / 1.5u = 0.75…
+        // (0.1667-0.2222) <0 so item 0 has not started: 0).
+        assert!((menu_height_fraction(1.0 / 6.0, true, kind, 3) - 0.25).abs() < 1e-6);
+        // Width factor `Interval(0, unit)`: 75 % at raw 1/6, full from
+        // raw 2/9 on.
+        assert!((menu_popup_width_fraction(1.0 / 6.0, true, 3) - 0.75).abs() < 1e-6);
+        assert!((menu_popup_width_fraction(0.5, true, 3) - 1.0).abs() < 1e-6);
+        assert!((menu_opacity_fraction(1.0 / 6.0, true, kind) - 0.5).abs() < 1e-6);
+        assert!(menu_item_opacity(1.0 / 6.0, true, 0, 3, kind).abs() < 1e-6);
+        // Opening at raw 0.5 (150 ms): height 75 %, opacity full,
+        // item 0 nearly in (83 %), item 1 just starting (17 %), item
+        // 2 not started.
+        assert!((menu_height_fraction(0.5, true, kind, 3) - 0.75).abs() < 1e-6);
+        assert!((menu_opacity_fraction(0.5, true, kind) - 1.0).abs() < 1e-6);
+        let item0 = menu_item_opacity(0.5, true, 0, 3, kind);
+        assert!(
+            (0.8..0.87).contains(&item0),
+            "item 0 nearly in, got {item0}"
+        );
+        let item1 = menu_item_opacity(0.5, true, 1, 3, kind);
+        assert!(
+            (0.13..0.2).contains(&item1),
+            "item 1 just starting, got {item1}"
+        );
+        assert!(menu_item_opacity(0.5, true, 2, 3, kind).abs() < 1e-6);
+        // Closing: raw 0.5 of the 300 ms reverse curves to 0.75, so
+        // the panel is still at full height and only the last item
+        // has begun to fade.
+        assert!((menu_height_fraction(0.5, false, kind, 3) - 1.0).abs() < 1e-6);
+        assert!((menu_opacity_fraction(0.5, false, kind) - 1.0).abs() < 1e-6);
+        assert!((menu_item_opacity(0.5, false, 0, 3, kind) - 1.0).abs() < 1e-6);
+        let closing_last = menu_item_opacity(0.5, false, 2, 3, kind);
+        assert!(
+            (0.2..0.35).contains(&closing_last),
+            "last item fading first, got {closing_last}"
+        );
+        // Durations: popup route 300 ms both ways; a `DropdownMenu`
+        // panel is instant (`animated: false`).
+        assert_eq!(kind.close_duration_secs(), 0.3);
+        assert_eq!(Md3MenuKind::DropdownMenu.open_duration_secs(), 0.0);
+        assert_eq!(Md3MenuKind::DropdownMenu.close_duration_secs(), 0.0);
     }
 
     #[test]

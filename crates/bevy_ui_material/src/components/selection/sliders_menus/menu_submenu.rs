@@ -14,6 +14,7 @@ use super::menu_state::{
     Md3MenuItem, Md3MenuItemIndex, Md3MenuKind, Md3MenuState, Md3PopupMenuPosition,
 };
 use crate::components::actions::buttons::{Md3ButtonVariant, Md3CommonButton, Md3IconButton};
+use crate::components::communication::Md3TooltipState;
 use crate::core::assets::Md3IconId;
 use crate::core::events::{Activate, DismissReason, Md3Dismissed, Md3MenuCancelled};
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
@@ -26,7 +27,7 @@ use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec2;
-use bevy::picking::events::{PointerOut, PointerOver};
+use bevy::picking::events::{PointerOut, PointerOver, PointerPress};
 use bevy::time::Time;
 use bevy::ui::{GlobalZIndex, Node, UiRect, Val};
 use bevy_ui_foundation::numeric::positive_or;
@@ -459,8 +460,27 @@ fn attach_popup_toggle(
     if disabled {
         return;
     }
+    // Flutter hides the trigger tooltip as soon as the button is
+    // pressed (`_handleTapToDismiss`, `raw_tooltip.dart:672-746`): a
+    // pointer-down on the button dismisses a visible tooltip for the
+    // rest of this hover, instead of leaving it painted over the
+    // opening panel.
     commands.entity(button).observe(
-        move |_event: On<Activate>, mut menus: Query<&mut Md3MenuState>, mut commands: Commands| {
+        move |_event: On<PointerPress>, mut tooltips: Query<&mut Md3TooltipState>| {
+            if let Ok(mut tooltip) = tooltips.get_mut(button) {
+                // Hard hide, not the exit fade: Flutter's tap-to-dismiss
+                // clears the overlay at once (the soft exit would still
+                // paint it over the opening panel for ~175 ms).
+                tooltip.hide();
+                tooltip.hover_dismissed = true;
+            }
+        },
+    );
+    commands.entity(button).observe(
+        move |_event: On<Activate>,
+              mut menus: Query<&mut Md3MenuState>,
+              mut tooltips: Query<&mut Md3TooltipState>,
+              mut commands: Commands| {
             let Ok(mut state) = menus.get_mut(menu) else {
                 return;
             };
@@ -473,6 +493,10 @@ fn attach_popup_toggle(
                 commands.trigger(Md3MenuCancelled { entity: menu });
             } else if has_items {
                 state.open();
+                if let Ok(mut tooltip) = tooltips.get_mut(button) {
+                    tooltip.end_hover();
+                    tooltip.hover_dismissed = true;
+                }
             }
         },
     );
@@ -522,6 +546,11 @@ impl Md3PopupMenuButton {
     }
 
     /// Sets the button tooltip (Flutter `PopupMenuButton.tooltip`).
+    ///
+    /// Unset, the trigger carries Flutter's default
+    /// `MaterialLocalizations.showMenuTooltip` ("Show menu",
+    /// `popup_menu.dart:1791,1821`), which paints on hover like any
+    /// other action tooltip.
     #[must_use]
     pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
         self.tooltip = Some(tooltip.into());
@@ -683,9 +712,11 @@ impl Md3PopupMenuButton {
         let mut button_builder = Md3IconButton::new(self.icon.clone())
             .disabled(disabled)
             .padding_dp(self.padding_dp);
-        if let Some(tooltip) = self.tooltip.clone() {
-            button_builder = button_builder.tooltip(tooltip);
-        }
+        let tooltip = self
+            .tooltip
+            .clone()
+            .unwrap_or_else(|| "Show menu".to_owned());
+        button_builder = button_builder.tooltip(tooltip);
         if let Some(color) = self.icon_color {
             button_builder = button_builder.color(color);
         }
@@ -725,9 +756,11 @@ impl Md3PopupMenuButton {
             .variant(Md3ButtonVariant::Text)
             .disabled(disabled)
             .child(child);
-        if let Some(tooltip) = self.tooltip.clone() {
-            button_builder = button_builder.tooltip(tooltip);
-        }
+        let tooltip = self
+            .tooltip
+            .clone()
+            .unwrap_or_else(|| "Show menu".to_owned());
+        button_builder = button_builder.tooltip(tooltip);
         let button = button_builder.spawn(commands, parent, theme);
         let menu = self.spawn_menu(commands, button, theme);
         attach_popup_toggle(commands, button, menu, disabled, has_items);

@@ -186,7 +186,11 @@ pub(super) fn mirror_menu_focus_state(
     parents: &Query<&ChildOf>,
     commands: &mut Commands,
 ) {
-    if transition.kind == Md3MenuKind::Dropdown && state.is_open() {
+    if matches!(
+        transition.kind,
+        Md3MenuKind::Dropdown | Md3MenuKind::DropdownMenu
+    ) && state.is_open()
+    {
         let inside = focused.is_some_and(|target| {
             entity_inside_menu_scope(target, entity, state.anchor, panels, parents)
         });

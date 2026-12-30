@@ -10,7 +10,7 @@ use super::menu_state::{
     MENU_DEFAULT_WIDTH_DP, MENU_DIVIDER_HEIGHT_DP, MENU_MAX_WIDTH_DP, MENU_MIN_WIDTH_DP,
     Md3MenuAnchor, Md3MenuDensity, Md3MenuItem, Md3MenuItemFade, Md3MenuItemIndex, Md3MenuKind,
     Md3MenuState, Md3MenuStyle, Md3MenuTransition, Md3PopupMenuPosition,
-    menu_elevation_level_for_dp,
+    menu_elevation_level_for_dp, menu_row_colors,
 };
 use super::menu_submenu::{
     Md3SubmenuPanel, on_submenu_row_pointer_out, on_submenu_row_pointer_over,
@@ -549,7 +549,20 @@ impl Md3Menu {
         // (`popup_menu.dart:740-743`).
         let selected_index = state.selected_index.or(state.initial_selected_index);
         let highlighted_index = state.highlighted_index;
-        let highlight_color = scheme.color(SemanticToken::OnSurface).with_alpha(0.12);
+        // Row fills are solved against the tinted panel surface (the
+        // rows' real backdrop) so the linear blend lands on Flutter's
+        // sRGB state-layer blends.
+        let tinted_surface = crate::foundations::elevation::apply_surface_tint(
+            scheme.color(background_token),
+            anchor_style
+                .as_ref()
+                .and_then(|style| style.surface_tint_color),
+            elevation_override
+                .as_ref()
+                .map_or(ElevationLevel::Level2.dp(), |elevation| elevation.dp()),
+        );
+        let (highlight_color, hover_color, pressed_color, focused_color) =
+            menu_row_colors(kind, scheme.color(SemanticToken::OnSurface), tinted_surface);
         // Disabled-row ink re-solved over the panel surface above: the
         // nominal 38 % would paint paler in Bevy's linear blend. The
         // fade system multiplies `base_alpha` (this colour's alpha)
@@ -563,6 +576,11 @@ impl Md3Menu {
         let menu_placement = state.portal_placement(theme.direction);
         let density_horizontal = theme.visual_density.horizontal();
         let effective_text_scale = theme.effective_text_scale();
+        // MenuItemButton labels use the M3 labelLarge text style
+        // (14 sp, w500, 0.1 tracking: `_MenuButtonDefaultsM3.textStyle`
+        // and plain popup items alike), not the default text metrics.
+        let label_style =
+            theme.resolved_text_style(crate::foundations::typography::TypeScaleToken::LabelLarge);
         let anchor_entity = match state.anchor {
             Md3MenuAnchor::Entity(entity) => Some(entity),
             Md3MenuAnchor::Parent | Md3MenuAnchor::Cursor(_) => None,
@@ -610,20 +628,14 @@ impl Md3Menu {
                 Md3MenuTransition {
                     kind,
                     open_duration_secs: kind.open_duration_secs(),
+                    close_duration_secs: kind.close_duration_secs(),
+                    measured_width_dp: 0.0,
                     raw: f32::from(u8::from(open)),
                     muted_elapsed_secs: 0.0,
                     full_height_dp,
                     uncapped_height_dp,
                     applied_max_height_dp: max_height,
-                    surface_color: crate::foundations::elevation::apply_surface_tint(
-                        scheme.color(background_token),
-                        anchor_style
-                            .as_ref()
-                            .and_then(|style| style.surface_tint_color),
-                        elevation_override
-                            .as_ref()
-                            .map_or(ElevationLevel::Level2.dp(), |elevation| elevation.dp()),
-                    ),
+                    surface_color: tinted_surface,
                     border_color: side_color.unwrap_or_else(|| {
                         border_token.map_or(Color::NONE, |token| scheme.color(token))
                     }),
@@ -638,6 +650,9 @@ impl Md3Menu {
                     border_token,
                     side_color,
                     highlight_color,
+                    hover_color,
+                    pressed_color,
+                    focused_color,
                     focus_was_inside: false,
                     announced_open: open,
                 },
@@ -856,13 +871,23 @@ impl Md3Menu {
                         // 4 dp input-start gap on top of the 12 dp entry
                         // padding, aligning the label with the trigger text
                         // (`dropdown_menu.dart:65-67,921-926,1035-1043`).
+                        // That gap is dropdown-only: popup-menu items sit
+                        // at the plain 12 dp entry padding (their text
+                        // measured 4 dp right of Flutter's when the 16 dp
+                        // base leaked into PopupMenu panels).
                         // WP-11/M14: horizontal paddings follow Flutter's
                         // `_scaledPadding` (`menu_anchor.dart:4196-4225`)
                         // via the foundation function: theme density term,
                         // 8 dp floor, 1x/2x/3x text-scale interpolation.
                         padding: UiRect {
                             left: Val::Px(scaled_menu_padding_dp(
-                                if popup_anchor && item.leading_icon.is_none() {
+                                if popup_anchor
+                                    && item.leading_icon.is_none()
+                                    && matches!(
+                                        kind,
+                                        Md3MenuKind::Dropdown | Md3MenuKind::DropdownMenu
+                                    )
+                                {
                                     16.0
                                 } else {
                                     12.0
@@ -956,9 +981,12 @@ impl Md3Menu {
             let mut label = commands.spawn((
                 Text::new(item.label.clone()),
                 TextFont {
-                    font_size: FontSize::Px(theme.scaled_sp(14.0)),
+                    font_size: FontSize::Px(label_style.size_sp),
+                    weight: label_style.font_weight(),
                     ..TextFont::default()
                 },
+                bevy::text::LetterSpacing::Px(label_style.tracking_sp),
+                bevy::text::LineHeight::Px(label_style.line_height_sp),
                 TextColor(label_color),
                 Node {
                     flex_grow: 1.0,

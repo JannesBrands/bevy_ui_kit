@@ -131,12 +131,8 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
   ),
   'textfield_label_return': (_) => const Column(
     children: <Widget>[
-      TextField(
-        decoration: InputDecoration(labelText: 'First', filled: true),
-      ),
-      TextField(
-        decoration: InputDecoration(labelText: 'Second', filled: true),
-      ),
+      TextField(decoration: InputDecoration(labelText: 'First', filled: true)),
+      TextField(decoration: InputDecoration(labelText: 'Second', filled: true)),
     ],
   ),
   'textfield_searchbar': (_) => SearchAnchor(
@@ -462,6 +458,23 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
         IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
       ],
     ),
+  ),
+  'menu_popup': (_) => PopupMenuButton<String>(
+    onSelected: (_) {},
+    itemBuilder: (_) => const <PopupMenuEntry<String>>[
+      PopupMenuItem<String>(value: 'one', child: Text('One')),
+      PopupMenuItem<String>(value: 'two', child: Text('Two')),
+      PopupMenuItem<String>(value: 'three', child: Text('Three')),
+    ],
+  ),
+  'dropdown_menu': (_) => const DropdownMenu<String>(
+    label: Text('Fruit'),
+    initialSelection: 'Banana',
+    dropdownMenuEntries: <DropdownMenuEntry<String>>[
+      DropdownMenuEntry<String>(value: 'Apple', label: 'Apple'),
+      DropdownMenuEntry<String>(value: 'Banana', label: 'Banana'),
+      DropdownMenuEntry<String>(value: 'Cherry', label: 'Cherry'),
+    ],
   ),
 };
 

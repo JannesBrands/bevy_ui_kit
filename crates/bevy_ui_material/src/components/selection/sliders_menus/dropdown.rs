@@ -22,10 +22,10 @@ use super::dropdown_controller::{
     Md3DropdownFocusNode, Md3DropdownMenuSelected, Md3DropdownOpenRequested, dropdown_entry_value,
     handle_dropdown_menu_nav_key,
 };
+use super::dropdown_controller::{dropdown_focus_target, spawn_measure_strip};
 use super::menu::Md3Menu;
 use super::menu_state::{
-    ARROW_DROP_DOWN_GLYPH, DROPDOWN_MENU_VIEWPORT_MARGIN_DP, MENU_DEFAULT_WIDTH_DP, Md3MenuItem,
-    Md3MenuState,
+    ARROW_DROP_DOWN_GLYPH, DROPDOWN_MENU_VIEWPORT_MARGIN_DP, Md3MenuItem, Md3MenuKind, Md3MenuState,
 };
 use crate::components::text_inputs::Md3TextFieldState;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
@@ -46,10 +46,10 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query};
+use bevy::ecs::system::{Commands, Query, ResMut};
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
-use bevy::input_focus::FocusedInput;
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Text, TextColor};
@@ -163,6 +163,16 @@ pub struct Md3DropdownMenuState {
     /// supporting line for a new scheme (the solved default tint is
     /// scheme-dependent).
     pub(super) disabled_color: Option<Color>,
+    /// Whether the root width is intrinsic (no explicit builder
+    /// width): the frame sync measures the hidden strip and pins the
+    /// root to the widest entry/label plus the icon boxes.
+    pub(super) intrinsic_width: bool,
+    /// Hidden measurement strip mirroring Flutter's `_initialMenu`
+    /// sizing children; `None` for an explicit width.
+    pub(super) measure_strip: Option<Entity>,
+    /// Leading-box width in the intrinsic formula: the 16 dp padding
+    /// box plus a 24 dp prefix icon when any entry carries one.
+    pub(super) intrinsic_leading_dp: f32,
 }
 
 /// Builder for a Material Design 3 dropdown menu.
@@ -181,7 +191,7 @@ pub struct Md3DropdownMenu {
     items: Vec<Md3MenuItem>,
     selected_index: Option<usize>,
     disabled: bool,
-    width_dp: f32,
+    width_dp: Option<f32>,
     hint_text: Option<String>,
     helper_text: Option<String>,
     error_text: Option<String>,
@@ -249,7 +259,7 @@ impl Md3DropdownMenu {
             items: Vec::new(),
             selected_index: None,
             disabled: false,
-            width_dp: MENU_DEFAULT_WIDTH_DP,
+            width_dp: None,
             hint_text: None,
             helper_text: None,
             error_text: None,
@@ -308,9 +318,15 @@ impl Md3DropdownMenu {
     }
 
     /// Sets the trigger width in logical pixels.
+    ///
+    /// Unset, the width is intrinsic like Flutter's (`width: null`):
+    /// the widest entry (or the label) plus the leading and trailing
+    /// icon boxes, floored at 112 dp (`_RenderDropdownMenuBody`,
+    /// `dropdown_menu.dart:1623-1649,1695-1745`). The menu panel
+    /// follows the field width.
     #[must_use]
     pub const fn width(mut self, width_dp: f32) -> Self {
-        self.width_dp = width_dp;
+        self.width_dp = Some(width_dp);
         self
     }
 
@@ -566,12 +582,20 @@ impl Md3DropdownMenu {
             | Val::Em(_)
             | Val::Rem(_) => Val::Px(0.0),
         };
+        // Intrinsic width (Flutter `width: null`): no explicit width
+        // and no expanded insets. The root starts `Auto` (floored at
+        // the 112 dp minimum) and the frame sync pins it to the
+        // measured strip width plus the trailing/leading icon boxes.
+        let intrinsic_width =
+            expanded_insets_rect.is_none() && !expanded_insets && width_dp.is_none();
         let (root_width, root_margin) = expanded_insets_rect.map_or_else(
             || {
                 if expanded_insets {
                     (Val::Percent(100.0), UiRect::ZERO)
+                } else if let Some(width) = width_dp {
+                    (Val::Px(width), UiRect::ZERO)
                 } else {
-                    (Val::Px(width_dp), UiRect::ZERO)
+                    (Val::Auto, UiRect::ZERO)
                 }
             },
             |insets| {
@@ -592,6 +616,11 @@ impl Md3DropdownMenu {
                 ChildOf(parent),
                 Node {
                     width: root_width,
+                    min_width: if intrinsic_width {
+                        Val::Px(112.0)
+                    } else {
+                        Val::Auto
+                    },
                     margin: root_margin,
                     flex_direction: FlexDirection::Column,
                     ..Node::default()
@@ -612,6 +641,10 @@ impl Md3DropdownMenu {
         let mut field_builder = crate::components::text_inputs::Md3TextField::new(floating_label.clone())
                 .variant(crate::components::text_inputs::Md3TextFieldVariant::Outlined)
                 .value(initial_text.clone())
+                // Flutter's dropdown field never selects its text on
+                // (re)focus: after a menu selection the written-back
+                // label sits unselected with no selection toolbar.
+                .select_all_on_focus(false)
                 .disabled(disabled)
                 // The supporting line below owns helper/error text, so
                 // the inner field keeps the legacy spawn-only footer
@@ -758,7 +791,12 @@ impl Md3DropdownMenu {
                 bevy::text::TextLayout::justify(bevy::text::Justify::Center),
                 Node {
                     position_type: PositionType::Absolute,
-                    right: Val::Px(12.0),
+                    // Flutter centres the suffix glyph 28 dp from the
+                    // field's right border (4 dp wrapper + half of the
+                    // 48 dp tap target); with the 24 dp glyph box that
+                    // is a 16 dp right inset (measured glyph centres:
+                    // Flutter 28 dp from the border, kit was 24 dp).
+                    right: Val::Px(16.0),
                     // Centred on the 56 dp trigger box, not the root:
                     // the supporting row below the field must not pull
                     // the caret down (Flutter centres the suffix icon in
@@ -788,7 +826,15 @@ impl Md3DropdownMenu {
         // its supporting text (`dropdown_menu.dart:1316-1372`), so the
         // popup anchors to the dropdown root; the menu sync hangs the
         // absolute panel below that rect without growing the root.
-        let mut menu = Md3Menu::new().items(items.clone()).dropdown(root);
+        // Flutter's `DropdownMenu` builds its `MenuAnchor` without
+        // `animated: true` and with `crossAxisUnconstrained: false`
+        // (`dropdown_menu.dart:1316-1324`): the panel appears instantly
+        // at exactly the field width.
+        let mut menu = Md3Menu::new()
+            .items(items.clone())
+            .dropdown(root)
+            .kind(Md3MenuKind::DropdownMenu)
+            .cross_axis_unconstrained(false);
         if let Some(style) = theme_data.menu_style {
             menu = menu.menu_anchor_theme_data(Md3MenuAnchorThemeData {
                 style: Some(style),
@@ -811,6 +857,15 @@ impl Md3DropdownMenu {
         }
         let menu_entity = menu.spawn(commands, root, theme);
 
+        let intrinsic_leading_dp = 16.0
+            + if initial_icon_name.is_some() {
+                24.0
+            } else {
+                0.0
+            };
+        let measure_strip = intrinsic_width
+            .then(|| spawn_measure_strip(commands, root, theme, &items, &floating_label));
+
         let all_indices: Vec<usize> = (0..items.len()).collect();
         commands.entity(root).insert(Md3DropdownMenuState {
             label: floating_label,
@@ -830,6 +885,13 @@ impl Md3DropdownMenu {
             select_only,
             last_synced_text: initial_text,
             disabled_color: theme_data.disabled_color,
+            intrinsic_width,
+            measure_strip,
+            intrinsic_leading_dp: if intrinsic_width {
+                intrinsic_leading_dp
+            } else {
+                0.0
+            },
         });
 
         // WP-26-9/MAT-18: field keyboard ownership (Flutter
@@ -941,7 +1003,9 @@ impl Md3DropdownMenu {
         commands.entity(root).observe(
             move |_: On<Md3DropdownOpenRequested>,
                   mut menus: Query<&mut Md3MenuState>,
-                  dropdowns: Query<&Md3DropdownMenuState>| {
+                  dropdowns: Query<&Md3DropdownMenuState>,
+                  rows: Query<(Entity, &super::menu_state::Md3MenuItemIndex, &ChildOf)>,
+                  focus: Option<ResMut<InputFocus>>| {
                 let Ok(dropdown) = dropdowns.get(root_for_open) else {
                     return;
                 };
@@ -949,6 +1013,10 @@ impl Md3DropdownMenu {
                     && let Ok(mut menu) = menus.get_mut(dropdown.menu)
                 {
                     menu.open();
+                    if let Some(mut focus) = focus {
+                        let target = dropdown_focus_target(&rows, dropdown.menu, &menu);
+                        focus.set(target, FocusCause::Navigated);
+                    }
                 }
             },
         );
@@ -966,8 +1034,9 @@ impl Md3DropdownMenu {
             },
         );
 
-        // Caret activation toggles the attached menu (SE3); focus stays
-        // in the text field (the observer never moves InputFocus).
+        // Caret activation toggles the attached menu (SE3); focus
+        // stays where it is (the caret path does not move focus into
+        // the menu — only a field tap does, see the tap observer).
         // WP-8/T24: the caret's expanded flag follows at once (the
         // frame sync catches dismissals that bypass the caret).
         let root_for_caret = root;
@@ -1051,23 +1120,46 @@ impl Md3DropdownMenu {
             },
         );
 
-        // Tapping the field opens the menu (Flutter field tap).
+        // Tapping the field opens the menu (Flutter field tap) and
+        // moves focus into the menu scope like Flutter's `MenuAnchor`;
+        // tapping the field again while the menu is open returns focus
+        // to the field for typing (filter/search).
         let root_for_tap = root;
         commands.entity(textfield_entity).observe(
             move |_: On<crate::components::text_inputs::Md3TextFieldTapped>,
                   mut menus: Query<&mut Md3MenuState>,
-                  dropdowns: Query<&Md3DropdownMenuState>| {
+                  dropdowns: Query<&Md3DropdownMenuState>,
+                  rows: Query<(Entity, &super::menu_state::Md3MenuItemIndex, &ChildOf)>,
+                  focus: Option<ResMut<InputFocus>>| {
                 let Ok(mut menu) = menus.get_mut(menu_entity) else {
                     return;
                 };
                 let Ok(dropdown) = dropdowns.get(root_for_tap) else {
                     return;
                 };
-                if !dropdown.disabled && !menu.is_open() {
+                if dropdown.disabled {
+                    return;
+                }
+                if menu.is_open() {
+                    if let Some(mut focus) = focus {
+                        focus.set(textfield_entity, FocusCause::Pressed);
+                    }
+                } else {
                     menu.open();
+                    if let Some(mut focus) = focus {
+                        let target = dropdown_focus_target(&rows, menu_entity, &menu);
+                        focus.set(target, FocusCause::Navigated);
+                    }
                 }
             },
         );
+
+        // Flutter focuses its text field on tap, not on pointer-down,
+        // and the menu takes focus as it opens, so a held press on the
+        // field paints the hovered (not focused) border. The inner
+        // field focuses synchronously on pointer-down; the dropdown
+        // frame sync drops that focus again while the press is held
+        // and the menu is closed (see sync_dropdown_menu_state_system).
 
         // Typing filters and/or searches the menu items (DD2, WP-8/T08).
         // Filtering (opt-in, Flutter default off) narrows the list;
@@ -1145,8 +1237,8 @@ impl Md3DropdownMenu {
         );
 
         // Selecting an entry writes its label back into the field,
-        // swaps the prefix icon, closes the menu, and returns focus
-        // to the field (SE3).
+        // swaps the prefix icon and closes the menu (SE3). Focus
+        // stays with the menu scope; the field is not refocused.
         let root_for_selection = root;
         commands.entity(menu_entity).observe(
             move |event: On<Md3SelectionChanged>,
@@ -1224,6 +1316,14 @@ impl Md3DropdownMenu {
                 if let Ok(mut field_state) = fields.get_mut(field_entity)
                     && let Some(changed) = field_state.set_value(field_entity, label)
                 {
+                    // A programmatic write selects the whole new value
+                    // (`TextEditCore::set_value`); Flutter's write-back
+                    // (`_effectiveTextEditingController.value = ...`)
+                    // leaves no selected range, so no selection
+                    // highlight or text-selection toolbar follows the
+                    // selection. Collapse the caret to the end.
+                    let end = field_state.value.len();
+                    field_state.set_cursor(end);
                     // Silence the filter observer for this write-back
                     // event only (a no-op write leaves no stale flag).
                     dropdown.suppress_filter = true;
@@ -1251,14 +1351,10 @@ impl Md3DropdownMenu {
                         }
                     }
                 }
-                let focus_entity = field_entity;
-                commands.queue(move |world: &mut bevy::ecs::world::World| {
-                    if let Some(mut focus) =
-                        world.get_resource_mut::<bevy::input_focus::InputFocus>()
-                    {
-                        focus.set(focus_entity, bevy::input_focus::FocusCause::Navigated);
-                    }
-                });
+                // Focus is deliberately not returned to the field:
+                // Flutter's field paints unfocused after a menu
+                // selection (the menu scope held focus and releases
+                // it on close), unlike the previous refocus here.
             },
         );
 

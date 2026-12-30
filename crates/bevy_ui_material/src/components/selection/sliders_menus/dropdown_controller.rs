@@ -14,20 +14,30 @@ use super::dropdown::{Md3DropdownArrow, Md3DropdownMenuState, Md3DropdownSupport
 use super::menu_state::{Md3MenuItem, Md3MenuState, Md3MenuTransition};
 use crate::components::text_inputs::Md3TextFieldState;
 use crate::core::a11y::{Md3A11yMeta, Md3FocusRing};
+use crate::core::assets::{Md3IconId, material_symbol_glyph};
 use crate::core::events::Md3TextChanged;
+use crate::core::interaction::Md3TouchGestureState;
 use crate::core::states::Md3Disabled;
+use crate::foundations::color::SemanticToken;
 use crate::foundations::state_layer::{StateLayerTokens, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeTextColor};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::math::Rot2;
-use bevy::text::TextColor;
-use bevy::ui::{InteractionDisabled, UiTransform};
+use bevy::picking::Pickable;
+use bevy::prelude::Text;
+use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::ui::{
+    AlignItems, ComputedNode, FlexDirection, InteractionDisabled, Node, PositionType, UiRect,
+    UiTransform, Val,
+};
+use bevy_ui_foundation::scaled_menu_padding_dp;
 
 /// What selecting an entry does to open menus (md-inputs
 /// WP-26-9/MAT-18; Flutter `DropdownMenuCloseBehavior`,
@@ -271,6 +281,208 @@ pub(crate) fn handle_dropdown_menu_nav_key(
     true
 }
 
+/// Focus target for a pointer-opened dropdown menu: Flutter's
+/// `MenuAnchor` moves focus into the menu scope when the menu opens
+/// from a tap (`menu_anchor.dart:677-703`), so the trigger field
+/// paints unfocused (outline border, no caret) while the panel is up.
+/// The highlighted row wins, then the selected row, then the first
+/// enabled row; a menu with no enabled row keeps focus on the panel.
+pub(super) fn dropdown_focus_target(
+    rows: &Query<(Entity, &super::menu_state::Md3MenuItemIndex, &ChildOf)>,
+    menu_entity: Entity,
+    menu: &Md3MenuState,
+) -> Entity {
+    let first_enabled = menu.items.iter().position(|item| !item.disabled);
+    let target = menu
+        .highlighted_index
+        .or(menu.selected_index)
+        .or(first_enabled);
+    let enabled_row = |filter: &dyn Fn(usize) -> bool| {
+        rows.iter()
+            .find(|(_, index, parent)| {
+                parent.0 == menu_entity
+                    && filter(index.0)
+                    && menu.items.get(index.0).is_some_and(|item| !item.disabled)
+            })
+            .map(|(entity, _, _)| entity)
+    };
+    target
+        .and_then(|index| enabled_row(&|candidate| candidate == index))
+        .or_else(|| enabled_row(&|_| true))
+        .unwrap_or(menu_entity)
+}
+
+/// One measurement-strip row for `item`: the menu row's own padding
+/// and text metrics around its label (and icons/shortcut when present).
+fn spawn_strip_row(
+    commands: &mut Commands,
+    strip: Entity,
+    theme: &Md3Theme,
+    item: &Md3MenuItem,
+    row_style: &crate::foundations::typography::TypeStyle,
+    density_horizontal: f32,
+    effective_text_scale: f32,
+    strip_text_color: bevy::color::Color,
+) {
+    let row = commands
+        .spawn((
+            Pickable::IGNORE,
+            ChildOf(strip),
+            Node {
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(12.0),
+                padding: UiRect {
+                    left: Val::Px(scaled_menu_padding_dp(
+                        if item.leading_icon.is_none() {
+                            16.0
+                        } else {
+                            12.0
+                        },
+                        density_horizontal,
+                        effective_text_scale,
+                    )),
+                    right: Val::Px(scaled_menu_padding_dp(
+                        12.0,
+                        density_horizontal,
+                        effective_text_scale,
+                    )),
+                    ..UiRect::default()
+                },
+                ..Node::default()
+            },
+        ))
+        .id();
+    if let Some(icon_name) = &item.leading_icon {
+        commands.spawn((
+            Text::new(material_symbol_glyph(&Md3IconId::Custom(icon_name.clone()))),
+            TextFont {
+                font_size: FontSize::Px(24.0),
+                ..TextFont::default()
+            },
+            TextColor(strip_text_color),
+            ThemeTextColor::new(SemanticToken::OnSurface),
+            Pickable::IGNORE,
+            ChildOf(row),
+        ));
+    }
+    commands.spawn((
+        Text::new(item.label.clone()),
+        TextFont {
+            font_size: FontSize::Px(row_style.size_sp),
+            weight: row_style.font_weight(),
+            ..TextFont::default()
+        },
+        bevy::text::LetterSpacing::Px(row_style.tracking_sp),
+        bevy::text::LineHeight::Px(row_style.line_height_sp),
+        TextColor(strip_text_color),
+        ThemeTextColor::new(SemanticToken::OnSurface),
+        Pickable::IGNORE,
+        ChildOf(row),
+    ));
+    if let Some(shortcut) = &item.shortcut {
+        commands.spawn((
+            Text::new(shortcut.clone()),
+            TextFont {
+                font_size: FontSize::Px(theme.scaled_sp(12.0)),
+                ..TextFont::default()
+            },
+            TextColor(strip_text_color),
+            ThemeTextColor::new(SemanticToken::OnSurface),
+            Pickable::IGNORE,
+            ChildOf(row),
+        ));
+    }
+    if let Some(trailing) = &item.trailing_icon {
+        commands.spawn((
+            Text::new(material_symbol_glyph(&Md3IconId::Custom(trailing.clone()))),
+            TextFont {
+                font_size: FontSize::Px(24.0),
+                ..TextFont::default()
+            },
+            TextColor(strip_text_color),
+            ThemeTextColor::new(SemanticToken::OnSurface),
+            Pickable::IGNORE,
+            ChildOf(row),
+        ));
+    }
+}
+
+/// Spawns the hidden intrinsic-width measurement strip, mirroring
+/// Flutter's `_initialMenu` sizing children (`dropdown_menu.dart:1410-1449`):
+/// one hidden row per entry at the menu row's own padding/text metrics,
+/// plus the floating label at the field text style. The width sync in
+/// [`sync_intrinsic_width`] reads the widest child. Texts carry a
+/// `ThemeTextColor` binding so a theme switch repaints them like every
+/// other spawned label.
+pub(super) fn spawn_measure_strip(
+    commands: &mut Commands,
+    root: Entity,
+    theme: &Md3Theme,
+    items: &[Md3MenuItem],
+    floating_label: &str,
+) -> Entity {
+    let scheme = theme.color_scheme();
+    let density_horizontal = theme.visual_density.horizontal();
+    let effective_text_scale = theme.effective_text_scale();
+    let row_style =
+        theme.resolved_text_style(crate::foundations::typography::TypeScaleToken::LabelLarge);
+    let body_style =
+        theme.resolved_text_style(crate::foundations::typography::TypeScaleToken::BodyLarge);
+    let strip_text_color = scheme.color(SemanticToken::OnSurface);
+    let strip = commands
+        .spawn((
+            Pickable::IGNORE,
+            bevy::prelude::Visibility::Hidden,
+            ChildOf(root),
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                top: Val::Px(0.0),
+                flex_direction: FlexDirection::Column,
+                ..Node::default()
+            },
+        ))
+        .id();
+    for item in items {
+        spawn_strip_row(
+            commands,
+            strip,
+            theme,
+            item,
+            &row_style,
+            density_horizontal,
+            effective_text_scale,
+            strip_text_color,
+        );
+    }
+    let label_row = commands
+        .spawn((
+            Pickable::IGNORE,
+            ChildOf(strip),
+            Node {
+                padding: UiRect::horizontal(Val::Px(4.0)),
+                ..Node::default()
+            },
+        ))
+        .id();
+    commands.spawn((
+        Text::new(floating_label.to_owned()),
+        TextFont {
+            font_size: FontSize::Px(body_style.size_sp),
+            weight: body_style.font_weight(),
+            ..TextFont::default()
+        },
+        bevy::text::LetterSpacing::Px(body_style.tracking_sp),
+        bevy::text::LineHeight::Px(body_style.line_height_sp),
+        TextColor(strip_text_color),
+        ThemeTextColor::new(SemanticToken::OnSurface),
+        Pickable::IGNORE,
+        ChildOf(label_row),
+    ));
+    strip
+}
+
 /// Mirrors the attached [`Md3MenuState::open`] into a dropdown's own state,
 /// rotates the trigger caret with the menu's open progress, and keeps the
 /// caret's accessibility `expanded` flag in step (md-inputs WP-8/T24).
@@ -286,6 +498,69 @@ pub(crate) fn handle_dropdown_menu_nav_key(
 /// `Changed` syncs.
 ///
 /// Writes are presence-checked, so steady frames stay write-free.
+/// Pins an intrinsic-width dropdown root (Flutter `width: null`) to
+/// its measured strip: the widest entry row or the label (plus its
+/// 8 dp of label padding), the 56 dp trailing-icon box (48 dp padded
+/// tap target + 2x4 dp wrapper padding, `dropdown_menu.dart:1515-1552`),
+/// and the leading box, floored at Flutter's 112 dp minimum
+/// (`_RenderDropdownMenuBody`, `dropdown_menu.dart:1623-1745`).
+/// Presence-checked: once the measured width stops changing, the
+/// root node is left untouched.
+fn sync_intrinsic_width(
+    entity: Entity,
+    dropdown: &Md3DropdownMenuState,
+    computed: &Query<&ComputedNode>,
+    root_nodes: &mut Query<&mut Node>,
+) {
+    if dropdown.intrinsic_width
+        && let Some(strip) = dropdown.measure_strip
+        && let Ok(strip_computed) = computed.get(strip)
+    {
+        let content = strip_computed.size().x * strip_computed.inverse_scale_factor;
+        if content > 0.0 {
+            let width = (content + 56.0 + dropdown.intrinsic_leading_dp).max(112.0);
+            if let Ok(mut node) = root_nodes.get_mut(entity)
+                && node.width != Val::Px(width)
+            {
+                node.width = Val::Px(width);
+            }
+        }
+    }
+}
+
+/// Drops the focus a held press on the closed field took: Flutter
+/// focuses its field on tap, not on pointer-down, so while the press
+/// is held the field paints the hovered border with no caret. The
+/// trailing tap either opens the menu (focus moves to a row) or,
+/// with the menu already open, refocuses the field for typing.
+/// Guarded on the closed menu: with the panel open a press on the
+/// anchor is inside the menu scope and must not let the focus watch
+/// read it as focus leaving. The field's own `focused` flag drops
+/// too: the visual sync keeps a held press painted focused while
+/// that flag stands. Unconditional about which entity holds focus:
+/// the press handler may focus an inner native editable entity
+/// rather than the trigger root. The gesture state (not the
+/// interaction pressed flag, which picking writes on the hit
+/// descendant) is the held-press signal on the trigger root.
+fn drop_press_focus(
+    trigger: Entity,
+    open: bool,
+    gestures: &Query<&Md3TouchGestureState>,
+    text_fields: &mut Query<&mut Md3TextFieldState>,
+    focus: &mut Option<bevy::ecs::system::ResMut<InputFocus>>,
+) {
+    if !open
+        && gestures.get(trigger).is_ok_and(|gesture| gesture.active)
+        && let Some(focus) = focus.as_deref_mut()
+        && focus.get().is_some()
+    {
+        focus.clear();
+        if let Ok(mut field_state) = text_fields.get_mut(trigger) {
+            field_state.focused = false;
+        }
+    }
+}
+
 pub(crate) fn sync_dropdown_menu_state_system(
     mut commands: Commands,
     mut focus: Option<bevy::ecs::system::ResMut<InputFocus>>,
@@ -313,11 +588,15 @@ pub(crate) fn sync_dropdown_menu_state_system(
     trigger_tabs: Query<(), With<TabIndex>>,
     trigger_disabled: Query<(), With<Md3Disabled>>,
     mut text_fields: Query<&mut Md3TextFieldState>,
+    mut root_nodes: Query<&mut Node>,
+    computed: Query<&ComputedNode>,
+    gestures: Query<&Md3TouchGestureState>,
 ) {
     let theme_changed = theme
         .as_ref()
         .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed);
     for (entity, mut dropdown) in &mut dropdowns {
+        sync_intrinsic_width(entity, &dropdown, &computed, &mut root_nodes);
         let trigger = dropdown.trigger;
         // WP-8/DD2: runtime disabled flips also reach the inner field.
         if let Ok(mut field_state) = text_fields.get_mut(trigger)
@@ -424,6 +703,7 @@ pub(crate) fn sync_dropdown_menu_state_system(
         if dropdown.open != open {
             dropdown.open = open;
         }
+        drop_press_focus(trigger, open, &gestures, &mut text_fields, &mut focus);
         let raw = transition.map_or_else(|| f32::from(u8::from(open)), |transition| transition.raw);
         let rotation = Rot2::radians(core::f32::consts::PI * raw);
         for (arrow, mut transform, mut meta, _, _) in &mut arrows {

@@ -442,6 +442,30 @@ final Map<String, Fault> faults = <String, Fault>{
       ),
     ),
   ),
+  'menu_popup_wrong_icon': Fault(
+    'menu_popup',
+    (_) => PopupMenuButton<String>(
+      onSelected: (_) {},
+      icon: const Icon(Icons.settings),
+      itemBuilder: (_) => const <PopupMenuEntry<String>>[
+        PopupMenuItem<String>(value: 'one', child: Text('One')),
+        PopupMenuItem<String>(value: 'two', child: Text('Two')),
+        PopupMenuItem<String>(value: 'three', child: Text('Three')),
+      ],
+    ),
+  ),
+  'dropdown_menu_wrong_selection': Fault(
+    'dropdown_menu',
+    (_) => const DropdownMenu<String>(
+      label: Text('Fruit'),
+      initialSelection: 'Apple',
+      dropdownMenuEntries: <DropdownMenuEntry<String>>[
+        DropdownMenuEntry<String>(value: 'Apple', label: 'Apple'),
+        DropdownMenuEntry<String>(value: 'Banana', label: 'Banana'),
+        DropdownMenuEntry<String>(value: 'Cherry', label: 'Cherry'),
+      ],
+    ),
+  ),
 };
 
 Widget _insetChip(BuildContext context) {

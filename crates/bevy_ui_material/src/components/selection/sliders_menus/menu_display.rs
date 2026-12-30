@@ -7,10 +7,10 @@
 
 use super::menu_portal::popup_panel_position;
 use super::menu_state::{
-    MENU_CLOSE_SECS, MENU_OPEN_SECS, Md3MenuAnchor, Md3MenuItemFade, Md3MenuItemIndex, Md3MenuKind,
-    Md3MenuState, Md3MenuTransition, Md3PopupMenuPosition, initial_menu_scroll_offset_dp,
-    menu_height_fraction, menu_item_opacity, menu_opacity_fraction,
-    menu_panel_width_constraints_dp, menu_stepped_width_dp,
+    Md3MenuAnchor, Md3MenuItemFade, Md3MenuItemIndex, Md3MenuKind, Md3MenuState, Md3MenuTransition,
+    Md3PopupMenuPosition, initial_menu_scroll_offset_dp, menu_height_fraction, menu_item_opacity,
+    menu_opacity_fraction, menu_panel_width_constraints_dp, menu_popup_width_fraction,
+    menu_stepped_width_dp,
 };
 use super::menu_submenu::Md3SubmenuPanel;
 use crate::core::events::Md3MenuOpened;
@@ -31,7 +31,6 @@ use bevy::ui::{
     UiGlobalTransform, Val,
 };
 use bevy::ui_widgets::MenuFocusState;
-use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{OverlayPortal, ScrollViewState, TickerGate};
 
 /// Advances menu open/close transitions and mirrors them into the popup.
@@ -41,10 +40,14 @@ use bevy_ui_foundation::{OverlayPortal, ScrollViewState, TickerGate};
 /// never repainted the surface.
 ///
 /// This system keeps the popup in lockstep: opening runs the kind's opening
-/// controller (300 ms for popup menus, 500 ms for anchors/dropdowns) with the
-/// panel height curve `Cubic(.3, 0, 0, 1)`, the `Interval(0, 0.1)` opacity
-/// leg, and staggered per-item fades; closing runs the 150 ms reverse with the
-/// flipped emphasized-accelerate height tween.
+/// controller (300 ms for popup menus, 500 ms for anchors/dropdowns,
+/// instant for a `DropdownMenu` panel) with the panel height curve
+/// `Cubic(.3, 0, 0, 1)`, the `Interval(0, 0.1)` opacity leg, and
+/// staggered per-item fades; closing runs the kind's reverse (150 ms
+/// for anchored menus, the popup route's 300 ms, instant for a
+/// `DropdownMenu`) with the flipped emphasized-accelerate height
+/// tween. Popup panels follow the popup route's own interval curves
+/// instead (see `menu_height_fraction`).
 ///
 /// The surface stays mounted (`Display::Flex`) for the whole closing run
 /// and only unmounts when the controller settles at `0.0`.
@@ -247,15 +250,25 @@ pub(crate) fn sync_menu_display_system(
         let opening = state.is_open();
         let target = f32::from(u8::from(opening));
         let was_settled = (transition.raw - target).abs() <= f32::EPSILON;
-        // F34: opening duration follows the surface kind (PopupMenu 300 ms,
-        // MenuAnchor/Dropdown 500 ms); stored on the transition at spawn.
-        let open_duration = positive_or(transition.open_duration_secs, MENU_OPEN_SECS);
+        // F34: durations follow the surface kind (PopupMenu 300 ms both
+        // ways, MenuAnchor/Dropdown 500 ms open / 150 ms close,
+        // DropdownMenu instant); stored on the transition at spawn. A
+        // zero duration snaps to the target in one frame, like Flutter's
+        // `Duration.zero` controller for an unanimated anchor.
+        let open_duration = transition.open_duration_secs;
+        let close_duration = transition.close_duration_secs;
         if reduced_motion || !dt_secs.is_finite() {
             transition.raw = target;
         } else if opening {
-            transition.raw = (transition.raw + dt_secs.max(0.0) / open_duration).min(1.0);
+            if open_duration > 0.0 && open_duration.is_finite() {
+                transition.raw = (transition.raw + dt_secs.max(0.0) / open_duration).min(1.0);
+            } else {
+                transition.raw = target;
+            }
+        } else if close_duration > 0.0 && close_duration.is_finite() {
+            transition.raw = (transition.raw - dt_secs.max(0.0) / close_duration).max(0.0);
         } else {
-            transition.raw = (transition.raw - dt_secs.max(0.0) / MENU_CLOSE_SECS).max(0.0);
+            transition.raw = target;
         }
         // Entity-anchored panels carry a foundation `OverlayPortal` for
         // positioning; its `open` mirrors *mounted* (animating or open) so
@@ -360,10 +373,14 @@ pub(crate) fn sync_menu_display_system(
         // exact cap instead.
         if transition.kind.clamps_width()
             && state.cross_axis_unconstrained
+            && settled
             && let Ok((computed, _)) = anchors.get(entity)
         {
+            // Settled-only: mid-animation the computed width is the
+            // width-factored box, which must not feed the step grid.
             let measured_dp = computed.size().x * computed.inverse_scale_factor;
             if measured_dp > 0.0 {
+                transition.measured_width_dp = measured_dp;
                 let next_min = Val::Px(menu_stepped_width_dp(measured_dp));
                 if node.min_width != next_min {
                     node.min_width = next_min;
@@ -372,6 +389,7 @@ pub(crate) fn sync_menu_display_system(
         }
         if settled && node.height != Val::Auto {
             node.height = Val::Auto;
+            node.width = Val::Auto;
             // WP-13/SCROLL-17: a settled panel scrolls its (possibly
             // `max_height`-capped) content through the foundation root
             // instead of painting rows past the panel box. Uncapped
@@ -397,8 +415,15 @@ pub(crate) fn sync_menu_display_system(
                         .border_token
                         .map_or(bevy::prelude::Color::NONE, |token| scheme.color(token))
                 });
-                transition.highlight_color =
-                    scheme.color(SemanticToken::OnSurface).with_alpha(0.12);
+                let (highlight, hover, pressed, focused) = super::menu_state::menu_row_colors(
+                    transition.kind,
+                    scheme.color(SemanticToken::OnSurface),
+                    transition.surface_color,
+                );
+                transition.highlight_color = highlight;
+                transition.hover_color = hover;
+                transition.pressed_color = pressed;
+                transition.focused_color = focused;
                 let backdrop = transition
                     .background_override
                     .unwrap_or_else(|| scheme.color(transition.background_token));
@@ -430,14 +455,44 @@ pub(crate) fn sync_menu_display_system(
             continue;
         }
 
+        let count = state.items.len();
         if settled {
             background.0 = transition.surface_color;
             *border = BorderColor::all(transition.border_color);
+            if node.width != Val::Auto {
+                node.width = Val::Auto;
+            }
         } else {
-            let height_fraction = menu_height_fraction(transition.raw, opening);
+            let height_fraction =
+                menu_height_fraction(transition.raw, opening, transition.kind, count);
             node.height = Val::Px((transition.full_height_dp * height_fraction).max(0.0));
             node.overflow = Overflow::clip();
-            let opacity = menu_opacity_fraction(transition.raw, opening);
+            // Popup panels also animate their width factor
+            // (`popup_menu.dart:772`): the visible box grows from the
+            // panel's left edge at the stepped full width. The full
+            // width is captured from the settled layout (or the first
+            // laid-out frame while `width` is still `Auto`).
+            if transition.kind == Md3MenuKind::PopupMenu {
+                if transition.measured_width_dp <= 0.0
+                    && node.width == Val::Auto
+                    && let Ok((computed, _)) = anchors.get(entity)
+                {
+                    let measured = computed.size().x * computed.inverse_scale_factor;
+                    if measured > 0.0 {
+                        transition.measured_width_dp = measured;
+                    }
+                }
+                if transition.measured_width_dp > 0.0 {
+                    let width_fraction = menu_popup_width_fraction(transition.raw, opening, count);
+                    let animated_width = (transition.measured_width_dp * width_fraction).max(0.0);
+                    node.width = Val::Px(animated_width);
+                    // The 112 dp minimum would clamp the factored box
+                    // back to full width; Flutter's widthFactor box
+                    // shrinks below the child's minimum.
+                    node.min_width = Val::Px(animated_width);
+                }
+            }
+            let opacity = menu_opacity_fraction(transition.raw, opening, transition.kind);
             background.0 = transition
                 .surface_color
                 .with_alpha(transition.surface_color.alpha() * opacity);
@@ -450,14 +505,14 @@ pub(crate) fn sync_menu_display_system(
 
         // Per-item stagger: fade every text in the row by the item's slice
         // of the controller run.
-        let count = state.items.len();
         let child_entities: Vec<Entity> = children.iter().copied().collect();
         for child in child_entities {
             let Ok((index_marker, mut fade, row_children)) = rows.get_mut(child) else {
                 continue;
             };
             let _ = index_marker;
-            let opacity = menu_item_opacity(transition.raw, opening, fade.index, count);
+            let opacity =
+                menu_item_opacity(transition.raw, opening, fade.index, count, transition.kind);
             // Disabled rows (base alpha below full opacity) re-solve
             // their tint for the new scheme on the theme-change
             // frame: store the fresh alpha so later fade frames keep
