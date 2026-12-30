@@ -358,129 +358,57 @@ reason = "Rasterization of the label line with Two focused: the same residual as
 
 [[difference]]
 case = "chip_filter"
-shot = "select_30ms"
-area = [23, 28, 122, 68]
-shape = 180
-tone = 132.2
-hue = 19.6
-reason = "Touch splash disc at 30 ms: the background snaps to secondaryContainer on both sides ((232,222,248) at (35,33)) and the drawer/label geometry now matches (label ink starts x44.5 in the kit against x45 in Flutter); the fading splash differs across the disc (diffuse diff up to 65/255 over the chip, kit InkRipple smooth disc against Flutter InkSparkle speckles around the tap point (72,48))."
-
-[[difference]]
-case = "chip_filter"
 shot = "select_100ms"
-area = [23, 28, 124, 68]
-shape = 162
-tone = 95.5
-hue = 18.7
-reason = "Checkmark glyph at 100 ms: drawer and label geometry now match Flutter (label ink x60.5 on both sides, drawer driven by its separate 150 ms controller) and both backgrounds snapped to secondaryContainer at the toggle; the remaining diff cluster is the checkmark box (x35.5..45, y45.5..51.5): Flutter draws the stroke path progressively (ink x35.5..40.5) while the kit scales its font glyph with the interval value (ink x39..45), plus glyph edges under the fading press splash."
-
-[[difference]]
-case = "chip_filter"
-shot = "select_195ms"
-area = [23, 28, 124, 68]
-shape = 146
-tone = 92.1
-hue = 15.1
-reason = "Splash fade residue at 195 ms: geometry and settled colours match, but the fading splash disc still tints the interior (214,208,224) in the kit against (219,213,229) in Flutter at (35,33) and (90,36), and glyph edges under it are covered differently."
-
-[[difference]]
-case = "chip_filter"
-shot = "press_selected_100ms"
-area = [23, 28, 125, 70]
-shape = 142
-tone = 87.6
-hue = 15.7
-reason = "Pressed splash on the selected chip: sampled interior tint now matches ((216,208,228) on both sides at (35,33) and (110,40)) and chip height is 38 dp on both sides (painted y29..67); remaining is glyph coverage under the disc and the disc edge itself (kit InkRipple disc against Flutter InkSparkle)."
+area = [35, 30, 92, 66]
+shape = 160
+tone = 81.2
+hue = 6.1
+reason = "Checkmark glyph and label/disc edge at 100 ms: the dominant cluster is the checkmark box (Flutter stroke ink x35.5..40.5 against kit scaled glyph x39..45, sampled (40,49) background (232,222,248) in Flutter against glyph ink (112,106,125) in the kit - glyph design separate from the splash); disc samples now match ((58,48): (220,214,230) against (221,215,230); (88,48): (229,220,244) against (226,217,238)) and label ink bbox matches on both sides."
 
 [[difference]]
 case = "chip_filter"
 shot = "deselect_30ms"
-area = [23, 28, 125, 69]
-shape = 152
-tone = 99.4
-hue = 51.2
-reason = "Deselection at 30 ms: drawer/label geometry now matches (label ink x59.5 in the kit against x60 in Flutter, drawer still ~90% open on its reverse interval) and sampled interiors match within 2/255; remaining is the fading splash disc (diffuse diff up to 59/255, kit InkRipple against Flutter InkSparkle) and the fading checkmark glyph design (full-size font glyph at reduced alpha against Flutter faded stroke path; ink x36.5..47 against x35..46)."
+area = [34, 44, 48, 52]
+shape = 99
+tone = 31.2
+hue = 11.6
+reason = "Fading checkmark glyph at 30 ms (separate from the splash): glyph-box ink sum 32.2 in Flutter against 17.8 in the kit; sampled (40,49) glyph ink (126,118,142) in Flutter against background (227,223,228) in the kit. Sampled interiors match ((231,227,233) at (35,33) both sides) and the border side colour now matches during the lerp (top (151,148,154) against (151,149,153) at (70,29.5); bottom (151,148,154) against (155,152,158) at (70,66.5)) with the fading shadow below it matching ((236,231,238) against (231,226,233) at (70,67.0)); bottom-row corner AA still differs by at most 20/255 (mean 1.6 along the row)."
 
 [[difference]]
 case = "chip_filter"
-shot = "deselect_100ms"
-area = [24, 28, 125, 68]
-shape = 180
-tone = 145.9
-hue = 48.9
-reason = "Splash fade residue at 100 ms of deselection: the drawer is closed and the label is back at its rest position on both sides with colours snapped to surface; the interior still differs by the fading splash disc (221,217,222 in the kit against 226,222,227 in Flutter at (35,33)), and glyph edges under it cover differently."
-
-[[difference]]
-case = "chip_filter"
-shot = "deselect_195ms"
-area = [24, 28, 102, 68]
-shape = 155
-tone = 62.3
-hue = 2.6
-reason = "Splash fade residue at 195 ms of deselection: the drawer is closed and the label is back at its rest position on both sides with colours snapped to surface; the interior still differs by the fading splash disc (224,220,225 in the kit against 228,224,230 in Flutter at (35,33)), and glyph edges under it cover differently."
-
-[[difference]]
-case = "chip_input"
-shot = "select_30ms"
-area = [23, 28, 109, 68]
-shape = 180
-tone = 107.3
-hue = 12.9
-reason = "Mouse splash disc at 30 ms after select: background snapped on both sides and drawer/label geometry matches (label ink x44 in the kit against x44 in Flutter); the fading splash disc differs across the chip (diffuse diff up to 63/255, kit InkRipple against Flutter InkSparkle)."
-
-[[difference]]
-case = "chip_input"
-shot = "deselect_100ms"
-area = [24, 28, 110, 68]
-shape = 180
-tone = 113.6
-hue = 5.7
-reason = "Fading touch splash at 100 ms after deselect: geometry and interior colour match ((243,237,245) on both sides at (35,33)), but Flutter disc edge still tints the chip right border column (kit (243,237,245) against Flutter (206,201,210) at (83.5,48)) and label glyph edges under the disc cover differently."
+shot = "deselect_30ms"
+area = [115, 38, 116, 58]
+shape = 6
+tone = 5.0
+hue = 0.3
+reason = "Disc edge at the right border at 30 ms: sampled (115.5,48) (228,224,230) in Flutter against (230,226,231) in the kit (at most 2/255 in this strip) - the soft disc boundary lands about a pixel apart."
 
 [[difference]]
 case = "chip_input"
 shot = "select_100ms"
-area = [25, 30, 102, 66]
+area = [35, 46, 46, 53]
 shape = 123
-tone = 57.5
+tone = 62.2
 hue = 41.3
-reason = "Selection animation at 100 ms: drawer and label geometry now match Flutter (label ink x60 on both sides, drawer driven by its separate 150 ms controller) and backgrounds snapped at the toggle on both sides; remaining diff clusters are the checkmark glyph (x35.5..45, y45.5..51.5: Flutter progressive stroke path against the kit scaled font glyph) and the fading splash disc interior ((209,203,218) in the kit against (214,208,223) in Flutter at (35,33))."
+reason = "Checkmark glyph at 100 ms (separate from the splash): Flutter draws the stroke path progressively (ink x35.5..40.5, y46.5..51.5, sum 19.2) while the kit scales its font glyph with the interval value (ink x39..45, y46..50, sum 11.3); sampled (40,49) is background (214,208,223) in Flutter against glyph ink (123,111,156) in the kit. The splash disc interior matches elsewhere in the chip."
 
 [[difference]]
-case = "chip_choice"
-shot = "press_100ms"
-area = [23, 28, 127, 70]
-shape = 142
-tone = 90.3
-hue = 13.3
-reason = "Pressed splash on the selected chip: sampled interior tint now matches ((216,208,228) on both sides at (35,33) and (110,40)) and chip height is 38 dp on both sides; remaining is glyph coverage under the disc and the disc edge itself (kit InkRipple disc against Flutter InkSparkle)."
-
-[[difference]]
-case = "chip_choice"
-shot = "deselect_30ms"
-area = [23, 28, 124, 69]
-shape = 149
-tone = 64.7
-hue = 32.4
-reason = "Deselection at 30 ms: the drawer closes on its own reverse interval on both sides (label ink x59.5 on both sides, still near its selected position) and sampled interiors match within 2/255 ((230,225,231) in the kit against (231,227,233) in Flutter at (35,33)); remaining is the fading splash disc (diffuse diff up to 68/255, kit InkRipple against Flutter InkSparkle) and the fading checkmark glyph design (full-size font glyph at reduced alpha against Flutter faded stroke path)."
-
-[[difference]]
-case = "chip_choice"
-shot = "deselect_100ms"
-area = [24, 28, 121, 68]
-shape = 153
-tone = 129.2
-hue = 51.0
-reason = "Splash fade residue at 100 ms of deselection: the drawer is closed and the label is back at its rest position on both sides; the interior still differs by the fading splash disc (221,217,222 in the kit against 226,222,227 in Flutter at (35,33)), and glyph edges under it cover differently."
+case = "chip_input"
+shot = "select_100ms"
+area = [98, 32, 104, 64]
+shape = 6
+tone = 4.4
+hue = 3.6
+reason = "Disc tint at the chip right strip at 100 ms: sampled (100,48) dp (216,209,227) in Flutter against (213,208,223) in the kit (at most 4/255 across x96..101 at y36..62) plus the top-right corner pixel; the disc interior elsewhere matches ((214,208,223) in Flutter against (213,208,223) in the kit at (35,48))."
 
 [[difference]]
 case = "chip_choice"
 shot = "deselect_30ms"
-area = [34, 28, 124, 68]
-shape = 148
-tone = 91.5
-hue = 17.3
-reason = "Deselection at 30 ms: the drawer closes on its own reverse interval on both sides (label ink x59.5 on both sides, still near its selected position) and sampled interiors match within 2/255 ((230,225,231) in the kit against (231,227,233) in Flutter at (35,33)); remaining is the fading splash disc (diffuse diff up to 68/255, kit InkRipple against Flutter InkSparkle) and the fading checkmark glyph design (full-size font glyph at reduced alpha against Flutter faded stroke path, ink x35..47.5 on both sides)."
+area = [35, 44, 48, 52]
+shape = 99
+tone = 31.6
+hue = 11.6
+reason = "Fading checkmark glyph at 30 ms (separate from the splash): glyph-box ink sum 31.9 in Flutter against 17.8 in the kit; sampled (40,49) glyph ink (126,118,142) in Flutter against background (231,227,232) in the kit. Sampled interiors match within 1/255 ((221,217,221) against (221,218,222) at (90,36)) and the border side colour now matches Flutter during the toggle (top (151,148,154) against (151,149,153) at (70,29.5); bottom (151,148,154) against (155,152,158) at (70,66.5)) with the fading shadow below it matching ((236,231,238) against (231,226,233) at (70,67.0)); bottom-row corner AA still differs by at most 24/255 (mean 1.6 along the row)."
 
 [[difference]]
 case = "fab"
@@ -746,11 +674,11 @@ reason = "Home glyph: same onSecondaryContainer colour (darkest (74,68,88)), sam
 [[difference]]
 case = "navigation_bar"
 shot = "selected_100ms"
-area = [252, 37, 316, 70]
-shape = 153
-tone = 144.0
-hue = 17.0
-reason = "Indicator pill at 100 ms: geometry and hover tint now match (inside the pill both paint (223,213,238) - theme hover black at 4% over secondaryContainer, navigation_bar.dart:645-653 with theme_data.dart:562; measured scaled pill x259..308.5 in the kit against x259.5..308 in Flutter, centred 283.75, the 0.4 start scale along easeInOutCubicEmphasized over the 500 ms controller, navigation_bar.dart:845-858; the hover ring out to the full 64 dp stadium is present on both sides, one byte apart in the kit (232,226,234) against (233,227,234)). What remains is Flutter's touch splash patch (214,208,223) at x275.5..292, y58.5..69.5 - the theme splash colour 0x66C8C8C8 (theme_data.dart:596) expanding from the tap point over the hovered pill - which the kit does not paint: destinations carry no splash ripple."
+area = [270, 44, 298, 63]
+shape = 17
+tone = 5.0
+hue = 3.2
+reason = "Favourite-heart glyph edges under the splash at 100 ms: ink bboxes x274..277.5 and x290..293.5 (counts 86/83 and 70/68, sums 45.7/42.6 and 36.9/34.2) match both sides; sampled (274,55) (218,210,230) in Flutter against (214,207,224) in the kit and (294,56) (218,210,229) against (214,207,224) - at most 6/255 at the side edges; the largest pixel is the heart bottom tip at (284,62.5): glyph ink (79,73,93) in Flutter against disc tint (211,205,219) in the kit (Material Symbols heart is shorter there). The pill, hover tint and splash disc match elsewhere in the pill (sampled (284,64) within 4/255)."
 
 [[difference]]
 case = "navigation_bar"
@@ -760,15 +688,6 @@ shape = 169
 tone = 73.8
 hue = 2.0
 reason = "Home glyph at 100 ms: outline on both sides (Flutter swaps to home_outlined when its selection animation reverses, navigation_bar.dart:473-477; the kit swaps the selected_icon off at the flip and paints FILL 0). Measured same onSurfaceVariant colour (darkest (73,69,78) both sides); Flutter ink bbox x66.5..85 (492 px) against the kit Material Symbols outline x68..83.5 (488 px) - font design only, about 2.5 dp narrower at the edges, centres match."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_250ms"
-area = [252, 38, 316, 70]
-shape = 144
-tone = 144.0
-hue = 8.0
-reason = "Indicator pill at 250 ms: geometry identical (x253..314.5 on both sides, centred 283.75) and the hover tint matches ((223,213,238) in the kit - theme hover black at 4% over secondaryContainer). Flutter additionally paints its touch splash over the whole pill - (214,208,223), the theme splash 0x66C8C8C8 at full coverage over the hovered pill (theme_data.dart:596) - while the kit destinations carry no splash ripple, so the kit stops at the hover tint."
 
 [[difference]]
 case = "navigation_bar"
@@ -809,11 +728,11 @@ reason = "Hover area spanning the selected home pill and the hovered Search dest
 [[difference]]
 case = "navigation_rail"
 shot = "switch_100ms"
-area = [36, 81, 116, 152]
-shape = 180
-tone = 146.3
-hue = 23.0
-reason = "Switch at 100 ms: controllers and curves match - both sides run the 200 ms rail destination controllers (kThemeAnimationDuration, navigation_rail.dart:618) with the indicator scale along easeInOutCubicEmphasized from its 0.4 floor (navigation_bar.dart:866-870) and the 100 ms fade; measured pill geometry is identical (x61..114.5, y82..113.5 on both sides at the 44 dp pitch) and the hover tint matches within one byte (kit (227,217,243), Flutter (227,217,244) - primary at 4% over secondaryContainer, navigation_rail.dart:973-975). What remains is Flutter's touch splash patch (212,201,232) at x65..78.5, y104..113.5 on the new pill - the primary-at-12% splash (navigation_rail.dart:970-972) expanding from the tap point - which the kit does not paint: destinations carry no splash ripple. The home glyph swap is instant on both sides (navigation_rail.dart:536-544); its remaining difference is the font design (see the switch home entry)."
+area = [63, 95, 79, 103]
+shape = 20
+tone = 5.6
+hue = 3.2
+reason = "Disc edge at the pill top-left at 100 ms: sampled (70,99) (220,209,238) in Flutter against (215,204,233) in the kit (at most 5/255, no other ink in this box on either side); pill geometry and ink sums match ((72,108): (212,201,232) against (211,201,231); sums 1257 against 1255 over the whole switch area)."
 
 [[difference]]
 case = "navigation_rail"
@@ -832,15 +751,6 @@ shape = 180
 tone = 147.4
 hue = 2.0
 reason = "Home glyph: the group is centred at x88 on both sides now (navigation_rail.dart:593-595 in the 128 dp loose width) and the outline glyph is onSurfaceVariant on both, swapped instantly at the tap (navigation_rail.dart:536-544). What remains is the font design: Material Symbols outline ink measures x80..95.5, y46..62.5 (440 dark px) against Material Icons home_outlined x79..96.5, y45.5..61.5 (384 px), centres both 87.75."
-
-[[difference]]
-case = "list_tile"
-shot = "press_100ms"
-area = [21, 22, 339, 99]
-shape = 211
-tone = 133.6
-hue = 4.7
-reason = "Press ripple at 100ms: Flutter's splash centred on the press point has spread flat across the tile, while the kit ripple (Md3RippleState on the tile in lists/item.rs) paints a broad gradient strongest toward the right at the same virtual time. Tile geometry itself matches."
 
 [[difference]]
 case = "alert_dialog"
@@ -1095,33 +1005,6 @@ hue = 3.2
 reason = "Label glyph edge under the press splash: sampled (79.5,33.5) dp kit (153,142,181) against Flutter (132,118,166), at most 24/255; button geometry, colours and splash coverage match elsewhere in this area, only this glyph edge row is covered differently by the two renderers."
 
 [[difference]]
-case = "chip_assist"
-shot = "press_100ms"
-area = [89, 41, 93, 44]
-shape = 7
-tone = 4.1
-hue = 0.3
-reason = "Press splash disc edge at the right of the chip: sampled (91.5,41) dp kit (216,213,217) against Flutter (223,221,224), at most 8/255; chip geometry and label are identical — the kit InkRipple disc edge lands differently from Flutter's highlight disc at the boundary."
-
-[[difference]]
-case = "chip_assist"
-shot = "press_100ms"
-area = [80, 54, 90, 58]
-shape = 4
-tone = 5.2
-hue = 0.1
-reason = "Press splash disc edge below the chip centre: sampled (89.5,56) dp kit (215,213,217) against Flutter (222,220,223), at most 7/255; chip geometry and label are identical — same disc-edge mechanism as the upper entry."
-
-[[difference]]
-case = "chip_input"
-shot = "press_100ms"
-area = [55, 38, 61, 44]
-shape = 6
-tone = 3.7
-hue = 0.7
-reason = "Label glyph edge under the press splash: at (58,42.5) dp the kit measures (182,180,184) against Flutter (73,69,78) — the label stem covers the pixel in Flutter and only partly in the kit; chip geometry and press disc match elsewhere in this area."
-
-[[difference]]
 case = "fab"
 shot = "rest"
 area = [63, 78, 75, 84]
@@ -1318,15 +1201,6 @@ shape = 3
 tone = 5.3
 hue = 0.6
 reason = "Shadow falloff below the bottom corners (disabled FAB, same shadow geometry as fab/rest): the kit shadow is up to 7/255 too light there (at (37.5,80.5) dp kit (201,196,203) against Flutter (195,190,196), measured identical to fab/rest): Bevy's separable rounded-box-shadow is a mask blur that loses coverage below the bottom corners where Flutter's drawShadow coverage follows the distance to the shape (corner radius growing with the blur; same mechanism as the card_elevation_12 entries)."
-
-[[difference]]
-case = "segmented_button"
-shot = "press_week_100ms"
-area = [124, 57, 127, 61]
-shape = 17
-tone = 3.3
-hue = 1.3
-reason = "Press splash disc edge inside the Week segment: sampled (125.5,58.5) dp kit (211,205,213) against Flutter (208,204,211); segment geometry, wrapped label and divider columns match, only the fading splash disc boundary lands slightly differently here (kit InkRipple disc against Flutter InkSparkle)."
 
 [[difference]]
 case = "switch"
@@ -2098,29 +1972,29 @@ reason = "Rasterization: the active 'Map' label agrees in measured position (x34
 [[difference]]
 case = "tooltip_long_press"
 shot = "press_100ms"
-area = [25, 28, 105, 68]
-shape = 77
-tone = 42.4
-hue = 18.4
-reason = "Trigger-button touch feedback before any tooltip shows (the tooltip is correctly absent on both sides at 100ms): Flutter's InkSparkle stays local to the touch point (centre (64,48)dp flutter (201,195,215) while the pill edge (40,48)dp is still the base (101,85,143)), but the kit tints the whole pill with its pressed state layer ((40,48)dp kit (121,107,157), (90,48)dp kit (133,120,166))."
+area = [24, 28, 106, 68]
+shape = 69
+tone = 31.3
+hue = 15.1
+reason = "Trigger-button touch at 100 ms: Flutter's pill is pixel-identical to rest (measured max diff 0 over the pill) because its tap-down waits for the gesture-arena deadline (kPressTimeout 100 ms, gestures/tap.dart) against RawTooltip's competing long-press recognizer; the kit has no gesture arena and starts the press at touch-down (sampled (40,48): base (101,85,143) in Flutter against (109,94,149) in the kit). No tooltip shows on either side yet; the largest single pixel is the pill right rim at (105,46) (background (250,244,253) in Flutter against pill (118,104,153) in the kit)."
 
 [[difference]]
 case = "tooltip_long_press"
 shot = "press_400ms"
-area = [26, 29, 104, 67]
-shape = 7
-tone = 7.0
-hue = 1.0
-reason = "Trigger pill at the end of the touch press: the uniform pressed tint now matches within 7/255 ((40,48)dp flutter (128,116,163) against kit (135,122,168)); the remaining difference is the touch-sparkle centre ((64,48)dp flutter (210,206,223) against kit (135,122,168), over few pixels) and pill-rim coverage. No tooltip on either side yet (long-press timeout 500ms)."
+area = [24, 28, 106, 68]
+shape = 5
+tone = 5.9
+hue = 2.0
+reason = "Trigger pill at 400 ms: uniform tint matches within 5/255 (sampled (40,48): (128,116,163) in Flutter against (125,111,160) in the kit; ink sum 693 against 658); remaining is the ~100 ms arena-deadline offset (Flutter's splash/highlight start at the tap deadline, the kit's at touch-down - see press_100ms) and speckle pixels. No tooltip yet (long-press timeout 500 ms); the largest single pixel is the pill right rim at (105,46)."
 
 [[difference]]
 case = "tooltip_long_press"
 shot = "released_100ms"
-area = [26, 29, 104, 67]
+area = [24, 28, 106, 68]
 shape = 8
 tone = 8.0
 hue = 3.0
-reason = "Trigger pill 100ms after release: the kit still tints the pill uniformly ((40,48)dp kit (109,94,149) against flutter base (102,86,144)) while Flutter's touch sparkle lingers only at the centre ((64,48)dp flutter (201,195,216) against kit (109,94,149), over few pixels); the remaining shape-8 difference is pill-rim coverage."
+reason = "Trigger pill 100 ms after release: Flutter is back at base ((102,86,144) at (40,48)) while the kit highlight is still draining its 200 ms fade ((109,94,149)); remaining is the same arena-timing offset as press_100ms (Flutter's press started at the 100 ms tap deadline and its highlight ended at the long-press arena win, the kit's runs touch-down to release); the largest single pixel is the pill right rim at (105,46)."
 
 [[difference]]
 case = "badge_small"
@@ -2170,11 +2044,11 @@ reason = "Mid-exit-fade bubble, mirroring hover_50ms: fill within 5/255 ((30,76)
 [[difference]]
 case = "tooltip_long_press"
 shot = "press_600ms"
-area = [25, 28, 105, 68]
-shape = 17
-tone = 17.0
-hue = 7.2
-reason = "Trigger pill only (the tooltip bubble is pixel-identical now; its earlier merged finding split into this pill entry): Flutter's touch sparkle centre ((64,48)dp flutter (205,200,219) against kit (128,115,163)) against the kit's uniform pressed tint (edges (40,48)dp flutter (114,98,153) against kit (128,115,163)) — same touch-feedback mechanism as the press_100ms/press_400ms entries."
+area = [24, 28, 106, 68]
+shape = 5
+tone = 6.0
+hue = 3.0
+reason = "Trigger pill at 600 ms: sampled edge tint within 5/255 ((114,98,153) in Flutter against (117,103,155) in the kit; ink sum 1054 against 938); remaining is the arena-timing offset (Flutter's long-press arena win ends its pressed highlight near 500 ms, the kit's persists to release - see press_100ms) and speckle pixels. The tooltip bubble matches; the largest single pixel is the pill right rim at (105,46)."
 
 [[difference]]
 case = "cupertino_segmented"
@@ -3810,15 +3684,6 @@ reason = "Panel fade tone at 50 ms: interior measures (231,226,233) against Flut
 [[difference]]
 case = "menu_popup"
 shot = "opening_150ms"
-area = [35, 49, 68, 62]
-shape = 170
-tone = 84.5
-hue = 3.1
-reason = "Rasterization: the label glyphs sit in the same place on both sides but are covered differently by the two renderers (same mechanism as the textfield glyph entries)."
-
-[[difference]]
-case = "menu_popup"
-shot = "opening_150ms"
 area = [37, 97, 69, 110]
 shape = 37
 tone = 23.1
@@ -3864,24 +3729,6 @@ reason = "Shadow falloff below the bottom corners: the kit shadow is slightly to
 [[difference]]
 case = "menu_popup"
 shot = "press_item_100ms"
-area = [25, 128, 89, 175]
-shape = 192
-tone = 106.7
-hue = 5.1
-reason = "Pressed row: Flutter's InkWell highlight/splash stack is still expanding at 100 ms (speckles land on different pixels, same mechanism as the fab press entries) where the kit paints its flat pressed layer; the settled press colour matches."
-
-[[difference]]
-case = "menu_popup"
-shot = "press_item_100ms"
-area = [82, 129, 108, 175]
-shape = 7
-tone = 4.8
-hue = 3.2
-reason = "Pressed row: Flutter's InkWell highlight/splash stack is still expanding at 100 ms (speckles land on different pixels, same mechanism as the fab press entries) where the kit paints its flat pressed layer; the settled press colour matches."
-
-[[difference]]
-case = "menu_popup"
-shot = "press_item_100ms"
 area = [25, 187, 30, 190]
 shape = 2
 tone = 0.9
@@ -3900,11 +3747,11 @@ reason = "Shadow falloff below the bottom corners: the kit shadow is slightly to
 [[difference]]
 case = "menu_popup"
 shot = "closing_50ms"
-area = [23, 127, 137, 177]
-shape = 192
-tone = 111.8
-hue = 4.0
-reason = "Closing phase: at 50 ms Flutter's pressed-row highlight is still fading with the route's reverse curve (row measures (223,219,224) at (120,160)dp) while the kit row already shows the flat 12% highlight (216,211,218); panel geometry matches."
+area = [24, 128, 136, 176]
+shape = 10
+tone = 7.8
+hue = 2.0
+reason = "Closing row tint at 50 ms: sampled (60,144) (221,219,222) in Flutter against (217,213,218) in the kit and (120,160) (223,219,225) against (218,215,219) - at most 6/255 across the row while the pressed highlight and splash fade with the route's reverse curve; panel geometry matches; the largest single pixel is a label stem at (55.5,149): glyph ink (29,27,32) in Flutter against row tint (189,185,190) in the kit."
 
 [[difference]]
 case = "menu_popup"
@@ -3959,15 +3806,6 @@ shape = 109
 tone = 6.0
 hue = 0.9
 reason = "Rasterization: the floated 'Fruit' label glyphs sit 1 dp left/up in the kit (ink x41..65, y20..28 against Flutter x42..66, y21..28; the shared text-field floated-label layout) and the 'F' stem is covered differently by the two renderers at the same place; colour and size match."
-
-[[difference]]
-case = "dropdown_menu"
-shot = "press_item_100ms"
-area = [36, 183, 110, 231]
-shape = 187
-tone = 62.2
-hue = 1.9
-reason = "Pressed row: the kit paints the flat pressed state layer where Flutter's InkWell splash/highlight stack is still expanding at 100 ms, and the speckles land on different pixels (same mechanism as the fab press entries)."
 
 [[difference]]
 case = "dropdown_menu"
