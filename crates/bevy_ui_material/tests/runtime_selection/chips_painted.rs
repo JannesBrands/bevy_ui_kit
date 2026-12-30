@@ -1,7 +1,10 @@
 //! Chip painted-height, label-style, slot, highlight, and snap tests
 //! (split out of `chips.rs` for the file-size limit).
 
-use super::super::common::{activate, children_of, current_theme, root, test_app, tick};
+use super::super::common::{
+    activate, children_of, chip_state, current_theme, root, test_app, tick,
+};
+use super::click_pointer;
 
 use std::time::Duration;
 
@@ -397,5 +400,81 @@ fn chip_transparent_border_row_paints_fill_to_the_edge() {
         ring,
         Color::NONE,
         "a drawn side leaves the paint ring transparent for the overlay"
+    );
+}
+
+#[test]
+fn deselecting_a_selected_flat_chip_fades_its_shadow_out() {
+    use bevy::color::{Alpha as _, Color};
+    use bevy_ui_material::foundations::elevation::ThemeShadowColor;
+
+    // A selected flat filter chip casts the default shadow while it
+    // press-elevates (`selectedShadowColor` resolves to the Material
+    // default, chip.dart:1406). Deselecting must not drop it in one
+    // frame: suppression waits until the 75 ms elevation transition
+    // has run back to 0 (Flutter lerps elevation and shadow colour
+    // together, chip.dart:999,1408).
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Shadow", Md3ChipKind::Filter)
+            .selected(true)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let paint = children_of(&app, chip)[0];
+    let suppressed = |app: &App| {
+        app.world()
+            .get::<ThemeShadowColor>(paint)
+            .is_some_and(|over| over.0 == Color::NONE)
+    };
+    assert!(!suppressed(&app), "selected flat chip casts at spawn");
+
+    app.world_mut().entity_mut(chip).insert(Pressed);
+    tick(&mut app, Duration::from_millis(100));
+    assert!(!suppressed(&app), "pressed selected chip casts its shadow");
+
+    click_pointer(&mut app, chip);
+    assert!(!chip_state(&app, chip).selected);
+    assert!(
+        !suppressed(&app),
+        "deselect does not suppress the shadow in the toggle frame"
+    );
+    tick(&mut app, Duration::from_millis(30));
+    assert!(
+        !suppressed(&app),
+        "shadow still casts while elevation runs back to 0"
+    );
+    let faded_alpha = app
+        .world()
+        .get::<ThemeShadowColor>(paint)
+        .map_or(1.0, |over| over.0.alpha());
+    assert!(
+        faded_alpha > 0.05 && faded_alpha < 0.95,
+        "shadow colour fades with the elevation ({faded_alpha})"
+    );
+    tick(&mut app, Duration::from_millis(100));
+    assert!(
+        suppressed(&app),
+        "suppression lands once elevation settles at 0"
+    );
+
+    // Opposite direction: an unselected flat chip never casts, even
+    // while press-elevated.
+    let plain = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Plain", Md3ChipKind::Filter).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let plain_paint = children_of(&app, plain)[0];
+    app.world_mut().entity_mut(plain).insert(Pressed);
+    tick(&mut app, Duration::from_millis(100));
+    assert!(
+        app.world()
+            .get::<ThemeShadowColor>(plain_paint)
+            .is_some_and(|over| over.0 == Color::NONE),
+        "unselected flat chip suppresses its shadow while pressed"
     );
 }
