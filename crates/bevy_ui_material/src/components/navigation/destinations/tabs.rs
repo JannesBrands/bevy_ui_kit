@@ -7,6 +7,7 @@ use super::model::{
     Md3TabsStyle, Md3TabsVariant, TAB_HEIGHT_DP, TAB_START_OFFSET_DP, TABS_ICON_LABEL_HEIGHT_DP,
 };
 use super::spawn::clamp_index;
+use super::tab_custom::{Md3TabContent, Md3TabsDirection};
 use super::tab_indicator::on_md3_tablist_value_changed;
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
@@ -35,7 +36,7 @@ use bevy::ui::{
 use bevy::ui_widgets::SelectedTab;
 use bevy_ui_foundation::numeric::finite_or;
 use bevy_ui_foundation::{
-    DragStartBehavior, GestureConfig, GesturePointerKind, PointerSpace, ScrollAxis,
+    AxisDirection, DragStartBehavior, GestureConfig, GesturePointerKind, PointerSpace, ScrollAxis,
     ScrollDecelerationRate, ScrollPhysics, ScrollViewState, compute_slops,
 };
 
@@ -924,9 +925,20 @@ impl<A: Bundle> Md3Tabs<A> {
             count: Some(tabs.len()),
             fractional_value,
         };
+        // Flutter lays the tab row out against the ambient text
+        // direction (`material/tabs.dart:417`): in RTL the first tab
+        // sits at the right edge. Fixed strips mirror with
+        // `RowReverse` on the root (like the navigation bar);
+        // scrollable strips keep the root `Row` (Bevy scroll
+        // translation is physical) and reverse an inner content
+        // row instead, with the foundation state on a reversed
+        // axis and physical offsets mirrored at the
+        // centring/reveal targets (#368).
+        let rtl = theme.direction.is_rtl();
 
         let mut root = parent.spawn((
             Md3TabsMarker,
+            Md3TabsDirection { rtl },
             Md3TabsVisualSync {
                 selected_index,
                 variant,
@@ -941,7 +953,11 @@ impl<A: Bundle> Md3Tabs<A> {
             Node {
                 width: Val::Percent(100.0),
                 height: Val::Px(strip_height_dp),
-                flex_direction: FlexDirection::Row,
+                flex_direction: if rtl && !scrollable {
+                    FlexDirection::RowReverse
+                } else {
+                    FlexDirection::Row
+                },
                 align_items: AlignItems::Stretch,
                 // WP-7 (N-18/N-20): Center justification for centred
                 // fixed strips; clips label overflow at the strip edge.
@@ -1013,6 +1029,11 @@ impl<A: Bundle> Md3Tabs<A> {
             scroll_config.physics = physics;
             let mut scroll_view = ScrollViewState::default();
             scroll_view.axis = ScrollAxis::Horizontal;
+            scroll_view.axis_direction = if rtl {
+                AxisDirection::Left
+            } else {
+                AxisDirection::Right
+            };
             scroll_view.auto_measure = false;
             scroll_view.apply_effective_physics(&scroll_config.effective_physics());
             root.insert((
@@ -1035,25 +1056,35 @@ impl<A: Bundle> Md3Tabs<A> {
                 .observe(on_tabs_pointer_drag)
                 .observe(on_tabs_pointer_drag_end);
         }
-        let mut tab_entities = Vec::with_capacity(tabs.len());
+        let mut tab_entities: Vec<Entity> = Vec::with_capacity(tabs.len());
         let total = tabs.len();
-        root.with_children(|strip| {
-            // WP-7 (N-18): StartOffset leaves 52 dp before the first tab
-            // in the scroll content (Flutter's scrollable default).
+        // Scrollable strips lay their slots under an inner content
+        // node: the strip root keeps the physical (LTR) scroll
+        // window, the content row reverses in RTL. Child order
+        // stays logical everywhere (Tab gather and accessibility
+        // order follow the tree), so every slot keeps `TabIndex(0)`
+        // (#368/#372). Fixed strips mirror on the root instead.
+        let spawn_into = |parent: &mut ChildSpawnerCommands<'_>, tab_entities: &mut Vec<Entity>| {
+            // WP-7 (N-18): StartOffset leaves 52 dp before the first
+            // tab in the scroll content (Flutter's scrollable
+            // default); first in logical order is the start side in
+            // both directions.
             if scrollable && alignment == Md3TabAlignment::StartOffset {
-                strip.spawn((
-                    Pickable::IGNORE,
-                    Node {
-                        width: Val::Px(TAB_START_OFFSET_DP),
-                        flex_shrink: 0.0,
-                        ..Default::default()
-                    },
-                ));
+                parent
+                    .spawn((
+                        Pickable::IGNORE,
+                        Node {
+                            width: Val::Px(TAB_START_OFFSET_DP),
+                            flex_shrink: 0.0,
+                            ..Default::default()
+                        },
+                    ))
+                    .observe(on_tabs_pointer_drag_end);
             }
             let min_width_dp = style.resolved_min_width_dp(scrollable);
             for (index, tab) in tabs.iter().enumerate() {
                 tab_entities.push(super::tab_custom::spawn_tab(
-                    strip,
+                    parent,
                     index,
                     total,
                     tab,
@@ -1065,7 +1096,30 @@ impl<A: Bundle> Md3Tabs<A> {
                     theme,
                 ));
             }
-        });
+        };
+        if scrollable {
+            root.with_children(|strip| {
+                strip
+                    .spawn((
+                        Md3TabContent,
+                        Node {
+                            flex_shrink: 0.0,
+                            height: Val::Percent(100.0),
+                            flex_direction: if rtl {
+                                FlexDirection::RowReverse
+                            } else {
+                                FlexDirection::Row
+                            },
+                            align_items: AlignItems::Stretch,
+                            ..Default::default()
+                        },
+                    ))
+                    .observe(on_tabs_pointer_drag_end)
+                    .with_children(|content| spawn_into(content, &mut tab_entities));
+            });
+        } else {
+            root.with_children(|strip| spawn_into(strip, &mut tab_entities));
+        }
         if scrollable {
             // WP-24-9/SCROLL-02: material overscroll glow on the strip
             // root (before the divider below, which stays the last

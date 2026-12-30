@@ -330,3 +330,69 @@ fn arrow_keys_move_grid_focus() {
         .resource_mut::<ButtonInput<KeyCode>>()
         .release(KeyCode::ArrowRight);
 }
+
+/// Issue #368 inventory: the date grid's own arrow handler swaps
+/// horizontally in RTL (physical: Right goes to the previous day,
+/// whose cell sits to the right in the mirrored grid), and the
+/// shared directional traversal now agrees instead of stepping the
+/// opposite way. Selection does not move.
+#[test]
+fn arrow_keys_move_grid_focus_rtl_physically() {
+    use bevy_ui_material::foundations::theme::LayoutDirection;
+
+    let mut app = test_app();
+    app.world_mut()
+        .resource_mut::<bevy_ui_material::Md3Theme>()
+        .direction = LayoutDirection::Rtl;
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let picker = {
+        let mut commands = app.world_mut().commands();
+        Md3DatePicker::new(Md3DatePickerState::new_single(
+            Md3DatePickerMode::Modal,
+            Md3Date::new(2026, 8, 31),
+        ))
+        .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    ensure_test_resources(&mut app);
+
+    let monday = labeled_descendant(&app, picker, "Monday, Aug 31, 2026");
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(monday, FocusCause::Navigated);
+
+    press_key(&mut app, KeyCode::ArrowRight);
+    app.update();
+    let sunday = labeled_descendant(&app, picker, "Sunday, Aug 30, 2026");
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(sunday),
+        "RTL ArrowRight focuses the previous day (physical east in the mirrored grid)"
+    );
+    let state = app
+        .world()
+        .get::<Md3DatePickerState>(picker)
+        .expect("picker state");
+    assert_eq!(
+        state.selection.start(),
+        Md3Date::new(2026, 8, 31),
+        "selection unchanged"
+    );
+    assert_eq!((state.visible_year, state.visible_month), (2026, 8));
+
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .release(KeyCode::ArrowRight);
+
+    press_key(&mut app, KeyCode::ArrowLeft);
+    app.update();
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(monday),
+        "RTL ArrowLeft focuses the next day back"
+    );
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .release(KeyCode::ArrowLeft);
+}

@@ -800,3 +800,71 @@ fn secondary_track_repaints_with_value() {
     assert_eq!(slider_state(&app, slider).value, 60.0);
     assert_span(&app, 57.5, 15.0);
 }
+
+/// Issue #368 inventory: the slider's own keyboard handler swaps
+/// Left/Right in RTL (Flutter's slider does the same), and the
+/// shared directional traversal must not steal the press to move
+/// focus off the thumb. Value and focus assertions pin both.
+#[test]
+fn rtl_arrow_keys_adjust_value_and_keep_thumb_focus() {
+    use bevy::input::{ButtonInput, keyboard::KeyCode as KeyCode2};
+    use bevy::input_focus::InputFocus;
+
+    let mut app = test_app();
+    app.world_mut()
+        .resource_mut::<bevy_ui_material::Md3Theme>()
+        .direction = bevy_ui_material::foundations::theme::LayoutDirection::Rtl;
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::new()
+            .bounds(0.0, 100.0)
+            .value(50.0)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(slider, bevy::input_focus::FocusCause::Navigated);
+    app.update();
+
+    // Own handler (FocusedInput dispatch shape) + the polling
+    // traversal input (`ButtonInput`) on the same press.
+    app.world_mut().trigger(FocusedInput::new(
+        slider,
+        keyboard_input(KeyCode::ArrowRight, Key::ArrowRight),
+        Entity::PLACEHOLDER,
+    ));
+    if !app.world().contains_resource::<ButtonInput<KeyCode2>>() {
+        app.world_mut()
+            .insert_resource(ButtonInput::<KeyCode2>::default());
+    }
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode2>>()
+        .press(KeyCode2::ArrowRight);
+    app.update();
+    assert_eq!(
+        slider_state(&app, slider).value,
+        45.0,
+        "RTL ArrowRight decreases the value (physical thumb motion)"
+    );
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        Some(slider),
+        "focus stays on the slider thumb"
+    );
+
+    app.world_mut().trigger(FocusedInput::new(
+        slider,
+        keyboard_input(KeyCode::ArrowLeft, Key::ArrowLeft),
+        Entity::PLACEHOLDER,
+    ));
+    app.update();
+    assert_eq!(
+        slider_state(&app, slider).value,
+        50.0,
+        "RTL ArrowLeft increases the value back"
+    );
+    assert_eq!(app.world().resource::<InputFocus>().get(), Some(slider));
+}

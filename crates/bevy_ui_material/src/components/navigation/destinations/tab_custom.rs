@@ -13,8 +13,8 @@ use super::model::{
 use super::spawn::{Md3TabVariant, spawn_icon};
 use super::tab_indicator::{TabVisuals, on_tab_activated};
 use super::tab_layout::{build_tab_layout, tab_label_token, tab_overlay_tokens};
-use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabSpec};
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
+use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabSpec, Md3TabsState};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3KeyboardActivated};
 use crate::core::interaction::{
     Md3InteractionState, Md3MouseCursor, Md3TouchGestureState, track_md3_pointer_move,
     track_md3_pointer_press,
@@ -27,11 +27,12 @@ use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography};
 use bevy::color::Color;
 use bevy::ecs::change_detection::DetectChanges as _;
+use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
+use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query, Res};
+use bevy::ecs::system::{Commands, ParamSet, Query, Res};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -44,6 +45,22 @@ use bevy::ui::{
     Overflow, PositionType, ScrollPosition, UiRect, Val, widget::Text,
 };
 use bevy::ui_widgets::{Activate, Button as UiButton};
+use bevy_ui_foundation::{AxisDirection, ScrollViewState};
+
+/// Inner content row of a scrollable strip: carries the slots in
+/// logical child order under a direction-aware flex row, while the
+/// strip root stays the physical scroll window (#368).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Md3TabContent;
+
+/// The text direction the strip was last laid out for. The runtime
+/// flip system compares it against the theme and mirrors the strip
+/// when they differ (#368).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Md3TabsDirection {
+    /// Whether the strip currently lays out right-to-left.
+    pub(super) rtl: bool,
+}
 
 /// Spawns one tab and installs its selection observer.
 #[allow(
@@ -168,6 +185,10 @@ pub(super) fn spawn_tab(
             custom: spec.custom_entity(),
         },
         Md3TabVariant(variant),
+        // Every slot is its own sequential stop at index 0: the
+        // gather order comes from the tree (logical child order),
+        // never from per-tab indices, which would interleave the
+        // strip with every other stop in the app (#372 review).
         TabIndex(0),
         Md3FocusRing::new(),
         Md3InteractionState {
@@ -220,6 +241,11 @@ pub(super) fn spawn_tab(
     ));
     tab.observe(on_tab_activated);
     tab.observe(on_tab_numpad_activated);
+    tab.observe(on_tab_keyboard_activated);
+    // `PointerDragEnd` targets the drag-start entity and does not
+    // bubble to the strip root, so the drag-end latch reset must
+    // observe it here on the slot (#372 review).
+    tab.observe(super::tabs::on_tabs_pointer_drag_end);
     // Ripple origin + tap-slop tracking for mouse and touch alike
     // (the shared InkWell-runtime pattern): without the press origin
     // the splash would expand from the slot centre instead of the
@@ -529,10 +555,18 @@ pub(crate) fn reveal_focused_tab_in_scrollable_strip_system(
     let Ok(item) = items.get(slot) else {
         return;
     };
-    let Ok(parent) = parents.get(slot) else {
-        return;
-    };
-    let strip = parent.parent();
+    // The strip is the nearest ancestor owning the scroll state
+    // (slots sit under the strip, or under its content wrapper).
+    let mut strip = slot;
+    loop {
+        let Ok(parent) = parents.get(strip) else {
+            return;
+        };
+        strip = parent.parent();
+        if strips.contains(strip) {
+            break;
+        }
+    }
     let Ok((style, mut viewport, scroll_position, strip_node)) = strips.get_mut(strip) else {
         return;
     };
@@ -577,12 +611,20 @@ pub(crate) fn reveal_focused_tab_in_scrollable_strip_system(
     let leading_excess = (layout.leading_offset_dp - padding_start).max(0.0);
     let left = rect.left - leading_excess;
     let right = left + rect.width;
-    let current_x = scroll_position
+    let physical = scroll_position
         .as_deref()
         .map_or(viewport.offset.x, |position| position.0.x);
-    if !current_x.is_finite() {
+    if !physical.is_finite() {
         return;
     }
+    // Rects and the target below are logical (from-start) offsets;
+    // a scrollable RTL strip stores physical offsets (`max -
+    // logical`) in the viewport/state/position. Convert the live
+    // physical offset to logical for the reveal comparison, and
+    // the result back to physical for the writes (#368).
+    let max_offset = (layout.content_width - viewport_width).max(0.0);
+    let rtl = theme.direction.is_rtl();
+    let current_x = if rtl { max_offset - physical } else { physical };
     let desired = if right > current_x + viewport_width {
         right - viewport_width
     } else if left < current_x {
@@ -590,15 +632,187 @@ pub(crate) fn reveal_focused_tab_in_scrollable_strip_system(
     } else {
         return;
     };
-    let max_offset = (layout.content_width - viewport_width).max(0.0);
     let desired = desired.clamp(0.0, max_offset);
     if (desired - current_x).abs() <= 0.01 {
         return;
     }
+    let desired = if rtl { max_offset - desired } else { desired };
     viewport.offset.x = desired;
     if let Some(mut position) = scroll_position
         && (position.0.x - desired).abs() > 0.01
     {
         position.0.x = desired;
+    }
+}
+
+/// Mirrors every strip to the theme's current direction (#368).
+///
+/// Only strips whose [`Md3TabsDirection`] marker lags the theme are
+/// touched, and only once per flip: fixed strips toggle
+/// `RowReverse` on the root, scrollable strips toggle the inner
+/// content row's flex direction, flip the foundation axis, and remap
+/// every physical offset (viewport, backend position, foundation
+/// state, in-flight centring/spring) as `max - offset` so the same
+/// window stays painted. Settled strips are read-only scans.
+pub(crate) fn sync_tabs_direction_system(
+    theme: Option<Res<Md3Theme>>,
+    mut queries: ParamSet<(
+        Query<(
+            Entity,
+            &mut Md3TabsDirection,
+            &Md3TabsState,
+            Option<&mut Node>,
+            Option<&mut Md3ScrollViewport>,
+            Option<&mut ScrollPosition>,
+            Option<&mut ScrollViewState>,
+            Option<&mut Md3TabStripScroll>,
+        )>,
+        Query<&mut Node, With<Md3TabContent>>,
+        Query<&Children>,
+    )>,
+) {
+    let Some(theme) = theme else {
+        return;
+    };
+    let want_rtl = theme.direction.is_rtl();
+    let mut scrollable_flips: Vec<Entity> = Vec::new();
+    {
+        for (
+            strip,
+            mut direction,
+            state,
+            mut node,
+            mut viewport,
+            mut scroll_position,
+            mut scroll_view,
+            mut scroll,
+        ) in queries.p0().iter_mut()
+        {
+            if direction.rtl == want_rtl {
+                continue;
+            }
+            if state.scrollable {
+                scrollable_flips.push(strip);
+                if let Some(viewport) = viewport.as_deref_mut() {
+                    let max_x = viewport.max_offset().x;
+                    if max_x > 0.0 && max_x.is_finite() {
+                        viewport.offset.x = max_x - viewport.offset.x;
+                        if let Some(position) = scroll_position.as_deref_mut() {
+                            position.0.x = max_x - position.0.x;
+                        }
+                        if let Some(view) = scroll_view.as_deref_mut() {
+                            view.offset.x = max_x - view.offset.x;
+                        }
+                        if let Some(scroll) = scroll.as_deref_mut() {
+                            scroll.from = max_x - scroll.from;
+                            scroll.to = max_x - scroll.to;
+                            scroll.spring_from = max_x - scroll.spring_from;
+                            scroll.spring_target = max_x - scroll.spring_target;
+                        }
+                    }
+                }
+                if let Some(view) = scroll_view.as_deref_mut() {
+                    view.axis_direction = if want_rtl {
+                        AxisDirection::Left
+                    } else {
+                        AxisDirection::Right
+                    };
+                }
+            } else if let Some(node) = node.as_deref_mut() {
+                node.flex_direction = if want_rtl {
+                    FlexDirection::RowReverse
+                } else {
+                    FlexDirection::Row
+                };
+            }
+            direction.rtl = want_rtl;
+        }
+    }
+    // Toggle each flipped strip's inner content row in the second
+    // ParamSet phase, after the strip writes above are dropped.
+    for strip in scrollable_flips {
+        let Some(children) = queries
+            .p2()
+            .get(strip)
+            .ok()
+            .map(|children| children.iter().copied().collect::<Vec<_>>())
+        else {
+            continue;
+        };
+        for child in children {
+            if let Ok(mut content) = queries.p1().get_mut(child) {
+                content.flex_direction = if want_rtl {
+                    FlexDirection::RowReverse
+                } else {
+                    FlexDirection::Row
+                };
+            }
+        }
+    }
+}
+
+/// Starts a centred ripple for keyboard activation, mirroring the
+/// action buttons' `on_action_keyboard_activated`: the pointer
+/// pipeline seeds the origin from the press position, keyboard
+/// activation has no pointer, so Flutter's centre splash origin
+/// applies (#372 review). It also raises the pressed highlight for
+/// the activation duration: Flutter's `activateOnIntent` paints the
+/// pressed state and clears it after 100 ms
+/// (`material/ink_well.dart:863,882-899`), which the stacked
+/// highlights paint from the interaction state.
+fn on_tab_keyboard_activated(
+    activated: On<Md3KeyboardActivated>,
+    mut ripples: Query<&mut Md3RippleState>,
+    mut interactions: Query<&mut Md3InteractionState>,
+    mut commands: Commands<'_, '_>,
+) {
+    if let Ok(mut ripple) = ripples.get_mut(activated.entity) {
+        ripple.start_confirmed(bevy::math::Vec2::splat(0.5));
+    }
+    if let Ok(mut interaction) = interactions.get_mut(activated.entity)
+        && !interaction.pressed
+    {
+        interaction.pressed = true;
+    }
+    commands
+        .entity(activated.entity)
+        .insert(Md3TabKeyboardPress {
+            remaining_secs: TAB_KEYBOARD_PRESS_SECS,
+        });
+}
+
+/// How long a keyboard activation keeps the pressed highlight
+/// painted (Flutter's `_activationDuration`, `ink_well.dart:863`).
+const TAB_KEYBOARD_PRESS_SECS: f32 = 0.100;
+
+/// Remaining keyboard-press highlight time for one tab slot.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Md3TabKeyboardPress {
+    /// Seconds left before the pressed highlight clears.
+    pub(super) remaining_secs: f32,
+}
+
+/// Clears the keyboard pressed highlight when its activation
+/// duration elapses. Runs only while a timer component is present.
+pub(crate) fn tick_tab_keyboard_press_system(
+    time: Option<Res<bevy::time::Time>>,
+    mut presses: Query<(
+        Entity,
+        &mut Md3TabKeyboardPress,
+        Option<&mut Md3InteractionState>,
+    )>,
+    mut commands: Commands<'_, '_>,
+) {
+    let delta = time.as_deref().map_or(0.0, bevy::time::Time::delta_secs);
+    for (entity, mut press, mut interaction) in &mut presses {
+        press.remaining_secs -= delta;
+        if press.remaining_secs <= 0.0 {
+            if let Some(interaction) = interaction.as_deref_mut()
+                && interaction.pressed
+            {
+                interaction.pressed = false;
+            }
+            commands.entity(entity).remove::<Md3TabKeyboardPress>();
+        }
     }
 }

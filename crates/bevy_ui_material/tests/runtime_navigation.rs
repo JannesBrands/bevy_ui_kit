@@ -228,6 +228,8 @@ mod tabs;
 mod tabs_indicator_defaults;
 #[path = "runtime_navigation/tabs_keyboard.rs"]
 mod tabs_keyboard;
+#[path = "runtime_navigation/tabs_order.rs"]
+mod tabs_order;
 #[path = "runtime_navigation/tabs_touch.rs"]
 mod tabs_touch;
 #[path = "runtime_navigation/toolbar.rs"]

@@ -35,9 +35,18 @@ fn strip_items(app: &mut bevy::app::App, strip: Entity) -> Vec<Entity> {
     let mut items: Vec<(Entity, usize)> = tab_items(app)
         .into_iter()
         .filter(|(entity, _)| {
-            app.world()
-                .get::<ChildOf>(*entity)
-                .is_some_and(|parent| parent.parent() == strip)
+            // Slots sit under the strip directly (fixed) or under
+            // its scrollable content wrapper.
+            let mut cur = *entity;
+            loop {
+                let Some(parent) = app.world().get::<ChildOf>(cur).map(ChildOf::parent) else {
+                    return false;
+                };
+                if parent == strip {
+                    return true;
+                }
+                cur = parent;
+            }
         })
         .collect();
     items.sort_by_key(|(_, index)| *index);

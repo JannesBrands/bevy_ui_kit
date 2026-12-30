@@ -75,6 +75,7 @@ pub use model::{
     TABS_PRIMARY_INDICATOR_HEIGHT_DP, TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP,
     TABS_SECONDARY_INDICATOR_HEIGHT_DP, format_badge_text,
 };
+pub(crate) use tab_custom::sync_tabs_direction_system;
 pub use tab_view::{Md3TabBarView, Md3TabBarViewPage, Md3TabBarViewState, md_tab_bar_view};
 pub use tabs::{Md3TabItem, Md3TabSpec, Md3Tabs, Md3TabsState, md_tabs};
 
@@ -110,7 +111,9 @@ pub(crate) use systems::{
     unused_imports,
     reason = "re-export keeps the original `destinations::` path reachable for sibling-module imports; see the block comment above"
 )]
-pub(crate) use tab_custom::reveal_focused_tab_in_scrollable_strip_system;
+pub(crate) use tab_custom::{
+    reveal_focused_tab_in_scrollable_strip_system, tick_tab_keyboard_press_system,
+};
 pub(crate) use tab_indicator::advance_tab_indicator_animations_system;
 pub(crate) use tab_view::sync_tab_bar_view_system;
 pub(crate) use visuals::sync_navigation_disabled_system;

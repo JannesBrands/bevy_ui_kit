@@ -523,14 +523,23 @@ impl Md3FocusTraversal {
     }
 }
 
-/// Maps an arrow key to a [`CompassOctant`], mirroring left/right in RTL
-/// (Bevy's directional map has no reading-direction concept).
-const fn arrow_octant(key: KeyCode, rtl: bool) -> Option<CompassOctant> {
-    match (key, rtl) {
-        (KeyCode::ArrowDown, _) => Some(CompassOctant::South),
-        (KeyCode::ArrowUp, _) => Some(CompassOctant::North),
-        (KeyCode::ArrowRight, false) | (KeyCode::ArrowLeft, true) => Some(CompassOctant::East),
-        (KeyCode::ArrowRight, true) | (KeyCode::ArrowLeft, false) => Some(CompassOctant::West),
+/// Maps an arrow key to a physical [`CompassOctant`]: `ArrowRight`
+/// is east on screen in both reading directions. Flutter's
+/// directional traversal sorts rectangles physically
+/// (`focus_traversal.dart` `_sortAndFilterHorizontally`, "doesn't
+/// need to take into account directionality"); reading order only
+/// applies to sequential `Tab`. Mirroring here double-negated
+/// whenever the layout itself was mirrored, and disagreed with the
+/// foundation's physical pass on the same strip (#368). The
+/// explicit-order fallback in `resolve_keyboard_action` keeps its
+/// RTL mirroring: a host order list is logical, so stepping
+/// backwards in it is the physical-east move on a mirrored row.
+const fn arrow_octant(key: KeyCode) -> Option<CompassOctant> {
+    match key {
+        KeyCode::ArrowDown => Some(CompassOctant::South),
+        KeyCode::ArrowUp => Some(CompassOctant::North),
+        KeyCode::ArrowRight => Some(CompassOctant::East),
+        KeyCode::ArrowLeft => Some(CompassOctant::West),
         _ => None,
     }
 }
@@ -564,9 +573,11 @@ fn sequential_tab_stops(
 /// itself a stop; see the resource docs). With an empty order, `Tab` delegates to Bevy's
 /// `TabNavigation` (`TabGroup`/`TabIndex` hierarchy order).
 ///
-/// Arrow keys delegate to Bevy's `DirectionalNavigationMap`, with horizontal arrows mirrored in
-/// RTL. The map carries manual edges plus the foundation feed's generated geometric edges for
-/// marked roots (WP-22-9/F-08).
+/// Arrow keys delegate to Bevy's `DirectionalNavigationMap` by
+/// physical direction (east is screen-right in both reading
+/// directions, like Flutter's rect-based directional traversal).
+/// The map carries manual edges plus the foundation feed's generated
+/// geometric edges for marked roots (WP-22-9/F-08).
 ///
 /// When the Bevy hierarchy cannot navigate (no `TabGroup` gathers a stop, or no directional edge
 /// and none blocked) and the explicit list is empty, `Tab` falls back to the native sequential
@@ -836,7 +847,7 @@ pub fn handle_md3_keyboard_traversal_system(
                 let forward = matches!(action, Md3KeyboardAction::MoveNext);
                 let mut handled = false;
                 if let (Some(map), Some(from), Some(octant)) =
-                    (directional_map.as_deref(), current, arrow_octant(key, rtl))
+                    (directional_map.as_deref(), current, arrow_octant(key))
                 {
                     match map.get_neighbor(from, octant) {
                         NavNeighbor::Set(next) => {

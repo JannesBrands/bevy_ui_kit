@@ -136,8 +136,10 @@ fn switch_thumb_travel_mirrors_under_rtl() {
     );
 }
 
-/// WP-13/X3 radio: horizontal arrows follow visual reading order —
-/// under RTL `ArrowRight` moves to the previous option (wrapping).
+/// WP-13/X3 radio: horizontal arrows step through reading order in
+/// both directions (Flutter `RadioGroup` maps Right to next and
+/// Left to previous unconditionally), so under RTL `ArrowRight`
+/// still moves to the next option.
 #[test]
 fn radio_arrows_follow_reading_order_under_rtl() {
     let mut app = test_app();
@@ -176,11 +178,22 @@ fn radio_arrows_follow_reading_order_under_rtl() {
             .selected_index
     };
 
-    // RTL: Right = previous (wraps 0 -> 2); Left = next.
+    // RTL: reading order still runs 0 -> 1 -> 2, so Right = next and
+    // Left = previous (wrapping), exactly as in LTR.
     press_arrow(&mut app, KeyCode::ArrowRight, Key::ArrowRight, options[0]);
-    assert_eq!(selected(&app), Some(2), "RTL ArrowRight wraps backward");
-    press_arrow(&mut app, KeyCode::ArrowLeft, Key::ArrowLeft, options[2]);
-    assert_eq!(selected(&app), Some(0), "RTL ArrowLeft wraps forward");
+    assert_eq!(
+        selected(&app),
+        Some(1),
+        "RTL ArrowRight moves to the next option"
+    );
+    press_arrow(&mut app, KeyCode::ArrowLeft, Key::ArrowLeft, options[1]);
+    assert_eq!(
+        selected(&app),
+        Some(0),
+        "RTL ArrowLeft moves to the previous option"
+    );
+    press_arrow(&mut app, KeyCode::ArrowLeft, Key::ArrowLeft, options[0]);
+    assert_eq!(selected(&app), Some(2), "RTL ArrowLeft wraps backward");
 }
 
 /// WP-13/X3 text field: RTL spawn mirrors the content row, right-

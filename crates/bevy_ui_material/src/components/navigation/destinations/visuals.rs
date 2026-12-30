@@ -57,6 +57,30 @@ pub(super) fn collect_children(
     )
 }
 
+/// Collects a strip's tab slots in logical child order: direct
+/// children that are slots, plus slots nested one level below a
+/// content wrapper (the scrollable strip's inner row, #368).
+/// `is_slot` is the caller's item-query probe.
+pub(super) fn collect_tab_slots(
+    children: &Query<'_, '_, &'static Children>,
+    owner: Entity,
+    is_slot: impl Fn(Entity) -> bool,
+) -> Vec<Entity> {
+    let mut slots = Vec::new();
+    for child in collect_children(children, owner) {
+        if is_slot(child) {
+            slots.push(child);
+        } else {
+            slots.extend(
+                collect_children(children, child)
+                    .into_iter()
+                    .filter(|grandchild| is_slot(*grandchild)),
+            );
+        }
+    }
+    slots
+}
+
 /// Collects every descendant of `entity` (WP-4: items may nest below a
 /// scroll wrapper, so activation repaint must not stop at direct children).
 pub(super) fn collect_descendants(

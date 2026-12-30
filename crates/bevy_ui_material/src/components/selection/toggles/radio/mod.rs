@@ -1108,8 +1108,11 @@ pub(super) fn on_radio_group_value_changed(
 /// button, so each button observes its own [`FocusedInput`]: arrow keys
 /// select the next/previous enabled sibling (wrapping at both ends,
 /// mirroring the native group handler) and move keyboard focus to it.
-/// Horizontal arrows follow the layout direction, like the shared
-/// traversal system.
+/// Like Flutter's `RadioGroup` shortcuts (`widgets/radio_group.dart`
+/// maps Right/Down to next and Left/Up to previous unconditionally),
+/// horizontal arrows step through reading order in both directions:
+/// in RTL reading order starts at the right, so Right still advances
+/// to the next option (#368).
 pub(super) fn on_radio_focused_input(
     mut input: On<FocusedInput<KeyboardInput>>,
     mut visuals: RadioVisuals,
@@ -1125,14 +1128,9 @@ pub(super) fn on_radio_focused_input(
     if event.state != ButtonState::Pressed || event.repeat {
         return;
     }
-    let rtl = theme
-        .as_deref()
-        .is_some_and(|theme| theme.direction.is_rtl());
     let forward = match event.key_code {
-        KeyCode::ArrowDown => true,
-        KeyCode::ArrowUp => false,
-        KeyCode::ArrowRight => !rtl,
-        KeyCode::ArrowLeft => rtl,
+        KeyCode::ArrowDown | KeyCode::ArrowRight => true,
+        KeyCode::ArrowUp | KeyCode::ArrowLeft => false,
         _ => return,
     };
     input.propagate(false);
