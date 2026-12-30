@@ -97,7 +97,9 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::input_focus::InputDispatchPlugin;
 use bevy::input_focus::directional_navigation::DirectionalNavigationPlugin;
-use bevy::input_focus::tab_navigation::{TabGroup, TabIndex, TabNavigationPlugin};
+use bevy::input_focus::tab_navigation::{
+    NavAction, TabGroup, TabIndex, TabNavigation, TabNavigationPlugin,
+};
 use bevy::window::PrimaryWindow;
 use std::collections::HashMap;
 
@@ -365,10 +367,15 @@ impl TabGroupGatherable<'_, '_> {
     ///
     /// The entity must have a `TabGroup` ancestor (bounded by
     /// `MAX_ANCESTOR_WALK`; the entity itself does not count, matching
-    /// upstream's ancestor walk), and the gather upstream performs from
-    /// that nearest group must contain at least one visible sequential
-    /// stop. For a modal ancestor that is the modal group itself;
-    /// otherwise it is every non-modal group.
+    /// upstream's ancestor walk), and the entity itself must be one
+    /// of the visible sequential stops upstream gathers from that
+    /// nearest group — upstream steps by position in the gathered
+    /// list, so a descendant focus (an inner editor child of a stop)
+    /// would only ever return the first/last stop, never its own
+    /// neighbour (#351). For a modal ancestor that group is the
+    /// modal group itself; otherwise it is every non-modal group.
+    /// Descendant focuses are stepped from their ancestor stop by
+    /// [`Self::step_tab_from_descendant_focus`] instead.
     ///
     /// An entity outside every group never gathers, even when grouped
     /// stops exist elsewhere: the polling/fallback engines own its `Tab`
@@ -385,6 +392,12 @@ impl TabGroupGatherable<'_, '_> {
         let Some(entity) = entity else {
             return self.is_gatherable();
         };
+        // Upstream steps *from* a gathered stop: its position lookup
+        // runs over the gathered list, so a focus that merely lives
+        // inside a gathering group (a widget's inner editor child,
+        // say) is not stepped from — upstream would return the
+        // first/last gathered stop instead (#351). The gate therefore
+        // requires the entity itself to be a gathered stop.
         let Some(current_group) = self.nearest_group_ancestor(entity) else {
             return false;
         };
@@ -393,7 +406,108 @@ impl TabGroupGatherable<'_, '_> {
             .filter(|(_, tab_index, visibility)| {
                 tab_index.0 >= 0 && visibility.is_none_or(|visible| visible.get())
             })
-            .any(|(stop, _, _)| self.stop_gathered_from(stop, current_group))
+            .any(|(stop, _, _)| stop == entity && self.stop_gathered_from(stop, current_group))
+    }
+
+    /// The nearest ancestor of `entity` that is itself a visible
+    /// sequential tab stop (`TabIndex >= 0`), bounded by
+    /// `MAX_ANCESTOR_WALK`.
+    ///
+    /// Widgets whose live focus rests on an inner child (the native
+    /// text editor of a text field, whose stop is the field root)
+    /// resolve their `Tab` step from that ancestor stop: upstream
+    /// cannot step from the child, because the child is not in its
+    /// gathered list.
+    #[must_use]
+    pub fn ancestor_tab_stop(&self, entity: Entity) -> Option<Entity> {
+        self.parents
+            .iter_ancestors(entity)
+            .take(MAX_ANCESTOR_WALK)
+            .find(|ancestor| {
+                self.stops
+                    .get(*ancestor)
+                    .is_ok_and(|(_, tab_index, visibility)| {
+                        tab_index.0 >= 0 && visibility.is_none_or(|visible| visible.get())
+                    })
+            })
+    }
+
+    /// The tab stop `entity` itself represents for traversal: the
+    /// entity when it is a visible sequential stop, else its nearest
+    /// ancestor stop ([`Self::ancestor_tab_stop`]).
+    ///
+    /// Polling gates that ask whether upstream already stepped this
+    /// press resolve the current focus through here: by the time an
+    /// `Update` system runs, a widget's sync may already have moved
+    /// focus from the stop upstream landed on onto its inner editor
+    /// child, and the stricter [`Self::is_gatherable_for`] would
+    /// otherwise read that as "upstream never stepped" and step a
+    /// second time (#351).
+    #[must_use]
+    pub fn tab_stop_of(&self, entity: Entity) -> Option<Entity> {
+        if self
+            .stops
+            .get(entity)
+            .is_ok_and(|(_, tab_index, visibility)| {
+                tab_index.0 >= 0 && visibility.is_none_or(|visible| visible.get())
+            })
+        {
+            Some(entity)
+        } else {
+            self.ancestor_tab_stop(entity)
+        }
+    }
+
+    /// Steps `Tab`/`Shift+Tab` from the ancestor tab stop of a
+    /// descendant focus (`entity`), publishing the target through
+    /// `focus`.
+    ///
+    /// The step itself is upstream's: `TabNavigation::navigate` runs
+    /// over a temporary [`InputFocus`](bevy::input_focus::InputFocus)
+    /// holding the ancestor stop, so tree (children) order, group
+    /// order, and modal traps are exactly upstream's — never a
+    /// rebuilt gather ordered by entity index, which entity reuse
+    /// and out-of-order insertion would skew. Only an ancestor stop
+    /// outside every `TabGroup` (upstream cannot gather from it)
+    /// falls back to the plain sequential stop list.
+    ///
+    /// Returns the published target (`Some`) when an ancestor stop
+    /// exists — the ancestor itself when it is the only gathered
+    /// stop, so the press is owned and focus stays — and `None`
+    /// when `entity` has no ancestor stop.
+    pub fn step_tab_from_descendant_focus(
+        &self,
+        nav: &TabNavigation,
+        focus: &mut bevy::input_focus::InputFocus,
+        entity: Entity,
+        forward: bool,
+    ) -> Option<Entity> {
+        let ancestor = self.ancestor_tab_stop(entity)?;
+        if self.nearest_group_ancestor(ancestor).is_none() {
+            let mut stops: Vec<(i32, u32, Entity)> = self
+                .stops
+                .iter()
+                .filter(|(_, tab_index, visibility)| {
+                    tab_index.0 >= 0 && visibility.is_none_or(|visible| visible.get())
+                })
+                .map(|(stop, tab_index, _)| (tab_index.0, stop.index().index(), stop))
+                .collect();
+            stops.sort_by_key(|(index, ordinal, _)| (*index, *ordinal));
+            return Some(
+                step_tab_focus(focus, &stops, Some(ancestor), forward).unwrap_or(ancestor),
+            );
+        }
+        let temp = bevy::input_focus::InputFocus::from_entity(ancestor);
+        let action = if forward {
+            NavAction::Next
+        } else {
+            NavAction::Previous
+        };
+        nav.navigate(&temp, action)
+            .map_or(Some(ancestor), |target| {
+                focus.set(target, bevy::input_focus::FocusCause::Navigated);
+                Some(target)
+            })
     }
 
     /// The nearest `TabGroup` ancestor of `entity` (ancestors only,
@@ -762,7 +876,9 @@ mod tests {
     use bevy::camera::visibility::InheritedVisibility;
     use bevy::ecs::hierarchy::ChildOf;
     use bevy::ecs::system::SystemState;
-    use bevy::input_focus::tab_navigation::{TabGroup, TabIndex, TabNavigationPlugin};
+    use bevy::input_focus::tab_navigation::{
+        TabGroup, TabIndex, TabNavigation, TabNavigationPlugin,
+    };
     use bevy::prelude::MinimalPlugins;
     use bevy::window::{PrimaryWindow, Window};
 
@@ -933,6 +1049,108 @@ mod tests {
             !native_dispatch_owns(None, true),
             "an absent probe (standalone polling use) never owns"
         );
+    }
+
+    /// #351: a focus resting on a descendant of a stop (a text
+    /// field's native editor child) is not itself gatherable —
+    /// upstream steps by position in the gathered list and would
+    /// return the first stop — but it resolves to its ancestor stop,
+    /// and stepping from the descendant moves to the ancestor stop's
+    /// neighbour in both directions, wrapping.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "test assertions on the spawned tab stops"
+    )]
+    fn descendant_focus_resolves_to_ancestor_stop_and_steps_from_it() {
+        use bevy::ecs::system::SystemState;
+        use bevy::input_focus::InputFocus;
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        let root = app.world_mut().spawn(TabGroup::new(0)).id();
+        let first = app.world_mut().spawn((TabIndex(0), ChildOf(root))).id();
+        let inner = app.world_mut().spawn(ChildOf(first)).id();
+        let second = app.world_mut().spawn((TabIndex(0), ChildOf(root))).id();
+
+        let mut state = SystemState::<(TabGroupGatherable, TabNavigation)>::new(app.world_mut());
+        let (gate, nav) = state.get(app.world()).expect("gatherable probe");
+        assert!(
+            gate.is_gatherable_for(Some(first)),
+            "the stop itself gathers"
+        );
+        assert!(
+            !gate.is_gatherable_for(Some(inner)),
+            "a descendant of a stop does not gather: upstream would \
+             return the first stop instead of stepping from it"
+        );
+        assert_eq!(
+            gate.ancestor_tab_stop(inner),
+            Some(first),
+            "the descendant resolves to its ancestor stop"
+        );
+        assert_eq!(gate.ancestor_tab_stop(first), None);
+
+        let mut focus = InputFocus::default();
+        assert_eq!(
+            gate.step_tab_from_descendant_focus(&nav, &mut focus, inner, true),
+            Some(second),
+            "forward from the descendant steps past its ancestor stop"
+        );
+        focus.set(inner, bevy::input_focus::FocusCause::Navigated);
+        assert_eq!(
+            gate.step_tab_from_descendant_focus(&nav, &mut focus, inner, false),
+            Some(second),
+            "backward from the first stop's descendant wraps to the last stop"
+        );
+    }
+
+    /// #351 (dialog trap): a descendant step inside a modal group
+    /// wraps inside the modal group only — stops outside it are
+    /// never stepped to.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "test assertions on the spawned tab stops"
+    )]
+    fn descendant_step_inside_modal_group_traps_focus() {
+        use bevy::ecs::system::SystemState;
+        use bevy::input_focus::InputFocus;
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        let root = app.world_mut().spawn(TabGroup::new(0)).id();
+        let outside = app.world_mut().spawn((TabIndex(0), ChildOf(root))).id();
+        let modal = app
+            .world_mut()
+            .spawn((
+                TabGroup {
+                    order: 0,
+                    modal: true,
+                },
+                ChildOf(root),
+            ))
+            .id();
+        let first = app.world_mut().spawn((TabIndex(0), ChildOf(modal))).id();
+        let inner = app.world_mut().spawn(ChildOf(first)).id();
+        let second = app.world_mut().spawn((TabIndex(0), ChildOf(modal))).id();
+
+        let mut state = SystemState::<(TabGroupGatherable, TabNavigation)>::new(app.world_mut());
+        let (gate, nav) = state.get(app.world()).expect("gatherable probe");
+        assert!(!gate.is_gatherable_for(Some(inner)));
+        let mut focus = InputFocus::default();
+        assert_eq!(
+            gate.step_tab_from_descendant_focus(&nav, &mut focus, inner, true),
+            Some(second),
+            "forward inside the modal group reaches its second stop"
+        );
+        focus.set(inner, bevy::input_focus::FocusCause::Navigated);
+        assert_eq!(
+            gate.step_tab_from_descendant_focus(&nav, &mut focus, inner, false),
+            Some(second),
+            "backward wraps to the modal group's last stop, not outside"
+        );
+        let _ = outside;
     }
 
     /// WP-22-9/F-08: the directional probe mirrors
@@ -1168,8 +1386,10 @@ mod tests {
             .id();
         let gate = state.get(app.world()).unwrap();
         assert!(
-            gate.is_gatherable_for(Some(modal_skipped)),
-            "the modal gather now contains a visible stop"
+            !gate.is_gatherable_for(Some(modal_skipped)),
+            "a skipped (TabIndex -1) focus inside the modal group does \
+             not gather for itself (#351: upstream steps by position in \
+             the gathered list, which excludes it)"
         );
         assert!(
             gate.is_gatherable_for(Some(modal_stop)),

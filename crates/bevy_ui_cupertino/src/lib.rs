@@ -316,6 +316,75 @@ const fn cupertino_arrow_octant(key: KeyCode, rtl: bool) -> Option<CompassOctant
     }
 }
 
+/// Bundled tab-tier access for [`handle_cupertino_tab_fallback_system`]
+/// (keeps the system and its extracted tab step within parameter limits).
+#[derive(bevy::ecs::system::SystemParam)]
+struct CupertinoTabTier<'w, 's> {
+    gatherable: TabGroupGatherable<'w, 's>,
+    tabs: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static TabIndex,
+            Option<&'static InheritedVisibility>,
+        ),
+        Without<FocusSurfaceState>,
+    >,
+    tab_navigation: TabNavigation<'w, 's>,
+    primary_windows: Query<'w, 's, Entity, With<PrimaryWindow>>,
+}
+
+/// One `Tab`/`Shift+Tab` step for the Cupertino fallback tier.
+///
+/// A descendant focus (a text field's native editor child, #351)
+/// uses the shared foundation step from its ancestor stop; a stop
+/// focus delegates to upstream navigation (its
+/// `NoTabGroupForCurrentFocus` recovery taken only for a
+/// primary-window focus, WP-25-3/FOK-18); anything else falls to
+/// the sequential stop list.
+fn step_cupertino_tab(
+    tier: &CupertinoTabTier<'_, '_>,
+    focus: &mut InputFocus,
+    current: Option<Entity>,
+    ancestor_stop: Option<Entity>,
+    forward: bool,
+) -> bool {
+    if let Some(current_entity) = current.filter(|_| ancestor_stop.is_some()) {
+        return tier
+            .gatherable
+            .step_tab_from_descendant_focus(&tier.tab_navigation, focus, current_entity, forward)
+            .is_some();
+    }
+    let action = if forward {
+        NavAction::Next
+    } else {
+        NavAction::Previous
+    };
+    let recovered = match tier.tab_navigation.navigate(focus, action) {
+        Ok(next) => Some(next),
+        Err(TabNavigationError::NoTabGroupForCurrentFocus {
+            previous_focus,
+            new_focus,
+        }) if tier.primary_windows.contains(previous_focus) => Some(new_focus),
+        Err(_) => None,
+    };
+    if let Some(next) = recovered {
+        focus.set(next, FocusCause::Navigated);
+        return true;
+    }
+    let mut stops: Vec<(i32, u32, Entity)> = tier
+        .tabs
+        .iter()
+        .filter(|(_, tab_index, visibility)| {
+            tab_index.0 >= 0 && visibility.is_none_or(|visible| visible.get())
+        })
+        .map(|(entity, tab_index, _)| (tab_index.0, entity.index().index(), entity))
+        .collect();
+    stops.sort_by_key(|(index, ordinal, _)| (*index, *ordinal));
+    bevy_ui_foundation::step_tab_focus(focus, &stops, current, forward).is_some()
+}
+
 /// Provides the `Tab`/`Shift+Tab` fallback plus the arrow tier
 /// (WP-22-9/F-08).
 ///
@@ -378,6 +447,10 @@ const fn cupertino_arrow_octant(key: KeyCode, rtl: bool) -> Option<CompassOctant
     clippy::too_many_arguments,
     reason = "Bevy system parameters are injected, not called; each is an independent optional resource/query the gated fallback needs"
 )]
+#[allow(
+    private_interfaces,
+    reason = "the bundled tab-tier type is a module-private detail of this registered system (same split as the Md3 probes)"
+)]
 pub fn handle_cupertino_tab_fallback_system(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     focus: Option<ResMut<InputFocus>>,
@@ -395,10 +468,7 @@ pub fn handle_cupertino_tab_fallback_system(
     // directional map (manual + foundation-fed edges).
     theme: Option<Res<CupertinoThemeData>>,
     directional_map: Option<Res<DirectionalNavigationMap>>,
-    gatherable: TabGroupGatherable,
-    tabs: Query<(Entity, &TabIndex, Option<&InheritedVisibility>), Without<FocusSurfaceState>>,
-    tab_navigation: TabNavigation,
-    primary_windows: Query<Entity, With<PrimaryWindow>>,
+    tab_tier: CupertinoTabTier<'_, '_>,
 ) {
     let (Some(keys), Some(mut focus)) = (keys, focus) else {
         return;
@@ -407,12 +477,13 @@ pub fn handle_cupertino_tab_fallback_system(
     // counts as no focus, like upstream's recovery).
     let gate_current = focus
         .get()
-        .filter(|entity| !primary_windows.contains(*entity));
+        .filter(|entity| !tab_tier.primary_windows.contains(*entity))
+        .and_then(|entity| tab_tier.gatherable.tab_stop_of(entity).or(Some(entity)));
     let native_owns = native_tab_navigation
         .as_deref()
         .is_some_and(|probe| probe.0)
-        && !primary_windows.is_empty()
-        && gatherable.is_gatherable_for(gate_current);
+        && !tab_tier.primary_windows.is_empty()
+        && tab_tier.gatherable.is_gatherable_for(gate_current);
     // Tab tier: stands down exactly when the upstream observer owns
     // `Tab` this frame (the F-01 gate above), and when the foundation
     // traversal terminal step already owned this press
@@ -428,39 +499,17 @@ pub fn handle_cupertino_tab_fallback_system(
         })
     {
         let forward = !(keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight));
-        let action = if forward {
-            NavAction::Next
-        } else {
-            NavAction::Previous
-        };
         let current = focus.get();
-        // WP-25-3/FOK-18: upstream's `NoTabGroupForCurrentFocus`
-        // recovery is taken only for a primary-window focus (its
-        // no-focus equivalent); for a real ungrouped focus it would
-        // jump into a foreign group, so the sequential tier below
-        // steps instead.
-        let recovered = match tab_navigation.navigate(&focus, action) {
-            Ok(next) => Some(next),
-            Err(TabNavigationError::NoTabGroupForCurrentFocus {
-                previous_focus,
-                new_focus,
-            }) if primary_windows.contains(previous_focus) => Some(new_focus),
-            Err(_) => None,
-        };
-        let stepped = if let Some(next) = recovered {
-            focus.set(next, FocusCause::Navigated);
-            true
-        } else {
-            let mut stops: Vec<(i32, u32, Entity)> = tabs
-                .iter()
-                .filter(|(_, tab_index, visibility)| {
-                    tab_index.0 >= 0 && visibility.is_none_or(|visible| visible.get())
-                })
-                .map(|(entity, tab_index, _)| (tab_index.0, entity.index().index(), entity))
-                .collect();
-            stops.sort_by_key(|(index, ordinal, _)| (*index, *ordinal));
-            bevy_ui_foundation::step_tab_focus(&mut focus, &stops, current, forward).is_some()
-        };
+        // #351: focus can rest on a descendant of a stop (a text
+        // field's native editor child); upstream navigation cannot
+        // position it and would return the first/last stop, so a
+        // descendant uses the shared foundation step from its
+        // ancestor stop (tree order and modal traps included).
+        let ancestor_stop = current
+            .filter(|entity| !tab_tier.tabs.contains(*entity))
+            .and_then(|entity| tab_tier.gatherable.ancestor_tab_stop(entity))
+            .filter(|ancestor| tab_tier.tabs.contains(*ancestor));
+        let stepped = step_cupertino_tab(&tab_tier, &mut focus, current, ancestor_stop, forward);
         if stepped && let Some(visible) = visible.as_deref_mut() {
             visible.0 = true;
         }

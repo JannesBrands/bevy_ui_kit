@@ -126,6 +126,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
+use bevy::input_focus::tab_navigation::TabNavigation;
 use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
 use bevy::window::PrimaryWindow;
 use std::collections::HashSet;
@@ -169,6 +170,9 @@ pub(super) struct WindowKeyAccess<'w, 's> {
     /// (WP-27-2/FOK-02-rest), bundled here to stay within the
     /// observer parameter budget.
     gatherable: TabGroupGatherable<'w, 's>,
+    /// Upstream navigation for the descendant-focus step (#351),
+    /// bundled for the same budget reason.
+    tab_navigation: TabNavigation<'w, 's>,
 }
 
 /// The per-bubble-step queries of the interleaved walk (handlers
@@ -198,6 +202,8 @@ pub(super) struct KeyStepAccess<'w, 's> {
     parents: Query<'w, 's, &'static ChildOf>,
     /// `FocusId`-carrying entities (bound-ID resolution).
     focus_entities: Query<'w, 's, (Entity, &'static FocusId)>,
+    /// Upstream navigation for the descendant-focus step (#351).
+    tab_navigation: TabNavigation<'w, 's>,
 }
 
 /// Resolves the scope ID bound to `entity` or its nearest bound
@@ -565,7 +571,7 @@ fn run_traversal_terminal_step(
     windows: &Query<Entity, With<PrimaryWindow>>,
     access: &KeyStepAccess,
     scope: Option<&mut FocusScopeState>,
-    input_focus: Option<&mut InputFocus>,
+    mut input_focus: Option<&mut InputFocus>,
     map: Option<&FocusEntityMap>,
     gatherable: &TabGroupGatherable,
     frame: Option<&mut FocusKeyFrameState>,
@@ -580,37 +586,61 @@ fn run_traversal_terminal_step(
     if !is_terminal {
         return;
     }
-    let Some(scope) = scope else {
-        return;
-    };
     let original = event.original_event_target();
-    let bound_id = bound_scope_id(original, map, &access.parents, &access.focus_entities);
-    // WP-27-2/FOK-02-rest: without a resolvable binding the step
-    // seeds from the scope's `focused_id` (or owns the press
-    // seedless) instead of returning and letting Bevy wrap.
-    let seed_id = terminal_seed_id(scope, bound_id.clone());
-    let seed_entity = seed_id
-        .as_deref()
-        .and_then(|id| entity_of_id(id, map, &access.focus_entities));
-    let gate_entity = terminal_gate_entity(original, bound_id.as_deref(), seed_entity);
-    if scope.edge_behavior == TraversalEdgeBehavior::ClosedLoop
-        && gatherable.is_gatherable_for(gate_entity)
-    {
-        // Flutter's default: Bevy's native observer wraps, which
-        // is exactly the policy — leave the press to it. An
-        // ungrouped `closedLoop` focus falls through to the scope
-        // step below instead (WP-25-3/FOK-18): upstream's gather
-        // cannot step from it and would only recover by jumping
-        // into a foreign group.
-        return;
-    }
-    let outcome = run_scope_terminal_step(
-        scope,
-        seed_id.as_deref(),
-        modifiers.contains(Modifiers::SHIFT),
-    );
+    let backward = modifiers.contains(Modifiers::SHIFT);
+    // The scope owns the press when it is registered and can seed a
+    // step; without a scope (or with an empty one) a descendant focus
+    // is stepped from its ancestor tab stop below (#351).
+    let outcome = match scope {
+        Some(scope) => {
+            let bound_id = bound_scope_id(original, map, &access.parents, &access.focus_entities);
+            // WP-27-2/FOK-02-rest: without a resolvable binding the step
+            // seeds from the scope's `focused_id` (or owns the press
+            // seedless) instead of returning and letting Bevy wrap.
+            let seed_id = terminal_seed_id(scope, bound_id.clone());
+            let seed_entity = seed_id
+                .as_deref()
+                .and_then(|id| entity_of_id(id, map, &access.focus_entities));
+            let gate_entity = terminal_gate_entity(original, bound_id.as_deref(), seed_entity);
+            if scope.edge_behavior == TraversalEdgeBehavior::ClosedLoop
+                && gatherable.is_gatherable_for(gate_entity)
+            {
+                // Flutter's default: Bevy's native observer wraps, which
+                // is exactly the policy — leave the press to it. An
+                // ungrouped `closedLoop` focus falls through to the scope
+                // step below instead (WP-25-3/FOK-18): upstream's gather
+                // cannot step from it and would only recover by jumping
+                // into a foreign group.
+                return;
+            }
+            run_scope_terminal_step(scope, seed_id.as_deref(), backward)
+        }
+        None => ScopeTerminalStep::NotOwned,
+    };
     match outcome {
-        ScopeTerminalStep::NotOwned => return,
+        ScopeTerminalStep::NotOwned => {
+            // No scope authority: a focus resting on a descendant of
+            // a tab stop (a text field's native editor) steps from
+            // that ancestor stop here (#351) — upstream cannot step
+            // from the descendant, and on a parentless UI root its
+            // window observer never even sees the press.
+            let owned = input_focus.as_deref_mut().map_or_else(
+                || gatherable.ancestor_tab_stop(original).is_some(),
+                |focus| {
+                    gatherable
+                        .step_tab_from_descendant_focus(
+                            &access.tab_navigation,
+                            focus,
+                            original,
+                            !backward,
+                        )
+                        .is_some()
+                },
+            );
+            if !owned {
+                return;
+            }
+        }
         ScopeTerminalStep::ConsumedWithoutStep => {}
         ScopeTerminalStep::Stepped(target) => {
             // Publish the scope result to InputFocus (the mirror would
@@ -752,6 +782,7 @@ fn run_window_traversal_terminal_step(
     parents: &Query<&ChildOf>,
     focus_entities: &Query<(Entity, &FocusId)>,
     gatherable: &TabGroupGatherable,
+    nav: &TabNavigation,
     frame: Option<&mut FocusKeyFrameState>,
     walk: Option<&mut ShortcutWalkInProgress>,
     pending: Option<&mut WindowTabCorrection>,
@@ -771,7 +802,7 @@ fn run_window_traversal_terminal_step(
     {
         return false;
     }
-    let desired_focus = input_focus;
+    let mut desired_focus = input_focus;
     let outcome = run_scope_terminal_step(
         scope,
         seed_id.as_deref(),
@@ -779,7 +810,24 @@ fn run_window_traversal_terminal_step(
     );
     let scope_focused = scope.focused.clone();
     let target = match outcome {
-        ScopeTerminalStep::NotOwned => return false,
+        ScopeTerminalStep::NotOwned => {
+            // Same descendant-focus fallback as the chain step
+            // (#351): step from the ancestor tab stop and let the
+            // correction below re-assert it over upstream's same-step
+            // observer (which cannot step from a descendant).
+            match desired_focus.as_deref_mut() {
+                Some(focus) => match gatherable.step_tab_from_descendant_focus(
+                    nav,
+                    focus,
+                    original,
+                    !modifiers.contains(Modifiers::SHIFT),
+                ) {
+                    Some(target) => Some(target),
+                    None => return false,
+                },
+                None => return false,
+            }
+        }
         ScopeTerminalStep::ConsumedWithoutStep => desired_focus.and_then(|focus| focus.get()),
         ScopeTerminalStep::Stepped(stepped) => {
             publish_terminal_target(stepped.as_deref(), map, focus_entities, desired_focus)
@@ -1070,6 +1118,7 @@ pub(super) fn on_focused_window_dispatch(
             &access.parents,
             &access.focus_entities,
             &access.gatherable,
+            &access.tab_navigation,
             frame.as_deref_mut(),
             walk.as_deref_mut(),
             tab_correction.as_deref_mut(),
