@@ -1,16 +1,19 @@
 //! Chip spawning: root tap target, paint surface, and content subtree.
 
-use super::super::common::{
-    CHECK_GLYPH, CLOSE_GLYPH, disabled_container_color, disabled_content_color,
-};
+use super::super::common::{CLOSE_GLYPH, disabled_container_color, disabled_content_color};
 use super::super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind};
 use super::tokens::{
     ChipPaint, chip_background_color, chip_background_token, chip_checkmark_slot_capable,
-    chip_label_padding_dp, chip_paint_color, chip_paint_token, chip_painted_height_dp,
-    chip_show_checkmark, chip_visual_tokens, resolve_chip_background,
+    chip_fallback_checkmark_color, chip_label_padding_dp, chip_paint_color, chip_paint_token,
+    chip_painted_height_dp, chip_show_checkmark, chip_visual_tokens, resolve_chip_background,
+};
+use super::transition::{
+    chip_check_backdrop, chip_checkmark_placements, chip_checkmark_stroke_dp, chip_scrim_color,
+    chip_stroke_color,
 };
 use super::{
-    CHIP_AVATAR_DP, CHIP_ICON_DP, ChipLeading, Md3Chip, Md3ChipAvatar, Md3ChipBorderOverlay,
+    CHIP_ICON_DP, ChipLeading, Md3Chip, Md3ChipAvatar, Md3ChipBorderOverlay, Md3ChipCheckParts,
+    Md3ChipCheckPlate, Md3ChipCheckScrim, Md3ChipCheckStroke, Md3ChipCheckStrokeKind,
     Md3ChipCheckmark, Md3ChipDelete, Md3ChipKind, Md3ChipLabel, Md3ChipLeadingSlot, Md3ChipPaint,
     Md3ChipSelectionAnimation, Md3ChipSlotIcon, Md3ChipThemeOverrides, on_chip_activated,
     on_chip_delete_activated,
@@ -34,12 +37,12 @@ use crate::foundations::state_property::resolve_state_property;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
 use crate::foundations::theme_geometry_sync::{Md3ThemeGeometryBinding, Md3ThemeGeometryHints};
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Commands;
 use bevy::input_focus::tab_navigation::TabIndex;
-use bevy::math::Vec2;
+use bevy::math::{Rot2, Vec2};
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Text, TextColor};
@@ -112,14 +115,13 @@ impl Md3Chip {
             selected,
             state.show_checkmark,
         );
-        let checkmark_token = if !state.disabled
-            && let Some(token) =
+        let theme_checkmark_token = (!state.disabled)
+            .then(|| {
                 resolve_state_property(None, theme_data.checkmark_color.as_ref(), spawn_interaction)
-        {
-            *token
-        } else {
-            tokens.checkmark
-        };
+            })
+            .flatten()
+            .copied();
+        let checkmark_token = theme_checkmark_token.unwrap_or(tokens.checkmark);
         let leading_icon = state.leading.icon_name().map(ToOwned::to_owned);
         let trailing_remove = state.trailing_remove;
         // `RawChip` gives the checkmark priority over the avatar and the
@@ -128,7 +130,12 @@ impl Md3Chip {
             ChipLeading::Entity(host) => Some(*host),
             _ => None,
         };
-        let show_avatar = (state.leading.is_avatar() || avatar_host.is_some()) && !show_checkmark;
+        // An avatar stays mounted when selected: Flutter paints the
+        // checkmark path over it with the selection scrim
+        // (`chip.dart:2209-2228`), so the avatar box is spawned in both
+        // selection states and the stroke plate layers over it.
+        let show_avatar = state.leading.is_avatar() || avatar_host.is_some();
+        let over_avatar = show_avatar;
         let show_leading_icon = leading_icon.is_some() && !show_checkmark && !show_avatar;
         // Chips whose leading slot is the checkmark slot in both selection
         // states keep the slot inset from spawn and animate the checkmark
@@ -161,12 +168,33 @@ impl Md3Chip {
                 disabled_content_color(&scheme),
                 disabled_content_color(&scheme),
             )
-        } else {
+        } else if let Some(widget_color) = self.checkmark_color {
+            (scheme.color(content_token), widget_color)
+        } else if theme_checkmark_token.is_some() {
+            (scheme.color(content_token), scheme.color(checkmark_token))
+        } else if matches!(chip_kind, Md3ChipKind::Assist | Md3ChipKind::Plain) {
+            // Those kinds' framework defaults carry no checkmark colour
+            // (`action_chip_defaults_m3.g.dart:53`,
+            // `chip_defaults_m3.g.dart:38`): `_paintCheck` falls back by
+            // brightness and avatar presence (`chip.dart:2161-2168`).
             (
                 scheme.color(content_token),
-                self.checkmark_color
-                    .unwrap_or_else(|| scheme.color(checkmark_token)),
+                chip_fallback_checkmark_color(scheme.is_dark, over_avatar),
             )
+        } else {
+            (scheme.color(content_token), scheme.color(checkmark_token))
+        };
+        // The colour under the checkmark at spawn: the avatar fill over
+        // an avatar, else the painted chip background (the surface
+        // canvas where the row is transparent).
+        let checkmark_backdrop = if over_avatar {
+            if disabled {
+                disabled_container_color(&scheme)
+            } else {
+                scheme.color(SemanticToken::SurfaceContainerHighest)
+            }
+        } else {
+            background_color
         };
         let delete_token = if selected {
             SemanticToken::OnSecondaryContainer
@@ -433,7 +461,11 @@ impl Md3Chip {
                     // visible slots (avatar/leading icon/checkmark →
                     // label → delete icon), `chip.dart:2084` label offset.
                     column_gap: Val::Px(label_padding),
-                    justify_content: JustifyContent::Center,
+                    // Content starts at the padding edge (Flutter lays
+                    // the avatar box at `padding.left`, `chip.dart:2085-2088`);
+                    // centring would shift the leading slot whenever
+                    // the drawer width animates under a wider paint box.
+                    justify_content: JustifyContent::FlexStart,
                     align_items: AlignItems::Center,
                     // Issue #11: the paint surface shrinks with the root
                     // so the label's ellipsis truncation can engage in a
@@ -495,6 +527,7 @@ impl Md3Chip {
         // WP-20-1/F03: carry the resolved properties so repaints keep
         // the widget > theme order (see `Md3ChipThemeOverrides`).
         if self.background_color.is_some()
+            || self.checkmark_color.is_some()
             || theme_data.background_color.is_some()
             || theme_data.checkmark_color.is_some()
             || theme_data.selected_color.is_some()
@@ -504,6 +537,7 @@ impl Md3Chip {
                 widget_background: self.background_color,
                 theme_background: theme_data.background_color,
                 theme_checkmark: theme_data.checkmark_color,
+                widget_checkmark: self.checkmark_color,
                 theme_selected_color: theme_data.selected_color,
                 theme_disabled_color: theme_data.disabled_color,
             });
@@ -554,60 +588,49 @@ impl Md3Chip {
             commands.entity(entity).observe(on_chip_activated);
         }
 
+        // The checkmark slot node only reserves layout width (the
+        // stroke plate below paints the path). Over an avatar it never
+        // mounts: the avatar box is the slot and the plate layers over
+        // it (`chip.dart:2209-2228`). Slot-capable chips keep the node
+        // mounted at width 0 while dismissed so the selection
+        // transition can animate the drawer width through it (Flutter
+        // `chip.dart:1876-1888`); other chips unmount it.
         let chip_checkmark = commands
             .spawn((
-                Md3ButtonIcon {
-                    icon: Md3IconId::Check,
-                },
                 Md3ChipCheckmark {
-                    base_alpha: checkmark_color.alpha(),
+                    paint_color: checkmark_color,
+                    backdrop: checkmark_backdrop,
+                    over_avatar,
+                    paint_pre_solved: disabled,
                     slot_width_dp: checkmark_slot_dp,
+                    avatar_height_dp: checkmark_slot_dp,
                 },
-                Text::new(if show_checkmark { CHECK_GLYPH } else { "" }),
-                TextFont {
-                    font_size: FontSize::Px(CHIP_ICON_DP),
-                    ..TextFont::default()
-                },
-                TextColor(checkmark_color),
-                TextLayout::justify(bevy::text::Justify::Center),
                 Node {
-                    // Slot-capable chips keep the node mounted at width 0
-                    // while dismissed so the selection transition can
-                    // animate the drawer width through it (Flutter
-                    // `chip.dart:1876-1888`); other chips unmount it.
-                    display: if show_checkmark || slot_capable {
+                    display: if over_avatar {
+                        Display::None
+                    } else if show_checkmark || slot_capable {
                         Display::Flex
                     } else {
                         Display::None
                     },
-                    width: Val::Px(if show_checkmark {
+                    width: Val::Px(if show_checkmark && !over_avatar {
                         checkmark_slot_dp
                     } else {
                         0.0
                     }),
+                    height: Val::Px(checkmark_slot_dp),
                     align_items: AlignItems::Center,
                     justify_content: JustifyContent::Center,
                     ..Node::default()
-                },
-                // Flutter scales the checkmark in with the reveal
-                // (`chip.dart:1067-1070`); the glyph keeps its 18 dp font and
-                // the transition system drives this transform instead.
-                UiTransform {
-                    scale: Vec2::splat(f32::from(u8::from(show_checkmark))),
-                    ..UiTransform::default()
                 },
                 Pickable::IGNORE,
                 ChildOf(paint),
             ))
             .id();
-        if !disabled {
-            commands
-                .entity(chip_checkmark)
-                .insert(ThemeTextColor::new(checkmark_token));
-        }
+        let mut avatar_entity_id: Option<Entity> = None;
 
-        if show_avatar {
-            // `RawChip` clips a 24 dp avatar into the leading slot.
+        let scrim_id = if show_avatar {
+            // `RawChip` clips the avatar into the content-size leading slot.
             let avatar_background = if disabled {
                 disabled_container_color(&scheme)
             } else {
@@ -624,9 +647,9 @@ impl Md3Chip {
                     Md3ChipLeadingSlot,
                     Md3ChipAvatar,
                     Node {
-                        width: Val::Px(CHIP_AVATAR_DP),
-                        height: Val::Px(CHIP_AVATAR_DP),
-                        border_radius: BorderRadius::all(Val::Px(CHIP_AVATAR_DP / 2.0)),
+                        width: Val::Px(checkmark_slot_dp),
+                        height: Val::Px(checkmark_slot_dp),
+                        border_radius: BorderRadius::all(Val::Px(checkmark_slot_dp / 2.0)),
                         align_items: AlignItems::Center,
                         justify_content: JustifyContent::Center,
                         overflow: if avatar_host.is_some() {
@@ -636,12 +659,20 @@ impl Md3Chip {
                         },
                         ..Node::default()
                     },
-                    BackgroundColor(avatar_background),
+                    // A host-provided avatar paints itself (Flutter
+                    // paints no disc behind the avatar widget); the
+                    // built-in person glyph needs the container fill.
+                    BackgroundColor(if avatar_host.is_some() {
+                        Color::NONE
+                    } else {
+                        avatar_background
+                    }),
                     Pickable::IGNORE,
                     ChildOf(paint),
                 ))
                 .id();
-            if !disabled {
+            avatar_entity_id = Some(avatar_entity);
+            if !disabled && avatar_host.is_none() {
                 commands
                     .entity(avatar_entity)
                     .insert(ThemeBackgroundColor::new(
@@ -649,7 +680,7 @@ impl Md3Chip {
                     ));
             }
             if let Some(host) = avatar_host {
-                // Host-provided avatar widget clipped into the 24 dp slot;
+                // Host-provided avatar widget clipped into the content-size slot;
                 // the selection transition animates the drawer width.
                 commands.entity(avatar_entity).add_child(host);
             } else {
@@ -678,7 +709,134 @@ impl Md3Chip {
                         .insert(ThemeTextColor::new(SemanticToken::OnSurfaceVariant));
                 }
             }
+            // The selection scrim over the avatar (`chip.dart:2211-2222`):
+            // a circle node solved against the avatar fill, transparent
+            // until the checkmark value rises.
+            let scrim = commands
+                .spawn((
+                    Md3ChipCheckScrim,
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(0.0),
+                        top: Val::Px(0.0),
+                        width: Val::Px(checkmark_slot_dp),
+                        height: Val::Px(checkmark_slot_dp),
+                        border_radius: BorderRadius::all(Val::Px(checkmark_slot_dp / 2.0)),
+                        ..Node::default()
+                    },
+                    BackgroundColor(if show_checkmark {
+                        chip_scrim_color(avatar_background, 1.0)
+                    } else {
+                        Color::NONE
+                    }),
+                    Pickable::IGNORE,
+                    ChildOf(avatar_entity),
+                ))
+                .id();
+            Some(scrim)
+        } else {
+            None
+        };
+
+        // The stroked checkmark path on its plate (the checkbox mark
+        // construction): two rotated stroke rectangles inside the
+        // avatar-height square, over the avatar when there is one and
+        // inside the slot otherwise. `overflow` stays visible so the
+        // path paints at its fixed slot offset while the drawer width
+        // is still growing (Flutter `chip.dart:2188-2206`).
+        let settled_t = f32::from(u8::from(show_checkmark));
+        let spawn_mark = Md3ChipCheckmark {
+            paint_color: checkmark_color,
+            backdrop: checkmark_backdrop,
+            over_avatar,
+            paint_pre_solved: disabled,
+            slot_width_dp: checkmark_slot_dp,
+            avatar_height_dp: checkmark_slot_dp,
+        };
+        let stroke_colour = if show_checkmark {
+            chip_stroke_color(
+                checkmark_color,
+                chip_check_backdrop(&spawn_mark, 1.0),
+                false,
+                1.0,
+                disabled,
+            )
+        } else {
+            Color::NONE
+        };
+        let placements = chip_checkmark_placements(checkmark_slot_dp, settled_t);
+        let plate_parent = if over_avatar {
+            avatar_entity_id.unwrap_or(chip_checkmark)
+        } else {
+            chip_checkmark
+        };
+        let plate = commands
+            .spawn((
+                Md3ChipCheckPlate,
+                Node {
+                    position_type: PositionType::Absolute,
+                    // Over an avatar the plate sits at the avatar box's
+                    // left edge (Flutter's box starts at the slot edge,
+                    // `chip.dart:2087`), centred vertically in the
+                    // taller kit avatar container.
+                    left: Val::Px(0.0),
+                    top: if over_avatar {
+                        Val::Percent(50.0)
+                    } else {
+                        Val::Px(0.0)
+                    },
+                    width: Val::Px(checkmark_slot_dp),
+                    height: Val::Px(checkmark_slot_dp),
+                    margin: if over_avatar {
+                        UiRect {
+                            top: Val::Px(-checkmark_slot_dp / 2.0),
+                            bottom: Val::Px(-checkmark_slot_dp / 2.0),
+                            ..UiRect::ZERO
+                        }
+                    } else {
+                        UiRect::ZERO
+                    },
+                    ..Node::default()
+                },
+                Pickable::IGNORE,
+                ChildOf(plate_parent),
+            ))
+            .id();
+        let mut stroke_ids = [chip_checkmark, chip_checkmark];
+        for (index, (kind, (left, top, width, angle))) in
+            [Md3ChipCheckStrokeKind::Short, Md3ChipCheckStrokeKind::Long]
+                .into_iter()
+                .zip(placements)
+                .enumerate()
+        {
+            let stroke = commands
+                .spawn((
+                    Md3ChipCheckStroke(kind),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(left),
+                        top: Val::Px(top),
+                        width: Val::Px(width),
+                        height: Val::Px(chip_checkmark_stroke_dp(checkmark_slot_dp)),
+                        ..Node::default()
+                    },
+                    UiTransform {
+                        rotation: Rot2::radians(angle),
+                        ..UiTransform::default()
+                    },
+                    BackgroundColor(stroke_colour),
+                    Pickable::IGNORE,
+                    ChildOf(plate),
+                ))
+                .id();
+            stroke_ids[index] = stroke;
         }
+        commands.entity(entity).insert(Md3ChipCheckParts {
+            short: stroke_ids[0],
+            long: stroke_ids[1],
+            scrim: scrim_id,
+            plate,
+        });
 
         if show_leading_icon && let Some(name) = leading_icon.as_deref() {
             let icon = Md3IconId::Custom(name.to_owned());

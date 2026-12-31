@@ -411,14 +411,22 @@ fn chip_theme_resolves_and_survives_selection_repaint() {
             .font_size,
         bevy::text::FontSize::Px(16.0)
     );
-    let checkmark = find_text(&app, themed, "\u{E5CA}").expect("checkmark glyph");
+    // The checkmark strokes carry the theme's checkmark colour.
+    let slot = children_of(&app, themed_paint)[0];
+    let plate = children_of(&app, slot)[0];
+    let long_stroke = children_of(&app, plate)[1];
+    let error = app
+        .world()
+        .resource::<Md3Theme>()
+        .color_scheme()
+        .color(SemanticToken::Error);
     assert_eq!(
         app.world()
-            .entity(checkmark)
-            .get::<ThemeTextColor>()
-            .expect("checkmark colour")
+            .entity(long_stroke)
+            .get::<BackgroundColor>()
+            .expect("long stroke colour")
             .0,
-        SemanticToken::Error
+        error
     );
 
     // A selection repaint resolves the same carried properties instead

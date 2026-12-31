@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use bevy::app::App;
 use bevy::prelude::Node;
-use bevy::ui::{UiTransform, Val};
+use bevy::ui::{BackgroundColor, Val};
 
 use bevy_ui_material::components::selection::{Md3Chip, Md3ChipKind};
 
@@ -22,7 +22,6 @@ use bevy_ui_material::components::selection::{Md3Chip, Md3ChipKind};
 #[test]
 fn chip_drawer_width_follows_its_own_controller() {
     use bevy::color::Alpha;
-    use bevy::prelude::TextColor;
 
     let mut app = test_app();
     let parent = root(&mut app);
@@ -36,6 +35,9 @@ fn chip_drawer_width_follows_its_own_controller() {
     app.update();
     let paint = children_of(&app, chip)[0];
     let checkmark = children_of(&app, paint)[0];
+    let plate = children_of(&app, checkmark)[0];
+    let strokes = children_of(&app, plate);
+    let long = strokes[1];
     let slot_width = |app: &App| match app
         .world()
         .get::<Node>(checkmark)
@@ -53,10 +55,14 @@ fn chip_drawer_width_follows_its_own_controller() {
     assert!(full_width > 0.0, "settled slot width {full_width}");
     let settled_alpha = app
         .world()
-        .get::<TextColor>(checkmark)
-        .expect("checkmark colour")
+        .get::<BackgroundColor>(long)
+        .expect("long stroke colour")
         .0
         .alpha();
+    let settled_long = match app.world().get::<Node>(long).expect("long node").width {
+        Val::Px(px) => px,
+        other => panic!("long width must be px, got {other:?}"),
+    };
 
     // Fresh select run, sampled at 100 ms: the drawer (150 ms
     // controller) must be nearly open, far ahead of the checkmark tail.
@@ -81,19 +87,18 @@ fn chip_drawer_width_follows_its_own_controller() {
         reverse_width > 0.8 * full_width,
         "drawer at 30 ms reverse: {reverse_width} of {full_width}"
     );
-    let transform = app
-        .world()
-        .get::<UiTransform>(checkmark)
-        .expect("checkmark transform");
-    assert_eq!(
-        transform.scale,
-        bevy::math::Vec2::ONE,
-        "reverse checkmark keeps full size"
+    let reverse_long = match app.world().get::<Node>(long).expect("long node").width {
+        Val::Px(px) => px,
+        other => panic!("long width must be px, got {other:?}"),
+    };
+    assert!(
+        (reverse_long - settled_long).abs() < 0.01,
+        "reverse checkmark keeps the full long leg: {reverse_long} of {settled_long}"
     );
     let reverse_alpha = app
         .world()
-        .get::<TextColor>(checkmark)
-        .expect("checkmark colour")
+        .get::<BackgroundColor>(long)
+        .expect("long stroke colour")
         .0
         .alpha();
     assert!(

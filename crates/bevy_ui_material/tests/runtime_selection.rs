@@ -66,10 +66,6 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy_ui_material::core::a11y::Md3A11yMeta;
 
-/// Glyph the crate renders inside a checked checkbox or chip (the check glyph
-/// in the selection toggles).
-const CHECK_GLYPH: &str = "\u{E5CA}";
-
 /// Returns every descendant of `root` (excluding `root` itself).
 fn descendants(app: &App, root: Entity) -> Vec<Entity> {
     let world = app.world();

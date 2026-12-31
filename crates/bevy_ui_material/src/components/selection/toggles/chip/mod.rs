@@ -8,16 +8,19 @@ pub(super) use transition::Md3ChipSelectionAnimation;
 pub(in crate::components::selection) use transition::advance_chip_border_transition_system;
 pub(in crate::components::selection) use transition::advance_chip_selection_system;
 pub(in crate::components::selection) use transition::advance_chip_shadow_suppression_system;
-use transition::{Md3ChipBorderTransition, Md3ChipShadowPendingSuppression};
+use transition::{Md3ChipBorderTransition, Md3ChipShadowPendingSuppression, chip_border_backdrop};
+pub(super) use transition::{
+    Md3ChipCheckParts, Md3ChipCheckPlate, Md3ChipCheckScrim, Md3ChipCheckStroke,
+    Md3ChipCheckStrokeKind, Md3ChipCheckmark,
+};
 
 use bevy_ui_foundation::numeric::positive_or;
 use tokens::{
-    ChipPaint, chip_background_color, chip_background_token, chip_checkmark_slot_capable,
-    chip_paint_color, chip_paint_token, chip_show_checkmark, chip_visual_tokens,
-    resolve_chip_background,
+    ChipPaint, chip_background_color, chip_background_token, chip_paint_color, chip_paint_token,
+    chip_show_checkmark, chip_visual_tokens, resolve_chip_background,
 };
 
-use super::common::{CHECK_GLYPH, disabled_content_color, sync_toggle_disabled_marker};
+use super::common::{disabled_content_color, sync_toggle_disabled_marker};
 use super::transition::{CHIP_ENABLE_SECS, CHIP_SELECT_SECS, Md3SelectionTransition};
 use crate::core::a11y::{Md3A11yMeta, Md3KeyboardPress, sync_tab_stop};
 use crate::core::events::{Activate, Md3Toggled};
@@ -31,7 +34,7 @@ use crate::foundations::shape::ShapeSpec;
 use crate::foundations::state_property::{Md3StateProperty, resolve_state_property};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
 use crate::foundations::typography::TypeScaleToken;
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -43,7 +46,7 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::EntityEvent;
 use bevy::prelude::{Text, TextColor};
-use bevy::text::{FontSize, TextFont};
+use bevy::text::TextFont;
 use bevy::ui::{BackgroundColor, BorderColor, Display, Node, Pressed, Val};
 use bevy::ui_widgets::Button as UiWidgetButton;
 
@@ -179,7 +182,7 @@ pub enum ChipLeading {
     /// The leading slot shows the named icon.
     Icon(String),
     /// The leading slot hosts a host-provided entity (a Flutter avatar
-    /// widget: initials, a photo, a badge) clipped into a 24 dp circle.
+    /// widget: initials, a photo, a badge) clipped into the content-size circle.
     Entity(Entity),
 }
 
@@ -313,23 +316,6 @@ impl Md3ChipState {
     }
 }
 
-/// Marker for the leading checkmark glyph of a chip.
-///
-/// `base_alpha` is the glyph colour's alpha at full selection; the transition
-/// system multiplies it by the checkmark reveal progress each frame, so the
-/// alpha never compounds across frames. Flutter fades and scales the
-/// checkmark (`chip.dart:1067-1070`) instead of resizing its glyph.
-#[derive(Component)]
-pub(in crate::components::selection) struct Md3ChipCheckmark {
-    /// Alpha of the checkmark colour at full reveal.
-    pub(super) base_alpha: f32,
-    /// Width of the checkmark slot box at full reveal (Flutter's
-    /// `contentSize` avatar box, `chip.dart:1880-1888`); the selection
-    /// transition animates the node width between 0 and this value for
-    /// slot-capable chips.
-    pub(super) slot_width_dp: f32,
-}
-
 /// Marker for the visible label of a chip.
 #[derive(Component)]
 pub(super) struct Md3ChipLabel;
@@ -381,10 +367,11 @@ pub(in crate::components::selection) struct Md3ChipAvatar;
 #[derive(Component)]
 pub(super) struct Md3ChipDeleteFired;
 
-/// Diameter of a chip avatar in logical pixels.
-///
-/// Flutter's `RawChip` uses a 24 dp avatar (`chip.dart` `_ChipSlot.avatar`).
-pub(super) const CHIP_AVATAR_DP: f32 = 24.0;
+/// Default diameter of a chip avatar slot in logical pixels: Flutter
+/// lays the avatar out tight at the content size (`chip.dart:1918-1920`),
+/// which is 20 dp at the default label height. Spawn uses the resolved
+/// content size; this constant is only the reset fallback.
+pub(super) const CHIP_AVATAR_DP: f32 = 20.0;
 
 /// Edge length of a chip leading/trailing icon in logical pixels.
 ///
@@ -500,7 +487,7 @@ impl Md3Chip {
         self
     }
 
-    /// Hosts a pre-spawned entity in the leading avatar slot (24 dp,
+    /// Hosts a pre-spawned entity in the leading avatar slot (content-size,
     /// clipped, drawer-animated with the selection), the ECS equivalent
     /// of Flutter's arbitrary avatar widget (`chip.dart:1453-1457`).
     #[must_use]
@@ -753,6 +740,9 @@ pub(super) struct Md3ChipThemeOverrides {
     pub(super) theme_background: Option<Md3StateProperty<SemanticToken>>,
     /// Theme checkmark property (`ChipThemeData.checkmarkColor`).
     pub(super) theme_checkmark: Option<Md3StateProperty<SemanticToken>>,
+    /// Widget-supplied checkmark colour (`Chip.checkmarkColor`); wins
+    /// over the theme token whenever the chip is enabled.
+    pub(super) widget_checkmark: Option<Color>,
     /// Theme selected container colour (`ChipThemeData.selectedColor`).
     pub(super) theme_selected_color: Option<Color>,
     /// Theme disabled container colour (`ChipThemeData.disabledColor`).
@@ -816,7 +806,12 @@ pub(in crate::components::selection) struct ChipVisuals<'w, 's> {
     pub(super) paints: Query<'w, 's, (), With<Md3ChipPaint>>,
     pub(super) border_overlays: Query<'w, 's, (), With<Md3ChipBorderOverlay>>,
     pub(super) labels: Query<'w, 's, (), With<Md3ChipLabel>>,
-    pub(super) backgrounds: Query<'w, 's, &'static mut BackgroundColor>,
+    pub(super) backgrounds: Query<
+        'w,
+        's,
+        &'static mut BackgroundColor,
+        (Without<Md3ChipCheckStroke>, Without<Md3ChipCheckScrim>),
+    >,
     pub(super) borders: Query<'w, 's, &'static mut BorderColor>,
     pub(super) shadow_overrides: Query<'w, 's, &'static ThemeShadowColor>,
     pub(super) delete_icons: Query<
@@ -830,6 +825,19 @@ pub(in crate::components::selection) struct ChipVisuals<'w, 's> {
     pub(super) transitions: Query<'w, 's, &'static mut Md3SelectionTransition>,
     pub(super) chip_animations: Query<'w, 's, &'static mut Md3ChipSelectionAnimation>,
     pub(super) checkmarks: Query<'w, 's, &'static mut Md3ChipCheckmark>,
+    pub(super) check_parts: Query<'w, 's, &'static Md3ChipCheckParts>,
+    pub(super) check_strokes: Query<
+        'w,
+        's,
+        &'static mut BackgroundColor,
+        (With<Md3ChipCheckStroke>, Without<Md3ChipCheckScrim>),
+    >,
+    pub(super) check_scrims: Query<
+        'w,
+        's,
+        &'static mut BackgroundColor,
+        (With<Md3ChipCheckScrim>, Without<Md3ChipCheckStroke>),
+    >,
     pub(super) a11ys: Query<'w, 's, &'static mut Md3A11yMeta>,
     pub(super) tabs: Query<'w, 's, (), With<TabIndex>>,
     pub(super) overrides: Query<'w, 's, &'static Md3ChipThemeOverrides>,
@@ -928,6 +936,8 @@ impl ChipVisuals<'_, '_> {
         let mut tokens = chip_visual_tokens(state.kind, state.elevated, selected, disabled);
         let content_token = tokens.content;
         let mut checkmark_token = tokens.checkmark;
+        let mut theme_checkmark_applied = false;
+        let mut widget_checkmark: Option<Color> = None;
         // WP-20-1/F03 + WP-28-1/B02: carried widget/theme properties and
         // the concrete disabled/selected theme colours win over the
         // framework row, exactly as at spawn.
@@ -940,11 +950,13 @@ impl ChipVisuals<'_, '_> {
                 overrides.theme_disabled_color,
                 *interaction,
             );
+            widget_checkmark = overrides.widget_checkmark;
             if !disabled
                 && let Some(token) =
                     resolve_state_property(None, overrides.theme_checkmark.as_ref(), *interaction)
             {
                 checkmark_token = *token;
+                theme_checkmark_applied = true;
             }
         }
         let show_checkmark = chip_show_checkmark(
@@ -958,12 +970,6 @@ impl ChipVisuals<'_, '_> {
         // palette snap below); their absence marks a framework-default
         // chip.
         let has_theme_overrides = self.overrides.get(entity).is_ok();
-        let slot_capable = chip_checkmark_slot_capable(
-            state.kind,
-            state.leading.is_checkmark(),
-            matches!(state.leading, ChipLeading::None | ChipLeading::Checkmark),
-            state.show_checkmark,
-        );
 
         // The painted surface is the root's chip-paint child; resolve it
         // and its content children for every repaint below.
@@ -989,6 +995,7 @@ impl ChipVisuals<'_, '_> {
             .find(|child| self.border_overlays.contains(*child));
 
         let mut border_transitioning = false;
+        let mut resolved_backdrop: Option<Color> = None;
         if let (Some(paint), Some(scheme)) = (paint, scheme) {
             // Capture the visible palette before repainting so the 195 ms
             // selection blend (`chip.dart:1435`) starts from it.
@@ -1055,6 +1062,7 @@ impl ChipVisuals<'_, '_> {
             } else {
                 to_container
             };
+            resolved_backdrop = Some(painted_background);
             if let Ok(mut background) = self.backgrounds.get_mut(paint) {
                 background.0 = painted_background;
             }
@@ -1077,19 +1085,21 @@ impl ChipVisuals<'_, '_> {
             // show the backdrop 1 dp inside the painted edge); where a
             // side is drawn settled, the paint border stays transparent
             // and the foreground overlay is the only border painter, so
-            // the ring blends exactly once. While the side lerps it is
-            // translucent mid-flight and must blend over the fill (as
-            // Flutter's shape fill extends under its side), not over
-            // the page/shadow beneath the chip, so the ring carries
-            // the fill for the duration of the transition too.
+            // the ring blends exactly once. While the side lerps it
+            // must blend over the new side over the fill (Flutter's
+            // `Ink` decoration paints the new shape first,
+            // `chip.dart:1470-1472`, then the animated foreground
+            // border over it), not over the fill or the page/shadow
+            // beneath the chip, so the ring carries the target side
+            // composited over the fill for the transition's duration.
             if let Ok(mut paint_border) = self.borders.get_mut(paint) {
-                *paint_border = BorderColor::all(
-                    if matches!(tokens.border, ChipPaint::Transparent) || start_border_transition {
-                        painted_background
-                    } else {
-                        Color::NONE
-                    },
-                );
+                *paint_border = BorderColor::all(if start_border_transition {
+                    chip_border_backdrop(painted_background, to_border)
+                } else if matches!(tokens.border, ChipPaint::Transparent) {
+                    painted_background
+                } else {
+                    Color::NONE
+                });
             }
             if start_border_transition
                 && let Some(overlay) = border_overlay
@@ -1100,7 +1110,7 @@ impl ChipVisuals<'_, '_> {
                     from_border,
                     to_border,
                     overlay,
-                    painted_background,
+                    chip_border_backdrop(painted_background, to_border),
                     chip_paint_token(tokens.border),
                 ));
             } else if let Some(overlay) = border_overlay
@@ -1211,7 +1221,11 @@ impl ChipVisuals<'_, '_> {
         } else {
             SemanticToken::OnSurfaceVariant
         };
-        for child in paint_children {
+        let avatar_slot_dp = paint_children
+            .iter()
+            .find_map(|child| self.checkmarks.get(*child).ok())
+            .map_or(CHIP_AVATAR_DP, |mark| mark.avatar_height_dp);
+        for &child in &paint_children {
             if self.delete_buttons.contains(child) {
                 // The delete button owns its tab stop only while the chip is
                 // enabled and deletable; a disabled chip blocks it entirely.
@@ -1240,29 +1254,25 @@ impl ChipVisuals<'_, '_> {
                     Display::Flex
                 };
             }
-            if !show_checkmark && let Ok(mut node) = self.avatar_nodes.get_mut(child) {
-                // No checkmark replaces the avatar (deselected, or
-                // `showCheckmark=false`): keep the drawer fully open so a
-                // settled selected chip shows its avatar again instead of
-                // inheriting the drawn-out width of the select run.
-                node.width = Val::Px(CHIP_AVATAR_DP);
+            if let Ok(mut node) = self.avatar_nodes.get_mut(child) {
+                // The avatar box stays fully open in both selection
+                // states (Flutter's drawer target is 1 whenever an
+                // avatar is shown, `chip.dart:1269-1273`); the
+                // checkmark paints over it when selected.
+                node.width = Val::Px(avatar_slot_dp);
                 node.display = Display::Flex;
             }
-            let Ok((mut text, mut color, theme_color, mut font, node, is_checkmark, is_slot_icon)) =
+            let Ok((_, mut color, theme_color, _, _, _, is_slot_icon)) =
                 self.visuals.get_mut(child)
             else {
                 continue;
             };
-            // Avatars and delete icons keep their own roles; only the label and the
-            // checkmark follow the selected-content role.
+            // Avatars and delete icons keep their own roles; only the
+            // label follows the content role here (the checkmark strokes
+            // are repainted below their own resolution).
             if is_slot_icon {
                 continue;
             }
-            let child_token = if is_checkmark {
-                checkmark_token
-            } else {
-                content_token
-            };
             if disabled {
                 if let Some(scheme) = scheme {
                     color.0 = disabled_content_color(scheme);
@@ -1270,65 +1280,35 @@ impl ChipVisuals<'_, '_> {
                 commands.entity(child).remove::<ThemeTextColor>();
             } else {
                 if let Some(scheme) = scheme {
-                    color.0 = scheme.color(child_token);
+                    color.0 = scheme.color(content_token);
                 }
                 // The binding is optional in the query: a chip that
                 // was disabled (binding removed) and re-enables — or
                 // simply survives a theme change while disabled above
                 // — must still be reached here.
                 match theme_color {
-                    Some(mut theme_color) => theme_color.0 = child_token,
+                    Some(mut theme_color) => theme_color.0 = content_token,
                     None => {
                         commands
                             .entity(child)
-                            .insert(ThemeTextColor::new(child_token));
+                            .insert(ThemeTextColor::new(content_token));
                     }
-                }
-            }
-            if is_checkmark {
-                // The glyph text stays mounted in both directions so the reveal
-                // can fade/scale out; the transition system hides the node only
-                // once the reverse run settles. The font keeps its 18 dp size —
-                // Flutter animates transform and opacity, not the font
-                // (`chip.dart:1067-1070`). WP-5: with `showCheckmark=false`
-                // the glyph never mounts (the transition gate keeps it
-                // hidden mid-run as well). Issue #7: a settled unselected
-                // chip (no reverse run in flight) keeps the slot hidden and
-                // the glyph unmounted so it reserves no layout space.
-                font.font_size = FontSize::Px(CHIP_ICON_DP);
-                let show_glyph =
-                    state.show_checkmark.unwrap_or(true) && (selected || checkmark_reverse_running);
-                let slot_width_dp = self
-                    .checkmarks
-                    .get(child)
-                    .map_or(0.0, |mark| mark.slot_width_dp);
-                if show_glyph {
-                    CHECK_GLYPH.clone_into(&mut text.0);
-                    if let Some(mut node) = node {
-                        node.display = Display::Flex;
-                        node.width = Val::Px(slot_width_dp);
-                    }
-                } else {
-                    text.0.clear();
-                    if let Some(mut node) = node {
-                        if slot_capable {
-                            // Stay mounted at width 0: the selection
-                            // transition animates this width, and the
-                            // column gap after the empty slot reproduces
-                            // Flutter's dismissed-drawer label inset
-                            // without reserving glyph space.
-                            node.display = Display::Flex;
-                            node.width = Val::Px(0.0);
-                        } else {
-                            node.display = Display::None;
-                        }
-                    }
-                }
-                if let Ok(mut mark) = self.checkmarks.get_mut(child) {
-                    mark.base_alpha = color.0.alpha();
                 }
             }
         }
+        self.repaint_chip_checkmark(
+            entity,
+            &paint_children,
+            state,
+            scheme,
+            disabled,
+            selected,
+            checkmark_reverse_running,
+            checkmark_token,
+            theme_checkmark_applied,
+            widget_checkmark,
+            resolved_backdrop,
+        );
     }
 }
 

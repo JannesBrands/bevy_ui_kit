@@ -299,6 +299,17 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ),
     );
   },
+  'chip_input_avatar': (_) {
+    bool selected = false;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => InputChip(
+        label: const Text('Ada'),
+        avatar: const CircleAvatar(child: Text('A')),
+        selected: selected,
+        onSelected: (bool value) => setState(() => selected = value),
+      ),
+    );
+  },
   'chip_choice': (_) {
     bool selected = true;
     return StatefulBuilder(

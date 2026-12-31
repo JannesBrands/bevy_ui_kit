@@ -4,7 +4,7 @@ use super::common::{
 };
 
 use super::{
-    CHECK_GLYPH, click_pointer, descendants, labeled_descendant, observe_activate, observe_toggled,
+    click_pointer, descendants, labeled_descendant, observe_activate, observe_toggled,
     press_pointer,
 };
 
@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use bevy::ui::{
     BackgroundColor, BorderColor, BorderRadius, BoxShadow, Display, InteractionDisabled, Pressed,
-    UiTransform, Val,
+    Val,
 };
 
 use bevy_ui_material::components::selection::{Md3Chip, Md3ChipDeleted, Md3ChipKind};
@@ -28,6 +28,37 @@ use bevy_ui_material::foundations::state_layer::disabled_color;
 use bevy_ui_material::core::assets::{Md3IconId, material_symbol_glyph};
 
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
+
+/// The two checkmark stroke entities of `chip` (short leg, long leg),
+/// found through the plate under the slot (or under the avatar).
+fn stroke_entities(app: &App, chip: Entity) -> (Entity, Entity) {
+    let paint = children_of(app, chip)[0];
+    for child in children_of(app, paint) {
+        for sub in children_of(app, child) {
+            let subs = children_of(app, sub);
+            if subs.len() == 2 {
+                return (subs[0], subs[1]);
+            }
+        }
+    }
+    panic!("chip checkmark plate with two strokes")
+}
+
+/// Node width in px of `entity`.
+fn px_width(app: &App, entity: Entity) -> f32 {
+    match app.world().get::<Node>(entity).expect("node").width {
+        Val::Px(px) => px,
+        other => panic!("width must be px, got {other:?}"),
+    }
+}
+
+/// Painted colour of a checkmark stroke entity.
+fn stroke_color(app: &App, entity: Entity) -> bevy::color::Color {
+    app.world()
+        .get::<BackgroundColor>(entity)
+        .expect("stroke colour")
+        .0
+}
 use bevy_ui_material::foundations::color::SemanticToken;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 
@@ -96,10 +127,12 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
         text_token(&app, label),
         Some(SemanticToken::OnSecondaryContainer)
     );
-    assert_eq!(
-        app.world().get::<Text>(checkmark).expect("checkmark").0,
-        CHECK_GLYPH
-    );
+    // The stroked path replaces the font glyph: at the toggle instant
+    // the forward interval has not started drawing, so both legs are
+    // still width 0 while the slot mounts.
+    let (short, long) = stroke_entities(&app, chip);
+    assert_eq!(px_width(&app, short), 0.0, "short leg not drawn yet");
+    assert_eq!(px_width(&app, long), 0.0, "long leg not drawn yet");
     assert_eq!(
         app.world()
             .get::<Node>(checkmark)
@@ -141,10 +174,10 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
         Display::Flex,
         "the checkmark stays mounted during the reverse run"
     );
-    assert_eq!(
-        app.world().get::<Text>(checkmark).expect("checkmark").0,
-        CHECK_GLYPH,
-        "the glyph survives until the reverse run settles"
+    assert_ne!(
+        stroke_color(&app, long),
+        bevy::color::Color::NONE,
+        "the full stroke path survives (fading) until the reverse run settles"
     );
     tick(&mut app, Duration::from_millis(30));
     {
@@ -183,9 +216,9 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
         "the settled deselected slot reserves no width"
     );
     assert_eq!(
-        app.world().get::<Text>(checkmark).expect("checkmark").0,
-        "",
-        "the settled deselected chip clears the checkmark glyph"
+        stroke_color(&app, long),
+        bevy::color::Color::NONE,
+        "the settled deselected chip paints no checkmark stroke"
     );
     let background = app
         .world()
@@ -338,48 +371,6 @@ fn chip_variants_follow_the_crate_contract() {
 // Radio group
 // ---------------------------------------------------------------------------
 
-/// WP-5/Z-11: a custom `select_duration_secs` shortens the select run
-/// measurably (deterministic time advance like the reverse-run test
-/// below); the framework default is 195 ms (`chip.dart:42`).
-#[test]
-fn chip_custom_select_duration_completes_sooner() {
-    let mut app = test_app();
-    let parent = root(&mut app);
-    let theme = current_theme(&app);
-
-    let chip = {
-        let mut commands = app.world_mut().commands();
-        Md3Chip::new("Filter", Md3ChipKind::Filter)
-            .select_duration_secs(0.05)
-            .spawn(&mut commands, parent, &theme)
-    };
-    app.update();
-    assert_eq!(chip_state(&app, chip).select_duration_secs, 0.05);
-    let paint = children_of(&app, chip)[0];
-    let checkmark = children_of(&app, paint)[0];
-    let scale_of = |app: &App| {
-        app.world()
-            .get::<UiTransform>(checkmark)
-            .expect("checkmark transform")
-            .scale
-            .x
-    };
-
-    activate(&mut app, chip);
-    assert!(chip_state(&app, chip).selected);
-    tick(&mut app, Duration::from_millis(30));
-    let mid = scale_of(&app);
-    assert!(
-        mid > 0.0 && mid < 1.0,
-        "mid-run inside the custom 50 ms controller, got {mid}"
-    );
-    tick(&mut app, Duration::from_millis(30));
-    assert!(
-        (scale_of(&app) - 1.0).abs() < f32::EPSILON,
-        "the custom run settles at 50 ms, well before the 195 ms default"
-    );
-}
-
 /// WP-5/Z-11: `showCheckmark=false` also holds across a runtime toggle:
 /// selecting the chip draws neither the checkmark nor the avatar drawer
 /// out (`chip.dart:1808,1876-1888`).
@@ -414,7 +405,12 @@ fn chip_show_checkmark_false_survives_selection_toggle() {
         Display::None,
         "the checkmark never mounts with showCheckmark=false"
     );
-    assert_eq!(app.world().get::<Text>(checkmark).expect("checkmark").0, "");
+    let (short, _) = stroke_entities(&app, chip);
+    assert_eq!(
+        stroke_color(&app, short),
+        bevy::color::Color::NONE,
+        "no stroke paints with showCheckmark=false"
+    );
     let avatar_node = app.world().get::<Node>(avatar).expect("avatar node");
     assert_eq!(
         avatar_node.display,
@@ -423,7 +419,7 @@ fn chip_show_checkmark_false_survives_selection_toggle() {
     );
     assert_eq!(
         avatar_node.width,
-        Val::Px(24.0),
+        Val::Px(20.0),
         "the avatar drawer never draws the avatar out"
     );
 }
@@ -443,14 +439,13 @@ fn chip_checkmark_reverse_runs_inside_full_select_controller() {
     app.update();
     let paint = children_of(&app, chip)[0];
     let checkmark = children_of(&app, paint)[0];
-    let scale_of = |app: &App| {
-        app.world()
-            .get::<UiTransform>(checkmark)
-            .expect("checkmark transform")
-            .scale
-            .x
-    };
-    assert!((scale_of(&app) - 1.0).abs() < f32::EPSILON);
+    let (short, long) = stroke_entities(&app, chip);
+    let settled_long = px_width(&app, long);
+    assert!(settled_long > 0.0, "settled selected long leg drawn");
+    assert!(
+        px_width(&app, short) > 0.0,
+        "settled selected short leg drawn"
+    );
 
     // Deselecting runs the full 195 ms select controller in reverse
     // (`chip.dart:42`). Flutter's `CurvedAnimation` evaluates the
@@ -470,35 +465,31 @@ fn chip_checkmark_reverse_runs_inside_full_select_controller() {
         "the checkmark stays mounted while the reverse run plays"
     );
     tick(&mut app, Duration::from_millis(25));
-    // Flutter paints the full stroke path in reverse (`chip.dart:2144,2150`):
-    // the glyph keeps full size while its alpha follows the reverse
-    // interval value, instead of shrinking with it.
-    let scale = scale_of(&app);
+    // Flutter paints the full stroke path in reverse (`chip.dart:2180-2182`):
+    // both legs keep their full drawn widths while the colour fades
+    // through the transparent-to-paint tween (`chip.dart:2170-2173`).
     assert!(
-        (scale - 1.0).abs() < f32::EPSILON,
-        "at 25 ms the reverse checkmark is still full size, got {scale}"
+        (px_width(&app, long) - settled_long).abs() < 0.01,
+        "at 25 ms the reverse long leg is still full width, got {}",
+        px_width(&app, long)
     );
     use bevy::color::Alpha as _;
-    let alpha = app
-        .world()
-        .get::<bevy::prelude::TextColor>(checkmark)
-        .expect("checkmark colour")
-        .0
-        .alpha();
+    let alpha = stroke_color(&app, long).alpha();
     assert!(
-        (0.05..0.95).contains(&alpha),
+        (0.05..0.98).contains(&alpha),
         "at 25 ms the reverse tail is mid-fade, got alpha {alpha}"
     );
     tick(&mut app, Duration::from_millis(75));
-    assert!(
-        scale_of(&app).abs() < f32::EPSILON,
-        "at 100 ms of the reverse the checkmark is gone, got {}",
-        scale_of(&app)
+    assert_eq!(
+        stroke_color(&app, long),
+        bevy::color::Color::NONE,
+        "at 100 ms of the reverse the checkmark has faded out"
     );
     tick(&mut app, Duration::from_millis(100));
-    assert!(
-        scale_of(&app).abs() < f32::EPSILON,
-        "the reverse settles at 195 ms"
+    assert_eq!(
+        stroke_color(&app, long),
+        bevy::color::Color::NONE,
+        "the reverse settles at 195 ms with no stroke painted"
     );
     let settled = app.world().get::<Node>(checkmark).expect("chip checkmark");
     assert_eq!(
@@ -541,7 +532,7 @@ fn runtime_show_checkmark_false_keeps_avatar_on_toggle() {
 
     assert_eq!(
         app.world().get::<Node>(avatar).expect("avatar node").width,
-        Val::Px(24.0),
+        Val::Px(20.0),
         "the avatar drawer never draws out"
     );
     assert_eq!(
@@ -552,10 +543,11 @@ fn runtime_show_checkmark_false_keeps_avatar_on_toggle() {
         Display::Flex,
         "the avatar stays mounted after selection"
     );
+    let (short, _) = stroke_entities(&app, chip);
     assert_eq!(
-        app.world().get::<Text>(checkmark).expect("checkmark").0,
-        "",
-        "the checkmark glyph never mounts"
+        stroke_color(&app, short),
+        bevy::color::Color::NONE,
+        "the checkmark strokes never paint"
     );
     assert_eq!(
         app.world()
@@ -709,16 +701,16 @@ fn chip_renders_avatar_leading_icon_and_delete_callback() {
     };
     app.update();
 
-    // `RawChip` clips a 24 dp avatar into the leading slot and paints the
+    // `RawChip` clips a content-size avatar into the leading slot and paints the
     // `person` glyph inside it.
     let avatar_container = descendants(&app, avatar_chip)
         .into_iter()
         .find(|entity| {
             app.world()
                 .get::<Node>(*entity)
-                .is_some_and(|node| node.width == Val::Px(24.0))
+                .is_some_and(|node| node.width == Val::Px(20.0))
         })
-        .expect("24 dp avatar container");
+        .expect("content-size avatar container");
     assert!(
         has_text(
             &app,
@@ -961,8 +953,8 @@ fn chip_avatar_entity_and_stretched_delete() {
         .world_mut()
         .spawn((
             Node {
-                width: Val::Px(24.0),
-                height: Val::Px(24.0),
+                width: Val::Px(20.0),
+                height: Val::Px(20.0),
                 ..Node::default()
             },
             BackgroundColor(bevy::color::Color::srgb(0.2, 0.4, 0.6)),
@@ -978,7 +970,7 @@ fn chip_avatar_entity_and_stretched_delete() {
     app.update();
 
     // The host entity is reparented under the avatar container, which sits
-    // under the paint surface and is 24 dp wide.
+    // under the paint surface and is content-size wide.
     let avatar_parent = app
         .world()
         .get::<bevy::ecs::hierarchy::ChildOf>(host_avatar)
@@ -986,7 +978,7 @@ fn chip_avatar_entity_and_stretched_delete() {
         .parent();
     assert_eq!(
         app.world().get::<Node>(avatar_parent).expect("node").width,
-        Val::Px(24.0)
+        Val::Px(20.0)
     );
     assert!(
         app.world().get::<Md3ButtonIcon>(host_avatar).is_none(),
@@ -1053,10 +1045,11 @@ fn unselected_chip_checkmark_stays_collapsed_after_sync_and_theme_change() {
         "unselected chip checkmark node stays mounted at width 0 after sync"
     );
     assert_eq!(node.width, Val::Px(0.0));
+    let (short, _) = stroke_entities(&app, chip);
     assert_eq!(
-        app.world().get::<Text>(checkmark).expect("checkmark").0,
-        "",
-        "unselected chip checkmark glyph must stay unmounted"
+        stroke_color(&app, short),
+        bevy::color::Color::NONE,
+        "unselected chip checkmark strokes must paint nothing"
     );
 
     // A theme change replays the sync; it must not resurrect the slot.
@@ -1074,9 +1067,9 @@ fn unselected_chip_checkmark_stays_collapsed_after_sync_and_theme_change() {
     );
     assert_eq!(node.width, Val::Px(0.0));
     assert_eq!(
-        app.world().get::<Text>(checkmark).expect("checkmark").0,
-        "",
-        "theme change must not remount the checkmark glyph"
+        stroke_color(&app, short),
+        bevy::color::Color::NONE,
+        "theme change must not repaint the checkmark strokes"
     );
 }
 
@@ -1177,3 +1170,6 @@ mod chips_border;
 
 #[path = "chips_painted.rs"]
 mod chips_painted;
+
+#[path = "chips_check.rs"]
+mod chips_check;

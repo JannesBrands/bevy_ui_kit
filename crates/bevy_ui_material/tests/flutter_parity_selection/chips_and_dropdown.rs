@@ -1,7 +1,7 @@
 use super::common::{activate, children_of, current_theme, node, px, root, settle, test_app};
 use super::descendants;
 
-use bevy::prelude::{Text, TextColor};
+use bevy::prelude::{Node, Text};
 use bevy::ui::Val;
 
 use bevy_ui_material::components::selection::{
@@ -236,14 +236,17 @@ fn input_chip_show_checkmark_false_keeps_avatar() {
     let slots = children_of(&app, paint);
     let checkmark = slots[0];
     let avatar = slots[1];
+    // Over an avatar the stroke plate layers under the avatar node.
+    let plate = children_of(&app, avatar)[2];
+    let short_stroke = children_of(&app, plate)[0];
     assert_eq!(
         app.world()
-            .entity(checkmark)
-            .get::<Text>()
-            .expect("checkmark")
+            .entity(short_stroke)
+            .get::<bevy::ui::BackgroundColor>()
+            .expect("short stroke")
             .0,
-        "",
-        "no checkmark glyph is drawn"
+        bevy::color::Color::NONE,
+        "no checkmark stroke is drawn"
     );
     assert_eq!(
         node(&app, checkmark).display,
@@ -493,19 +496,23 @@ fn input_chip_selected_shows_primary_checkmark() {
         .first()
         .copied()
         .expect("chip leading slot");
-    assert_eq!(
-        app.world()
-            .entity(checkmark)
-            .get::<Text>()
-            .expect("check mark glyph")
-            .0
-            .as_str(),
-        "\u{E5CA}"
+    let plate = children_of(&app, checkmark)[0];
+    let long_stroke = children_of(&app, plate)[1];
+    assert!(
+        matches!(
+            app.world()
+                .entity(long_stroke)
+                .get::<Node>()
+                .expect("long stroke node")
+                .width,
+            Val::Px(width) if width > 8.0
+        ),
+        "the full long stroke is drawn"
     );
     assert_eq!(
         app.world()
-            .entity(checkmark)
-            .get::<TextColor>()
+            .entity(long_stroke)
+            .get::<bevy::ui::BackgroundColor>()
             .expect("check mark colour")
             .0,
         scheme.primary

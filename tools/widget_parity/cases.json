@@ -1432,6 +1432,74 @@
       ]
     },
     {
+      "id": "chip_filter_dark",
+      "widget": "chip_filter",
+      "brightness": "dark",
+      "size": [
+        240,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            72,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            72,
+            48
+          ]
+        },
+        {
+          "wait": 30
+        },
+        {
+          "shot": "select_30ms"
+        },
+        {
+          "wait": 70
+        },
+        {
+          "shot": "select_100ms"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "shot": "selected"
+        },
+        {
+          "touch_down": [
+            72,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            72,
+            48
+          ]
+        },
+        {
+          "wait": 30
+        },
+        {
+          "shot": "deselect_30ms"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "shot": "deselected"
+        }
+      ]
+    },
+    {
       "id": "chip_input",
       "size": [
         240,
@@ -1509,6 +1577,72 @@
         },
         {
           "wait": 1000
+        },
+        {
+          "shot": "deselected"
+        }
+      ]
+    },
+    {
+      "id": "chip_input_avatar",
+      "size": [
+        240,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            72,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            72,
+            48
+          ]
+        },
+        {
+          "wait": 30
+        },
+        {
+          "shot": "select_30ms"
+        },
+        {
+          "wait": 70
+        },
+        {
+          "shot": "select_100ms"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "shot": "selected"
+        },
+        {
+          "touch_down": [
+            72,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            72,
+            48
+          ]
+        },
+        {
+          "wait": 30
+        },
+        {
+          "shot": "deselect_30ms"
+        },
+        {
+          "wait": 900
         },
         {
           "shot": "deselected"

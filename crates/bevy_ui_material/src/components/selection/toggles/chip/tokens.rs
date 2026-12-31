@@ -233,6 +233,22 @@ pub(super) const fn chip_label_padding_dp(scale: f32) -> f32 {
     (4.0f32 - 8.0).mul_add(t, 8.0)
 }
 
+/// The `_paintCheck` fallback paint colour when no widget, theme, or
+/// framework-default checkmark colour resolves (`chip.dart:2161-2168`):
+/// white over an avatar in the light scheme (black in the dark one),
+/// otherwise black at `0xde` alpha in the light scheme (white in the
+/// dark one).
+#[must_use]
+pub(super) const fn chip_fallback_checkmark_color(is_dark: bool, show_avatar: bool) -> Color {
+    let alpha = 222.0 / 255.0;
+    match (is_dark, show_avatar) {
+        (false, true) => Color::WHITE,
+        (false, false) => Color::Srgba(bevy::color::Srgba::new(0.0, 0.0, 0.0, alpha)),
+        (true, true) => Color::BLACK,
+        (true, false) => Color::Srgba(bevy::color::Srgba::new(1.0, 1.0, 1.0, alpha)),
+    }
+}
+
 /// Returns `true` when the chip shows its leading checkmark.
 ///
 /// This is the single formula shared by spawn and repaint (B32). A selected
