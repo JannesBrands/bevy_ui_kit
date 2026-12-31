@@ -14,7 +14,7 @@ use super::spawn::{Md3TabVariant, spawn_icon};
 use super::tab_indicator::{TabVisuals, on_tab_activated};
 use super::tab_layout::{build_tab_layout, tab_label_token, tab_overlay_tokens};
 use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabSpec, Md3TabsState};
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3KeyboardActivated};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::interaction::{
     Md3InteractionState, Md3MouseCursor, Md3TouchGestureState, track_md3_pointer_move,
     track_md3_pointer_press,
@@ -241,7 +241,6 @@ pub(super) fn spawn_tab(
     ));
     tab.observe(on_tab_activated);
     tab.observe(on_tab_numpad_activated);
-    tab.observe(on_tab_keyboard_activated);
     // `PointerDragEnd` targets the drag-start entity and does not
     // bubble to the strip root, so the drag-end latch reset must
     // observe it here on the slot (#372 review).
@@ -747,72 +746,6 @@ pub(crate) fn sync_tabs_direction_system(
                     FlexDirection::Row
                 };
             }
-        }
-    }
-}
-
-/// Starts a centred ripple for keyboard activation, mirroring the
-/// action buttons' `on_action_keyboard_activated`: the pointer
-/// pipeline seeds the origin from the press position, keyboard
-/// activation has no pointer, so Flutter's centre splash origin
-/// applies (#372 review). It also raises the pressed highlight for
-/// the activation duration: Flutter's `activateOnIntent` paints the
-/// pressed state and clears it after 100 ms
-/// (`material/ink_well.dart:863,882-899`), which the stacked
-/// highlights paint from the interaction state.
-fn on_tab_keyboard_activated(
-    activated: On<Md3KeyboardActivated>,
-    mut ripples: Query<&mut Md3RippleState>,
-    mut interactions: Query<&mut Md3InteractionState>,
-    mut commands: Commands<'_, '_>,
-) {
-    if let Ok(mut ripple) = ripples.get_mut(activated.entity) {
-        ripple.start_confirmed(bevy::math::Vec2::splat(0.5));
-    }
-    if let Ok(mut interaction) = interactions.get_mut(activated.entity)
-        && !interaction.pressed
-    {
-        interaction.pressed = true;
-    }
-    commands
-        .entity(activated.entity)
-        .insert(Md3TabKeyboardPress {
-            remaining_secs: TAB_KEYBOARD_PRESS_SECS,
-        });
-}
-
-/// How long a keyboard activation keeps the pressed highlight
-/// painted (Flutter's `_activationDuration`, `ink_well.dart:863`).
-const TAB_KEYBOARD_PRESS_SECS: f32 = 0.100;
-
-/// Remaining keyboard-press highlight time for one tab slot.
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Md3TabKeyboardPress {
-    /// Seconds left before the pressed highlight clears.
-    pub(super) remaining_secs: f32,
-}
-
-/// Clears the keyboard pressed highlight when its activation
-/// duration elapses. Runs only while a timer component is present.
-pub(crate) fn tick_tab_keyboard_press_system(
-    time: Option<Res<bevy::time::Time>>,
-    mut presses: Query<(
-        Entity,
-        &mut Md3TabKeyboardPress,
-        Option<&mut Md3InteractionState>,
-    )>,
-    mut commands: Commands<'_, '_>,
-) {
-    let delta = time.as_deref().map_or(0.0, bevy::time::Time::delta_secs);
-    for (entity, mut press, mut interaction) in &mut presses {
-        press.remaining_secs -= delta;
-        if press.remaining_secs <= 0.0 {
-            if let Some(interaction) = interaction.as_deref_mut()
-                && interaction.pressed
-            {
-                interaction.pressed = false;
-            }
-            commands.entity(entity).remove::<Md3TabKeyboardPress>();
         }
     }
 }

@@ -4,12 +4,10 @@
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
-use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query};
 use bevy::prelude::{BackgroundColor, BorderColor, Color, TextColor};
 
-use crate::core::a11y::Md3KeyboardActivated;
 use crate::core::interaction::Md3InteractionState;
 use crate::effects::highlights::Md3StackedHighlights;
 use crate::effects::ripple::Md3RippleState;
@@ -32,24 +30,6 @@ use crate::core::assets::Md3ButtonIcon;
 use super::style::Md3ButtonStyle;
 use super::surface::ActionColors;
 use super::types::Md3HoverElevation;
-
-/// Starts a centered ripple for `Enter`/`Space` activation.
-///
-/// The pointer pipeline seeds the ripple origin from the press position
-/// (`on_md3_ripple_pressed`); keyboard activation has no pointer, so it uses
-/// Flutter's centre splash origin.
-#[allow(
-    clippy::redundant_pub_crate,
-    reason = "shared with the segmented and toggle button groups through the private buttons facade"
-)]
-pub(crate) fn on_action_keyboard_activated(
-    activated: On<Md3KeyboardActivated>,
-    mut ripples: Query<&mut Md3RippleState>,
-) {
-    if let Ok(mut ripple) = ripples.get_mut(activated.entity) {
-        ripple.start_confirmed(bevy::math::Vec2::splat(0.5));
-    }
-}
 
 /// The palette an action surface currently paints, captured before a toggle
 /// so the `200 ms` palette transition can blend from the visible colours

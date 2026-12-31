@@ -20,6 +20,7 @@
 mod direction;
 mod focus;
 mod ime;
+mod keyboard_press;
 mod meta;
 mod systems;
 mod tab_stop;
@@ -42,6 +43,7 @@ pub(crate) use focus::{focus_highlight_shown, highlighted_focus};
     reason = "the deprecated apply_ime_edit shim stays re-exported until its planned 0.2.0 removal (found-text-input WP-5/T17)"
 )]
 pub use ime::{Md3ImeEdit, Md3ImeRoute, apply_ime_edit, route_ime_edit};
+pub(crate) use keyboard_press::Md3KeyboardPress;
 pub use meta::{
     FOCUS_RING_OFFSET_DP, FOCUS_RING_WIDTH_DP, MIN_TOUCH_TARGET_DP, Md3A11yMeta, Md3A11yRole,
     Md3A11yToggled, Md3LiveRegion, enforce_min_touch_target, enforce_min_touch_target_with_density,

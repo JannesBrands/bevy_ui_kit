@@ -5380,6 +5380,76 @@
           "key": "Enter"
         },
         {
+          "wait": 50
+        },
+        {
+          "shot": "enter_50ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "entered"
+        }
+      ],
+      "focus_ring": false
+    },
+    {
+      "id": "chip_keyboard",
+      "widget": "chip_filter",
+      "size": [
+        240,
+        96
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "enter_50ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "entered"
+        }
+      ],
+      "focus_ring": false
+    },
+    {
+      "id": "list_tile_keyboard",
+      "widget": "list_tile",
+      "size": [
+        360,
+        168
+      ],
+      "steps": [
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "key": "Enter"
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "enter_50ms"
+        },
+        {
           "wait": 1000
         },
         {

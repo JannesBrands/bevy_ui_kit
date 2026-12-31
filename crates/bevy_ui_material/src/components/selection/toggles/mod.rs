@@ -46,6 +46,7 @@ pub(in crate::components::selection) use checkbox::sync_checkbox_state_system;
 pub(in crate::components::selection) use chip::advance_chip_border_transition_system;
 pub(in crate::components::selection) use chip::advance_chip_selection_system;
 pub(in crate::components::selection) use chip::advance_chip_shadow_suppression_system;
+pub(in crate::components::selection) use chip::sync_chip_keyboard_elevation_system;
 pub(in crate::components::selection) use chip::sync_chip_state_system;
 pub(in crate::components::selection) use radio::sync_radio_group_state_system;
 pub(in crate::components::selection) use reaction::advance_toggle_reactions_system;
