@@ -426,9 +426,9 @@ fn wp13_drawer_plain_custom_destination_replaces_icon_slot() {
     assert!(app.world().entity(item).get::<Md3Selected>().is_some());
     assert!(
         app.world()
-            .entity(item)
+            .entity(indicator_of(&app, item).expect("drawer indicator pill"))
             .get::<Md3NavigationIndicator>()
-            .expect("drawer indicator on item root")
+            .expect("drawer indicator")
             .selected
     );
 

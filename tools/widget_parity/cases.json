@@ -6558,6 +6558,321 @@
           "shot": "settled"
         }
       ]
+    },
+    {
+      "id": "bottom_sheet_modal",
+      "size": [
+        360,
+        360
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            70,
+            44
+          ]
+        },
+        {
+          "touch_up": [
+            70,
+            44
+          ]
+        },
+        {
+          "wait": 60
+        },
+        {
+          "shot": "opening_60ms"
+        },
+        {
+          "wait": 240
+        },
+        {
+          "shot": "open"
+        },
+        {
+          "touch_down": [
+            180,
+            285
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            295
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            305
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            315
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            325
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            335
+          ]
+        },
+        {
+          "shot": "dragging"
+        },
+        {
+          "touch_up": [
+            180,
+            335
+          ]
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "settled"
+        },
+        {
+          "touch_down": [
+            180,
+            80
+          ]
+        },
+        {
+          "touch_up": [
+            180,
+            80
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "closing_100ms"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "closed"
+        }
+      ]
+    },
+    {
+      "id": "drawer_modal",
+      "size": [
+        400,
+        360
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            86,
+            44
+          ]
+        },
+        {
+          "touch_up": [
+            86,
+            44
+          ]
+        },
+        {
+          "wait": 80
+        },
+        {
+          "shot": "opening_80ms"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "open"
+        },
+        {
+          "touch_down": [
+            120,
+            108
+          ]
+        },
+        {
+          "touch_up": [
+            120,
+            108
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "select_100ms"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "selected"
+        },
+        {
+          "touch_down": [
+            360,
+            180
+          ]
+        },
+        {
+          "touch_up": [
+            360,
+            180
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "closing_100ms"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "closed"
+        }
+      ]
+    },
+    {
+      "id": "banner_single_action",
+      "size": [
+        360,
+        160
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            300,
+            50
+          ]
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "hover_action"
+        },
+        {
+          "down": [
+            300,
+            50
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_100ms"
+        },
+        {
+          "up": [
+            300,
+            50
+          ]
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "released"
+        },
+        {
+          "move": [
+            30,
+            130
+          ]
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "left"
+        }
+      ]
+    },
+    {
+      "id": "banner_two_actions",
+      "size": [
+        360,
+        200
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "move": [
+            310,
+            98
+          ]
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "hover_action"
+        },
+        {
+          "down": [
+            310,
+            98
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_100ms"
+        },
+        {
+          "up": [
+            310,
+            98
+          ]
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "released"
+        },
+        {
+          "move": [
+            30,
+            170
+          ]
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "left"
+        }
+      ]
     }
   ]
 }

@@ -35,18 +35,15 @@ use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res};
-use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
-use bevy::picking::hover::PickingInteraction;
-use bevy::prelude::{EntityEvent, Text, TextColor, Visibility};
-use bevy::text::{FontSize, LineHeight, TextFont};
+use bevy::prelude::{EntityEvent, Text, TextColor};
+use bevy::text::{FontSize, LetterSpacing, LineHeight, TextFont};
 use bevy::time::Time;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderColor, ComputedNode, FlexDirection, JustifyContent, Node,
-    Overflow, UiRect, UiTransform, Val, Val2,
+    AlignItems, BackgroundColor, ComputedNode, FlexDirection, JustifyContent, Node, Overflow,
+    PositionType, UiRect, UiTransform, Val, Val2,
 };
-use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::numeric::{fraction_or, non_negative_or};
 use bevy_ui_foundation::{
     EasingCurve, MainAxisAlignment, OverflowBarAlignment, OverflowBarNode, TextDirection,
@@ -54,18 +51,17 @@ use bevy_ui_foundation::{
 };
 
 use super::feedback::{Md3EnterExitCurve, fast_out_slow_in};
+use crate::components::actions::{Md3ButtonVariant, Md3CommonButton};
 use crate::components::containment::{directional_padding, insets_to_rect};
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3LiveRegion};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3LiveRegion};
 use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::Activate;
 use crate::core::layout::Md3EdgeInsets;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::component_themes_more::Md3BannerThemeData;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
-use crate::foundations::theme::{
-    LayoutDirection, Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor,
-};
-use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography, TypeScaleToken};
+use crate::foundations::theme::{LayoutDirection, Md3Theme, ThemeBackgroundColor, ThemeTextColor};
+use crate::foundations::typography::{ThemeTextScaleClamp, TypeScaleToken};
 
 /// Minimum height of the banner action bar in device-independent pixels.
 ///
@@ -671,7 +667,8 @@ impl Md3Banner {
     ///
     /// The banner is announced politely as a status region, matching Flutter's
     /// `Semantics(container: true, liveRegion: true)`. Every action is a stock
-    /// [`UiWidgetButton`], so activation, focus, and the ripple are shared with
+    /// text button ([`Md3CommonButton`] in its text variant), so activation,
+    /// focus, and the ripple are shared with
     /// the rest of the crate.
     #[must_use]
     #[allow(
@@ -761,18 +758,17 @@ impl Md3Banner {
         }
 
         // The divider only replaces the shadow at elevation zero; an elevated
-        // banner already separates itself from the content below.
-        if elevation == ElevationLevel::Level0 {
-            surface.insert(BorderColor::all(
+        // banner already separates itself from the content below. Flutter's
+        // `Divider(height: 0)` paints its 1dp line inside the column's last
+        // layout row without adding height (`banner.dart:440`); a bottom
+        // border would add 1dp to the border-box height instead, so the
+        // line is an absolute overlay on the surface's bottom edge.
+        let divider = (elevation == ElevationLevel::Level0).then(|| {
+            (
                 divider_override.unwrap_or_else(|| scheme.color(divider_token)),
-            ));
-            if divider_override.is_none() {
-                surface.insert(ThemeBorderColor::new(divider_token));
-            }
-            surface.entry::<Node>().and_modify(|mut node| {
-                node.border = UiRect::bottom(Val::Px(1.0));
-            });
-        }
+                divider_override.is_none(),
+            )
+        });
 
         surface.with_children(|banner| {
             banner
@@ -837,8 +833,13 @@ impl Md3Banner {
                                 Text::new(message),
                                 TextFont {
                                     font_size: FontSize::Px(body.size_sp * clamped_scale),
+                                    weight: body.font_weight(),
                                     ..TextFont::default()
                                 },
+                                // bodyMedium tracking (0.25 dp at scale 1):
+                                // without it the message ends several dp
+                                // short of Flutter's (parity #346).
+                                LetterSpacing::Px(body.tracking_sp * clamped_scale),
                                 LineHeight::Px(body.line_height_sp * clamped_scale),
                                 TextColor(Md3BannerState::text_color(&scheme)),
                                 ThemeTextColor::new(SemanticToken::OnSurface),
@@ -878,6 +879,26 @@ impl Md3Banner {
                     }
                 });
         });
+
+        if let Some((divider_color, themed)) = divider {
+            surface.with_children(|banner| {
+                let mut line = banner.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(0.0),
+                        right: Val::Px(0.0),
+                        bottom: Val::Px(0.0),
+                        height: Val::Px(1.0),
+                        ..Node::default()
+                    },
+                    BackgroundColor(divider_color),
+                    Pickable::IGNORE,
+                ));
+                if themed {
+                    line.insert(ThemeBackgroundColor::new(divider_token));
+                }
+            });
+        }
 
         surface_entity
     }
@@ -940,67 +961,70 @@ fn spawn_action_bar(
     });
 }
 
-/// Spawns one [`UiWidgetButton`] per action label.
+/// Spawns one stock text button per action label.
 ///
-/// Every button carries an [`Md3BannerActionButton`] identity and reports
-/// [`Md3BannerActionPressed`] on the banner when activated, so hosts can tell
-/// which action fired just like Flutter's per-action callbacks.
+/// Flutter's `MaterialBanner.actions` are `TextButton`s with the full
+/// M3 button surface (state layers, splash, 64x40 minimum), so the
+/// actions spawn through [`Md3CommonButton`] in its text variant rather
+/// than a bare button node. Every button additionally carries an
+/// [`Md3BannerActionButton`] identity and reports
+/// [`Md3BannerActionPressed`] on the banner when activated, so hosts can
+/// tell which action fired just like Flutter's per-action callbacks.
 fn spawn_actions(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
     actions: &[String],
     banner: Entity,
 ) {
-    let scheme = theme.color_scheme();
-    let style = TypeScaleToken::LabelLarge.style();
-    // Flutter clamps the action bar's text scale to the same
+    // Flutter clamps the action bar's text scale to
     // `_kMaxContentTextScaleFactor = 1.5` (`banner.dart:26,413-420`).
-    // Spawn at the clamped size and pin the matching clamps so the
-    // typography sync cannot regrow the label at the theme scale.
+    // The common button spawns its label at the theme scale, so a queued
+    // pass pins the banner clamp (and the clamped size) onto the label
+    // the button built, keeping the typography sync from regrowing it.
     let clamped_scale = theme.clamped_text_scale(BANNER_MAX_CONTENT_TEXT_SCALE);
+    let label_size_sp = TypeScaleToken::LabelLarge.style().size_sp * clamped_scale;
     for (index, label) in actions.iter().enumerate() {
-        let mut button = parent.spawn((
-            Md3BannerActionButton {
-                banner,
-                index,
-                label: label.clone(),
-            },
-            UiWidgetButton,
-            PickingInteraction::default(),
-            TabIndex(0),
-            Md3FocusRing::new(),
-            Md3A11yMeta::new(Md3A11yRole::Button).with_label(label.clone()),
-            Node {
-                // Banner actions are stock `TextButton`s: the M3
-                // `minimumSize` is 64x40 dp (`material/text_button.dart:
-                // 554-555`), so a short label still paints and hit-tests
-                // 64 dp wide inside its 12 dp horizontal padding.
-                min_width: Val::Px(64.0),
-                min_height: Val::Px(40.0),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                padding: UiRect::horizontal(Val::Px(12.0)),
-                ..Node::default()
-            },
-            Visibility::Inherited,
-        ));
-        button.observe(on_banner_action_activate);
-        button.with_children(|button| {
-            button.spawn((
-                Text::new(label.clone()),
-                TextFont {
-                    font_size: FontSize::Px(style.size_sp * clamped_scale),
-                    ..TextFont::default()
-                },
-                TextColor(Md3BannerState::action_color(&scheme)),
-                ThemeTextColor::new(SemanticToken::Primary),
-                ThemeTypography::new(TypeScaleToken::LabelLarge),
-                ThemeTextScaleClamp::new(0.0, BANNER_MAX_CONTENT_TEXT_SCALE),
-                TextScaler::clamped_max(BANNER_MAX_CONTENT_TEXT_SCALE),
-                Pickable::IGNORE,
-            ));
+        let target = parent.target_entity();
+        let button = Md3CommonButton::new(label.clone())
+            .variant(Md3ButtonVariant::Text)
+            .spawn(parent.commands_mut(), target, theme);
+        let commands = parent.commands_mut();
+        commands.entity(button).insert(Md3BannerActionButton {
+            banner,
+            index,
+            label: label.clone(),
+        });
+        commands.entity(button).observe(on_banner_action_activate);
+        commands.queue(move |world: &mut bevy::ecs::world::World| {
+            if let Some(text_entity) = find_banner_action_label(world, button) {
+                if let Some(mut font) = world.get_mut::<TextFont>(text_entity) {
+                    font.font_size = FontSize::Px(label_size_sp);
+                }
+                world.entity_mut(text_entity).insert((
+                    ThemeTextScaleClamp::new(0.0, BANNER_MAX_CONTENT_TEXT_SCALE),
+                    TextScaler::clamped_max(BANNER_MAX_CONTENT_TEXT_SCALE),
+                ));
+            }
         });
     }
+}
+
+/// Finds the label text entity inside a spawned banner action button
+/// (the only text descendant without an icon marker).
+fn find_banner_action_label(world: &bevy::ecs::world::World, root: Entity) -> Option<Entity> {
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if world.get::<Text>(entity).is_some()
+            && world.get::<Md3ButtonIcon>(entity).is_none()
+            && entity != root
+        {
+            return Some(entity);
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter());
+        }
+    }
+    None
 }
 
 /// Reports the activated banner action on its banner entity.

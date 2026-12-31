@@ -377,7 +377,7 @@ fn sheet_route_consumes_top_and_policy_edges_for_content() {
             .expect("sheet node")
             .padding
             .bottom,
-        Val::Px(46.0),
-        "base 12 + wrapper bottom safe area 34 folded once"
+        Val::Px(34.0),
+        "wrapper bottom safe area 34 folded once (the sheet surface has no base padding)"
     );
 }

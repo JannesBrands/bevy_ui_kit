@@ -3,8 +3,8 @@
 //! and edge-drag width. Flutter refs inline.
 
 use super::common::shared::node;
-use super::common::{activate, spawn_ui, test_app_with_keyboard, tick};
-use super::{destinations, items_of, scrims};
+use super::common::{activate, press_pointer, spawn_ui, test_app_with_keyboard, tick};
+use super::{destinations, indicator_of, items_of, scrims};
 
 use std::time::Duration;
 
@@ -77,22 +77,33 @@ fn wp10_drawer_selection_animates_the_pill() {
     });
     app.update();
     let items = items_of(&app, drawer);
+    // The pill is a stadium: 28dp radius on the 56dp tile (Flutter's
+    // indicatorShape StadiumBorder), its rounded ends inside the tile —
+    // not a rectangle clipped at the tile edges.
+    let pill_node = app
+        .world()
+        .entity(indicator_of(&app, items[0].0).expect("selected pill"))
+        .get::<Node>()
+        .expect("pill node");
+    assert_eq!(pill_node.border_radius, BorderRadius::all(Val::Px(28.0)));
 
     activate(&mut app, items[2].0);
     // One short step into the 500 ms / 100 ms fade controllers: the
     // incoming pill is partially transparent, the outgoing still mostly
     // painted — no instant snap.
     tick(&mut app, Duration::from_millis(16));
+    tick(&mut app, Duration::from_millis(16));
+    tick(&mut app, Duration::from_millis(16));
     app.update();
     let incoming = app
         .world()
-        .entity(items[2].0)
+        .entity(indicator_of(&app, items[2].0).expect("incoming pill"))
         .get::<BackgroundColor>()
         .expect("incoming background")
         .0;
     let outgoing = app
         .world()
-        .entity(items[0].0)
+        .entity(indicator_of(&app, items[0].0).expect("outgoing pill"))
         .get::<BackgroundColor>()
         .expect("outgoing background")
         .0;
@@ -105,6 +116,20 @@ fn wp10_drawer_selection_animates_the_pill() {
         outgoing.alpha() > incoming.alpha(),
         "outgoing pill still fading out"
     );
+    // Flutter's indicator also scales in X from 0.4 along the emphasized
+    // curve (`navigation_bar.dart:851-856`): 16 ms into the 500 ms
+    // controller the incoming pill is barely past its 40% floor.
+    let incoming_scale = app
+        .world()
+        .entity(indicator_of(&app, items[2].0).expect("incoming pill"))
+        .get::<bevy::ui::UiTransform>()
+        .expect("pill transform")
+        .scale
+        .x;
+    assert!(
+        incoming_scale > 0.39 && incoming_scale < 0.65,
+        "incoming pill scale starts at the 0.4 floor, got {incoming_scale}"
+    );
 
     for _ in 0..8 {
         tick(&mut app, Duration::from_millis(100));
@@ -112,7 +137,7 @@ fn wp10_drawer_selection_animates_the_pill() {
     app.update();
     let settled = app
         .world()
-        .entity(items[2].0)
+        .entity(indicator_of(&app, items[2].0).expect("settled pill"))
         .get::<BackgroundColor>()
         .expect("settled background")
         .0;
@@ -254,5 +279,66 @@ fn wp10_despawned_modal_rail_takes_its_scrim_with_it() {
     assert!(
         scrims(&mut app).is_empty(),
         "the rail scrim despawns together with its rail"
+    );
+}
+
+#[test]
+fn wp10_drawer_destination_tap_splashes_on_its_pill() {
+    // Parity #346/#365 follow-up: Flutter's drawer `InkWell`
+    // (`navigation_drawer.dart:388-410`) is a contained ink response
+    // with a transparent highlight clipped to the indicator stadium —
+    // a tap starts a theme splash on the row's pill, originating at
+    // the press point. Before this, drawer rows painted no splash.
+    use bevy::ecs::hierarchy::ChildOf;
+    use bevy::math::Vec2;
+    use bevy_ui_material::Md3RippleState;
+    use bevy_ui_material::effects::ripple::{Md3RipplePaintTarget, Md3RipplePhase};
+
+    let mut app = test_app_with_keyboard();
+    let drawer = spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationDrawer::new(destinations(3)).spawn(parent, theme)
+    });
+    app.update();
+    let items = items_of(&app, drawer);
+    let item = items[2].0;
+
+    press_pointer(&mut app, item);
+    tick(&mut app, Duration::from_millis(50));
+    let ripple = app
+        .world()
+        .entity(item)
+        .get::<Md3RippleState>()
+        .expect("drawer item ripple state");
+    assert_ne!(
+        ripple.phase,
+        Md3RipplePhase::Idle,
+        "a tap starts a splash on the drawer row"
+    );
+    assert!(
+        ripple.ripple_progress > 0.0 && ripple.ripple_progress < 1.0,
+        "splash mid-flight at 50 ms, progress {}",
+        ripple.ripple_progress
+    );
+    assert_eq!(
+        ripple.corner_radii_px,
+        bevy::math::Vec4::splat(28.0),
+        "the splash clips to the 56dp stadium pill"
+    );
+    let target = app
+        .world()
+        .entity(item)
+        .get::<Md3RipplePaintTarget>()
+        .expect("drawer splash paint target")
+        .0;
+    let pill = indicator_of(&app, item).expect("drawer pill");
+    assert_eq!(
+        app.world().get::<ChildOf>(target).map(ChildOf::parent),
+        Some(pill),
+        "the splash paints on the overlay inside the pill"
+    );
+    assert!(
+        (ripple.ripple_origin - Vec2::splat(0.5)).length() < 0.01,
+        "press_pointer lands at the centre, origin {}",
+        ripple.ripple_origin
     );
 }

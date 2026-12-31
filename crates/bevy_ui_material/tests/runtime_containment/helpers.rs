@@ -19,7 +19,17 @@ use bevy_ui_material::{DisplayFeature, DisplayFeatureState, DisplayFeatureType, 
 use std::sync::{Arc, Mutex};
 
 /// Drives one sheet drag of `total` dp on `target`.
+///
+/// The drag opens with a 19 dp acceptance segment (just past the 18 dp
+/// touch slop Flutter debits before the sheet starts translating); the
+/// remaining `total` travels in full, so the applied travel is exactly
+/// `total`.
 pub(crate) fn swipe_sheet(app: &mut App, target: Entity, total: Vec2) {
+    let acceptance = if total.x.abs() > total.y.abs() {
+        Vec2::new(19.0 * total.x.signum(), 0.0)
+    } else {
+        Vec2::new(0.0, 19.0 * total.y.signum())
+    };
     app.world_mut().trigger(PointerDragStart {
         entity: target,
         pointer: pointer(),
@@ -30,7 +40,14 @@ pub(crate) fn swipe_sheet(app: &mut App, target: Entity, total: Vec2) {
         entity: target,
         pointer: pointer(),
         button: PointerButton::Primary,
-        distance: total,
+        distance: acceptance,
+        delta: acceptance,
+    });
+    app.world_mut().trigger(PointerDrag {
+        entity: target,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: total + acceptance,
         delta: total,
     });
     app.update();
@@ -38,7 +55,7 @@ pub(crate) fn swipe_sheet(app: &mut App, target: Entity, total: Vec2) {
         entity: target,
         pointer: pointer(),
         button: PointerButton::Primary,
-        distance: total,
+        distance: total + acceptance,
     });
     app.update();
 }

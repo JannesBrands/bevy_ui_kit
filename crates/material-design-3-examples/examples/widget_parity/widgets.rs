@@ -8,23 +8,30 @@ use bevy::ecs::observer::On;
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont};
-use bevy::ui::{BorderColor, BorderRadius, BoxShadow, PositionType, ShadowStyle, UiRect, Val};
+use bevy::ui::{
+    AlignItems, BorderColor, BorderRadius, BoxShadow, JustifyContent, PositionType, ShadowStyle,
+    UiRect, Val,
+};
 
 use bevy_ui_material::{
-    Md3AppBar, Md3Badge, Md3BottomAppBar, Md3ButtonIcon, Md3Card, Md3Checkbox, Md3Chip,
-    Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction, Md3DropdownMenu, Md3ExtendedFab,
-    Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3PopupMenuButton,
-    Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot,
-    Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip,
-    SemanticToken, ThemeTextColor, TypeScaleToken,
+    Md3AppBar, Md3Badge, Md3Banner, Md3BottomAppBar, Md3BottomSheet, Md3ButtonIcon, Md3Card,
+    Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction,
+    Md3DropdownMenu, Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar,
+    Md3NavigationRail, Md3PopupMenuButton, Md3ProgressIndicator, Md3RadioButton, Md3Scaffold,
+    Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider, Md3Snackbar,
+    Md3Switch, Md3TextField, Md3Theme, Md3Tooltip, SemanticToken, ThemeTextColor, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::navigation::destinations::Md3TabSpec,
-    components::navigation::{Md3AppBarVariant, Md3NavigationDestination, Md3TabBarView, Md3Tabs},
+    components::navigation::{
+        Md3AppBarVariant, Md3NavigationDestination, Md3NavigationDrawer,
+        Md3NavigationDrawerVariant, Md3NavigationState, Md3TabBarView, Md3Tabs,
+    },
     components::selection::{Md3MenuItem, Md3RadioGroupState},
     components::text_inputs::{Md3Search, Md3TextFieldVariant},
     core::events::Activate,
     material_symbol_glyph, md_elevated_button, md_filled_button, md_icon_button,
     md_outlined_button, md_text_button, md_tonal_button, show_dialog,
+    show_modal_bottom_sheet_with_content,
 };
 
 /// Spawns the case widget as a child of the case root.
@@ -806,6 +813,122 @@ pub(crate) fn spawn_widget(
                     Md3MenuItem::new("Cherry", "Cherry"),
                 ])
                 .selected_index(1)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: a FilledButton 'Show sheet' that calls
+        // showModalBottomSheet(showDragHandle: true, builder: _ =>
+        // SizedBox(height: 120, child: Center(child: Text(
+        // 'Sheet content')))). The route lives on the Navigator overlay
+        // over the whole window, so the kit side shows it through
+        // show_modal_bottom_sheet_with_content under a window-level host
+        // (see spawn_window_host); the button stays in the padded case
+        // root. The content text carries no explicit style in Flutter,
+        // so it inherits the ambient default text style (bodyMedium);
+        // the kit text node spells out the same token metrics.
+        "bottom_sheet_modal" => {
+            let button = md_filled_button(commands, root, theme, "Show sheet");
+            let window_host = spawn_window_host(commands, root);
+            commands.entity(button).observe(
+                move |_: On<Activate>, mut commands: Commands, theme: Res<Md3Theme>| {
+                    let _ = show_modal_bottom_sheet_with_content(
+                        &mut commands,
+                        window_host,
+                        &theme,
+                        Md3BottomSheet::new().drag_handle(true),
+                        |_| {},
+                        |content, _sheet| {
+                            let style = theme.resolved_text_style(TypeScaleToken::BodyMedium);
+                            let scheme = theme.color_scheme();
+                            content
+                                .spawn((
+                                    Node {
+                                        width: Val::Percent(100.0),
+                                        height: Val::Px(120.0),
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::Center,
+                                        ..default()
+                                    },
+                                    Pickable::IGNORE,
+                                ))
+                                .with_children(|box_parent| {
+                                    box_parent.spawn((
+                                        Text::new("Sheet content"),
+                                        TextFont {
+                                            font_size: FontSize::Px(style.size_sp),
+                                            weight: style.font_weight(),
+                                            ..default()
+                                        },
+                                        LineHeight::Px(style.line_height_sp),
+                                        LetterSpacing::Px(style.tracking_sp),
+                                        TextColor(scheme.on_surface),
+                                        Node::default(),
+                                        Pickable::IGNORE,
+                                    ));
+                                });
+                        },
+                    );
+                },
+            );
+        }
+        // Flutter: a Scaffold with a modal Drawer holding a
+        // NavigationDrawer (Home/Search/Favorites, selectedIndex held by
+        // the host) and a FilledButton 'Open drawer' in the body. The
+        // scaffold fills the loose case area (canvas minus the 24 dp
+        // padding); the kit side hosts the button and the closed modal
+        // drawer in a same-sized container under the case root, and the
+        // button opens the drawer through its Md3NavigationState.
+        "drawer_modal" => {
+            let mut container = Entity::PLACEHOLDER;
+            commands.entity(root).with_children(|parent| {
+                container = parent
+                    .spawn(Node {
+                        width: Val::Px(352.0),
+                        height: Val::Px(312.0),
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::FlexStart,
+                        justify_content: JustifyContent::FlexStart,
+                        ..default()
+                    })
+                    .id();
+            });
+            let button = md_filled_button(commands, container, theme, "Open drawer");
+            let window_host = spawn_window_host(commands, container);
+            let mut drawer = Entity::PLACEHOLDER;
+            commands.entity(window_host).with_children(|parent| {
+                drawer = Md3NavigationDrawer::new(vec![
+                    Md3NavigationDestination::new(0, "Home", Md3IconId::Home)
+                        .selected_icon(Md3IconId::Home),
+                    Md3NavigationDestination::new(1, "Search", Md3IconId::Search),
+                    Md3NavigationDestination::new(2, "Favorites", Md3IconId::Favorite)
+                        .selected_icon(Md3IconId::Favorite),
+                ])
+                .variant(Md3NavigationDrawerVariant::Modal)
+                .open(false)
+                .selected_index(0)
+                .spawn(parent, theme);
+            });
+            commands.entity(button).observe(
+                move |_: On<Activate>, mut states: Query<&mut Md3NavigationState>| {
+                    if let Ok(mut state) = states.get_mut(drawer) {
+                        state.set_drawer_open(true);
+                    }
+                },
+            );
+        }
+        // Flutter: MaterialBanner(content: Text('File deleted'),
+        // actions: [TextButton('Undo')]) — one action, so it shares the
+        // content row. The kit banner spawns its stock action button.
+        "banner_single_action" => {
+            let _ = Md3Banner::new("File deleted")
+                .with_action("Undo")
+                .spawn(commands, root, theme);
+        }
+        // Flutter: MaterialBanner(content: Text('A new version is
+        // available'), actions: [TextButton('Later'), TextButton(
+        // 'Update')]) — two actions, so they stack below the content.
+        "banner_two_actions" => {
+            let _ = Md3Banner::new("A new version is available")
+                .with_actions(["Later", "Update"])
                 .spawn(commands, root, theme);
         }
         _ => return false,

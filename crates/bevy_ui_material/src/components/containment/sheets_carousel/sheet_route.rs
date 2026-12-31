@@ -38,14 +38,24 @@
 //! ([`show_modal_bottom_sheet_with_outcome_channel`], WP-27-3/F36).
 
 use super::bottom_sheet::Md3BottomSheet;
+use super::sheet_state::{
+    Md3SheetAnimationStyle, Md3SheetDragAxis, Md3SheetState, sheet_barrier_enter_curve,
+    sheet_outward_offset,
+};
+use crate::components::containment::surfaces::{Md3ModalScrim, Md3ScrimFade};
 use crate::components::containment::{Md3RouteValueReceiver, attach_route_value_channel};
 use crate::core::events::{DismissReason, Md3Dismissed};
 use crate::foundations::theme::Md3Theme;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query};
+use bevy::ecs::world::World;
+use bevy::math::Vec2;
+use bevy::ui::UiTransform;
+use bevy_ui_foundation::numeric::percent_translation;
+use bevy_ui_foundation::{AnimatedTransformState, SpringScalar};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 /// Outcome delivered to a [`show_modal_bottom_sheet`] completion
@@ -122,11 +132,89 @@ fn on_route_dismissed(dismissed: On<Md3Dismissed>, mut routes: Query<&mut Md3She
 }
 
 /// Attaches the route completion contract to a spawned sheet surface.
-fn attach_route_completions(commands: &mut Commands, entity: Entity, route: Md3SheetRoute) {
+fn attach_route_completions(
+    commands: &mut Commands,
+    entity: Entity,
+    route: Md3SheetRoute,
+    reduced_motion: bool,
+) {
     commands
         .entity(entity)
         .insert(route)
         .observe(on_route_dismissed);
+    start_sheet_route_entry(commands, entity, reduced_motion);
+}
+
+/// Plays the modal route entry on a freshly spawned sheet surface:
+/// Flutter's `ModalBottomSheetRoute` slides the sheet in over its
+/// 250 ms `legacyDecelerate` controller (`bottom_sheet.dart:29,695-698`),
+/// while a declaratively spawned sheet (gallery stages, fixtures) stays
+/// settled at its docked edge. The route wrappers are the imperative
+/// presentation API, so they restart the slide from the fully-out
+/// offset, exactly like `on_md3_sheet_opened` does for a reopen. The
+/// modal barrier fades in on the same clock along
+/// `PopupRoute.barrierCurve` (`ease`, `routes.dart:1869`).
+/// Reduced Motion and `AnimationStyle.noAnimation` resolve to a zero
+/// duration and skip the slide.
+fn start_sheet_route_entry(commands: &mut Commands, entity: Entity, reduced_motion: bool) {
+    commands.queue(move |world: &mut World| {
+        let Some(state) = world.get::<Md3SheetState>(entity) else {
+            return;
+        };
+        if state.detent.is_hidden() {
+            return;
+        }
+        let axis = world
+            .get::<Md3SheetDragAxis>(entity)
+            .copied()
+            .unwrap_or_else(Md3SheetDragAxis::bottom);
+        let style = world
+            .get::<Md3SheetAnimationStyle>(entity)
+            .copied()
+            .unwrap_or_default();
+        let duration_secs = if reduced_motion {
+            0.0
+        } else {
+            style.resolved_enter_duration_secs()
+        };
+        if duration_secs <= f32::EPSILON {
+            return;
+        }
+        let outward = sheet_outward_offset(axis);
+        if let Some(mut transform) = world.get_mut::<AnimatedTransformState>(entity) {
+            transform.offset_x = Some(SpringScalar::new(outward.x));
+            transform.offset_y = Some(SpringScalar::new(outward.y));
+            transform.offset_x_timed = None;
+            transform.offset_y_timed = None;
+            transform.timed_pending = false;
+            transform.set_timed_offset(Vec2::ZERO, duration_secs, style.resolved_enter_curve());
+        }
+        if let Some(mut ui) = world.get_mut::<UiTransform>(entity) {
+            ui.translation = percent_translation(outward.x, outward.y).translation;
+        }
+        // Fade the modal barrier in on the route clock (ease over the
+        // enter duration), mirroring `buildModalBarrier`. The fade
+        // rides the scrim's background alpha (`Md3ScrimFade`), never
+        // the overlay's `UiOpacity` — the sheet surface lives inside
+        // the overlay and must stay opaque while the barrier fades.
+        let mut current = Some(entity);
+        while let Some(ancestor) = current {
+            if world.get::<Md3ModalScrim>(ancestor).is_some() {
+                if let Some(mut fade) = world.get_mut::<Md3ScrimFade>(ancestor) {
+                    *fade = Md3ScrimFade::settled(
+                        fade.foreground,
+                        fade.backdrop,
+                        fade.nominal_alpha,
+                        fade.explicit,
+                        0.0,
+                    );
+                    fade.retarget(1.0, duration_secs, sheet_barrier_enter_curve());
+                }
+                break;
+            }
+            current = world.get::<ChildOf>(ancestor).map(ChildOf::parent);
+        }
+    });
 }
 
 /// Shows a modal bottom-sheet route (WP-26-1/F36).
@@ -162,6 +250,7 @@ pub fn show_modal_bottom_sheet(
             on_complete: Some(on_complete),
             outcome_sender: None,
         },
+        theme.reduced_motion,
     );
     entity
 }
@@ -198,6 +287,7 @@ where
             on_complete: Some(on_complete),
             outcome_sender: None,
         },
+        theme.reduced_motion,
     );
     entity
 }
@@ -229,6 +319,7 @@ pub fn show_modal_bottom_sheet_with_outcome_channel(
             on_complete: None,
             outcome_sender: Some(sender),
         },
+        theme.reduced_motion,
     );
     (entity, Md3SheetOutcomeReceiver { inner: receiver })
 }
@@ -263,6 +354,7 @@ where
             on_complete: None,
             outcome_sender: Some(sender),
         },
+        theme.reduced_motion,
     );
     (entity, Md3SheetOutcomeReceiver { inner: receiver })
 }
@@ -298,6 +390,7 @@ pub fn show_modal_bottom_sheet_with_value<T: Send + Sync + 'static>(
     });
     let entity = sheet_slot.unwrap_or(Entity::PLACEHOLDER);
     let receiver = attach_route_value_channel::<T>(commands, entity);
+    start_sheet_route_entry(commands, entity, theme.reduced_motion);
     (entity, receiver)
 }
 
@@ -323,5 +416,6 @@ where
     });
     let entity = sheet_slot.unwrap_or(Entity::PLACEHOLDER);
     let receiver = attach_route_value_channel::<T>(commands, entity);
+    start_sheet_route_entry(commands, entity, theme.reduced_motion);
     (entity, receiver)
 }

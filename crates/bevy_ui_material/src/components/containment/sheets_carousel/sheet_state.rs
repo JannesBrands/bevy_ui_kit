@@ -283,6 +283,22 @@ pub(super) const fn sheet_exit_curve() -> EasingCurve {
     EasingCurve::Cubic(SHEET_EXIT_CURVE_POINTS)
 }
 
+/// Barrier entry curve: Flutter's `PopupRoute.barrierCurve` defaults to
+/// `Curves.ease` (`routes.dart:1869`), applied to the raw route
+/// animation, so the barrier alpha follows `ease(t)` over the enter
+/// duration (`bottom_sheet.dart:1184`).
+pub(super) const fn sheet_barrier_enter_curve() -> EasingCurve {
+    EasingCurve::Ease
+}
+
+/// Barrier exit curve: on the reverse leg the barrier alpha is still
+/// `ease(controllerValue)` with the controller running 1 -> 0, i.e.
+/// `ease(1 - x)` over the exit duration — the flipped `ease` cubic
+/// (control points point-flipped from `(0.25, 0.1, 0.25, 1.0)`).
+pub(super) const fn sheet_barrier_exit_curve() -> EasingCurve {
+    EasingCurve::Cubic([0.75, 0.0, 0.75, 0.9])
+}
+
 /// Outward unit offset of a sheet: down for a bottom sheet, towards the
 /// docked edge for a side sheet. `1.0` is fully hidden (the surface is
 /// translated by its own extent, mirroring Flutter's
@@ -840,9 +856,23 @@ impl Md3SheetDragAxis {
     }
 }
 
+/// Touch slop in dp a sheet drag must travel before it is accepted
+/// (`kTouchSlop`, `gesture_settings.dart`): Flutter's vertical drag
+/// recognizer debits the travel up to acceptance, so only movement after
+/// the accepting segment translates the sheet.
+pub(crate) const SHEET_DRAG_SLOP_DP: f32 = 18.0;
+
 /// Live bookkeeping for an in-flight sheet drag.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub(crate) struct Md3SheetDragTracker {
+    /// Signed outward travel accumulated since the drag started, before
+    /// the slop debit (see [`SHEET_DRAG_SLOP_DP`]).
+    pub(super) raw_offset_dp: f32,
+    /// Raw travel at the segment that accepted the drag; `None` until
+    /// the accumulated travel first exceeds the slop. Movement before
+    /// acceptance never translates the sheet, mirroring Flutter's
+    /// `VerticalDragGestureRecognizer` (`onlyAcceptDragOnThreshold`).
+    pub(super) accepted_base_dp: Option<f32>,
     /// Inward travel accumulated during the gesture (negative outward delta).
     pub(super) inward_dp: f32,
     /// Outward velocity in dp/s, estimated over the last few drag events

@@ -29,8 +29,8 @@
 mod common;
 use common::shared::selected_indicators;
 use common::{
-    children_of, component, destinations, navigation_items, node, scrims, settle, spawn_ui,
-    tab_items, test_app, tick_n,
+    children_of, component, destinations, indicator_of, navigation_items, node, scrims, settle,
+    spawn_ui, tab_items, test_app, tick_n,
 };
 
 use std::time::Duration;
@@ -470,7 +470,7 @@ fn navigation_drawer_defaults_match_flutter() {
     );
     assert_eq!(
         app.world()
-            .entity(items[0].0)
+            .entity(indicator_of(&app, items[0].0).expect("active pill"))
             .get::<BackgroundColor>()
             .expect("active row")
             .0,

@@ -18,6 +18,7 @@
 
 use super::common::{destinations, observe_selection, spawn_ui, tab_items, test_app};
 use super::helpers::{item_of, label_of};
+use super::indicator_of;
 use super::subtree;
 
 use bevy::app::App;
@@ -295,7 +296,9 @@ fn wp31_navigation_drawer_theme_fields_flow_via_md3_theme() {
     );
     assert_eq!(
         app.world()
-            .get::<Md3NavigationIndicatorStyle>(item)
+            .get::<Md3NavigationIndicatorStyle>(
+                indicator_of(&app, item).expect("drawer indicator pill")
+            )
             .expect("drawer indicator style")
             .token,
         SemanticToken::Tertiary,

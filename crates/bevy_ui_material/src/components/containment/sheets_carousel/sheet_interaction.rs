@@ -13,10 +13,10 @@ use super::sheet_state::{
     Md3SheetAnchorPoint, Md3SheetAnimationStyle, Md3SheetDetent, Md3SheetDetents, Md3SheetDragAxis,
     Md3SheetDragHandle, Md3SheetDragTracker, Md3SheetHandleButton, Md3SheetRestingDetent,
     Md3SheetRestingFraction, Md3SheetSizing, Md3SheetState, Md3SwipeToDismiss, default_open_detent,
-    md3_sheet_transform, sheet_outward_offset,
+    md3_sheet_transform, sheet_barrier_enter_curve, sheet_barrier_exit_curve, sheet_outward_offset,
 };
 use crate::components::containment::surfaces::{
-    Md3ModalScrim, Md3RouteLayout, Md3SheetScrimSolve, contain_modal_pointer_click,
+    Md3ModalScrim, Md3RouteLayout, Md3ScrimFade, Md3SheetScrimSolve, contain_modal_pointer_click,
     contain_modal_pointer_press, md3_scrim_visibility, md3_surface_visibility, nearest_modal_scrim,
 };
 use crate::components::containment::{
@@ -48,13 +48,13 @@ use bevy::prelude::EntityEvent;
 use bevy::time::Time;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, ComputedNode, Display, FlexDirection,
-    JustifyContent, Node, UiTransform, Val, Val2,
+    JustifyContent, Node, UiRect, UiTransform, Val, Val2,
 };
 use bevy::ui_widgets::{Button as UiButton, Dialog, ModalDialog, ModalDialogBarrier};
 use bevy_ui_foundation::numeric::percent_translation;
 use bevy_ui_foundation::{
     AnimatedBoxState, AnimatedOpacityState, AnimatedPrimitiveCompleted, AnimatedTransformState,
-    PointerSpace, SpringScalar,
+    EasingCurve, PointerSpace, SpringScalar, UiOpacity,
 };
 
 /// Spawns a modal sheet scrim and the sheet surface inside it.
@@ -106,15 +106,23 @@ where
         );
     // Record the spawn-time solve so a runtime theme switch can
     // re-solve this scrim (and its derived clip backdrop) for the
-    // new scheme surface.
-    parent
-        .commands()
-        .entity(scrim)
-        .insert(Md3SheetScrimSolve::new(
+    // new scheme surface. The barrier fade rides `Md3ScrimFade`
+    // (background alpha, like dialogs): the scrim is the sheet's
+    // ancestor, so a `UiOpacity` fade would wash the surface out too.
+    parent.commands().entity(scrim).insert((
+        Md3SheetScrimSolve::new(
             barrier_alpha.clamp(0.0, 1.0),
             scrim_foreground,
             scheme.surface,
-        ));
+        ),
+        Md3ScrimFade::settled(
+            scrim_foreground,
+            scheme.surface,
+            barrier_alpha.clamp(0.0, 1.0),
+            false,
+            if visible { 1.0 } else { 0.0 },
+        ),
+    ));
     surface
 }
 
@@ -409,14 +417,25 @@ where
         });
     } else {
         if let Some(title) = title {
+            // The title is a crate extension (Flutter sheets take their
+            // interior from the builder), so it carries the inset the
+            // surface used to pad by; builder content stays flush like
+            // Flutter's `Material` child.
             entity.with_children(|child| {
-                spawn_text(
-                    child,
-                    theme,
-                    title,
-                    SemanticToken::OnSurface,
-                    TypeScaleToken::TitleMedium,
-                );
+                child
+                    .spawn(Node {
+                        padding: UiRect::axes(Val::Px(16.0), Val::Px(12.0)),
+                        ..Node::default()
+                    })
+                    .with_children(|inner| {
+                        spawn_text(
+                            inner,
+                            theme,
+                            title,
+                            SemanticToken::OnSurface,
+                            TypeScaleToken::TitleMedium,
+                        );
+                    });
             });
         }
 
@@ -605,13 +624,19 @@ pub(super) fn snap_sheet_to_docked(
 /// the surface is translated by its own height times `(1 - value)`
 /// (`bottom_sheet.dart:625` Offset math), the barrier fades from the same
 /// route animation, entry takes 250 ms with `legacyDecelerate` and exit
-/// 200 ms with the flipped curve. The observer retargets the surface
-/// opacity, the fractional slide offset, and the scrim opacity onto that
-/// single exit clock; the duration scales with the remaining distance (a
-/// sheet dismissed mid-drag from halfway out exits in half the time).
+/// 200 ms with the flipped curve (linear after a drag, whose Split
+/// rebound Flutter keeps). The observer retargets the fractional slide
+/// offset and the scrim opacity onto that single exit clock — the
+/// surface itself never fades — and the duration scales with the
+/// remaining distance (a sheet dismissed mid-drag from halfway out
+/// exits in half the time).
 /// [`on_md3_sheet_transition_completed`] collapses the surface once the
-/// slide and fade finish. Under Reduced Motion the durations collapse to
+/// slide finishes. Under Reduced Motion the durations collapse to
 /// zero and the surface hides in the dismissal frame.
+#[allow(
+    clippy::too_many_lines,
+    reason = "cohesive dismissal retarget: detent restore, modal unregistration, surface slide and scrim fade on one exit clock"
+)]
 pub(super) fn on_md3_sheet_dismissed(
     dismissed: On<Md3Dismissed>,
     mut commands: Commands,
@@ -623,12 +648,14 @@ pub(super) fn on_md3_sheet_dismissed(
     mut opacities: ParamSet<(
         Query<&mut AnimatedOpacityState>,
         Query<&mut AnimatedOpacityState>,
+        Query<&mut Md3ScrimFade>,
     )>,
     mut transforms: Query<&mut AnimatedTransformState>,
     axes: Query<&Md3SheetDragAxis>,
     parents: Query<&ChildOf>,
     scrims: Query<&Md3ModalScrim>,
     styles: Query<&Md3SheetAnimationStyle>,
+    trackers: Query<&Md3SheetDragTracker>,
     theme: Option<Res<Md3Theme>>,
 ) {
     let sheet = dismissed.entity;
@@ -670,6 +697,19 @@ pub(super) fn on_md3_sheet_dismissed(
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let animation_style = styles.get(sheet).copied().unwrap_or_default();
     let exit_curve = animation_style.resolved_exit_curve();
+    // After a drag, Flutter's sheet animation stays rebound to the
+    // drag-end `Split` curve (`bottom_sheet.dart:751-767`): below the
+    // drag-end progress its leg is linear, so a later dismiss travels
+    // linearly instead of on the flipped legacy curve. The tracker
+    // keeps the acceptance base of the last settled drag.
+    let surface_exit_curve = if trackers
+        .get(sheet)
+        .is_ok_and(|tracker| tracker.accepted_base_dp.is_some())
+    {
+        EasingCurve::Linear
+    } else {
+        exit_curve
+    };
     let exit_secs = animation_style.resolved_exit_duration_secs();
     let target = sheet_outward_offset(drag_axis);
     let current = transforms
@@ -680,16 +720,18 @@ pub(super) fn on_md3_sheet_dismissed(
     let remaining = (target - current).length().clamp(0.0, 1.0);
     let duration_secs = sheet_proportional_duration(exit_secs, remaining, reduced_motion);
     let instant = reduced_motion || remaining <= f32::EPSILON || duration_secs <= f32::EPSILON;
-    if let Ok(mut opacity) = opacities.p0().get_mut(sheet) {
-        if instant {
-            opacity.opacity.value = 0.0;
-            opacity.opacity.target = 0.0;
-            opacity.opacity.velocity = 0.0;
-            opacity.timed = None;
-            opacity.timed_pending = false;
-        } else {
-            opacity.set_timed(0.0, duration_secs, exit_curve);
-        }
+    // Flutter never fades the sheet surface itself: the route slides it
+    // out at full opacity and only the barrier fades
+    // (`bottom_sheet.dart:625` offset math; the barrier colour rides the
+    // route animation in `buildModalBarrier`). The surface opacity is
+    // therefore only zeroed on the instant cut, where the node collapses
+    // in the same frame; the timed exit below leaves it at 1.0.
+    if instant && let Ok(mut opacity) = opacities.p0().get_mut(sheet) {
+        opacity.opacity.value = 0.0;
+        opacity.opacity.target = 0.0;
+        opacity.opacity.velocity = 0.0;
+        opacity.timed = None;
+        opacity.timed_pending = false;
     }
     if let Ok(mut transform) = transforms.get_mut(sheet) {
         if instant {
@@ -707,7 +749,7 @@ pub(super) fn on_md3_sheet_dismissed(
             transform.offset_y_timed = None;
             transform.timed_pending = false;
         } else {
-            transform.set_timed_offset(target, duration_secs, exit_curve);
+            transform.set_timed_offset(target, duration_secs, surface_exit_curve);
         }
     }
     if instant {
@@ -726,7 +768,27 @@ pub(super) fn on_md3_sheet_dismissed(
     // never be faded or collapsed here (mirrors the opened handler).
     if let Some(scrim) = nearest_modal_scrim(sheet, &parents, &scrims) {
         commands.entity(scrim).remove::<ModalDialogBarrier>();
-        if let Ok(mut opacity) = opacities.p1().get_mut(scrim) {
+        // The barrier fades through its background alpha (`Md3ScrimFade`),
+        // never through the overlay's `UiOpacity` — that would wash the
+        // sheet surface out with it (the dialog precedent).
+        if let Ok(mut fade) = opacities.p2().get_mut(scrim) {
+            if instant {
+                *fade = Md3ScrimFade::settled(
+                    fade.foreground,
+                    fade.backdrop,
+                    fade.nominal_alpha,
+                    fade.explicit,
+                    0.0,
+                );
+            } else {
+                // The barrier rides `PopupRoute.barrierCurve` (`ease`)
+                // over the raw controller, not the sheet's exit curve:
+                // flipped ease gives `ease(1 - x)` over the exit.
+                fade.retarget(0.0, duration_secs, sheet_barrier_exit_curve());
+            }
+        } else if let Ok(mut opacity) = opacities.p1().get_mut(scrim) {
+            // Legacy scrim without an `Md3ScrimFade` (host-spawned):
+            // keep the node-opacity fade as the fallback.
             if instant {
                 opacity.opacity.value = 0.0;
                 opacity.opacity.target = 0.0;
@@ -734,7 +796,7 @@ pub(super) fn on_md3_sheet_dismissed(
                 opacity.timed = None;
                 opacity.timed_pending = false;
             } else {
-                opacity.set_timed(0.0, duration_secs, exit_curve);
+                opacity.set_timed(0.0, duration_secs, sheet_barrier_exit_curve());
             }
         }
         if instant && let Ok(mut node) = nodes.get_mut(scrim) {
@@ -747,14 +809,15 @@ pub(super) fn on_md3_sheet_dismissed(
 ///
 /// Two jobs share the event: a detent height animation restores the
 /// percentage height (and layout spec) once its pixel tween lands, and a
-/// dismissal collapses the surface to `Display::None` once both the slide
-/// offset and the opacity have reached their hidden targets.
+/// dismissal collapses the surface to `Display::None` once the exit
+/// slide has reached its hidden target (the surface exits opaque).
 pub(super) fn on_md3_sheet_transition_completed(
     completed: On<AnimatedPrimitiveCompleted>,
     mut sheets: Query<&mut Md3SheetState>,
     mut boxes: Query<&mut AnimatedBoxState>,
-    opacities: Query<&AnimatedOpacityState>,
+    mut opacities: Query<&mut AnimatedOpacityState>,
     transforms: Query<&AnimatedTransformState>,
+    mut ui_opacities: Query<&mut UiOpacity>,
     mut nodes: Query<&mut Node>,
     mut visibilities: Query<&mut Visibility>,
     mut specs: Query<&mut Md3LayoutSpec>,
@@ -795,15 +858,25 @@ pub(super) fn on_md3_sheet_transition_completed(
     if !state.detent.is_hidden() {
         return;
     }
-    let faded = opacities
-        .get(sheet)
-        .map_or(true, |opacity| opacity.value() <= 0.001);
+    // The surface exits by sliding only (Flutter never fades it), so the
+    // collapse waits for the slide; the opacity is zeroed at the collapse
+    // so the settled hidden state still reads transparent.
     let slid_out = transforms.get(sheet).map_or(true, |transform| {
         transform
             .offset_value()
             .is_some_and(|offset| offset.length() >= 0.999)
     });
-    if faded && slid_out {
+    if slid_out {
+        if let Ok(mut opacity) = opacities.get_mut(sheet) {
+            opacity.opacity.value = 0.0;
+            opacity.opacity.target = 0.0;
+            opacity.opacity.velocity = 0.0;
+            opacity.timed = None;
+            opacity.timed_pending = false;
+        }
+        if let Ok(mut ui_opacity) = ui_opacities.get_mut(sheet) {
+            ui_opacity.0 = 0.0;
+        }
         if let Ok(mut node) = nodes.get_mut(sheet) {
             node.display = Display::None;
         }
@@ -897,6 +970,7 @@ pub(super) fn on_md3_sheet_opened(
     mut opacities: ParamSet<(
         Query<&mut AnimatedOpacityState>,
         Query<&mut AnimatedOpacityState>,
+        Query<&mut Md3ScrimFade>,
     )>,
     mut transforms: Query<&mut AnimatedTransformState>,
     mut ui_transforms: Query<&mut UiTransform>,
@@ -964,17 +1038,15 @@ pub(super) fn on_md3_sheet_opened(
         box_state.height = None;
         box_state.timed_pending = false;
     }
+    // The surface itself never fades (Flutter slides it at full opacity;
+    // only the barrier fades), so a reopen is opaque from the first frame
+    // and only the slide below runs.
     if let Ok(mut opacity) = opacities.p0().get_mut(sheet) {
-        opacity.opacity.value = 0.0;
-        opacity.opacity.target = 0.0;
+        opacity.opacity.value = 1.0;
+        opacity.opacity.target = 1.0;
         opacity.opacity.velocity = 0.0;
         opacity.timed = None;
-        if instant {
-            opacity.opacity.value = 1.0;
-            opacity.opacity.target = 1.0;
-        } else {
-            opacity.set_timed(1.0, duration_secs, enter_curve);
-        }
+        opacity.timed_pending = false;
     }
     let outward = sheet_outward_offset(axis);
     if let Ok(mut transform) = transforms.get_mut(sheet) {
@@ -1004,7 +1076,21 @@ pub(super) fn on_md3_sheet_opened(
         &mut specs,
     );
     if let Some(scrim) = nearest_modal_scrim(sheet, &parents, &scrims) {
-        if let Ok(mut opacity) = opacities.p1().get_mut(scrim) {
+        if let Ok(mut fade) = opacities.p2().get_mut(scrim) {
+            // Barrier fades through its background alpha (see the
+            // dismissed handler); the surface stays opaque.
+            if instant {
+                *fade = Md3ScrimFade::settled(
+                    fade.foreground,
+                    fade.backdrop,
+                    fade.nominal_alpha,
+                    fade.explicit,
+                    1.0,
+                );
+            } else {
+                fade.retarget(1.0, duration_secs, sheet_barrier_enter_curve());
+            }
+        } else if let Ok(mut opacity) = opacities.p1().get_mut(scrim) {
             opacity.opacity.value = 0.0;
             opacity.opacity.target = 0.0;
             opacity.opacity.velocity = 0.0;
@@ -1013,7 +1099,7 @@ pub(super) fn on_md3_sheet_opened(
                 opacity.opacity.value = 1.0;
                 opacity.opacity.target = 1.0;
             } else {
-                opacity.set_timed(1.0, duration_secs, enter_curve);
+                opacity.set_timed(1.0, duration_secs, sheet_barrier_enter_curve());
             }
         }
         if let Ok(mut node) = nodes.get_mut(scrim) {

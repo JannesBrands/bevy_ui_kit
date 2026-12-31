@@ -53,7 +53,8 @@ fn changed_pill_counts(app: &App, pills: &[Entity]) -> (usize, usize) {
     (nodes, backgrounds)
 }
 
-/// Returns the indicator pill owned by `item` (drawer items are their own).
+/// Returns the indicator pill owned by `item` (drawer pills sit behind a
+/// clip wrapper, hence the grandchild search).
 fn pill_of(app: &App, item: Entity) -> Entity {
     let world = app.world();
     if world.get::<Md3NavigationIndicator>(item).is_some()
@@ -61,13 +62,22 @@ fn pill_of(app: &App, item: Entity) -> Entity {
     {
         return item;
     }
-    children_of(app, item)
-        .into_iter()
-        .find(|child| {
-            world.get::<Md3NavigationIndicator>(*child).is_some()
-                || world.get::<Md3NavigationRailIndicator>(*child).is_some()
-        })
-        .expect("indicator pill for item")
+    for child in children_of(app, item) {
+        if world.get::<Md3NavigationIndicator>(child).is_some()
+            || world.get::<Md3NavigationRailIndicator>(child).is_some()
+        {
+            return child;
+        }
+        if let Some(grandchild) = children_of(app, child).into_iter().find(|grandchild| {
+            world.get::<Md3NavigationIndicator>(*grandchild).is_some()
+                || world
+                    .get::<Md3NavigationRailIndicator>(*grandchild)
+                    .is_some()
+        }) {
+            return grandchild;
+        }
+    }
+    panic!("indicator pill for item");
 }
 
 fn pills_of(app: &App, owner: Entity) -> Vec<Entity> {

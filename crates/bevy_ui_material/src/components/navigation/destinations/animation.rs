@@ -2,7 +2,7 @@
 
 use super::model::{
     Md3NavigationDrawerRevealMode, Md3TabIndicatorAnimation, Md3TabsVariant,
-    NAVIGATION_DRAWER_SETTLE_SECS, NAVIGATION_DRAWER_WIDTH_DP,
+    NAVIGATION_DRAWER_WIDTH_DP,
 };
 use crate::components::containment::WindowedVelocity;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
@@ -139,12 +139,15 @@ impl Md3NavigationSurfaceTransition {
 ///
 /// The crate expresses the reveal through the configured
 /// [`Md3NavigationDrawerRevealMode`] (md-nav WP-15, NAV-13; md-nav WP-21-1,
-/// NAV-01). By default the allocated panel width itself follows the progress
-/// (`progress × width_dp` on the panel `Node`, see [`drawer_reveal_width_dp`]).
+/// NAV-01). By default ([`Md3NavigationDrawerRevealMode::Translation`]) the
+/// panel translates by the remaining width at constant layout width,
+/// painting Flutter's inner-align geometry at every progress.
 ///
-/// With [`Md3NavigationDrawerRevealMode::Translation`] or
-/// [`Md3NavigationDrawerRevealMode::Squeeze`] the reveal is instead a
-/// `UiTransform` translation or `scale.x` at constant layout width (see
+/// With [`Md3NavigationDrawerRevealMode::WidthFactor`] the allocated panel
+/// width itself follows the progress (`progress × width_dp` on the panel
+/// `Node`, see [`drawer_reveal_width_dp`]); with
+/// [`Md3NavigationDrawerRevealMode::Squeeze`] the reveal is a
+/// `UiTransform` `scale.x` at constant layout width (see
 /// [`drawer_reveal_transform`]).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3NavigationDrawerTransition {
@@ -186,19 +189,20 @@ pub(crate) struct Md3NavigationDrawerTransition {
 impl Md3NavigationDrawerTransition {
     /// Natural frequency of the critically damped settle, in radians/second.
     ///
-    /// Chosen so a full-width settle is within snapping distance of the
-    /// `_kBaseSettleDuration = 246 ms` base (`drawer.dart:68`,
-    /// [`NAVIGATION_DRAWER_SETTLE_SECS`]) while still starting from the
-    /// fling velocity instead of a fixed linear step.
-    pub(super) const OMEGA: f32 = 7.38 / NAVIGATION_DRAWER_SETTLE_SECS;
+    /// Flutter's `AnimationController.fling` runs a critically damped
+    /// spring with stiffness 500 and mass 1
+    /// (`animation_controller.dart:40-43`), so omega is sqrt(500) ≈ 22.36
+    /// — a full-width settle then reaches the controller's 0.01 distance
+    /// tolerance at about `_kBaseSettleDuration = 246 ms`
+    /// (`drawer.dart:68`).
+    pub(super) const OMEGA: f32 = 22.36068;
     /// Fling kick applied when the open target flips (Flutter `fling(±1.0)`).
     pub(super) const FLING_VELOCITY: f32 = 1.0;
 
     /// Creates a settled transition at the requested open state for a
     /// drawer of `width_dp` whose drags start per `drag_start_behavior`
     /// and whose panel reveals per `reveal_mode` (md-nav WP-15, NAV-13;
-    /// default [`Md3NavigationDrawerRevealMode::WidthFactor`], md-nav
-    /// WP-21-1, NAV-01).
+    /// builder default [`Md3NavigationDrawerRevealMode::Translation`]).
     pub(super) const fn settled(
         open: bool,
         width_dp: f32,
@@ -352,15 +356,17 @@ impl Md3NavigationDrawerTransition {
 /// `progress` (`0.0` closed, `1.0` open) under `reveal_mode`
 /// (md-nav WP-21-1, NAV-01).
 ///
-/// [`Md3NavigationDrawerRevealMode::WidthFactor`] (the default) is Flutter's
+/// [`Md3NavigationDrawerRevealMode::WidthFactor`] is Flutter's
 /// `Align(widthFactor: _controller.value)` allocation
 /// (`material/drawer.dart:721-730`): the panel's allocated width is
 /// `progress × width_dp` from the docked edge, so the surface sync writes it
 /// onto the panel `Node` and Taffy re-lays the content out in the factored
 /// width.
 ///
-/// The opt-in modes allocate the full width constantly and paint the reveal
-/// through [`UiTransform`] instead (see [`drawer_reveal_transform`]).
+/// The default [`Md3NavigationDrawerRevealMode::Translation`] (and
+/// [`Md3NavigationDrawerRevealMode::Squeeze`]) allocate the full width
+/// constantly and paint the reveal through [`UiTransform`] instead (see
+/// [`drawer_reveal_transform`]).
 ///
 /// Non-finite progress reads as closed and the width sanitises like
 /// [`sanitize_drawer_width_dp`].
@@ -387,7 +393,7 @@ pub(super) const fn drawer_reveal_width_dp(
 /// panel inside it (`Align(widthFactor:)` between the outer dock alignment and
 /// the inner opposite alignment, `material/drawer.dart:721-730`, `:642-645`).
 ///
-/// [`Md3NavigationDrawerRevealMode::WidthFactor`] (the default) needs no
+/// [`Md3NavigationDrawerRevealMode::WidthFactor`] needs no
 /// transform at all: the reveal lives in the allocated width (see
 /// [`drawer_reveal_width_dp`]), so this mapping is the identity and the content
 /// re-lays out instead of sliding or distorting.
@@ -966,7 +972,13 @@ mod tests {
         // no distortion) and leaves the transform at identity in both
         // dock directions; the opt-in modes keep constant allocation.
         let width_factor = Md3NavigationDrawerRevealMode::WidthFactor;
-        assert_eq!(Md3NavigationDrawerRevealMode::default(), width_factor);
+        // Parity #346: the default reveal is Translation (Flutter's
+        // inner-align painting); WidthFactor is an explicit mode whose
+        // allocation math this test pins.
+        assert_eq!(
+            Md3NavigationDrawerRevealMode::default(),
+            Md3NavigationDrawerRevealMode::Translation
+        );
         assert!(width_factor.is_width_factor());
         assert!(!width_factor.is_translation());
         assert!(!width_factor.is_squeeze());

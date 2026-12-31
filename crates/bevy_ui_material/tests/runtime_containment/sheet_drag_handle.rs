@@ -67,6 +67,14 @@ fn sheet_drag_handle_is_decorative_and_drags_drive_the_state() {
         button: PointerButton::Primary,
         hit: hit_data(),
     });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: handle,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, 19.0),
+        delta: Vec2::new(0.0, 19.0),
+    });
     app.world_mut().trigger(PointerDrag {
         entity: handle,
         pointer: pointer(),
@@ -105,6 +113,14 @@ fn sheet_drag_handle_is_decorative_and_drags_drive_the_state() {
         pointer: pointer(),
         button: PointerButton::Primary,
         hit: hit_data(),
+    });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: handle,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, -19.0),
+        delta: Vec2::new(0.0, -19.0),
     });
     app.world_mut().trigger(PointerDrag {
         entity: handle,

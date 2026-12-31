@@ -397,18 +397,10 @@ pub(super) fn spawn_destination_item(
     };
 
     let disabled = destination.disabled;
-    let drawer_background = layout == Md3DestinationLayout::Drawer && selected;
-    let root_background = if disabled {
-        if drawer_background {
-            disabled_color(&scheme, 0.12)
-        } else {
-            Color::NONE
-        }
-    } else if drawer_background {
-        scheme.color(options.indicator)
-    } else {
-        Color::NONE
-    };
+    // Drawer items paint their selection through the scaled pill child
+    // (see the Drawer content branch below); the item root itself stays
+    // transparent in every layout.
+    let root_background = Color::NONE;
 
     // WP-2 (N-27): bar destinations are tabs (`tabBar`/`tab` in Flutter,
     // `navigation_bar.dart:293-306`); rail and drawer destinations keep
@@ -478,8 +470,7 @@ pub(super) fn spawn_destination_item(
     // (500 ms bar/drawer, 200 ms rail) that the surface system advances
     // from its current value. WP-10 (N-22): drawer items animate over
     // 500 ms like Flutter's drawer destinations instead of snapping;
-    // the drawer item itself is the pill, so the surface sync applies
-    // the background mix directly to the item (no child pill).
+    // the surface sync paints the scaled pill child behind the row.
     let selection_animation = match layout {
         Md3DestinationLayout::Bar => Some(Md3DestinationSelectionAnimation::settled(
             selected,
@@ -536,20 +527,10 @@ pub(super) fn spawn_destination_item(
     if disabled {
         item.insert((InteractionDisabled, Md3Disabled));
     }
-    if layout == Md3DestinationLayout::Drawer {
-        // The drawer item itself is the active pill, so every item carries the
-        // indicator and the click observer can move it between destinations.
-        item.insert((
-            Md3NavigationIndicator { selected },
-            Md3NavigationIndicatorStyle {
-                token: options.indicator,
-                shape: options.indicator_shape,
-            },
-        ));
-        if drawer_background && !disabled {
-            item.insert(ThemeBackgroundColor::new(options.indicator));
-        }
-    }
+    // Drawer items carry their indicator on the scaled pill child
+    // spawned in the content branch below (Flutter's
+    // `NavigationIndicator`, `navigation_bar.dart:845-880`), not on the
+    // item root.
     let owner = item.id();
 
     let icon_token = if selected {
@@ -789,9 +770,31 @@ pub(super) fn spawn_destination_item(
                 }
             }
             Md3DestinationLayout::Drawer => {
+                let pill_background = if selected {
+                    if disabled {
+                        disabled_color(&scheme, 0.12)
+                    } else {
+                        scheme.color(options.indicator)
+                    }
+                } else {
+                    Color::NONE
+                };
+                let pill_overlay = super::drawer_pill::spawn_drawer_pill(
+                    content,
+                    selected,
+                    disabled,
+                    options.indicator,
+                    options.indicator_shape,
+                    indicator_radius_dp(options.indicator_shape, 28.0),
+                    pill_background,
+                );
+                *splash_overlay = Some((
+                    pill_overlay,
+                    indicator_radius_dp(options.indicator_shape, 28.0),
+                ));
                 // WP-13 (NAV-F4): custom content takes the icon slot of
-                // the row (the item itself is the pill); the ordinary
-                // glyph spawns only when no custom widget is set.
+                // the row; the ordinary glyph spawns only when no custom
+                // widget is set.
                 spawn_destination_content(
                     content,
                     destination,

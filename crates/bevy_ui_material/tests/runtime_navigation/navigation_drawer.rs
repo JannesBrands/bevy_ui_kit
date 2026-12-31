@@ -64,11 +64,13 @@ fn navigation_drawer_selects_destinations_and_moves_the_active_pill() {
 
     let items = navigation_items(&mut app);
     assert_eq!(items.len(), 3);
-    // Drawer items are their own pill (`destinations.rs:1139-1146`).
-    assert_eq!(indicator_of(&app, items[0].0), Some(items[0].0));
+    // Drawer items paint through a scaled pill child behind the row
+    // (Flutter's `NavigationIndicator`).
+    let first_pill = indicator_of(&app, items[0].0).expect("drawer pill");
+    assert_ne!(first_pill, items[0].0);
     assert_eq!(
         app.world()
-            .entity(items[0].0)
+            .entity(first_pill)
             .get::<BackgroundColor>()
             .expect("active drawer pill")
             .0,
@@ -76,7 +78,7 @@ fn navigation_drawer_selects_destinations_and_moves_the_active_pill() {
     );
     assert_eq!(
         app.world()
-            .entity(items[0].0)
+            .entity(first_pill)
             .get::<ThemeBackgroundColor>()
             .expect("active drawer token")
             .0,
@@ -96,9 +98,13 @@ fn navigation_drawer_selects_destinations_and_moves_the_active_pill() {
     );
     assert_eq!(*selections.lock().expect("selection log"), vec![2]);
     assert_eq!(selected_indicator_count(&mut app), 1);
+    let incoming_pill = indicator_of(&app, items[2].0).expect("incoming drawer pill");
+    // Let the 500 ms selection controller and its 100 ms fade finish:
+    // at the frozen flip frame the incoming pill is still transparent.
+    finish_drawer_settle(&mut app);
     assert_eq!(
         app.world()
-            .entity(items[2].0)
+            .entity(incoming_pill)
             .get::<BackgroundColor>()
             .expect("new drawer pill")
             .0,
@@ -106,7 +112,7 @@ fn navigation_drawer_selects_destinations_and_moves_the_active_pill() {
     );
     assert_eq!(
         app.world()
-            .entity(items[0].0)
+            .entity(first_pill)
             .get::<BackgroundColor>()
             .expect("cleared drawer pill")
             .0,
@@ -114,7 +120,7 @@ fn navigation_drawer_selects_destinations_and_moves_the_active_pill() {
     );
     assert!(
         app.world()
-            .entity(items[0].0)
+            .entity(first_pill)
             .get::<ThemeBackgroundColor>()
             .is_none()
     );
@@ -364,18 +370,20 @@ fn navigation_drawer_slides_over_the_flutter_settle_duration() {
     app.world_mut()
         .entity_mut(drawer)
         .insert(Md3NavigationState::new(0).with_drawer_open(true));
-    // `_kBaseSettleDuration = 246 ms` (`material/drawer.dart:68`): 100 ms in,
-    // the panel has covered roughly 40 % of its width.
+    // Flutter's fling spring (stiffness 500, `animation_controller.dart:40-43`)
+    // reaches about 66 % at 100 ms and its 0.01 distance tolerance at
+    // about `_kBaseSettleDuration = 246 ms` (`material/drawer.dart:68`).
     tick(&mut app, Duration::from_millis(100));
     let Val::Px(opening) = translation(&app) else {
         panic!("drawer translation is in pixels");
     };
     assert!(
-        opening < 0.0 && opening > -304.0,
-        "the open drawer is mid-slide, got {opening}"
+        opening < -95.0 && opening > -115.0,
+        "the open drawer is mid-slide at the stiffness-500 spring's ~66 %          (a faster spring would read about -91), got {opening}"
     );
-    tick(&mut app, Duration::from_millis(100));
-    tick(&mut app, Duration::from_millis(100));
+    for _ in 0..5 {
+        tick(&mut app, Duration::from_millis(100));
+    }
     assert_eq!(translation(&app), Val::Px(0.0));
 
     app.world_mut()
@@ -386,11 +394,12 @@ fn navigation_drawer_slides_over_the_flutter_settle_duration() {
         panic!("drawer translation is in pixels");
     };
     assert!(
-        closing < 0.0 && closing > -304.0,
-        "the closing drawer is mid-slide, got {closing}"
+        closing < -192.0 && closing > -212.0,
+        "the closing drawer is at the stiffness-500 spring's ~66 % travelled, got {closing}"
     );
-    tick(&mut app, Duration::from_millis(100));
-    tick(&mut app, Duration::from_millis(100));
+    for _ in 0..5 {
+        tick(&mut app, Duration::from_millis(100));
+    }
     assert_eq!(translation(&app), Val::Px(-304.0));
     assert_eq!(
         app.world()
@@ -573,7 +582,7 @@ fn navigation_drawer_slots_elevation_and_barrier_follow_flutter() {
     let drawer_items = items_of(&app, drawer);
     assert_eq!(
         app.world()
-            .entity(drawer_items[0].0)
+            .entity(indicator_of(&app, drawer_items[0].0).expect("drawer pill"))
             .get::<ThemeBackgroundColor>()
             .expect("drawer indicator token")
             .0,

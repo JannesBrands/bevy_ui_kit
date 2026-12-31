@@ -143,10 +143,14 @@ fn safe_area_insets_grow_bars_and_pad_content() {
     // Sheet with use_safe_area: bottom padding only, content-sized
     // height untouched. Without it: unchanged.
     let node = node_component(&app, sheet_safe);
-    assert_eq!(px(node.padding.bottom), 28.0, "12 dp base + 16 dp bottom");
+    assert_eq!(
+        px(node.padding.bottom),
+        16.0,
+        "0 dp base (the sheet surface is unpadded) + 16 dp bottom"
+    );
     assert_eq!(node.height, Val::Auto);
     let node = node_component(&app, sheet_plain);
-    assert_eq!(px(node.padding.bottom), 12.0, "no use_safe_area, no inset");
+    assert_eq!(px(node.padding.bottom), 0.0, "no use_safe_area, no inset");
 }
 
 #[test]
@@ -318,7 +322,11 @@ fn builder_inset_overrides_win_and_opt_outs_disable() {
     assert_eq!(px(node.padding.top), 20.0, "16 dp base + pinned 4 dp");
 
     let node = node_component(&app, pinned_sheet);
-    assert_eq!(px(node.padding.bottom), 18.0, "12 dp base + pinned 6 dp");
+    assert_eq!(
+        px(node.padding.bottom),
+        6.0,
+        "0 dp base (the sheet surface is unpadded) + pinned 6 dp"
+    );
 }
 
 #[test]

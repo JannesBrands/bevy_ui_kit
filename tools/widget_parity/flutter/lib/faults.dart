@@ -466,6 +466,37 @@ final Map<String, Fault> faults = <String, Fault>{
       ],
     ),
   ),
+  // The steps are not replayed, so the opened sheet is missing.
+  'bottom_sheet_never_opens': Fault(
+    'bottom_sheet_modal',
+    (_) => FilledButton(onPressed: () {}, child: const Text('Show sheet')),
+    shot: 'open',
+  ),
+  // The steps are not replayed, so the opened drawer is missing.
+  'drawer_never_opens': Fault(
+    'drawer_modal',
+    (_) => FilledButton(onPressed: () {}, child: const Text('Open drawer')),
+    shot: 'open',
+  ),
+  'banner_single_action_missing': Fault(
+    'banner_single_action',
+    (_) => MaterialBanner(
+      content: const Text('File deleted'),
+      actions: <Widget>[
+        TextButton(onPressed: () {}, child: const Text('Retry')),
+      ],
+    ),
+  ),
+  'banner_two_actions_wrong_content': Fault(
+    'banner_two_actions',
+    (_) => MaterialBanner(
+      content: const Text('A new version is ready'),
+      actions: <Widget>[
+        TextButton(onPressed: () {}, child: const Text('Later')),
+        TextButton(onPressed: () {}, child: const Text('Update')),
+      ],
+    ),
+  ),
 };
 
 Widget _insetChip(BuildContext context) {
