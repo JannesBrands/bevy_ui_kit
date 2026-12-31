@@ -508,7 +508,7 @@ pub struct Md3ExpansionTileIcon;
 /// (white at 60 % in a dark theme), open and closed
 /// (`expand_icon.dart` `_iconColor`).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3ExpansionNeutralIcon;
+pub struct Md3ExpansionNeutralIcon;
 
 /// Marks an animatable text node of an expansion tile.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
