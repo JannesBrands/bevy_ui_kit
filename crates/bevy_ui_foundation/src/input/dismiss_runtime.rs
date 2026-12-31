@@ -14,7 +14,6 @@ use crate::input::VelocityTrackerKind;
 use crate::layout::TickerGate;
 use crate::motion::UiMotionConfig;
 use crate::numeric::{move_towards, positive_or};
-use crate::scroll::ScrollDragTracker;
 use crate::scroll::cubic_bezier_ease;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::entity::Entity;
@@ -91,7 +90,6 @@ pub fn on_dismissible_drag_start(
     nodes: Query<&Node>,
     mut states: Query<&mut DismissibleState>,
     competition: crate::scroll::DragCompetition<'_, '_>,
-    nested_roots: Query<(), With<ScrollDragTracker>>,
     space: PointerSpace,
 ) {
     if start.button != PointerButton::Primary {
@@ -145,8 +143,6 @@ pub fn on_dismissible_drag_start(
         start.original_event_target(),
         start.entity,
         start.pointer.id,
-        &parents,
-        &nested_roots,
     );
     state.samples.clear();
     push_sample(

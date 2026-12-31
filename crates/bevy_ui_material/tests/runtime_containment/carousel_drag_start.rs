@@ -128,3 +128,78 @@ fn carousel_drag_on_root_applies_full_travel() {
     });
     app.update();
 }
+
+#[test]
+fn carousel_drag_in_item_gap_applies_full_travel() {
+    // Flutter measurement (#390 follow-up): a press in the gap
+    // between two CarouselView items hits no `InkWell` (each item's
+    // `Material` is inset by 4 dp padding), so the drag is
+    // uncontested and a single 80 dp move applies 80. The kit
+    // carousel spells the same geometry the same way: slot wrappers
+    // are `Pickable::IGNORE` and each surface `Button` carries the
+    // padding ring as margin, so a press in the gap never lands on
+    // a surface — it reaches the carousel root observers along the
+    // slot→root path, which bears no competitor. This triggers on
+    // the slot wrapper (the gap's geometry) rather than the root
+    // entity to cover that path.
+    let mut app = test_app_with_step(Duration::from_millis(10));
+    let carousel = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .items(5)
+            .snap(true)
+            .spawn(parent, theme)
+    });
+    let slot = children_of(&app, carousel)
+        .into_iter()
+        .next()
+        .expect("carousel item slot");
+    assert!(
+        app.world()
+            .get::<bevy::picking::Pickable>(slot)
+            .is_some_and(|pickable| *pickable == bevy::picking::Pickable::IGNORE),
+        "slot wrappers never pick: the padding ring belongs to no surface"
+    );
+    let pointer = bevy::picking::events::Pointer::new(
+        bevy::picking::pointer::PointerId::Touch(5),
+        bevy::picking::pointer::Location {
+            target: bevy::camera::NormalizedRenderTarget::None {
+                width: 800,
+                height: 600,
+            },
+            position: Vec2::new(200.0, 100.0),
+        },
+    );
+    app.world_mut().trigger(PointerDragStart {
+        entity: slot,
+        pointer: pointer.clone(),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+    });
+    let mut travelled = 0.0;
+    for _ in 0..10 {
+        travelled -= 8.0;
+        app.world_mut().trigger(PointerDrag {
+            entity: slot,
+            pointer: pointer.clone(),
+            button: PointerButton::Primary,
+            distance: Vec2::new(travelled, 0.0),
+            delta: Vec2::new(-8.0, 0.0),
+        });
+        app.update();
+    }
+    assert_eq!(
+        app.world()
+            .get::<Md3CarouselState>(carousel)
+            .expect("carousel state")
+            .scroll_offset,
+        80.0,
+        "a drag starting in the gap between items is uncontested (#390)"
+    );
+    app.world_mut().trigger(PointerDragEnd {
+        entity: slot,
+        pointer,
+        button: PointerButton::Primary,
+        distance: Vec2::new(-80.0, 0.0),
+    });
+    app.update();
+}
