@@ -494,6 +494,8 @@ pub(super) fn on_navigation_item_activated(
     {
         runtime.long_pressed = false;
         runtime.pressed_secs = 0.0;
+        runtime.press_pointer = None;
+        runtime.rejected = false;
         return;
     }
     let index = item.index;

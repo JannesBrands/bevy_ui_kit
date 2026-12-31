@@ -15,7 +15,7 @@ use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
-use bevy::picking::events::{Pointer, PointerClick, PointerPress, PointerRelease};
+use bevy::picking::events::{Pointer, PointerClick, PointerMove, PointerPress, PointerRelease};
 use bevy::picking::hover::PickingInteraction;
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::prelude::{Children, Text};
@@ -75,16 +75,30 @@ fn tick_ms(app: &mut App, ms: u64) {
 }
 
 fn touch_pointer() -> Pointer {
+    touch_pointer_at(7, Vec2::new(8.0, 8.0))
+}
+
+fn touch_pointer_at(id: u64, position: Vec2) -> Pointer {
     Pointer::new(
-        PointerId::Touch(7),
+        PointerId::Touch(id),
         Location {
             target: NormalizedRenderTarget::None {
                 width: 1280,
                 height: 720,
             },
-            position: Vec2::new(8.0, 8.0),
+            position,
         },
     )
+}
+
+fn touch_move(app: &mut App, entity: Entity, position: Vec2) {
+    app.world_mut().trigger(PointerMove {
+        entity,
+        pointer: touch_pointer_at(7, position),
+        hit: hit_data(),
+        delta: position - Vec2::new(8.0, 8.0),
+    });
+    app.update();
 }
 
 fn touch_press(app: &mut App, entity: Entity) {
@@ -231,12 +245,142 @@ fn touch_long_press_shows_at_500ms_and_its_release_does_not_select() {
         "despawned after the touch hold"
     );
 
-    // A quick touch tap still selects.
+    // A quick touch tap still selects and never spawns a surface, not
+    // even on the frames after the finger lifts.
     touch_press(&mut app, items[1]);
     tick_ms(&mut app, 50);
     touch_release(&mut app, items[1]);
+    assert!(
+        surfaces(&mut app).is_empty(),
+        "no surface right after a quick tap"
+    );
+    for _ in 0..6 {
+        tick_ms(&mut app, 100);
+        assert!(
+            surfaces(&mut app).is_empty(),
+            "no surface on frames after a quick tap"
+        );
+    }
+    assert_eq!(*selected.lock().expect("selection log"), vec![1]);
+}
+
+#[test]
+fn press_moving_past_the_slop_never_shows_the_tooltip() {
+    let (mut app, bar, items) = bar_app();
+    let selected = observe_selection(&mut app, bar);
+
+    // The press starts at (8, 8); moving 25 dp stays inside the
+    // destination but leaves Flutter's 18 dp long-press slop, so the
+    // recognizer rejects the press before its deadline.
+    touch_press(&mut app, items[1]);
+    touch_move(&mut app, items[1], Vec2::new(33.0, 8.0));
+    for _ in 0..7 {
+        tick_ms(&mut app, 100);
+    }
+    assert!(
+        surfaces(&mut app).is_empty(),
+        "slop rejection: no tooltip at 700 ms"
+    );
+
+    // Moving back inside the slop does not revive the rejected press.
+    touch_move(&mut app, items[1], Vec2::new(8.0, 8.0));
+    for _ in 0..3 {
+        tick_ms(&mut app, 100);
+    }
+    assert!(
+        surfaces(&mut app).is_empty(),
+        "rejection is latched for this press"
+    );
+
+    // Flutter also rejects the tap here (its recognizer shares the
+    // slop). The kit release still selects: Bevy's stock picking emits
+    // PointerClick for any release over the pressed entity with no
+    // movement gate, which is general button behaviour, not specific
+    // to navigation destinations, so it is only recorded here.
+    touch_release(&mut app, items[1]);
     tick_ms(&mut app, 50);
     assert_eq!(*selected.lock().expect("selection log"), vec![1]);
+}
+
+#[test]
+fn movement_after_the_long_press_was_accepted_keeps_the_tooltip() {
+    let (mut app, bar, items) = bar_app();
+    let selected = observe_selection(&mut app, bar);
+    touch_press(&mut app, items[1]);
+    for _ in 0..6 {
+        tick_ms(&mut app, 100);
+    }
+    assert_eq!(surfaces(&mut app).len(), 1, "accepted long press shows it");
+    touch_move(&mut app, items[1], Vec2::new(33.0, 8.0));
+    tick_ms(&mut app, 100);
+    let shown = surfaces(&mut app);
+    assert_eq!(shown.len(), 1);
+    assert!(
+        shown[0].1.is_visible(),
+        "post-accept movement does not cancel"
+    );
+    touch_release(&mut app, items[1]);
+    tick_ms(&mut app, 50);
+    assert_eq!(
+        *selected.lock().expect("selection log"),
+        Vec::<usize>::new(),
+        "release after acceptance still does not select"
+    );
+}
+
+#[test]
+fn second_finger_and_non_primary_press_do_not_reset_the_running_press() {
+    let (mut app, _bar, items) = bar_app();
+    touch_press(&mut app, items[1]);
+    tick_ms(&mut app, 200);
+    // A non-primary press from another pointer arrives mid-hold.
+    app.world_mut().trigger(PointerPress {
+        entity: items[1],
+        pointer: touch_pointer_at(9, Vec2::new(8.0, 8.0)),
+        button: PointerButton::Secondary,
+        hit: hit_data(),
+        count: 1,
+    });
+    app.update();
+    tick_ms(&mut app, 200);
+    // A second finger pressing the same destination must not restart
+    // the first finger's long-press timer.
+    app.world_mut().trigger(PointerPress {
+        entity: items[1],
+        pointer: touch_pointer_at(8, Vec2::new(8.0, 8.0)),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+        count: 1,
+    });
+    app.update();
+    tick_ms(&mut app, 200);
+    tick_ms(&mut app, 100);
+    let shown = surfaces(&mut app);
+    assert_eq!(shown.len(), 1, "600 ms from the first press: tooltip shows");
+    assert!(shown[0].1.is_visible());
+}
+
+#[test]
+fn configured_long_press_threshold_replaces_the_default() {
+    let (mut app, _bar, items) = bar_app();
+    let mut thresholds = bevy_ui_material::core::a11y::Md3TouchThresholds::default();
+    thresholds.long_press_secs = 0.2;
+    app.insert_resource(thresholds);
+    touch_press(&mut app, items[1]);
+    tick_ms(&mut app, 100);
+    assert!(
+        surfaces(&mut app).is_empty(),
+        "100 ms is before the configured 200 ms"
+    );
+    tick_ms(&mut app, 100);
+    tick_ms(&mut app, 100);
+    let shown = surfaces(&mut app);
+    assert_eq!(
+        shown.len(),
+        1,
+        "shows at the configured threshold, not 500 ms"
+    );
+    assert!(shown[0].1.is_visible());
 }
 
 #[test]
@@ -414,6 +558,107 @@ fn tooltip_at_window_bottom_sits_42dp_above_the_destination_centre() {
         "tooltip centres on the destination ({} vs {})",
         tip_centre.x,
         item_centre.x
+    );
+}
+
+/// A quick touch tap through the real picking/touch path (window touch
+/// input -> picking backend -> `PointerPress`/`PointerClick`) never
+/// spawns a tooltip surface, on the tap frame or the frames after the
+/// finger lifts (when picking may briefly report `Hovered`).
+#[test]
+fn quick_touch_tap_through_real_picking_never_spawns_a_surface() {
+    use bevy::input::touch::{TouchInput, TouchPhase};
+    use bevy::ui::{ComputedNode, UiGlobalTransform};
+    use bevy::window::WindowEvent;
+
+    let mut app = super::common::test_app_with_ui();
+    app.add_message::<WindowEvent>();
+    app.add_message::<bevy::window::CursorMoved>();
+    app.add_plugins(bevy::picking::input::PointerInputPlugin);
+    app.world_mut().spawn(PointerId::Mouse);
+    let window = app
+        .world_mut()
+        .spawn((bevy::window::Window::default(), bevy::window::PrimaryWindow))
+        .id();
+    app.world_mut().spawn((
+        bevy::camera::Camera::default(),
+        bevy::camera::RenderTarget::Window(bevy::window::WindowRef::Primary),
+        bevy::prelude::UiPickingCamera,
+    ));
+    let bar = spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationBar::new(destinations())
+            .selected_index(0)
+            .spawn(parent, theme)
+    });
+    let selected = observe_selection(&mut app, bar);
+    let items = items_of(&app, bar)
+        .into_iter()
+        .map(|(e, _)| e)
+        .collect::<Vec<_>>();
+    let target = items[1];
+    let rect_of = |app: &App| {
+        let world = app.world();
+        let computed = world.get::<ComputedNode>(target).expect("item laid out");
+        let size = computed.size() * computed.inverse_scale_factor();
+        let centre = world
+            .get::<UiGlobalTransform>(target)
+            .expect("item global transform")
+            .to_scale_angle_translation()
+            .2
+            * computed.inverse_scale_factor();
+        (centre, size)
+    };
+    let (mut centre, mut size) = rect_of(&app);
+    for _ in 0..30 {
+        app.update();
+        let next = rect_of(&app);
+        if next == (centre, size) && size.x > 0.0 {
+            break;
+        }
+        (centre, size) = next;
+    }
+    assert!(
+        size.x > 0.0 && size.y > 0.0,
+        "item has a laid-out size {size:?}"
+    );
+
+    let touch = |app: &mut App, phase: TouchPhase| {
+        app.world_mut()
+            .resource_mut::<bevy::ecs::message::Messages<WindowEvent>>()
+            .write(WindowEvent::TouchInput(TouchInput {
+                phase,
+                position: centre,
+                window,
+                force: None,
+                id: 42,
+            }));
+    };
+    touch(&mut app, TouchPhase::Started);
+    app.update();
+    app.update();
+    assert!(
+        surfaces(&mut app).is_empty(),
+        "no surface while the tap is held briefly"
+    );
+    touch(&mut app, TouchPhase::Ended);
+    for _ in 0..3 {
+        app.update();
+        assert!(
+            surfaces(&mut app).is_empty(),
+            "no surface as the tap completes"
+        );
+    }
+    for _ in 0..8 {
+        tick_ms(&mut app, 100);
+        assert!(
+            surfaces(&mut app).is_empty(),
+            "no surface on frames after the tap"
+        );
+    }
+    assert_eq!(
+        *selected.lock().expect("selection log"),
+        vec![1],
+        "the real touch tap still selects"
     );
 }
 
