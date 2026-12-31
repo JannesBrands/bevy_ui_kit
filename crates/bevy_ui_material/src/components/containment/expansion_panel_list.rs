@@ -29,8 +29,8 @@ use bevy_ui_foundation::numeric::positive_or;
 
 use super::expansion::{
     EXPANSION_TILE_DURATION_MS, EXPANSION_TILE_PADDING_DP, Md3ExpansionChanged,
-    Md3ExpansionContentBuilder, Md3ExpansionHeaderBuilder, Md3ExpansionTile, Md3ExpansionTileState,
-    Md3ExpansionTileStyle,
+    Md3ExpansionContentBuilder, Md3ExpansionHeaderBuilder, Md3ExpansionNeutralIcon,
+    Md3ExpansionTile, Md3ExpansionTileState, Md3ExpansionTileStyle,
 };
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::layout::Md3EdgeInsets;
@@ -715,6 +715,7 @@ impl Md3ExpansionPanelList {
                         / 1000.0,
                     0.0,
                 );
+                let neutral_icon = expand_icon_color.is_none() && panel.expand_icon_color.is_none();
                 let mut tile = Entity::PLACEHOLDER;
                 let mut wrapper = child.spawn((
                     Md3ExpansionPanelWrapper,
@@ -741,6 +742,12 @@ impl Md3ExpansionPanelList {
                 ));
                 wrapper.with_children(|tile_parent| {
                     tile = tile_builder.spawn(tile_parent, theme);
+                    if neutral_icon {
+                        tile_parent
+                            .commands_mut()
+                            .entity(tile)
+                            .insert(Md3ExpansionNeutralIcon);
+                    }
                 });
                 child
                     .commands()

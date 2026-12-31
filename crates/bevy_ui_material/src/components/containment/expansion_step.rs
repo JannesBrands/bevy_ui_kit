@@ -5,7 +5,7 @@
 use bevy::color::{Color, Mix};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
-use bevy::ecs::query::{With, Without};
+use bevy::ecs::query::{Has, With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::text::TextColor;
 use bevy::time::Time;
@@ -16,13 +16,14 @@ use bevy_ui_foundation::TickerGate;
 use crate::core::a11y::Md3A11yMeta;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
+use crate::foundations::state_layer::srgb_matched_color;
 use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, disabled_color};
 use crate::foundations::theme::Md3Theme;
 
 use super::expansion::{
-    Md3ExpansionTileBody, Md3ExpansionTileConfig, Md3ExpansionTileContent, Md3ExpansionTileIcon,
-    Md3ExpansionTileParts, Md3ExpansionTileState, Md3ExpansionTileStyle, Md3ExpansionTileText,
-    expansion_hint,
+    Md3ExpansionNeutralIcon, Md3ExpansionTileBody, Md3ExpansionTileConfig, Md3ExpansionTileContent,
+    Md3ExpansionTileIcon, Md3ExpansionTileParts, Md3ExpansionTileState, Md3ExpansionTileStyle,
+    Md3ExpansionTileText, expansion_hint,
 };
 use super::expansion_spawn::{
     expansion_border_radius, lerp_expansion_radii, rebuild_expansion_header,
@@ -63,6 +64,7 @@ pub fn step_md3_expansion_tiles_system(
         &mut Node,
         Option<&Md3Disabled>,
         Option<&Md3ExpansionTileConfig>,
+        Has<Md3ExpansionNeutralIcon>,
     )>,
     mut bodies: Query<&mut Node, (With<Md3ExpansionTileBody>, Without<Md3ExpansionTileParts>)>,
     mut content_transforms: Query<
@@ -93,8 +95,18 @@ pub fn step_md3_expansion_tiles_system(
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let settle_epsilon = 1e-4;
 
-    for (entity, mut state, parts, style, mut background, mut border, mut node, disabled, config) in
-        &mut tiles
+    for (
+        entity,
+        mut state,
+        parts,
+        style,
+        mut background,
+        mut border,
+        mut node,
+        disabled,
+        config,
+        neutral_icon,
+    ) in &mut tiles
     {
         // `TickerMode` gate (WP-27-3/C-L16, ANIM-15): accrue the
         // height factor's clock, but write nothing (body height,
@@ -232,9 +244,16 @@ pub fn step_md3_expansion_tiles_system(
                         transform.rotation = rotation;
                     }
                 }
-                let expected = scheme
-                    .color(style.collapsed_icon_color)
-                    .mix(&scheme.color(style.icon_color), factor);
+                let expected = if neutral_icon {
+                    neutral_expand_icon_color(
+                        theme.as_deref().is_some_and(Md3Theme::is_dark),
+                        scheme.color(style.background.unwrap_or(SemanticToken::Surface)),
+                    )
+                } else {
+                    scheme
+                        .color(style.collapsed_icon_color)
+                        .mix(&scheme.color(style.icon_color), factor)
+                };
                 if color.0 != expected {
                     color.0 = expected;
                 }
@@ -341,5 +360,15 @@ pub fn step_md3_expansion_tiles_system(
                 }
             }
         }
+    }
+}
+/// `ExpandIcon`'s default, `Colors.black54` or `Colors.white60` in a
+/// dark theme, with the alpha matched to Flutter's sRGB blend over
+/// `backdrop`.
+fn neutral_expand_icon_color(dark: bool, backdrop: Color) -> Color {
+    if dark {
+        srgb_matched_color(Color::WHITE, backdrop, 0.6)
+    } else {
+        srgb_matched_color(Color::BLACK, backdrop, 0.54)
     }
 }

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
 
-use bevy::prelude::Node;
+use bevy::prelude::{Color, Node, TextColor};
 
 use bevy::ui::{UiRect, UiTransform, Val};
 
@@ -20,6 +20,9 @@ use bevy_ui_material::components::containment::{
 };
 
 use bevy_ui_material::Md3RippleState;
+use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::srgb_matched_color;
+use bevy_ui_material::foundations::theme::Md3Theme;
 
 /// Panel tiles carry no top/bottom borders of their own — the list
 /// draws the inter-panel divider in the closed gap instead
@@ -310,4 +313,52 @@ fn expansion_header_picking_hover_publishes_state_alpha() {
         "hover state alpha should be published, got {}",
         ripple.state_alpha
     );
+}
+
+/// Flutter's `ExpandIcon` paints `Colors.black54` whatever the colour
+/// scheme says, open and closed, unless `expandIconColor` is set
+/// (`expand_icon.dart` `_iconColor`).
+#[test]
+fn expansion_panel_expand_icon_is_black54_unless_a_colour_is_set() {
+    let chevron_colors = |list: Md3ExpansionPanelList| {
+        let mut app = test_app_containment(Duration::from_millis(16));
+        let list = spawn_ui_frame(&mut app, |parent, theme| list.spawn(parent, theme));
+        app.update();
+        app.update();
+        children_of(&app, list)
+            .into_iter()
+            .filter(|entity| {
+                app.world()
+                    .get::<Md3ExpansionPanelWrapper>(*entity)
+                    .is_some()
+            })
+            .map(|wrapper| {
+                let tile = children_of(&app, wrapper)[0];
+                let parts = app
+                    .world()
+                    .get::<Md3ExpansionTileParts>(tile)
+                    .expect("tile parts");
+                app.world()
+                    .get::<TextColor>(parts.icon.expect("chevron"))
+                    .expect("chevron colour")
+                    .0
+            })
+            .collect::<Vec<_>>()
+    };
+    let panels = || {
+        Md3ExpansionPanelList::new()
+            .panel(Md3ExpansionPanel::new("One").row("A"))
+            .panel(Md3ExpansionPanel::new("Two").row("B").expanded(true))
+    };
+    // Black at Flutter's 54 %, as it lands on the panel's surface.
+    let surface = test_app_containment(Duration::from_millis(16))
+        .world()
+        .resource::<Md3Theme>()
+        .color_scheme()
+        .color(SemanticToken::Surface);
+    let neutral = srgb_matched_color(Color::BLACK, surface, 0.54);
+    assert_eq!(chevron_colors(panels()), [neutral, neutral]);
+    for color in chevron_colors(panels().expand_icon_color(SemanticToken::Primary)) {
+        assert_ne!(color, neutral, "a configured colour wins");
+    }
 }
