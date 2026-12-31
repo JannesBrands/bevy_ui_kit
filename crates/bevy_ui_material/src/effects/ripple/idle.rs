@@ -1,40 +1,17 @@
-//! Idle-skip fingerprint for `update_md3_ripple_materials_system`
-//! (#250).
+//! Settled-ripple sleep gate for `update_md3_ripple_materials_system`
+//! (#250, #369).
 //!
 //! The update system used to resolve the colour scheme of every
 //! ripple on every frame (up to three branches plus the material
 //! paint), even for ripples that had long settled and whose inputs
-//! had not changed. This module defines the per-entity fingerprint
-//! of *every* input that can change the painted material (or the
-//! scheme-dependent side paints around it); when a settled ripple's
-//! fingerprint still equals the one stored for its last full paint,
-//! the system skips the scheme resolution entirely.
-//!
-//! Input inventory (each entry is a fingerprint field, and the
-//! invalidation tests drive every one of them through a change):
-//!
-//! * own animation state: [`Md3RippleState`] (phase, progress,
-//!   alphas, tokens, radii), the single-layer fade, the stacked
-//!   highlight channels, the touch gesture, the elevation
-//!   transition and the painted elevation level;
-//! * interaction: [`Md3InteractionState`], the `Pressed` /
-//!   `Md3Disabled` markers, and the pointer-focus policy flag
-//!   (hover/focus targets);
-//! * splash snapshot: press-edge alpha and sparkle seed components,
-//!   the paint target / painted-surface redirects, and the resolved
-//!   splash factory;
-//! * theme: a [`ThemeFingerprint`] (scope > transitional > global,
-//!   by resource ticks or sampled scope fields), reduced motion;
-//! * ancestors: the nearest [`ThemeContext`], the ancestor opacity
-//!   factor, and the backdrop winner (first opaque background at or
-//!   above the paint entity) — reparenting changes all three;
-//! * backdrop rect: a named coloured sibling behind the paint
-//!   entity (source, its background colour, sampled rect/radii) —
-//!   a repainted or moving source changes the sample;
-//! * paint entity: its `BorderColor` (the shader blends ring pixels
-//!   over it), its `ComputedNode` inverse scale factor, the
-//!   material node handle, and the bits of the material asset as
-//!   last written (so an externally edited asset is repainted).
+//! had not changed; #250 added a per-entity input fingerprint to
+//! skip the resolution, and #369 replaces the fingerprint with
+//! sleep: once [`ripple_idle_settled`] holds after a full paint,
+//! the update system inserts `Md3RippleAsleep` and skips the
+//! ripple entirely, and the wake system in `super::wake` removes
+//! the marker when any input changes. The invalidation tests in
+//! this module drive every wake input through a change and assert
+//! the material follows.
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -43,33 +20,18 @@
 
 use super::elevation::Md3ElevationTransition;
 use super::material::Md3RippleMaterial;
-use super::state::{
-    Md3RipplePhase, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory,
-};
-use crate::components::actions::buttons::Md3ActionPaintedSurface;
-use crate::core::interaction::{Md3InteractionState, Md3TouchGestureState};
+use super::state::{Md3RipplePhase, Md3RippleState};
+use crate::core::interaction::Md3TouchGestureState;
 use crate::effects::highlights::Md3StackedHighlights;
-use crate::effects::state_layer::{Md3BaseElevation, Md3StateLayerFade};
-use crate::foundations::elevation::ThemeElevation;
-use crate::foundations::scheme_cache::ThemeFingerprint;
-use crate::foundations::theme::ThemeContext;
-use bevy::asset::AssetId;
-use bevy::color::Color;
+use crate::effects::state_layer::Md3StateLayerFade;
 use bevy::ecs::entity::Entity;
-use bevy::platform::collections::{HashMap, HashSet};
-use bevy::ui::BorderColor;
+use bevy::platform::collections::HashSet;
 
 /// Per-system-run locals of `update_md3_ripple_materials_system`.
-///
-/// The ripple-origin sync flags plus the idle-skip fingerprints,
-/// bundled into one `Local` because the system already sits at
-/// Bevy's function-parameter limit.
 #[derive(Debug, Default)]
 pub struct RippleUpdateLocals {
     /// Entities whose expanding origin was already corrected.
     pub(crate) origin_synced: HashSet<Entity>,
-    /// Last full paint's input fingerprint per ripple entity.
-    pub(crate) idle_fingerprints: HashMap<Entity, RippleIdleFingerprint>,
 }
 
 /// Returns `true` when no animation owned by the update system can
@@ -80,8 +42,8 @@ pub struct RippleUpdateLocals {
 /// so requiring absence only costs the first frame after one ends).
 ///
 /// A settled ripple whose *inputs* changed (hover flip, theme
-/// change, ...) still passes this gate; the fingerprint comparison
-/// in the caller is what decides whether the paint is skipped.
+/// change, ...) still passes this gate; the wake system decides
+/// whether it paints again.
 pub(crate) fn ripple_idle_settled(
     ripple: &Md3RippleState,
     fade: Option<&Md3StateLayerFade>,
@@ -98,9 +60,9 @@ pub(crate) fn ripple_idle_settled(
         && !palette_present
 }
 
-/// Bit-exact encoding of a ripple material's uniforms (62 `f32`s).
-/// The fingerprint stores these so an asset edited outside the
-/// update system is detected on the next frame.
+/// Bit-exact encoding of a ripple material's uniforms (62 `f32`s):
+/// the wake system's fallback comparison for apps without an
+/// `AssetPlugin`, and the settled-snapshot comparison in tests.
 ///
 /// Keep in lock-step with [`Md3RippleMaterial`]'s fields; the
 /// trailing assertion in the tests covers the field count.
@@ -160,86 +122,6 @@ pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 62] {
     bits
 }
 
-/// Complete input snapshot of one settled ripple paint; see the
-/// module docs for the inventory. Equality is exact (bitwise for
-/// floats via the encoded material and the sampled scale/opacity
-/// factors): any difference simply takes the full paint path, so a
-/// `NaN` in a user-written field can only lose the skip, never
-/// stale-paint.
-#[derive(Debug, Clone, PartialEq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "the fingerprint mirrors the independent interaction and animation flags it snapshots"
-)]
-pub(crate) struct RippleIdleFingerprint {
-    /// Ripple state after this frame's advance.
-    pub ripple: Md3RippleState,
-    /// Interaction flags (hover/focus/press/drag targets).
-    pub interaction: Option<Md3InteractionState>,
-    /// `Pressed` marker presence (folds into pressed targets).
-    pub has_pressed: bool,
-    /// `Md3Disabled` marker presence (folds into disabled targets).
-    pub has_disabled_marker: bool,
-    /// Entity carrying the material node.
-    pub paint_entity: Entity,
-    /// Paint-target redirect, if any.
-    pub paint_target: Option<Entity>,
-    /// Painted-surface redirect, if any.
-    pub painted_surface: Option<Md3ActionPaintedSurface>,
-    /// Entity whose elevation level/shadow the system paints.
-    pub elevation_entity: Entity,
-    /// Resolved splash factory (component > theme > default).
-    pub resolved_factory: Md3SplashFactory,
-    /// Single-layer fade state and tokens.
-    pub fade: Option<Md3StateLayerFade>,
-    /// Stacked highlight channels and tokens.
-    pub stacked: Option<Md3StackedHighlights>,
-    /// Touch gesture latch.
-    pub gesture: Option<Md3TouchGestureState>,
-    /// Elevation binding (resting/hover/pressed levels).
-    pub base_elevation: Option<Md3BaseElevation>,
-    /// Elevation transition component, if attached.
-    pub elevation_transition: Option<Md3ElevationTransition>,
-    /// Elevation level currently painted on `elevation_entity`.
-    pub elevation_level: Option<ThemeElevation>,
-    /// A palette transition is attached (never settled, but the
-    /// stored snapshot must still notice it coming and going).
-    pub palette_present: bool,
-    /// Press-edge splash-strength snapshot.
-    pub splash_alpha: Option<Md3RippleSplashAlpha>,
-    /// Press-edge sparkle seed.
-    pub sparkle_seed: Option<Md3RippleSparkleSeed>,
-    /// Effective theme source (scope > transitional > global).
-    pub theme: ThemeFingerprint,
-    /// Reduced-motion flag of the effective theme.
-    pub reduced_motion: bool,
-    /// Pointer-focus policy suppresses the focused highlight.
-    pub pointer_focus: bool,
-    /// Nearest `ThemeContext` at or above the owner.
-    pub context: ThemeContext,
-    /// Ancestor opacity factor of the paint entity, bit-exact.
-    pub opacity_factor_bits: u32,
-    /// Backdrop winner: first opaque background at or above the
-    /// paint entity (entity + colour). `None` falls back to the
-    /// scheme surface, which the theme fingerprint covers.
-    pub backdrop: Option<(Entity, Color)>,
-    /// Paint entity's border colours.
-    pub border: Option<BorderColor>,
-    /// Paint entity's `ComputedNode` inverse scale factor, bit-exact.
-    pub inverse_scale_bits: u32,
-    /// Material node handle id, if attached.
-    pub material_node: Option<AssetId<Md3RippleMaterial>>,
-    /// Uniform bits of the material asset as last written (or as
-    /// found when no write was needed).
-    pub material_bits: Option<[u32; 62]>,
-    /// Backdrop-rect sibling behind the paint entity, when named:
-    /// source entity, its current background colour, and the rect /
-    /// radii uniforms sampled from the current layout. A repainted
-    /// or moving source (switch track mid-toggle) changes this
-    /// sample and takes the full paint path.
-    pub backdrop_rect: Option<(Entity, Color, bevy::math::Vec4, bevy::math::Vec4)>,
-}
-
 /// UTF-8-free sanity anchor: the uniform encoding covers the whole
 /// [`Md3RippleMaterial`] (see [`material_bits`]).
 #[cfg(test)]
@@ -252,6 +134,7 @@ mod tests {
     use crate::effects::ripple::{
         Md3RippleMaterial, Md3RippleState, attach_md3_ripple_materials_system,
         on_md3_ripple_pressed, on_md3_ripple_released, update_md3_ripple_materials_system,
+        wake_md3_ripples_system,
     };
     use crate::effects::state_layer::Md3StateLayerFade;
     use crate::foundations::color::SemanticToken;
@@ -293,6 +176,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.init_resource::<Assets<Md3RippleMaterial>>();
+        app.init_resource::<crate::effects::ripple::Md3RippleMaterialSelfWrites>();
         app.init_resource::<Md3SchemeCache>();
         app.insert_resource(theme);
         app.add_observer(on_md3_ripple_pressed)
@@ -301,6 +185,7 @@ mod tests {
             Update,
             (
                 attach_md3_ripple_materials_system,
+                wake_md3_ripples_system,
                 update_md3_ripple_materials_system,
             )
                 .chain(),
@@ -987,6 +872,403 @@ mod tests {
             material(&app, paint).backdrop_rect,
             Vec4::new(14.0, 4.0, 66.0, 36.0),
             "source move must shift backdrop_rect"
+        );
+    }
+
+    /// #369 regression: once settled, ripples sleep and idle frames
+    /// mark none of their components changed — the update system
+    /// neither advances them on a mutable borrow nor wakes them
+    /// without an input change.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn sleeping_ripples_mark_nothing_changed_on_idle_frames() {
+        use crate::effects::ripple::Md3RippleAsleep;
+
+        let mut app = idle_app(Md3Theme::default());
+        let plain = app
+            .world_mut()
+            .spawn((Node::default(), Md3RippleState::new(SemanticToken::Surface)))
+            .id();
+        let faded = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::OnSurface),
+                Md3StateLayerFade::settled(0.0),
+            ))
+            .id();
+        let stacked = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::OnSurface),
+                Md3StackedHighlights::default(),
+            ))
+            .id();
+        app.update();
+        prime_until_idle(&mut app);
+        // Flush the one self-wake cycle a settling write can cause,
+        // then require stillness.
+        app.update();
+        app.update();
+        for entity in [plain, faded, stacked] {
+            assert!(
+                app.world().get::<Md3RippleAsleep>(entity).is_some(),
+                "settled ripple {entity:?} must be asleep"
+            );
+        }
+        let ticks = |app: &App, entity: Entity| {
+            let state = app
+                .world()
+                .entity(entity)
+                .get_change_ticks::<Md3RippleState>()
+                .expect("ripple state ticks")
+                .changed;
+            let fade = app
+                .world()
+                .entity(entity)
+                .get_change_ticks::<Md3StateLayerFade>()
+                .map(|ticks| ticks.changed);
+            let stacked = app
+                .world()
+                .entity(entity)
+                .get_change_ticks::<Md3StackedHighlights>()
+                .map(|ticks| ticks.changed);
+            (state, fade, stacked)
+        };
+        let before: Vec<_> = [plain, faded, stacked]
+            .iter()
+            .map(|&entity| ticks(&app, entity))
+            .collect();
+        app.update();
+        app.update();
+        app.update();
+        for (entity, expected) in [plain, faded, stacked].iter().zip(before) {
+            assert_eq!(
+                ticks(&app, *entity),
+                expected,
+                "idle frames must not mark {entity:?} changed"
+            );
+            assert!(
+                app.world().get::<Md3RippleAsleep>(*entity).is_some(),
+                "ripple {entity:?} must stay asleep without input changes"
+            );
+        }
+    }
+
+    /// Wake inputs beyond the fingerprint inventory above: paint
+    /// node size (splash origin follows), the `Md3Disabled`
+    /// marker both ways, a `Pressed` splash on a sleeping ripple,
+    /// interaction removal, and a direct `Md3RippleState` write.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one phase per wake input, kept sequential so each phase starts from the asleep state the previous one re-established"
+    )]
+    fn size_disabled_pressed_and_removals_wake_sleeping_ripples() {
+        use crate::core::interaction::Md3InteractionState;
+        use crate::core::states::Md3Disabled;
+        use bevy::math::Vec2;
+
+        let mut app = idle_app(Md3Theme::default());
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                ComputedNode {
+                    size: Vec2::new(40.0, 40.0),
+                    inverse_scale_factor: 1.0,
+                    ..ComputedNode::default()
+                },
+                Md3RippleState::new(SemanticToken::Surface),
+            ))
+            .id();
+        app.update();
+        prime_until_idle(&mut app);
+        assert!(
+            (material(&app, entity).splash_origin_px.x - 20.0).abs() < 1e-6,
+            "centre origin over a 40px node"
+        );
+
+        // Size change -> splash origin follows.
+        app.world_mut().entity_mut(entity).insert(ComputedNode {
+            size: Vec2::new(80.0, 40.0),
+            inverse_scale_factor: 1.0,
+            ..ComputedNode::default()
+        });
+        app.update();
+        app.update();
+        assert!(
+            (material(&app, entity).splash_origin_px.x - 40.0).abs() < 1e-6,
+            "size change must reach splash_origin_px, got {}",
+            material(&app, entity).splash_origin_px.x
+        );
+        prime_until_idle(&mut app);
+
+        // Disabled marker on/off against a hovered instant path.
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(Md3InteractionState {
+                hovered: true,
+                ..Md3InteractionState::default()
+            });
+        app.update();
+        app.update();
+        assert!((material(&app, entity).state_alpha - 0.08).abs() < 1e-6);
+        prime_until_idle(&mut app);
+        app.world_mut().entity_mut(entity).insert(Md3Disabled);
+        app.update();
+        app.update();
+        assert!(
+            material(&app, entity).state_alpha.abs() < 1e-6,
+            "inserting Md3Disabled must clear the hover wash, got {}",
+            material(&app, entity).state_alpha
+        );
+        prime_until_idle(&mut app);
+        app.world_mut().entity_mut(entity).remove::<Md3Disabled>();
+        app.update();
+        app.update();
+        assert!(
+            (material(&app, entity).state_alpha - 0.08).abs() < 1e-6,
+            "removing Md3Disabled must restore the hover wash"
+        );
+        prime_until_idle(&mut app);
+
+        // Interaction removal wakes and repaints exactly like the
+        // old fingerprint path: with no instant-path input left,
+        // the last state-layer alpha stands.
+        app.world_mut()
+            .entity_mut(entity)
+            .remove::<Md3InteractionState>();
+        app.update();
+        app.update();
+        assert!(
+            (material(&app, entity).state_alpha - 0.08).abs() < 1e-6,
+            "interaction removal must not invent a new alpha"
+        );
+        prime_until_idle(&mut app);
+
+        // A press on the sleeping ripple runs a full splash.
+        app.world_mut().entity_mut(entity).insert(Pressed);
+        tick(&mut app, 0.05);
+        let phase = app
+            .world()
+            .get::<Md3RippleState>(entity)
+            .expect("ripple state")
+            .phase;
+        assert_eq!(phase, crate::effects::ripple::Md3RipplePhase::Expanding);
+        assert!(
+            material(&app, entity).ripple_alpha_progress > 0.0,
+            "the woken splash paints its fade-in"
+        );
+        app.world_mut().entity_mut(entity).remove::<Pressed>();
+        // Several sub-clamp ticks: one 1 s tick is clamped by
+        // `Time` and would leave the fade-out unfinished.
+        for _ in 0..4 {
+            tick(&mut app, 0.2);
+        }
+        app.update();
+        prime_until_idle(&mut app);
+
+        // Direct ripple-state write wakes and repaints.
+        app.world_mut()
+            .get_mut::<Md3RippleState>(entity)
+            .expect("ripple state")
+            .state_alpha = 0.42;
+        app.update();
+        app.update();
+        assert!(
+            (material(&app, entity).state_alpha - 0.42).abs() < 1e-6,
+            "direct Md3RippleState writes must repaint, got {}",
+            material(&app, entity).state_alpha
+        );
+        prime_until_idle(&mut app);
+    }
+
+    /// The update system reads `PickingInteraction` (the moved-out
+    /// cancel), so a change or removal must wake a sleeping ripple.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn picking_interaction_change_and_removal_wake_sleeping_ripples() {
+        use crate::effects::ripple::Md3RippleAsleep;
+        use bevy::picking::hover::PickingInteraction;
+
+        let mut app = idle_app(Md3Theme::default());
+        let entity = app
+            .world_mut()
+            .spawn((Node::default(), Md3RippleState::new(SemanticToken::Surface)))
+            .id();
+        app.update();
+        prime_until_idle(&mut app);
+        assert!(app.world().get::<Md3RippleAsleep>(entity).is_some());
+
+        // The wake and repaint happen inside the same frame (the
+        // ripple re-sleeps immediately), so the observable is the
+        // scheme resolution that only an awake paint performs.
+        let before = scheme_builds(&app);
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(PickingInteraction::Hovered);
+        app.update();
+        assert!(
+            scheme_builds(&app) > before,
+            "a PickingInteraction change must wake and repaint the ripple"
+        );
+        prime_until_idle(&mut app);
+        assert!(app.world().get::<Md3RippleAsleep>(entity).is_some());
+
+        let before = scheme_builds(&app);
+        app.world_mut()
+            .entity_mut(entity)
+            .remove::<PickingInteraction>();
+        app.update();
+        assert!(
+            scheme_builds(&app) > before,
+            "a PickingInteraction removal must wake and repaint the ripple"
+        );
+    }
+
+    /// Detaching from the hierarchy (`ChildOf` removal) changes the
+    /// ancestor chain (opacity, theme scope/context, backdrop), so
+    /// it must wake exactly like a reparenting insert.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn detaching_childof_wakes_sleeping_ripples() {
+        let mut app = idle_app(Md3Theme::default());
+        let root = app.world_mut().spawn(UiOpacity(0.25)).id();
+        let mut state = Md3RippleState::new(SemanticToken::Surface);
+        state.base_alpha = 1.0;
+        let entity = app
+            .world_mut()
+            .spawn((Node::default(), state, ChildOf(root)))
+            .id();
+        app.update();
+        prime_until_idle(&mut app);
+        assert!(
+            (material(&app, entity).base_color.alpha - 0.25).abs() < 1e-6,
+            "ancestor opacity dims the settled ripple"
+        );
+
+        app.world_mut().entity_mut(entity).remove::<ChildOf>();
+        app.update();
+        app.update();
+        assert!(
+            (material(&app, entity).base_color.alpha - 1.0).abs() < 1e-6,
+            "detaching to the root must restore full alpha, got {}",
+            material(&app, entity).base_color.alpha
+        );
+        prime_until_idle(&mut app);
+    }
+
+    /// `Md3TouchThresholds` is read by the update system (long-press
+    /// timing), so changing the resource must wake sleeping ripples.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn touch_thresholds_change_wakes_sleeping_ripples() {
+        use crate::core::a11y::Md3TouchThresholds;
+        use crate::effects::ripple::Md3RippleAsleep;
+
+        let mut app = idle_app(Md3Theme::default());
+        let entity = app
+            .world_mut()
+            .spawn((Node::default(), Md3RippleState::new(SemanticToken::Surface)))
+            .id();
+        app.update();
+        prime_until_idle(&mut app);
+        assert!(app.world().get::<Md3RippleAsleep>(entity).is_some());
+
+        let mut thresholds = Md3TouchThresholds::new();
+        thresholds.long_press_secs = 0.9;
+        app.insert_resource(thresholds);
+        // Wake and repaint share the frame (re-sleep right after),
+        // so count the scheme resolution only an awake paint does.
+        let before = scheme_builds(&app);
+        app.update();
+        assert!(
+            scheme_builds(&app) > before,
+            "inserting Md3TouchThresholds must wake and repaint the ripple"
+        );
+        prime_until_idle(&mut app);
+        assert!(app.world().get::<Md3RippleAsleep>(entity).is_some());
+
+        app.world_mut()
+            .resource_mut::<Md3TouchThresholds>()
+            .long_press_secs = 0.25;
+        let before = scheme_builds(&app);
+        app.update();
+        assert!(
+            scheme_builds(&app) > before,
+            "mutating Md3TouchThresholds must wake and repaint the ripple"
+        );
+    }
+
+    /// A hand-rolled registration of only the update system (no
+    /// wake system, no shared resource) must never sleep: changes
+    /// keep painting instead of stranding on a sleeping ripple.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn update_without_wake_system_never_sleeps() {
+        use crate::effects::ripple::Md3RippleAsleep;
+        use bevy::asset::Assets;
+        use bevy::color::Color;
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.init_resource::<Assets<Md3RippleMaterial>>();
+        app.init_resource::<Md3SchemeCache>();
+        app.insert_resource(Md3Theme::default());
+        app.add_observer(on_md3_ripple_pressed)
+            .add_observer(on_md3_ripple_released);
+        app.add_systems(
+            Update,
+            (
+                attach_md3_ripple_materials_system,
+                update_md3_ripple_materials_system,
+            )
+                .chain(),
+        );
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+        let entity = app
+            .world_mut()
+            .spawn((Node::default(), Md3RippleState::new(SemanticToken::Surface)))
+            .id();
+        app.update();
+        app.update();
+        app.update();
+        assert!(
+            app.world().get::<Md3RippleAsleep>(entity).is_none(),
+            "without the wake system the ripple must stay awake"
+        );
+
+        let border = Color::srgb(0.30, 0.20, 0.10);
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(BorderColor::all(border));
+        app.update();
+        app.update();
+        assert_eq!(
+            material(&app, entity).border_color_top,
+            border.to_linear(),
+            "standalone update registration must keep painting changes"
         );
     }
 }

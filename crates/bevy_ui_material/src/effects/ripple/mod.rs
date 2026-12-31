@@ -34,6 +34,7 @@ mod material;
 mod observers;
 mod state;
 mod systems;
+mod wake;
 
 pub use attach::attach_md3_ripple_materials_system;
 pub use elevation::{
@@ -59,6 +60,7 @@ pub use state::{
 };
 pub(crate) use systems::advance_md3_touch_long_press;
 pub use systems::update_md3_ripple_materials_system;
+pub use wake::{Md3RippleAsleep, Md3RippleMaterialSelfWrites, wake_md3_ripples_system};
 
 #[cfg(test)]
 mod tests {
@@ -796,7 +798,7 @@ mod tests {
     fn paint_target_receives_the_material_instead_of_the_owner() {
         use super::{
             Md3RippleMaterial, Md3RipplePaintTarget, attach_md3_ripple_materials_system,
-            update_md3_ripple_materials_system,
+            update_md3_ripple_materials_system, wake_md3_ripples_system,
         };
         use bevy::app::Update;
         use bevy::asset::Assets;
@@ -806,11 +808,13 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.init_resource::<Assets<Md3RippleMaterial>>();
+        app.init_resource::<super::Md3RippleMaterialSelfWrites>();
         app.insert_resource(crate::foundations::theme::Md3Theme::default());
         app.add_systems(
             Update,
             (
                 attach_md3_ripple_materials_system,
+                wake_md3_ripples_system,
                 update_md3_ripple_materials_system,
             )
                 .chain(),
@@ -1146,6 +1150,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.init_resource::<Assets<Md3RippleMaterial>>();
+        app.init_resource::<super::Md3RippleMaterialSelfWrites>();
         app.insert_resource(crate::foundations::theme::Md3Theme::default());
         app.add_observer(super::on_md3_ripple_pressed)
             .add_observer(super::on_md3_ripple_released);
@@ -1153,6 +1158,7 @@ mod tests {
             Update,
             (
                 super::attach_md3_ripple_materials_system,
+                super::wake_md3_ripples_system,
                 super::update_md3_ripple_materials_system,
             )
                 .chain(),

@@ -30,12 +30,13 @@ pub use highlights::{
 pub use ripple::{
     DEFAULT_CORNER_RADIUS_PX, DRAGGED_STATE_ALPHA, FOCUS_STATE_ALPHA, HOVER_ELEVATION_EASING,
     HOVER_ELEVATION_TRANSITION_SECS, HOVER_STATE_ALPHA, MD3_RIPPLE_WGSL, Md3ElevationTransition,
-    Md3RippleMaterial, Md3RipplePhase, Md3RipplePressPoint, Md3RippleShaderHandle,
-    Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory,
-    PRESSED_STATE_ALPHA, RIPPLE_EASE_CURVE, RIPPLE_FADE_IN_SECS, RIPPLE_FADE_OUT_CANCEL_SECS,
-    RIPPLE_FADE_OUT_CONFIRM_SECS, RIPPLE_HELD_PROGRESS, RIPPLE_RADIUS_SECS, SPARKLE_CONSTANT_SEED,
-    attach_md3_ripple_materials_system, on_md3_ripple_pointer_press, on_md3_ripple_pressed,
-    on_md3_ripple_released, register_md3_ripple_shader, update_md3_ripple_materials_system,
+    Md3RippleAsleep, Md3RippleMaterial, Md3RippleMaterialSelfWrites, Md3RipplePhase,
+    Md3RipplePressPoint, Md3RippleShaderHandle, Md3RippleSparkleSeed, Md3RippleSplashAlpha,
+    Md3RippleState, Md3SplashFactory, PRESSED_STATE_ALPHA, RIPPLE_EASE_CURVE, RIPPLE_FADE_IN_SECS,
+    RIPPLE_FADE_OUT_CANCEL_SECS, RIPPLE_FADE_OUT_CONFIRM_SECS, RIPPLE_HELD_PROGRESS,
+    RIPPLE_RADIUS_SECS, SPARKLE_CONSTANT_SEED, attach_md3_ripple_materials_system,
+    on_md3_ripple_pointer_press, on_md3_ripple_pressed, on_md3_ripple_released,
+    register_md3_ripple_shader, update_md3_ripple_materials_system, wake_md3_ripples_system,
 };
 pub use shape_morph::{
     DEFAULT_WAVE_AMPLITUDE, MD3_SHAPE_MORPH_WGSL, Md3ShapeMorphMaterial, Md3ShapeMorphShaderHandle,

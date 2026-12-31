@@ -81,13 +81,15 @@ use bevy::ui_widgets::{
 use bevy::window::{PrimaryWindow, Window, WindowPlugin};
 
 use crate::effects::{
-    attach_md3_circular_arc_materials_system, attach_md3_filled_polygon_materials_system,
-    attach_md3_ripple_materials_system, attach_md3_shape_morph_materials_system,
-    cleanup_md3_splash_children_system, on_md3_ripple_pointer_press, on_md3_ripple_pressed,
-    on_md3_ripple_released, register_md3_circular_arc_shader, register_md3_filled_polygon_shader,
+    Md3RippleMaterialSelfWrites, attach_md3_circular_arc_materials_system,
+    attach_md3_filled_polygon_materials_system, attach_md3_ripple_materials_system,
+    attach_md3_shape_morph_materials_system, cleanup_md3_splash_children_system,
+    on_md3_ripple_pointer_press, on_md3_ripple_pressed, on_md3_ripple_released,
+    register_md3_circular_arc_shader, register_md3_filled_polygon_shader,
     register_md3_ripple_shader, register_md3_shape_morph_shader,
     update_md3_circular_arc_materials_system, update_md3_filled_polygon_materials_system,
     update_md3_ripple_materials_system, update_md3_shape_morph_materials_system,
+    wake_md3_ripples_system,
 };
 
 pub mod adaptive;
@@ -516,6 +518,7 @@ fn register_md3_effect_shaders(app: &mut App) {
 /// Registers the ripple observers and the ordered `Update` chain
 /// (extracted from `build` for its line budget).
 fn register_md3_core_update_chain(app: &mut App) {
+    app.init_resource::<Md3RippleMaterialSelfWrites>();
     app.add_observer(on_md3_ripple_pointer_press)
         .add_observer(on_md3_ripple_pressed)
         .add_observer(on_md3_ripple_released)
@@ -612,6 +615,16 @@ fn register_md3_core_update_chain(app: &mut App) {
             )
                 .chain()
                 .after(sync_md3_safe_area_system),
+        )
+        // #369: sleeping (settled) ripples wake here when an input
+        // changed, between material attach and the per-frame
+        // update. Registered separately (the chain tuple above is
+        // at Bevy's 20-system limit) and ordered by identity.
+        .add_systems(
+            Update,
+            wake_md3_ripples_system
+                .after(attach_md3_ripple_materials_system)
+                .before(update_md3_ripple_materials_system),
         )
         .add_systems(
             Update,

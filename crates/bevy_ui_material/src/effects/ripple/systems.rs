@@ -10,7 +10,7 @@ use super::attach::{
     sanitized_splash_alpha,
 };
 use super::elevation::{HOVER_ELEVATION_TRANSITION_SECS, Md3ElevationTransition};
-use super::idle::{RippleIdleFingerprint, RippleUpdateLocals, material_bits, ripple_idle_settled};
+use super::idle::{RippleUpdateLocals, ripple_idle_settled};
 use super::material::Md3RippleMaterial;
 use super::state::{
     DRAGGED_STATE_ALPHA, Md3RippleBackdropRect, Md3RipplePaintTarget, Md3RipplePhase,
@@ -18,6 +18,7 @@ use super::state::{
     Md3SplashFactory, PRESSED_STATE_ALPHA, SPARKLE_CONSTANT_SEED, physical_corner_radii,
     ripple_scale_factor,
 };
+use super::wake::{Md3RippleAsleep, Md3RippleMaterialSelfWrites};
 use crate::components::actions::buttons::Md3ActionPaintedSurface;
 use crate::core::a11y::Md3TouchThresholds;
 use crate::core::interaction::{Md3InteractionState, Md3LongPress, Md3TouchGestureState};
@@ -30,19 +31,19 @@ use crate::effects::state_layer::{
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeShadowColor};
 use crate::foundations::motion::reduced_secs;
-use crate::foundations::scheme_cache::{SchemeMemo, ThemeFingerprint};
+use crate::foundations::scheme_cache::SchemeMemo;
 use crate::foundations::state_layer::{StateLayerAlphas, StateLayerTokens};
 use crate::foundations::theme::{
     Md3InkColors, Md3SchemeCache, Md3Theme, ThemeContext, nearest_theme_context,
 };
 use crate::foundations::theme_scope::ScopedThemeQueries;
 use bevy::asset::Assets;
+use bevy::color::Color;
 use bevy::color::LinearRgba;
-use bevy::color::{Alpha as _, Color};
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::query::Has;
-use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
+use bevy::ecs::query::{Has, Without};
+use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
 use bevy::math::{Vec2, Vec4};
 use bevy::text::TextColor;
 use bevy::time::Time;
@@ -187,7 +188,24 @@ pub(crate) fn advance_md3_touch_long_press(
     false
 }
 
-/// Advances every ripple and pushes the state to its material.
+/// Bundled read-only paint queries of the update system, freeing
+/// one system-parameter slot for the self-write counter.
+#[derive(SystemParam)]
+pub struct RipplePaintQueries<'w, 's> {
+    rects: Query<'w, 's, (&'static UiGlobalTransform, &'static ComputedNode)>,
+    computed_nodes: Query<'w, 's, &'static ComputedNode>,
+    splash_parts: Query<
+        'w,
+        's,
+        (
+            Option<&'static Md3RippleSplashAlpha>,
+            Option<&'static Md3RippleSparkleSeed>,
+            Option<&'static Md3RippleBackdropRect>,
+        ),
+    >,
+}
+
+/// Advances every awake ripple and pushes the state to its material.
 ///
 /// Beyond the radial ripple, this frame-step runtime owns the action-surface
 /// interaction bridges that need `Time`:
@@ -212,10 +230,14 @@ pub(crate) fn advance_md3_touch_long_press(
 /// tests can assert progress and Reduced Motion. The colour scheme is cached
 /// and only regenerated when the theme's scheme inputs change. Materials are
 /// only mutably borrowed when at least one uniform field actually changed,
-/// avoiding per-frame GPU buffer uploads on idle surfaces. A settled
-/// ripple whose complete input fingerprint (see `ripple::idle`) is
-/// unchanged since its last full paint resolves no scheme at all
-/// (#250); the remaining scheme resolutions of an active frame read
+/// avoiding per-frame GPU buffer uploads on idle surfaces. State advances
+/// on copies written back with `set_if_neq`, so a frame that changes
+/// nothing marks nothing changed. Once a ripple is settled after its
+/// full paint it sleeps (`Md3RippleAsleep`, #369): the query below
+/// skips it and `wake_md3_ripples_system` wakes it when an input
+/// changes, but only while that system's heartbeat is present in
+/// the shared resource — registering this system alone never
+/// sleeps. The remaining scheme resolutions of an active frame read
 /// through one per-pass memo, at most once per distinct theme.
 /// Every material
 /// alpha is scaled by the paint target's ancestor opacity
@@ -248,23 +270,27 @@ pub fn update_md3_ripple_materials_system(
     scoped_theme: ScopedThemeQueries<'_, '_>,
     opacities: Query<&UiOpacity>,
     mut materials: Option<ResMut<'_, Assets<Md3RippleMaterial>>>,
-    mut ripples: Query<(
-        Entity,
-        &mut Md3RippleState,
-        Option<&Md3InteractionState>,
-        Has<Pressed>,
-        Has<Md3Disabled>,
-        Option<&Md3RipplePaintTarget>,
-        Option<&Md3SplashFactory>,
-        Option<&mut Md3StateLayerFade>,
-        Option<&mut Md3StackedHighlights>,
-        Option<&mut Md3TouchGestureState>,
-        Option<&Md3ActionPaintedSurface>,
-        Option<&Md3BaseElevation>,
-        Option<&mut Md3ElevationTransition>,
-        Option<&mut Md3ActionPaletteTransition>,
-        Option<&bevy::picking::hover::PickingInteraction>,
-    )>,
+    mut self_writes: Option<ResMut<Md3RippleMaterialSelfWrites>>,
+    mut ripples: Query<
+        (
+            Entity,
+            &mut Md3RippleState,
+            Option<&Md3InteractionState>,
+            Has<Pressed>,
+            Has<Md3Disabled>,
+            Option<&Md3RipplePaintTarget>,
+            Option<&Md3SplashFactory>,
+            Option<&mut Md3StateLayerFade>,
+            Option<&mut Md3StackedHighlights>,
+            Option<&mut Md3TouchGestureState>,
+            Option<&Md3ActionPaintedSurface>,
+            Option<&Md3BaseElevation>,
+            Option<&mut Md3ElevationTransition>,
+            Option<&mut Md3ActionPaletteTransition>,
+            Option<&bevy::picking::hover::PickingInteraction>,
+        ),
+        Without<Md3RippleAsleep>,
+    >,
     // One combined paint query (the system is at Bevy's parameter limit;
     // the ancestor-opacity query above takes the slot the separate channel
     // queries used to occupy): palette colours plus the elevation level
@@ -279,17 +305,10 @@ pub fn update_md3_ripple_materials_system(
         Option<&ThemeShadowColor>,
     )>,
     material_nodes: Query<&MaterialNode<Md3RippleMaterial>>,
-    rects: Query<(&UiGlobalTransform, &ComputedNode)>,
-    computed_nodes: Query<&ComputedNode>,
-    // Separate query (the main ripple query tuple is at Bevy's item
-    // limit, and the system itself at its parameter limit): the
-    // press-edge splash snapshot, sparkle seed, and backdrop-rect
-    // sibling marker are read by entity when feeding the material.
-    splash_parts: Query<(
-        Option<&Md3RippleSplashAlpha>,
-        Option<&Md3RippleSparkleSeed>,
-        Option<&Md3RippleBackdropRect>,
-    )>,
+    // Bundled: the press-edge splash snapshot, sparkle seed, and
+    // backdrop-rect sibling marker are read by entity when feeding
+    // the material, beside the paint node's rect/computed reads.
+    paint: RipplePaintQueries<'_, '_>,
 ) {
     let delta = time.map_or(0.0, |time| time.delta_secs());
     let long_press_secs = thresholds
@@ -305,22 +324,79 @@ pub fn update_md3_ripple_materials_system(
 
     for (
         entity,
-        mut ripple,
+        mut ripple_guard,
         interaction,
         has_pressed,
         disabled,
         paint_target,
         factory,
-        fade,
-        stacked,
+        mut fade,
+        mut stacked,
         mut gesture,
         painted_surface,
         base_elevation,
-        transition,
-        palette,
+        mut transition,
+        mut palette,
         picking,
     ) in &mut ripples
     {
+        // Advance on copies and write back with `set_if_neq` at
+        // every exit (`finish_ripple!`): a frame that changes
+        // nothing marks nothing changed (#369). The guards stay
+        // untouched (no mutable deref) until the write-back.
+        let mut ripple = *ripple_guard;
+        let mut fade_state = fade.as_deref().copied();
+        let mut stacked_state = stacked.as_deref().copied();
+        let mut gesture_state = gesture.as_deref().copied();
+        let mut transition_state = transition.as_deref().copied();
+        let mut palette_state = palette.as_deref().cloned();
+        macro_rules! finish_ripple {
+            () => {{
+                ripple_guard.set_if_neq(ripple);
+                if let Some(guard) = fade.as_mut()
+                    && let Some(state) = fade_state
+                {
+                    guard.set_if_neq(state);
+                }
+                if let Some(guard) = stacked.as_mut()
+                    && let Some(state) = stacked_state
+                {
+                    guard.set_if_neq(state);
+                }
+                if let Some(guard) = gesture.as_mut()
+                    && let Some(state) = gesture_state
+                {
+                    guard.set_if_neq(state);
+                }
+                if let Some(guard) = transition.as_mut()
+                    && let Some(state) = transition_state
+                {
+                    guard.set_if_neq(state);
+                }
+                if let Some(guard) = palette.as_mut()
+                    && let Some(state) = palette_state.as_ref()
+                {
+                    guard.set_if_neq(state.clone());
+                }
+                // Sleep only while the wake system provably runs
+                // (its heartbeat in the shared resource): a
+                // registration of this system alone must never
+                // strand a ripple asleep with nothing to wake it.
+                if ripple_idle_settled(
+                    &ripple,
+                    fade_state.as_ref(),
+                    stacked_state.as_ref(),
+                    gesture_state.as_ref(),
+                    transition_state.as_ref(),
+                    palette_state.is_some(),
+                ) && self_writes
+                    .as_deref()
+                    .is_some_and(|writes| writes.wake_runs > 0)
+                {
+                    commands.entity(entity).insert(Md3RippleAsleep);
+                }
+            }};
+        }
         // Effective theme for this entity (WP-26-11/MAT-02+MAT-03):
         // nearest scope, then the transitional blend, then the
         // global resource — every paint below (state-layer ink,
@@ -371,7 +447,7 @@ pub fn update_md3_ripple_materials_system(
         // arena (`onTapCancel` -> `InkRipple.cancelSplash`, `75 ms` fade-out).
         // The position is read directly because `gesture.update` below would
         // only latch `dragging` after this frame's advance.
-        let gesture_dragging = gesture.as_deref().is_some_and(|gesture| {
+        let gesture_dragging = gesture_state.as_ref().is_some_and(|gesture| {
             gesture.active
                 && (gesture.dragging
                     || gesture.origin.distance(gesture.position)
@@ -422,9 +498,9 @@ pub fn update_md3_ripple_materials_system(
         } else if is_pressed
             && !is_disabled
             && !ripple_locals.origin_synced.contains(&entity)
-            && let Some(gesture) = gesture.as_ref()
+            && let Some(gesture) = gesture_state.as_ref()
             && gesture.active
-            && let Ok((transform, computed)) = rects.get(paint_entity)
+            && let Ok((transform, computed)) = paint.rects.get(paint_entity)
             && let Some(origin) = ripple_origin_from_contact(gesture.origin, transform, computed)
         {
             ripple.ripple_origin = origin;
@@ -452,7 +528,7 @@ pub fn update_md3_ripple_materials_system(
         // deterministic. A hold that leaves the 8 dp tap slop is a drag and
         // never becomes a long press (Flutter cancels the long-press recognizer
         // once the contact moves past `kTouchSlop`).
-        if let Some(gesture_ref) = gesture.as_deref_mut()
+        if let Some(gesture_ref) = gesture_state.as_mut()
             && advance_md3_touch_long_press(
                 gesture_ref,
                 is_pressed,
@@ -464,113 +540,6 @@ pub fn update_md3_ripple_materials_system(
             commands.trigger(Md3LongPress { entity });
         }
 
-        // Idle skip (#250): a settled ripple whose complete input
-        // fingerprint (theme source, interaction, fade/stacked/
-        // gesture/elevation state, splash snapshot, paint target,
-        // theme context, ancestor opacity and backdrop, paint-node
-        // border and scale, material node and asset bits — see
-        // `ripple::idle`) still equals the snapshot stored for its
-        // last full paint resolves no scheme this frame. The
-        // ancestors are re-sampled above every frame, so a changed
-        // ancestor background, a reparent, a scope edit, an opacity
-        // change or a hover/focus flip all take the full path.
-        let mut idle_fingerprint = if ripple_idle_settled(
-            &ripple,
-            fade.as_deref(),
-            stacked.as_deref(),
-            gesture.as_deref(),
-            transition.as_deref(),
-            palette.is_some(),
-        ) {
-            let (splash_alpha_part, sparkle_seed_part, _) =
-                splash_parts.get(entity).unwrap_or((None, None, None));
-            let opacity_factor =
-                effective_opacity_of(paint_entity, &scoped_theme.parents, &opacities);
-            let mut backdrop = None;
-            let mut cursor = Some(paint_entity);
-            while let Some(node) = cursor {
-                if let Ok((background, ..)) = palette_paints.get(node)
-                    && let Some(background) = background
-                    && background.0.alpha() >= 1.0
-                {
-                    backdrop = Some((node, background.0));
-                    break;
-                }
-                cursor = scoped_theme.parents.get(node).ok().map(ChildOf::parent);
-            }
-            let material_node = material_nodes.get(paint_entity).ok().map(|node| node.id());
-            let material_bits = material_node.and_then(|node_id| {
-                materials
-                    .as_deref()
-                    .and_then(|assets| assets.get(node_id))
-                    .map(material_bits)
-            });
-            let backdrop_rect_sample = resolve_backdrop_rect(
-                splash_parts
-                    .get(paint_entity)
-                    .ok()
-                    .and_then(|parts| parts.2.copied()),
-                paint_entity,
-                &rects,
-                |source| {
-                    palette_paints
-                        .get(source)
-                        .ok()
-                        .and_then(|(background, ..)| background.map(|background| background.0))
-                },
-            )
-            .map(|(source, color, uniforms)| (source, color, uniforms.rect, uniforms.radii));
-            Some(RippleIdleFingerprint {
-                ripple: *ripple,
-                interaction: interaction.copied(),
-                has_pressed,
-                has_disabled_marker: disabled,
-                paint_entity,
-                paint_target: paint_target.map(|target| target.0),
-                painted_surface: painted_surface.copied(),
-                elevation_entity,
-                resolved_factory: factory,
-                fade: fade.as_deref().copied(),
-                stacked: stacked.as_deref().copied(),
-                gesture: gesture.as_deref().copied(),
-                base_elevation: base_elevation.copied(),
-                elevation_transition: transition.as_deref().copied(),
-                elevation_level: palette_paints
-                    .get(elevation_entity)
-                    .ok()
-                    .and_then(|(_, _, _, elevation, _, _)| elevation.copied()),
-                palette_present: palette.is_some(),
-                splash_alpha: splash_alpha_part.copied(),
-                sparkle_seed: sparkle_seed_part.copied(),
-                theme: ThemeFingerprint::sample(entity, &scoped_theme, theme.as_ref()),
-                reduced_motion,
-                pointer_focus,
-                context: nearest_theme_context(entity, &contexts, &scoped_theme.parents),
-                opacity_factor_bits: opacity_factor.to_bits(),
-                backdrop,
-                border: palette_paints
-                    .get(paint_entity)
-                    .ok()
-                    .and_then(|(_, border, ..)| border.copied()),
-                inverse_scale_bits: computed_nodes
-                    .get(paint_entity)
-                    .map_or(1.0, |computed| computed.inverse_scale_factor)
-                    .to_bits(),
-                material_node,
-                material_bits,
-                backdrop_rect: backdrop_rect_sample,
-            })
-        } else {
-            None
-        };
-        if ripple_locals
-            .idle_fingerprints
-            .get(&entity)
-            .is_some_and(|stored| Some(stored) == idle_fingerprint.as_ref())
-        {
-            continue;
-        }
-
         // Single-layer tint resolution (the stacked branch below wins
         // when present): the fade resolves the active state's tint —
         // per-state explicit tint > single tint > per-state token >
@@ -578,26 +547,22 @@ pub fn update_md3_ripple_materials_system(
         // (marker-derived disabled/pressed folded in, dragged carried
         // by the interaction state), so a hover wash and a pressed wash
         // can paint different roles on the same surface.
-        let fade_color = if let Some(fade_ref) = fade.as_deref() {
+        let fade_color = fade.as_deref().map(|fade_ref| {
             let mut effective = interaction.copied().unwrap_or_default();
             effective.disabled = is_disabled;
             effective.pressed = is_pressed;
-            Some(
-                match fade_ref.resolve_state_tint(&effective, ripple.state_layer_token) {
-                    Md3ResolvedStateTint::Color(color) => color,
-                    Md3ResolvedStateTint::Token(token) => {
-                        effective_theme.as_ref().map_or(Color::BLACK, |theme| {
-                            let scheme = scheme_memo.scheme(theme, scheme_cache.as_deref_mut());
-                            let context =
-                                nearest_theme_context(entity, &contexts, &scoped_theme.parents);
-                            context.resolve(scheme, token)
-                        })
-                    }
-                },
-            )
-        } else {
-            None
-        };
+            match fade_ref.resolve_state_tint(&effective, ripple.state_layer_token) {
+                Md3ResolvedStateTint::Color(color) => color,
+                Md3ResolvedStateTint::Token(token) => {
+                    effective_theme.as_ref().map_or(Color::BLACK, |theme| {
+                        let scheme = scheme_memo.scheme(theme, scheme_cache.as_deref_mut());
+                        let context =
+                            nearest_theme_context(entity, &contexts, &scoped_theme.parents);
+                        context.resolve(scheme, token)
+                    })
+                }
+            }
+        });
 
         // Stacked highlights (plain InkWell surfaces): three independent
         // controllers composed source-over into the one (color, alpha)
@@ -611,7 +576,7 @@ pub fn update_md3_ripple_materials_system(
         // or the fade's pressed tint. `None` falls back to the state
         // layer colour at the material write.
         let mut splash_color: Option<Color> = None;
-        if let Some(mut stacked) = stacked {
+        if let Some(stacked) = stacked_state.as_mut() {
             let hovered = interaction.is_some_and(|state| state.hovered);
             let focused = interaction.is_some_and(|state| state.focused) && !pointer_focus;
             let dragged = interaction.is_some_and(|state| state.dragged);
@@ -688,7 +653,7 @@ pub fn update_md3_ripple_materials_system(
             };
             ripple.state_alpha = composed_alpha;
             stacked_color = Some(composed);
-        } else if let Some(mut fade) = fade {
+        } else if let Some(fade) = fade_state.as_mut() {
             // Per-surface hover target: M3 buttons/FAB fade to the `0.08`
             // state-layer token, plain `InkWell` surfaces (list tile,
             // expansion header, interactive card) to Flutter's
@@ -848,7 +813,7 @@ pub fn update_md3_ripple_materials_system(
             {
                 let previous_level = *elevation;
                 let mut paint_dp = None;
-                if let Some(mut transition) = transition {
+                if let Some(transition) = transition_state.as_mut() {
                     if previous_level != desired {
                         *elevation = desired;
                         let from_dp = if transition.is_active() {
@@ -928,7 +893,7 @@ pub fn update_md3_ripple_materials_system(
         // same way. Runs even without a material node so headless surfaces
         // observe the blend. Reduced Motion plays it at 20x time (5%
         // duration) instead of snapping.
-        if let Some(mut palette) = palette {
+        if let Some(palette) = palette_state.as_mut() {
             if reduced_motion {
                 palette.advance(delta * 20.0);
             } else {
@@ -1015,28 +980,16 @@ pub fn update_md3_ripple_materials_system(
         }
 
         let Ok(node) = material_nodes.get(paint_entity) else {
-            if let Some(fingerprint) = &idle_fingerprint {
-                ripple_locals
-                    .idle_fingerprints
-                    .insert(entity, fingerprint.clone());
-            }
+            finish_ripple!();
             continue;
         };
         let node_id = node.id();
         let Some(theme_cow) = effective_theme.as_ref() else {
-            if let Some(fingerprint) = &idle_fingerprint {
-                ripple_locals
-                    .idle_fingerprints
-                    .insert(entity, fingerprint.clone());
-            }
+            finish_ripple!();
             continue;
         };
         let Some(materials) = materials.as_mut() else {
-            if let Some(fingerprint) = &idle_fingerprint {
-                ripple_locals
-                    .idle_fingerprints
-                    .insert(entity, fingerprint.clone());
-            }
+            finish_ripple!();
             continue;
         };
 
@@ -1061,12 +1014,13 @@ pub fn update_md3_ripple_materials_system(
         );
         let (backdrop_rect_uniform, backdrop_rect_radii, backdrop_rect_color) =
             resolve_backdrop_rect(
-                splash_parts
+                paint
+                    .splash_parts
                     .get(paint_entity)
                     .ok()
                     .and_then(|parts| parts.2.copied()),
                 paint_entity,
-                &rects,
+                &paint.rects,
                 |source| {
                     palette_paints
                         .get(source)
@@ -1086,19 +1040,25 @@ pub fn update_md3_ripple_materials_system(
             border_side_uniforms(paint_border.as_ref(), opacity_factor);
         let mut base_color = context.resolve(scheme, ripple.base_token).to_linear();
         base_color.alpha = ripple.base_alpha * opacity_factor;
-        let state_layer_color = if let Some(composed) = stacked_color {
+        let state_layer_color = stacked_color.map_or_else(
+            || {
+                fade_color.map_or_else(
+                    || {
+                        context
+                            .resolve(scheme, ripple.state_layer_token)
+                            .to_linear()
+                    },
+                    |color| color.to_linear(),
+                )
+            },
             // The stacked composition already carries its alpha in
             // `state_alpha` below; the shader reads only the RGB here.
-            let mut linear = composed.to_linear();
-            linear.alpha = 1.0;
-            linear
-        } else if let Some(color) = fade_color {
-            color.to_linear()
-        } else {
-            context
-                .resolve(scheme, ripple.state_layer_token)
-                .to_linear()
-        };
+            |composed| {
+                let mut linear = composed.to_linear();
+                linear.alpha = 1.0;
+                linear
+            },
+        );
         // Splash disc colour (RGB only; alpha rides `splash_alpha`):
         // the pressed layer/tint resolved above, falling back to the
         // state layer colour on the instant path.
@@ -1112,7 +1072,7 @@ pub fn update_md3_ripple_materials_system(
         // the pressed value the press resolved to (Flutter fades the
         // resolved overlay colour itself).
         let (splash_alpha_part, sparkle_seed_part, _) =
-            splash_parts.get(entity).unwrap_or((None, None, None));
+            paint.splash_parts.get(entity).unwrap_or((None, None, None));
         let splash_alpha = splash_alpha_part
             .map_or(PRESSED_STATE_ALPHA, |alpha| sanitized_splash_alpha(alpha.0))
             * opacity_factor;
@@ -1126,12 +1086,14 @@ pub fn update_md3_ripple_materials_system(
         // `inverse_scale_factor` every frame, so moving the window
         // between monitors with different scales rescales the mask and
         // the final disc without any ripple-state change.
-        let inverse_scale_factor = computed_nodes
+        let inverse_scale_factor = paint
+            .computed_nodes
             .get(paint_entity)
             .map_or(1.0, |computed| computed.inverse_scale_factor);
         let scale_factor = ripple_scale_factor(inverse_scale_factor);
         let physical_radii = physical_corner_radii(ripple.corner_radii_px, inverse_scale_factor);
-        let physical_size = computed_nodes
+        let physical_size = paint
+            .computed_nodes
             .get(paint_entity)
             .map_or(Vec2::ZERO, ComputedNode::size);
         let (splash_origin_px, splash_centre_px) = splash_press_point_physical(
@@ -1167,20 +1129,19 @@ pub fn update_md3_ripple_materials_system(
             && existing.backdrop_rect_radii == backdrop_rect_radii
             && existing.backdrop_rect_color == backdrop_rect_color
         {
-            if let Some(fingerprint) = &idle_fingerprint {
-                ripple_locals
-                    .idle_fingerprints
-                    .insert(entity, fingerprint.clone());
+            if let Some(writes) = self_writes.as_deref_mut()
+                && let Some(existing) = materials.get(node_id)
+            {
+                writes
+                    .expected
+                    .insert(node_id, super::idle::material_bits(existing));
             }
+            finish_ripple!();
             continue;
         }
 
         let Some(mut material) = materials.get_mut(node_id) else {
-            if let Some(fingerprint) = &idle_fingerprint {
-                ripple_locals
-                    .idle_fingerprints
-                    .insert(entity, fingerprint.clone());
-            }
+            finish_ripple!();
             continue;
         };
 
@@ -1207,21 +1168,23 @@ pub fn update_md3_ripple_materials_system(
         material.backdrop_rect = backdrop_rect_uniform;
         material.backdrop_rect_radii = backdrop_rect_radii;
         material.backdrop_rect_color = backdrop_rect_color;
-        drop(material);
-
-        // Record the just-written uniforms so the next idle frame
-        // recognises the asset as already painted (#250).
-        if let Some(fingerprint) = &mut idle_fingerprint {
-            fingerprint.material_bits = materials.get(node_id).map(material_bits);
-            ripple_locals
-                .idle_fingerprints
-                .insert(entity, fingerprint.clone());
+        if let Some(writes) = self_writes.as_deref_mut() {
+            writes
+                .expected
+                .insert(node_id, super::idle::material_bits(&material));
         }
+        drop(material);
+        // Count this write so the wake system does not mistake the
+        // resulting `Modified` asset event for an external edit.
+        if let Some(writes) = self_writes.as_deref_mut() {
+            *writes.writes.entry(node_id).or_default() += 1;
+        }
+        finish_ripple!();
     }
 
-    // Drop snapshots of despawned ripples so the map stays bounded
-    // by the live ripple count.
+    // Drop origin-sync flags of despawned ripples so the set stays
+    // bounded by the live ripple count.
     ripple_locals
-        .idle_fingerprints
-        .retain(|&entity, _| ripples.get(entity).is_ok());
+        .origin_synced
+        .retain(|&entity| ripples.get(entity).is_ok());
 }
