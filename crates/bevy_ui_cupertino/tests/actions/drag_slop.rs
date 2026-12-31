@@ -2,6 +2,7 @@
 //! hit→root path competes. Over plain content the drag follows the
 //! finger from the first pixel; over Cupertino tappables (button,
 //! switch, segmented) the behaviour is exactly as before.
+#![allow(clippy::cast_precision_loss)]
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -107,8 +108,13 @@ fn drag_touch_80(app: &mut App, root: Entity, target: Entity) -> f32 {
     let pointer = touch_pointer(51);
     trigger_press(app, target, &pointer);
     trigger_drag_start(app, target, &pointer);
-    trigger_drag(app, target, &pointer, -80.0, -80.0);
-    app.update();
+    // Ten 8 px steps: uncontested travel applies in full (80);
+    // contested travel discards pending at acceptance (#384) and
+    // applies the remaining 56.
+    for step in 1..=10 {
+        trigger_drag(app, target, &pointer, -8.0 * step as f32, -8.0);
+        app.update();
+    }
     let offset = list_offset(app, root);
     trigger_drag_end(app, target, &pointer, -80.0);
     app.update();
@@ -203,7 +209,7 @@ fn cupertino_button_drag_keeps_slop() {
     let (root, button) = spawn_list_with_widget(&mut app, |commands, root, theme| {
         CupertinoButton::new("Save").spawn(commands, root, theme)
     });
-    assert_eq!(drag_touch_80(&mut app, root, button), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, button), 56.0);
 }
 
 #[test]
@@ -213,7 +219,7 @@ fn cupertino_switch_contests() {
     let (root, target) = spawn_list_with_widget(&mut app, |commands, root, theme| {
         CupertinoSwitch::new(false).spawn(commands, root, theme)
     });
-    assert_eq!(drag_touch_80(&mut app, root, target), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, target), 56.0);
 }
 
 #[test]
@@ -231,7 +237,7 @@ fn cupertino_segmented_contests() {
         .event_key::<PointerPress>()
         .expect("press event key");
     let target = find_press_target(&app, segmented, press_key).expect("segment button");
-    assert_eq!(drag_touch_80(&mut app, root, target), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, target), 56.0);
 }
 
 /// First descendant whose observers include a `PointerPress` observer.

@@ -363,6 +363,58 @@ pub(crate) fn spawn_widget(
                 .spawn(parent, theme);
             });
         }
+        // Flutter: SizedBox(312x240, child: ListView(children:
+        // [GestureDetector(onTap, child: Container(height: 56,
+        // padding-left 16, Text('Item i', bodyLarge))) x8])).
+        // The kit spelling is a pinned-extent foundation scroll view
+        // over eight plain tappable rows (#384 contested-drag case):
+        // identical geometry both sides so only the drag travel is
+        // under test.
+        "list_tiles_drag" => {
+            use bevy::picking::events::PointerClick;
+            use bevy_ui_foundation::IntoUiElement as _;
+            let style = theme.resolved_text_style(TypeScaleToken::BodyLarge);
+            let scheme = theme.color_scheme();
+            commands.entity(root).with_children(|parent| {
+                let list = bevy_ui_foundation::ScrollView::vertical()
+                    .extents(Vec2::new(312.0, 240.0), Vec2::new(312.0, 448.0))
+                    .spawn_into(parent.commands_mut(), Some(root));
+                parent.commands_mut().queue(move |world: &mut World| {
+                    if let Some(mut node) = world.get_mut::<Node>(list) {
+                        node.width = Val::Px(312.0);
+                        node.height = Val::Px(240.0);
+                    }
+                });
+                parent.commands_mut().entity(list).with_children(|list| {
+                    for i in 1..=8 {
+                        list.spawn((Node {
+                            height: Val::Px(56.0),
+                            flex_shrink: 0.0,
+                            padding: UiRect::left(Val::Px(16.0)),
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },))
+                            .observe(|_: On<PointerClick>| {})
+                            .with_children(|tile| {
+                                tile.spawn((
+                                    Text::new(format!("Item {i}")),
+                                    TextFont {
+                                        font: FontSource::Handle(font.clone()),
+                                        font_size: FontSize::Px(style.size_sp),
+                                        weight: style.font_weight(),
+                                        ..default()
+                                    },
+                                    LineHeight::Px(style.line_height_sp),
+                                    LetterSpacing::Px(style.tracking_sp),
+                                    TextColor(scheme.on_surface),
+                                    Node::default(),
+                                ));
+                            });
+                    }
+                });
+            });
+        }
         // Flutter: DefaultTabController(length: 3, child: SizedBox(
         // width: 312, height: 248, child: Column([TabBar(...),
         // Expanded(TabBarView(children: [ColoredBox(...Center(Text(

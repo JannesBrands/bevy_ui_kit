@@ -317,6 +317,14 @@ fn nested_view_notifications_carry_depth_one() {
         Vec2::new(0.0, -50.0),
         Vec2::new(0.0, -50.0),
     );
+    // First sample is the contested acceptance sample and discards
+    // its travel (#384) without emitting; the next increment scrolls.
+    trigger_drag(
+        &mut app,
+        inner,
+        Vec2::new(0.0, -100.0),
+        Vec2::new(0.0, -50.0),
+    );
     app.update();
     let got = drain_notifications(&mut app);
 

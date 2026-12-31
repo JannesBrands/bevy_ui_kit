@@ -857,28 +857,28 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 multitouch_delta
             } else {
                 tracker.pending += delta;
-                let excess = |c: f32, threshold: f32| {
-                    if c.abs() > threshold {
-                        c.signum().mul_add(-threshold, c)
-                    } else {
-                        0.0
-                    }
-                };
                 // Directional (per-axis) slop, like Flutter's axis-locked
                 // drag recognizers: perpendicular travel does not break
                 // slop on a single-axis view. `Both` breaks on either axis
-                // at the pan slop and keeps the sub-slop diagonal component
-                // instead of swallowing it. The first application after
-                // the break ships only the overshoot past the threshold on
-                // the active axis (90 px of travel applies 72 px at the
-                // 18 px touch slop).
+                // at the pan slop.
                 //
-                // Exception (#380): a drag decided uncontested at drag
-                // start follows Flutter's lone-recognizer arena win —
-                // it breaks on the first nonzero axis travel and ships
-                // the full pending travel, because nothing was ever
-                // discarded. Axis filtering still applies (perpendicular
-                // travel never applies on a single-axis view).
+                // Two acceptance shapes:
+                //
+                // * Uncontested (#380): the lone recognizer already won
+                //   the arena at touch down, so the first nonzero axis
+                //   travel breaks immediately and ships the full pending
+                //   travel — nothing was ever discarded. Axis filtering
+                //   still applies (perpendicular travel never applies on
+                //   a single-axis view).
+                // * Contested (#384): `DragStartBehavior.start` — the
+                //   acceptance sample applies nothing: all pending travel
+                //   accumulated up to and including the crossing sample
+                //   is discarded (`gestures/monodrag.dart` `_checkDrag`
+                //   shifts the initial position by the pending offset
+                //   and emits no update), and only later increments
+                //   apply. Measured in Flutter over a button: one 80 px
+                //   move applies 0, ten 8 px moves apply 56 (acceptance
+                //   at 24 px), mouse ten 8 px moves apply 72.
                 let (triggered, applied) = if tracker.uncontested {
                     match state.axis {
                         ScrollAxis::Vertical => (
@@ -892,35 +892,29 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                         ScrollAxis::Both => (tracker.pending != Vec2::ZERO, tracker.pending),
                     }
                 } else {
-                    match state.axis {
-                        ScrollAxis::Vertical => (
-                            tracker.pending.y.abs() > hit_slop,
-                            Vec2::new(0.0, excess(tracker.pending.y, hit_slop)),
-                        ),
-                        ScrollAxis::Horizontal => (
-                            tracker.pending.x.abs() > hit_slop,
-                            Vec2::new(excess(tracker.pending.x, hit_slop), 0.0),
-                        ),
+                    let triggered = match state.axis {
+                        ScrollAxis::Vertical => tracker.pending.y.abs() > hit_slop,
+                        ScrollAxis::Horizontal => tracker.pending.x.abs() > hit_slop,
                         ScrollAxis::Both => {
-                            let applied = Vec2::new(
-                                if tracker.pending.x.abs() > pan_slop {
-                                    excess(tracker.pending.x, pan_slop)
-                                } else {
-                                    tracker.pending.x
-                                },
-                                if tracker.pending.y.abs() > pan_slop {
-                                    excess(tracker.pending.y, pan_slop)
-                                } else {
-                                    tracker.pending.y
-                                },
-                            );
-                            (
-                                tracker.pending.x.abs() > pan_slop
-                                    || tracker.pending.y.abs() > pan_slop,
-                                applied,
-                            )
+                            tracker.pending.x.abs() > pan_slop || tracker.pending.y.abs() > pan_slop
                         }
-                    }
+                    };
+                    // A zero resolved slop is the `DragStartBehavior.down`
+                    // emulation (the Cupertino picker wheels configure
+                    // zero slop so the first update carries the full
+                    // displacement): replay the whole pending travel
+                    // instead of discarding it.
+                    let applied = match state.axis {
+                        ScrollAxis::Vertical if hit_slop <= 0.0 => {
+                            Vec2::new(0.0, tracker.pending.y)
+                        }
+                        ScrollAxis::Horizontal if hit_slop <= 0.0 => {
+                            Vec2::new(tracker.pending.x, 0.0)
+                        }
+                        ScrollAxis::Both if pan_slop <= 0.0 => tracker.pending,
+                        _ => Vec2::ZERO,
+                    };
+                    (triggered, applied)
                 };
                 if !triggered {
                     return;

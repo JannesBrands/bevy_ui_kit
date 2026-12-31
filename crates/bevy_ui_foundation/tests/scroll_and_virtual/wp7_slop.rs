@@ -38,8 +38,10 @@ fn trigger_drag_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
     });
 }
 
-/// A 1.5 px mouse drag already accepts (precise hit slop 1 px) and
-/// applies the 0.5 px excess — mice never wait for the 18 px touch slop.
+/// A 1.5 px mouse drag already accepts (precise hit slop 1 px); the
+/// acceptance sample itself discards its pending travel (#384), and
+/// post-acceptance increments apply — mice never wait for the 18 px
+/// touch slop.
 #[test]
 fn mouse_scroll_drag_accepts_below_two_pixels() {
     let mut app = scroll_test_app();
@@ -60,16 +62,25 @@ fn mouse_scroll_drag_accepts_below_two_pixels() {
     app.update();
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert!(
-        (state.offset.y - 0.5).abs() < 1e-3,
-        "1.5 px mouse travel applies its 0.5 px excess, got {}",
+        state.offset.y.abs() < 1e-3,
+        "acceptance sample applies nothing yet, got {}",
         state.offset.y
     );
     assert!(tracker(&app, root).is_scrolling());
+    trigger_drag(&mut app, root, Vec2::new(0.0, -3.0), Vec2::new(0.0, -1.5));
+    app.update();
+    let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
+    assert!(
+        (state.offset.y - 1.5).abs() < 1e-3,
+        "post-acceptance increments apply, got {}",
+        state.offset.y
+    );
 }
 
 /// A both-axes view breaks only past the 36 px touch pan slop
-/// (`kPanSlop`): 30 px of touch travel does not scroll at all, 40 px
-/// applies the 4 px excess.
+/// (`kPanSlop`): 30 px of touch travel does not scroll at all, and
+/// the acceptance sample at 40 px applies nothing (#384 discard);
+/// post-acceptance increments apply.
 #[test]
 fn both_axis_touch_drag_breaks_past_pan_slop() {
     let mut app = scroll_test_app();
@@ -109,8 +120,22 @@ fn both_axis_touch_drag_breaks_past_pan_slop() {
     app.update();
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert!(
-        (state.offset.x - 4.0).abs() < 1e-3,
-        "40 px travel applies the 4 px excess past the pan slop, got {}",
+        state.offset.x.abs() < 1e-3,
+        "acceptance sample discards pending travel (#384), got {}",
+        state.offset.x
+    );
+    trigger_drag_with(
+        &mut app,
+        root,
+        touch.clone(),
+        Vec2::new(-50.0, 0.0),
+        Vec2::new(-10.0, 0.0),
+    );
+    app.update();
+    let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
+    assert!(
+        (state.offset.x - 10.0).abs() < 1e-3,
+        "post-acceptance increments apply, got {}",
         state.offset.x
     );
     trigger_drag_end_with(&mut app, root, touch, Vec2::new(-40.0, 0.0));
