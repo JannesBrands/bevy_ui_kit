@@ -13,7 +13,10 @@ use super::model::{
     NAVIGATION_RAIL_DESTINATION_HEIGHT_DP, tab_position_description,
 };
 use super::systems::on_navigation_item_dismissed;
-use super::tooltip::{Md3NavigationBarTooltip, on_navigation_bar_tooltip_pointer_press};
+use super::tooltip::{
+    Md3NavigationBarTooltip, Md3NavigationBarTooltipText, on_navigation_bar_tooltip_pointer_move,
+    on_navigation_bar_tooltip_pointer_press,
+};
 use super::visuals::{
     on_drawer_edge_strip_pointer_drag, on_drawer_edge_strip_pointer_drag_end,
     on_drawer_pointer_drag_end, on_navigation_item_activated, on_navigation_scrim_activated,
@@ -522,8 +525,12 @@ pub(super) fn spawn_destination_item(
             .clone()
             .unwrap_or_else(|| destination.label.clone());
         if !text.is_empty() {
-            item.insert(Md3NavigationBarTooltip::new(text));
+            item.insert((
+                Md3NavigationBarTooltipText(text.into()),
+                Md3NavigationBarTooltip::new(),
+            ));
             item.observe(on_navigation_bar_tooltip_pointer_press);
+            item.observe(on_navigation_bar_tooltip_pointer_move);
         }
     }
     if disabled {

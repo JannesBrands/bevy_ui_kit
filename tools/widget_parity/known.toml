@@ -710,20 +710,20 @@ reason = "Home glyph: same onSurfaceVariant colour (darkest (73,69,78) both side
 [[difference]]
 case = "navigation_bar_tooltip"
 shot = "rest"
-area = [66, 53, 74, 63]
+area = [66, 53, 86, 63]
 shape = 160
 tone = 29.8
 hue = 2.4
-reason = "Home glyph, left fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
+reason = "Home glyph: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
 
 [[difference]]
 case = "navigation_bar_tooltip"
-shot = "rest"
-area = [78, 53, 86, 63]
+shot = "before_long_press"
+area = [66, 53, 86, 63]
 shape = 160
-tone = 29.7
+tone = 29.8
 hue = 2.4
-reason = "Home glyph, right fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
+reason = "Home glyph: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
 
 [[difference]]
 case = "navigation_bar_tooltip"
@@ -732,88 +732,34 @@ area = [149, 39, 211, 69]
 shape = 5
 tone = 5.0
 hue = 2.0
-reason = "Pressed Search pill at 400 ms: sampled (180,64), (160,55) and (200,55) read (228,224,229) in Flutter against (232,227,234) in the kit, at most 5/255 per channel; the splash disc covers the pill on both sides."
-
-[[difference]]
-case = "navigation_bar_tooltip"
-shot = "before_long_press"
-area = [66, 53, 74, 63]
-shape = 160
-tone = 29.8
-hue = 2.4
-reason = "Home glyph, left fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
-
-[[difference]]
-case = "navigation_bar_tooltip"
-shot = "before_long_press"
-area = [78, 53, 86, 63]
-shape = 160
-tone = 29.7
-hue = 2.4
-reason = "Home glyph, right fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
-
-[[difference]]
-case = "navigation_bar_tooltip"
-shot = "before_long_press"
-area = [175, 49, 180, 54]
-shape = 5
-tone = 5.0
-hue = 2.0
-reason = "Pressed Search pill at 400 ms, upper fragment: sampled (177,51) reads (228,224,229) in Flutter against (232,227,234) in the kit, at most 5/255 per channel."
+reason = "Pressed Search splash disc at 400 ms: the base under the pill is identical (242,236,244) on both sides and both splash fade-ins are complete (75 ms), yet the disc plateau samples (228,224,229) in Flutter against (232,227,234) in the kit - the difference sits in the disc's own colour/alpha paint in the ripple material (the destination splash runtime), not in pill geometry or the tooltip."
 
 [[difference]]
 case = "navigation_bar_tooltip"
 shot = "long_press"
-area = [66, 53, 74, 63]
+area = [66, 53, 86, 63]
 shape = 160
 tone = 29.8
 hue = 2.4
-reason = "Home glyph, left fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
-
-[[difference]]
-case = "navigation_bar_tooltip"
-shot = "long_press"
-area = [78, 53, 86, 63]
-shape = 160
-tone = 29.7
-hue = 2.4
-reason = "Home glyph, right fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
+reason = "Home glyph: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
 
 [[difference]]
 case = "navigation_bar_tooltip"
 shot = "after_release"
-area = [66, 53, 74, 63]
+area = [66, 53, 86, 63]
 shape = 160
 tone = 29.8
 hue = 2.4
-reason = "Home glyph, left fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
-
-[[difference]]
-case = "navigation_bar_tooltip"
-shot = "after_release"
-area = [78, 53, 86, 63]
-shape = 160
-tone = 29.7
-hue = 2.4
-reason = "Home glyph, right fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
+reason = "Home glyph: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
 
 [[difference]]
 case = "navigation_bar_tooltip"
 shot = "gone"
-area = [66, 53, 74, 63]
+area = [66, 53, 86, 63]
 shape = 160
 tone = 29.8
 hue = 2.4
-reason = "Home glyph, left fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
-
-[[difference]]
-case = "navigation_bar_tooltip"
-shot = "gone"
-area = [78, 53, 86, 63]
-shape = 160
-tone = 29.7
-hue = 2.4
-reason = "Home glyph, right fragment: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
+reason = "Home glyph: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
 
 [[difference]]
 case = "navigation_rail"
