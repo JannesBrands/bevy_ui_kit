@@ -1236,9 +1236,9 @@ mod tests {
         for t in [0.55_f32, 0.75, 1.0] {
             let placements = chip_checkmark_placements(20.0, t);
             let mut both = 0_u32;
-            for iy in 0_u16..400 {
-                for ix in 0_u16..400 {
-                    let (x, y) = (f32::from(ix) * 0.05, f32::from(iy) * 0.05);
+            for row in 0_u16..400 {
+                for col in 0_u16..400 {
+                    let (x, y) = (f32::from(col) * 0.05, f32::from(row) * 0.05);
                     if inside(&placements[0], x, y) && inside(&placements[1], x, y) {
                         both += 1;
                     }
