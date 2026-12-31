@@ -36,6 +36,8 @@ mod common;
 
 #[path = "input_and_gestures/dismissible.rs"]
 mod dismissible;
+#[path = "input_and_gestures/dismissible_drag_start.rs"]
+mod dismissible_drag_start;
 #[path = "input_and_gestures/focus_dispatch.rs"]
 mod focus_dispatch;
 #[path = "input_and_gestures/focus_scope.rs"]

@@ -39,7 +39,11 @@ use std::time::Duration;
 use super::common::gesture_test_app;
 use super::{bump, count, counter, hit, pointer, pointer_at, set_computed_size};
 
-fn spawn_dismissible(app: &mut App, dismissed: &Arc<AtomicU32>) -> Entity {
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "shared with the dismissible_drag_start sibling test module in this test crate"
+)]
+pub(crate) fn spawn_dismissible(app: &mut App, dismissed: &Arc<AtomicU32>) -> Entity {
     let mut commands = app.world_mut().commands();
     let counter = Arc::clone(dismissed);
     let entity = Dismissible::new()
@@ -82,7 +86,11 @@ fn touch_pointer(x: f32, y: f32) -> Pointer {
     )
 }
 
-fn begin_touch_drag(app: &mut App, entity: Entity) {
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "shared with the dismissible_drag_start sibling test module in this test crate"
+)]
+pub(crate) fn begin_touch_drag(app: &mut App, entity: Entity) {
     app.world_mut().trigger(PointerDragStart {
         entity,
         pointer: touch_pointer(100.0, 100.0),
@@ -91,7 +99,11 @@ fn begin_touch_drag(app: &mut App, entity: Entity) {
     });
 }
 
-fn drag_by_touch(app: &mut App, entity: Entity, distance: Vec2) {
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "shared with the dismissible_drag_start sibling test module in this test crate"
+)]
+pub(crate) fn drag_by_touch(app: &mut App, entity: Entity, distance: Vec2) {
     app.world_mut().trigger(PointerDrag {
         entity,
         pointer: touch_pointer(100.0 + distance.x, 100.0 + distance.y),
@@ -101,7 +113,11 @@ fn drag_by_touch(app: &mut App, entity: Entity, distance: Vec2) {
     });
 }
 
-fn end_drag(app: &mut App, entity: Entity, distance: Vec2) {
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "shared with the dismissible_drag_start sibling test module in this test crate"
+)]
+pub(crate) fn end_drag(app: &mut App, entity: Entity, distance: Vec2) {
     app.world_mut().trigger(PointerDragEnd {
         entity,
         pointer: pointer(),
@@ -120,13 +136,11 @@ fn dismissible_past_threshold_dismisses_and_resizes() {
     begin_drag(&mut app, row);
     drag_by(&mut app, row, Vec2::new(200.0, 0.0));
     let state = app.world().entity(row).get::<DismissibleState>().unwrap();
-    // Excess-only offset (WP-7/G-17): the mouse hit slop is 1 px
-    // (Flutter `kPrecisePointerHitSlop`, `gestures/constants.dart:103`), so
-    // a 200 px mouse drag applies 199 px — the pre-accept travel is
-    // debited instead of jumping the row by the full distance.
-    assert!((state.progress() - 199.0 / 300.0).abs() < 1e-4);
+    // Uncontested alone (#390): the row follows the finger in full —
+    // a 200 px mouse drag applies 200 px (no slop debited).
+    assert!((state.progress() - 200.0 / 300.0).abs() < 1e-4);
     assert_eq!(state.phase, DismissiblePhase::Dragging);
-    assert_eq!(state.offset, Vec2::new(199.0, 0.0));
+    assert_eq!(state.offset, Vec2::new(200.0, 0.0));
 
     end_drag(&mut app, row, Vec2::new(200.0, 0.0));
     assert_eq!(
@@ -527,14 +541,20 @@ fn dismissible_per_direction_thresholds_details_and_deferred_confirm() {
 }
 
 #[test]
-fn dismissible_touch_drag_pends_then_applies_excess_only() {
-    // Touch hit slop is 18 px (Flutter `computeHitSlop` for touch,
+fn dismissible_touch_drag_pends_then_discards_at_acceptance() {
+    // Contested by a host click observer on the row (#390): touch
+    // hit slop is 18 px (Flutter `computeHitSlop` for touch,
     // `gestures/events.dart:2550-2562`; `kTouchSlop`,
     // `gestures/constants.dart:65`): travel inside it stays in the
-    // pending phase with no offset; past it, only the excess applies.
+    // pending phase with no offset; the acceptance sample then
+    // discards all pending travel (Flutter `DragStartBehavior.start`).
     let mut app = gesture_test_app();
     let dismissed = counter();
     let row = spawn_dismissible(&mut app, &dismissed);
+    app.world_mut()
+        .entity_mut(row)
+        .observe(|_: On<bevy::picking::events::PointerClick>| {});
+    app.world_mut().flush();
     app.update();
 
     begin_touch_drag(&mut app, row);
@@ -546,7 +566,11 @@ fn dismissible_touch_drag_pends_then_applies_excess_only() {
     drag_by_touch(&mut app, row, Vec2::new(30.0, 0.0));
     let state = app.world().entity(row).get::<DismissibleState>().unwrap();
     assert_eq!(state.phase, DismissiblePhase::Dragging);
-    assert_eq!(state.offset, Vec2::new(12.0, 0.0), "30 − 18 px touch slop");
+    assert_eq!(
+        state.offset,
+        Vec2::ZERO,
+        "acceptance sample discards the pending 30 px (#390)"
+    );
 }
 
 #[test]
@@ -633,7 +657,7 @@ fn dismissible_threshold_lookup_is_exact_per_direction() {
 fn dismissible_exact_threshold_without_fling_does_not_dismiss() {
     // Flutter compares strictly (`_moveController.value > _dismissThreshold`,
     // `widgets/dismissible.dart:445,530`): a drag ending at exactly
-    // 40 % of the 300 px extent (offset 120 after the 1 px mouse-slop
+    // 40 % of the 300 px extent (offset 120, uncontested so no slop
     // debit) with zero release velocity settles back.
     let mut app = gesture_test_app();
     let dismissed = counter();
@@ -641,7 +665,7 @@ fn dismissible_exact_threshold_without_fling_does_not_dismiss() {
     app.update();
 
     begin_drag(&mut app, row);
-    drag_by(&mut app, row, Vec2::new(121.0, 0.0));
+    drag_by(&mut app, row, Vec2::new(120.0, 0.0));
     let state = app.world().entity(row).get::<DismissibleState>().unwrap();
     assert!(
         (state.progress() - 0.4).abs() < 1e-6,
@@ -649,7 +673,7 @@ fn dismissible_exact_threshold_without_fling_does_not_dismiss() {
         state.progress()
     );
     assert!(!state.reached, "exactly at the threshold is not reached");
-    end_drag(&mut app, row, Vec2::new(121.0, 0.0));
+    end_drag(&mut app, row, Vec2::new(120.0, 0.0));
     for _ in 0..12 {
         app.update();
     }
@@ -883,7 +907,7 @@ fn dismissible_background_slots_follow_drag_direction() {
     );
     assert_eq!(
         app.world().entity(content).get::<Node>().unwrap().left,
-        Val::Px(99.0),
+        Val::Px(100.0),
         "wrapper carries the slide offset, not the root"
     );
     end_drag(&mut app, row, Vec2::new(100.0, 0.0));
@@ -1027,8 +1051,8 @@ fn dismissible_rtl_ambient_direction_mirrors_start_to_end() {
     );
     assert_eq!(
         state.offset,
-        Vec2::new(-199.0, 0.0),
-        "startToEnd drags towards negative x in RTL (1 px mouse-slop debit)"
+        Vec2::new(-200.0, 0.0),
+        "startToEnd drags towards negative x in RTL (full travel, uncontested)"
     );
     assert_eq!(state.active_direction(), DismissDirection::StartToEnd);
     end_drag(&mut app, row, Vec2::new(-200.0, 0.0));
@@ -1120,9 +1144,9 @@ fn dismissible_drag_with_ui_scale() {
     app.update();
 
     begin_drag(&mut app, row);
-    // 202 window px is 101 dp; past the 1 dp mouse hit slop the row
-    // offsets by the 100 dp excess.
+    // 202 window px is 101 dp; uncontested, the row offsets by the
+    // full 101 dp.
     drag_by(&mut app, row, Vec2::new(202.0, 0.0));
     let state = app.world().entity(row).get::<DismissibleState>().unwrap();
-    assert_eq!(state.offset, Vec2::new(100.0, 0.0));
+    assert_eq!(state.offset, Vec2::new(101.0, 0.0));
 }

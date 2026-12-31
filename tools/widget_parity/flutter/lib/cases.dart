@@ -78,6 +78,29 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ],
     ),
   ),
+  'dismissible_drag': (BuildContext context) => SizedBox(
+    width: 312,
+    height: 240,
+    child: ListView(
+      children: <Widget>[
+        for (int i = 1; i <= 4; i++)
+          Dismissible(
+            key: ValueKey<int>(i),
+            direction: DismissDirection.startToEnd,
+            onDismissed: (_) {},
+            child: Container(
+              height: 72,
+              padding: const EdgeInsets.only(left: 16),
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Item $i',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ),
+          ),
+      ],
+    ),
+  ),
   'textfield_filled': (_) => const TextField(
     decoration: InputDecoration(labelText: 'Name', filled: true),
   ),

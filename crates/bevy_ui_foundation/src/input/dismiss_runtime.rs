@@ -14,6 +14,7 @@ use crate::input::VelocityTrackerKind;
 use crate::layout::TickerGate;
 use crate::motion::UiMotionConfig;
 use crate::numeric::{move_towards, positive_or};
+use crate::scroll::ScrollDragTracker;
 use crate::scroll::cubic_bezier_ease;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::entity::Entity;
@@ -89,6 +90,8 @@ pub fn on_dismissible_drag_start(
     parents: Query<&ChildOf>,
     nodes: Query<&Node>,
     mut states: Query<&mut DismissibleState>,
+    competition: crate::scroll::DragCompetition<'_, '_>,
+    nested_roots: Query<(), With<ScrollDragTracker>>,
     space: PointerSpace,
 ) {
     if start.button != PointerButton::Primary {
@@ -133,6 +136,18 @@ pub fn on_dismissible_drag_start(
     state.reached = false;
     state.pending_direction = None;
     state.resolved_rtl = resolve_rtl(state.rtl, start.entity, &parents, &nodes);
+    // #390: decide once per drag whether anything on the hit→row
+    // path competes (a tappable child, an enclosing scroll view, a
+    // nested dismissible's own observers). Uncontested rows follow
+    // the finger from the first sample; contested rows drop all
+    // pending travel at acceptance, like Flutter's start behaviour.
+    state.uncontested = competition.is_uncontested(
+        start.original_event_target(),
+        start.entity,
+        start.pointer.id,
+        &parents,
+        &nested_roots,
+    );
     state.samples.clear();
     push_sample(
         &mut state,
@@ -150,12 +165,13 @@ pub fn on_dismissible_drag_start(
 /// accumulated. A perpendicular-dominant drag past the kind-aware hit
 /// slop is rejected back to `Idle` *before* entering `Dragging` (the
 /// enclosing perpendicular recognizer owns it); travel along the row's
-/// own axis past the hit slop accepts, and from then on only the excess
-/// past the slop is applied as offset — the pre-accept travel is debited
-/// via [`DismissibleState::drag_accept_offset`], exactly like the scroll
-/// views' excess-only first application. A hand-seeded `Dragging` state
-/// (no pending phase, no accept offset) keeps the legacy full-distance
-/// behaviour.
+/// own axis then accepts. Contested `start` drags debit all pending
+/// travel at acceptance (#390, Flutter's `DragStartBehavior.start`:
+/// only post-acceptance increments move the row); uncontested drags
+/// accept on the first nonzero axis travel and debit nothing, and
+/// `DragStartBehavior::Down` replays the full pending travel. A
+/// hand-seeded `Dragging` state (no pending phase, no accept offset)
+/// keeps the legacy full-distance behaviour.
 pub fn on_dismissible_drag(
     drag: On<PointerDrag>,
     time: Option<Res<Time>>,
@@ -220,21 +236,27 @@ pub fn on_dismissible_drag(
                 return;
             }
         }
-        if constrained.length() <= hit_slop {
+        let accepts = if state.uncontested {
+            constrained.length() > 0.0
+        } else {
+            constrained.length() > hit_slop
+        };
+        if !accepts {
             // Still pending: no offset, no update callback yet.
             return;
         }
-        // Accept: debit the slop-sized travel so the first applied offset
-        // is excess-only — unless `dragStartBehavior: down` replays the
-        // full pending travel from the down position (Flutter
+        // Accept: contested `start` drags debit all pending travel so
+        // the first applied offset is zero and only later increments
+        // move the row (#390); uncontested drags and
+        // `dragStartBehavior: down` replay the full pending travel
+        // from the down position (Flutter
         // `gestures/recognizer.dart:48`, `widgets/dismissible.dart:686`).
-        state.drag_accept_offset = if state.drag_start_behavior == DragStartBehavior::Down {
-            Vec2::ZERO
-        } else if constrained.x == 0.0 {
-            Vec2::new(0.0, constrained.y.signum() * hit_slop)
-        } else {
-            Vec2::new(constrained.x.signum() * hit_slop, 0.0)
-        };
+        state.drag_accept_offset =
+            if state.drag_start_behavior == DragStartBehavior::Down || state.uncontested {
+                Vec2::ZERO
+            } else {
+                constrained
+            };
         state.phase = DismissiblePhase::Dragging;
     }
     // Once accepted the drag stays locked to its axis (`constrain_for`

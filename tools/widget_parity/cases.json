@@ -6004,6 +6004,63 @@
       ]
     },
     {
+      "id": "dismissible_drag",
+      "size": [
+        360,
+        288
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            60
+          ]
+        },
+        {
+          "touch_move": [
+            200,
+            60
+          ]
+        },
+        {
+          "touch_move": [
+            220,
+            60
+          ]
+        },
+        {
+          "touch_move": [
+            240,
+            60
+          ]
+        },
+        {
+          "touch_move": [
+            260,
+            60
+          ]
+        },
+        {
+          "shot": "mid_drag"
+        },
+        {
+          "touch_up": [
+            260,
+            60
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "settled"
+        }
+      ]
+    },
+    {
       "id": "menu_popup",
       "size": [
         360,

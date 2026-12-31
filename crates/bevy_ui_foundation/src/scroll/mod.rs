@@ -273,7 +273,7 @@ pub use lazy_grid::LazyGrid;
 pub use nested::{NestedScrollCoordinator, NestedScrollSnapshot, distribute};
 pub use nested_ballistic::sync_nested_ballistic_system;
 pub use notifications::{ScrollDirection, ScrollMetricsSnapshot, ScrollNotification};
-pub use observers::register_scroll_drag_observers;
+pub use observers::{DragCompetition, register_scroll_drag_observers};
 pub use overscroll_indicator::{
     DEFAULT_OVERSCROLL_GLOW_COLOR, GlowPaint, OVERSCROLL_GLOW_MAX_OPACITY,
     OVERSCROLL_GLOW_MAX_VELOCITY_PX_PER_SEC, OVERSCROLL_GLOW_MIN_VELOCITY_PX_PER_SEC,

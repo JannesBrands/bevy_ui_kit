@@ -482,6 +482,73 @@ pub(crate) fn spawn_widget(
                     });
             });
         }
+        // Flutter: SizedBox(312x240, child: ListView(children:
+        // [Dismissible(startToEnd, child: Container(height 72,
+        // padding-left 16, Text('Item i', bodyLarge))) x4])).
+        // The kit spelling is a pinned-extent foundation scroll view
+        // over hand-built dismissible rows, mirroring the
+        // list_tiles_drag construction (#390 contested-drag case: the
+        // enclosing vertical list's recognizer competes with the
+        // horizontal row drag).
+        "dismissible_drag" => {
+            use bevy_ui_foundation::IntoUiElement as _;
+            use bevy_ui_foundation::input::{
+                DismissDirection, DismissibleState, on_dismissible_cancel, on_dismissible_drag,
+                on_dismissible_drag_end, on_dismissible_drag_start,
+            };
+            let style = theme.resolved_text_style(TypeScaleToken::BodyLarge);
+            let scheme = theme.color_scheme();
+            commands.entity(root).with_children(|parent| {
+                let list = bevy_ui_foundation::ScrollView::vertical()
+                    .extents(Vec2::new(312.0, 240.0), Vec2::new(312.0, 288.0))
+                    .spawn_into(parent.commands_mut(), Some(root));
+                parent.commands_mut().queue(move |world: &mut World| {
+                    if let Some(mut node) = world.get_mut::<Node>(list) {
+                        node.width = Val::Px(312.0);
+                        node.height = Val::Px(240.0);
+                    }
+                });
+                parent.commands_mut().entity(list).with_children(|list| {
+                    for i in 1..=4 {
+                        let row = list
+                            .spawn((
+                                Node {
+                                    height: Val::Px(72.0),
+                                    flex_shrink: 0.0,
+                                    padding: UiRect::left(Val::Px(16.0)),
+                                    flex_direction: FlexDirection::Row,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                                DismissibleState {
+                                    direction: DismissDirection::StartToEnd,
+                                    ..Default::default()
+                                },
+                            ))
+                            .observe(on_dismissible_drag_start)
+                            .observe(on_dismissible_drag)
+                            .observe(on_dismissible_drag_end)
+                            .observe(on_dismissible_cancel)
+                            .id();
+                        list.commands_mut().entity(row).with_children(|row| {
+                            row.spawn((
+                                Text::new(format!("Item {i}")),
+                                TextFont {
+                                    font: FontSource::Handle(font.clone()),
+                                    font_size: FontSize::Px(style.size_sp),
+                                    weight: style.font_weight(),
+                                    ..default()
+                                },
+                                LineHeight::Px(style.line_height_sp),
+                                LetterSpacing::Px(style.tracking_sp),
+                                TextColor(scheme.on_surface),
+                                Node::default(),
+                            ));
+                        });
+                    }
+                });
+            });
+        }
         // Flutter: ActionChip(label: Text('Calendar'), onPressed: () {}),
         // disabled with onPressed: null.
         "chip_assist" => {
