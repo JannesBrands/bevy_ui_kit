@@ -83,7 +83,14 @@ impl TimePickerVisuals<'_, '_> {
             .find(|(_, _, selected, _)| *selected && show)
             .map(|(e, v, ..)| (*e, *v));
         let moving = drift.length_squared() > 1.0e-4;
-        let picker_theme = theme.time_picker_theme.clone().unwrap_or_default();
+        // The builder-stamped picker theme wins over the resource's.
+        let picker_theme = self
+            .effective_themes
+            .get(picker)
+            .ok()
+            .map(|stamp| stamp.data.clone())
+            .or_else(|| theme.time_picker_theme.clone())
+            .unwrap_or_default();
         let (_, selected_token) = picker_theme.dial_digit_colors(true);
         let (_, plain_token) = picker_theme.dial_digit_colors(false);
         let scheme = theme.color_scheme();
