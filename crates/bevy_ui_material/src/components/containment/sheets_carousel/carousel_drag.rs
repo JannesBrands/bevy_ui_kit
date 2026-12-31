@@ -16,7 +16,6 @@ use crate::foundations::theme::Md3Theme;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
-use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
@@ -28,7 +27,7 @@ use bevy::picking::pointer::PointerId;
 use bevy::time::Time;
 use bevy_ui_foundation::{
     AnimatedTransformState, DragCompetition, EasingCurve, GestureConfig, GesturePointerKind,
-    PointerSpace, ScrollConfig, ScrollDragTracker, ScrollViewState, compute_slops,
+    PointerSpace, ScrollConfig, ScrollViewState, compute_slops,
 };
 
 /// Returns the main-axis extent the carousel should resolve item
@@ -725,13 +724,11 @@ fn carousel_drag_uncontested(
     carousel: Entity,
     configs: &Query<&ScrollConfig>,
     competition: &DragCompetition<'_, '_>,
-    parents: &Query<&ChildOf>,
-    nested_roots: &Query<(), With<ScrollDragTracker>>,
 ) -> bool {
     !configs
         .get(carousel)
         .is_ok_and(|config| config.always_keep_slop)
-        && competition.is_uncontested(hit, carousel, pointer_id, parents, nested_roots)
+        && competition.is_uncontested(hit, carousel, pointer_id)
 }
 
 /// Resolves the pointer-kind hit slop for a carousel drag: gesture
@@ -766,17 +763,13 @@ fn install_carousel_drag_observers(entity: &mut EntityCommands<'_>, carousel_ent
             Option<&ScrollViewState>,
         )>,
               configs: Query<&ScrollConfig>,
-              competition: DragCompetition<'_, '_>,
-              parents: Query<&ChildOf>,
-              nested_roots: Query<(), With<ScrollDragTracker>>| {
+              competition: DragCompetition<'_, '_>| {
             let uncontested = carousel_drag_uncontested(
                 start.original_event_target(),
                 start.pointer.id,
                 carousel_entity,
                 &configs,
                 &competition,
-                &parents,
-                &nested_roots,
             );
             reset_carousel_drag(carousel_entity, &mut carousels, uncontested);
         },

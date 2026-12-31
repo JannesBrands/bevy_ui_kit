@@ -141,6 +141,8 @@ fn drag_source_reaches_scroll_view(
 pub struct DragCompetition<'w, 's> {
     arena: Option<ResMut<'w, GestureArenaState>>,
     keys: Option<Res<'w, CompetingEventKeys>>,
+    parents: Query<'w, 's, &'static ChildOf>,
+    nested_roots: Query<'w, 's, (), With<ScrollDragTracker>>,
     observed: Query<'w, 's, &'static ObservedBy>,
     observers: Query<'w, 's, &'static Observer>,
     /// Dismissible rows on the path (checked separately from the
@@ -198,8 +200,6 @@ fn drag_is_uncontested(
     root: Entity,
     pointer_id: PointerId,
     competition: &DragCompetition<'_, '_>,
-    parents: &Query<&ChildOf>,
-    nested_roots: &Query<(), With<ScrollDragTracker>>,
 ) -> bool {
     let Some(keys) = competition.keys.as_deref() else {
         return false;
@@ -223,7 +223,7 @@ fn drag_is_uncontested(
     for _ in 0..MAX_HIERARCHY_DEPTH {
         let is_root = current == root;
         seen_root |= is_root;
-        if !is_root && nested_roots.contains(current) {
+        if !is_root && competition.nested_roots.contains(current) {
             return false;
         }
         if competition.competitors.contains(current) {
@@ -244,7 +244,7 @@ fn drag_is_uncontested(
                 }
             }
         }
-        let Ok(parent) = parents.get(current) else {
+        let Ok(parent) = competition.parents.get(current) else {
             // Reached the top: uncontested only when the root was on
             // the path (a broken path below it stays contested).
             return seen_root;
@@ -259,15 +259,8 @@ impl DragCompetition<'_, '_> {
     /// Call once per drag, at drag start; any doubt reads as
     /// contested.
     #[must_use]
-    pub fn is_uncontested(
-        &self,
-        hit: Entity,
-        root: Entity,
-        pointer_id: PointerId,
-        parents: &Query<&ChildOf>,
-        nested_roots: &Query<(), With<ScrollDragTracker>>,
-    ) -> bool {
-        drag_is_uncontested(hit, root, pointer_id, self, parents, nested_roots)
+    pub fn is_uncontested(&self, hit: Entity, root: Entity, pointer_id: PointerId) -> bool {
+        drag_is_uncontested(hit, root, pointer_id, self)
     }
 }
 
@@ -743,8 +736,6 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                     start.original_event_target(),
                     start_root,
                     start.pointer.id,
-                    &parents,
-                    &nested_roots,
                 );
             // Capture this drag's resolved fling gate + velocity strategy
             // (kind-aware hit slop, Flutter `computeHitSlop` in
