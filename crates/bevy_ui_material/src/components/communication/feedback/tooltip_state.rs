@@ -693,11 +693,20 @@ impl Md3TooltipState {
     /// not re-show the tooltip through the long-press timer; a press that
     /// starts while hidden (the touch long-press path) is unaffected.
     pub const fn begin_long_press(&mut self) {
-        self.long_press_elapsed_secs = 0.0;
+        // A state seeded with the delay already elapsed (a surface spawned
+        // mid-press by a lazy host) keeps its elapsed time; every other
+        // press edge starts from the zero `end_long_press` left behind.
+        if self.long_press_elapsed_secs < self.long_press_delay_secs {
+            self.long_press_elapsed_secs = 0.0;
+        }
         // Flutter's `_handleTapToDismiss` returns at once when
         // `enableTapToDismiss` is false (`widgets/raw_tooltip.dart:728-734`).
         if self.enable_tap_to_dismiss && (self.visible || self.fade > 0.0) {
             self.end_hover();
+            // Tap-to-dismiss reverses at once (`_handleTapToDismiss`
+            // schedules with no delay, `widgets/raw_tooltip.dart:726-734`);
+            // the exit delay belongs to the mouse-exit path only.
+            self.exit_pending_secs = 0.0;
             self.hover_dismissed = true;
         }
     }

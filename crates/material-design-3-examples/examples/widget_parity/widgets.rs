@@ -509,7 +509,7 @@ pub(crate) fn spawn_widget(
         // The bar starts on the first destination and follows the taps;
         // the steps move over the third label, then tap its icon and
         // shoot the 500 ms selection animation at 100 ms and 250 ms.
-        "navigation_bar" => {
+        "navigation_bar" | "navigation_bar_tooltip" => {
             commands.entity(root).with_children(|parent| {
                 Md3NavigationBar::new(vec![
                     Md3NavigationDestination::new(0, "Home", Md3IconId::Home)

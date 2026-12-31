@@ -2038,6 +2038,55 @@
       ]
     },
     {
+      "id": "navigation_bar_tooltip",
+      "widget": "navigation_bar",
+      "size": [
+        360,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            64
+          ]
+        },
+        {
+          "wait": 400
+        },
+        {
+          "shot": "before_long_press"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "long_press"
+        },
+        {
+          "touch_up": [
+            180,
+            64
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "after_release"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "shot": "gone"
+        }
+      ]
+    },
+    {
       "id": "navigation_rail",
       "size": [
         176,

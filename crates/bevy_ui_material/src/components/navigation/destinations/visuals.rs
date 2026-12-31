@@ -8,6 +8,7 @@ use super::model::{
     Md3NavigationState, NAVIGATION_BAR_LABEL_GAP_DP,
 };
 use super::spawn::Md3NavigationIconSelection;
+use super::tooltip::Md3NavigationBarTooltip;
 use crate::components::actions::buttons::md3_icon_glyph;
 use crate::components::containment::{axis_dominant, drag_axes};
 use crate::core::a11y::Md3A11yMeta;
@@ -467,6 +468,7 @@ pub(super) fn on_navigation_item_activated(
     parents: Query<&ChildOf>,
     disabled_items: Query<(), With<InteractionDisabled>>,
     md3_disabled_items: Query<(), With<Md3Disabled>>,
+    mut bar_tooltips: Query<&mut Md3NavigationBarTooltip>,
     mut states: Query<&mut Md3NavigationState>,
     mut visuals: NavigationVisuals,
     theme: Option<Res<Md3Theme>>,
@@ -481,6 +483,17 @@ pub(super) fn on_navigation_item_activated(
     // bypasses that gate, so the crate has to enforce the disabled contract on
     // its own selection observer too.
     if disabled_items.contains(activate.entity) || md3_disabled_items.contains(activate.entity) {
+        return;
+    }
+    // A touch-family long press already showed the destination tooltip and
+    // won Flutter's gesture arena over the tap, so this release must not
+    // select (`widgets/raw_tooltip.dart:754-760`); keyboard and semantic
+    // activations never set the latch and keep selecting as before.
+    if let Ok(mut runtime) = bar_tooltips.get_mut(activate.entity)
+        && runtime.long_pressed
+    {
+        runtime.long_pressed = false;
+        runtime.pressed_secs = 0.0;
         return;
     }
     let index = item.index;

@@ -195,6 +195,9 @@ impl Plugin for Md3NavigationPlugin {
                 // item surfaces.
                 destinations::sync_navigation_destination_overlay_system
                     .after(destinations::sync_navigation_item_state_layer_system),
+                // Lazy bar-destination tooltips: spawn on hover/long press,
+                // despawn after the shared fade drains. Inert at rest.
+                destinations::sync_navigation_bar_tooltips_system,
                 // AppBar collapse (WP-5): interpolate root height/title
                 // token from the host-driven fraction. Runs after the
                 // safe-area fold, which re-derives root geometry from
