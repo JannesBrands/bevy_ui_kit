@@ -13,15 +13,25 @@
 //! * Numeric columns align their content to the trailing edge
 //!   (`data_table.dart:880-960`).
 //!
-//! Selected rows use the Material 3 `primary` 8 % state layer and `primary`
-//! text, matching the `DataRow.selected` overlay contract
-//! (`data_table.dart:960-1010`).
+//! Selected rows use the Material 3 `primary` 8 % state layer behind the
+//! row, matching the `DataRow.selected` overlay contract
+//! (`data_table.dart:960-1010`); the cell text keeps the plain
+//! `bodyMedium` `onSurface` ink, like Flutter's `_buildDataCell`.
 //!
 //! The sort-arrow fade/rotation runs on foundation `TimedCurve` clocks in
 //! `Md3DataTableSortArrowTransition`: rotation in angle space on `EaseIn`,
 //! and opacity as Flutter's `CurvedAnimation` without a `reverseCurve`
 //! (`fastOutSlowIn` of the sortedness controller in both directions),
 //! independent of the rotation.
+
+mod arrow;
+
+use arrow::{
+    Md3DataTableColumnLayout, Md3SortArrowSpec, spawn_cell_label, spawn_sort_arrow,
+    spawn_sort_arrow_spacer,
+};
+
+pub(in crate::components::containment) use arrow::sync_md3_data_table_column_widths_system;
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -36,26 +46,28 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Rot2;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
-use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::text::{FontSize, TextColor};
 use bevy::time::Time;
-use bevy::ui::widget::Text;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderColor, FlexDirection, JustifyContent, Node, UiRect,
-    UiTransform, Val,
+    AlignItems, BackgroundColor, BorderColor, FlexDirection, JustifyContent, Node, PositionType,
+    UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::events::Activate;
+use crate::core::interaction::Md3InteractionState;
 use crate::core::layout::{Md3Align, Md3Direction, Md3LayoutSpec, Md3SizeMode};
+use crate::effects::state_layer::{INK_WELL_FOCUS_ALPHA, INK_WELL_HOVER_ALPHA, Md3StateLayerFade};
+use crate::effects::{Md3MaxSplashes, Md3RippleState, Md3StackedHighlights};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes_more::Md3DataTableThemeData;
 use bevy_ui_foundation::motion::ReducedMotionStyle;
 use bevy_ui_foundation::{EasingCurve, TickerGate, TimedCurve};
 
-use crate::foundations::theme::{Md3Theme, ThemeTextColor};
-use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
+use crate::foundations::theme::{LayoutDirection, Md3Theme, ThemeTextColor};
+use crate::foundations::typography::TypeScaleToken;
 
 /// Height of the heading row in density-independent pixels.
 pub const DATA_TABLE_HEADING_HEIGHT_DP: f32 = 56.0;
@@ -72,9 +84,11 @@ pub const DATA_TABLE_HORIZONTAL_MARGIN_DP: f32 = 24.0;
 /// Horizontal space between two column cells.
 pub const DATA_TABLE_COLUMN_SPACING_DP: f32 = 56.0;
 
-/// Gap between a heading label and its sort arrow in density-independent
-/// pixels, so the two glyphs do not touch ("Dessert▲").
-pub const DATA_TABLE_SORT_ARROW_GAP_DP: f32 = 4.0;
+/// Spacer after a heading's sort arrow (`_sortArrowPadding`, 2 dp).
+///
+/// The arrow box itself sits directly beside the label; this spacer
+/// goes on its far side (`data_table.dart:831`).
+pub const DATA_TABLE_SORT_ARROW_GAP_DP: f32 = 2.0;
 
 /// Thickness of the heading and row dividers in density-independent pixels.
 pub const DATA_TABLE_DIVIDER_THICKNESS_DP: f32 = 1.0;
@@ -174,7 +188,7 @@ pub struct Md3DataTableState {
 /// [`Md3DataTableState`] stays a plain `Copy` summary for hosts that only read
 /// the sort column/direction.
 #[derive(Component, Debug, Clone, PartialEq)]
-struct Md3DataTableSortData {
+pub(crate) struct Md3DataTableSortData {
     /// Column definitions in declaration order.
     columns: Vec<Md3DataColumn>,
     /// `(row entity, row data)` pairs in current display order.
@@ -200,11 +214,12 @@ pub struct Md3DataTableCell {
 
 /// Marks the sort arrow of one heading column.
 ///
-/// Flutter's `_SortArrow` (`data_table.dart:834, 1355`) is one arrow glyph
-/// that rotates by π between ascending and descending instead of swapping
-/// glyphs, and fades over 150 ms when its column gains or loses the sort.
-/// The arrow always paints `▲`; descending is the same glyph rotated by π
-/// through [`UiTransform`].
+/// Flutter's `_SortArrow` (`data_table.dart:834, 1355, 1427-1446`) is the
+/// `Icons.arrow_upward` glyph at `16 dp` that rotates by π between
+/// ascending and descending instead of swapping glyphs, and fades over
+/// 150 ms when its column gains or loses the sort. Descending is the
+/// same glyph rotated by π through [`UiTransform`] (with Flutter's
+/// `-1.5 dp` baseline translation).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3DataTableSortArrow {
     /// Column this arrow belongs to.
@@ -536,13 +551,13 @@ impl Md3DataTable {
             Node {
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Stretch,
+                align_items: AlignItems::FlexStart,
                 ..Node::default()
             },
             Md3LayoutSpec {
                 width: Md3SizeMode::Percent(100.0),
                 direction: Md3Direction::Column,
-                align: Md3Align::Stretch,
+                align: Md3Align::Start,
                 ..Md3LayoutSpec::default()
             },
             a11y,
@@ -551,45 +566,37 @@ impl Md3DataTable {
         let table_entity = root.id();
         let mut row_entities: Vec<Entity> = Vec::new();
         root.with_children(|child| {
-            // Heading row. Flutter paints the heading divider inside the
-            // 56 dp heading row (`data_table.dart:819-832`), so the divider
-            // is the row's bottom border (border-box height unchanged)
-            // instead of a separate strip below the row.
-            let heading_border = if show_divider {
-                UiRect::new(
-                    Val::ZERO,
-                    Val::ZERO,
-                    Val::ZERO,
-                    Val::Px(divider_thickness_dp),
-                )
-            } else {
-                UiRect::ZERO
-            };
+            // Heading row. Flutter's default (`showBottomBorder:
+            // false`, `data_table.dart:1109-1113`) paints no border on
+            // the heading row at all: the divider under it is the
+            // first data row's top border.
             let mut heading = child.spawn((
                 Md3DataTableHeading,
                 Md3A11yMeta::new(Md3A11yRole::Heading),
                 BorderColor::all(divider_color),
                 Node {
-                    width: Val::Percent(100.0),
+                    width: Val::Auto,
                     height: Val::Px(heading_height_dp),
                     min_height: Val::Px(heading_height_dp),
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::Center,
-                    column_gap: Val::Px(column_spacing_dp),
+                    column_gap: Val::ZERO,
                     flex_shrink: 0.0,
-                    padding: UiRect::axes(Val::Px(horizontal_margin_dp), Val::ZERO),
-                    border: heading_border,
+                    padding: UiRect::ZERO,
+                    border: UiRect::ZERO,
                     ..Node::default()
                 },
             ));
             heading.with_children(|row| {
                 for (index, column) in columns.iter().enumerate() {
                     let sorted = sort_column == Some(index);
-                    let token = theme_data.heading_text_color.unwrap_or(if sorted {
-                        SemanticToken::OnSurface
-                    } else {
-                        SemanticToken::OnSurfaceVariant
-                    });
+                    // Flutter's default heading ink is `titleSmall` in
+                    // `onSurface` for every column, sorted or not
+                    // (`data_table.dart:920-924`); only a theme override
+                    // recolours the headings.
+                    let token = theme_data
+                        .heading_text_color
+                        .unwrap_or(SemanticToken::OnSurface);
                     // Every heading carries a sort arrow (Flutter builds
                     // `_SortArrow` whenever `onSort` is set,
                     // `data_table.dart:904-908`); unsorted columns pre-spawn
@@ -608,6 +615,13 @@ impl Md3DataTable {
                         &column.label,
                         token,
                         TypeScaleToken::TitleSmall,
+                        table_cell_padding(
+                            theme.direction,
+                            index,
+                            columns.len(),
+                            horizontal_margin_dp,
+                            column_spacing_dp,
+                        ),
                         sort_arrow,
                     );
                 }
@@ -616,7 +630,7 @@ impl Md3DataTable {
             for (index, row) in rows.iter().enumerate() {
                 let background = if row.selected {
                     // Flutter paints the selected row with an 8 % `primary`
-                    // state layer composited in sRGB over the section surface
+                    // state layer composited in sRGB over the surface
                     // (`Colors.alphaBlend` in the gallery mirrors
                     // `DataTable`'s `MaterialStateProperty` colour). Bevy's
                     // `BackgroundColor` alpha would composite in linear light
@@ -624,32 +638,29 @@ impl Md3DataTable {
                     // sRGB blend here.
                     srgb_alpha_blend(
                         scheme.color(SemanticToken::Primary),
-                        scheme.color(SemanticToken::SurfaceContainerLow),
+                        scheme.color(SemanticToken::Surface),
                         DATA_TABLE_SELECTED_LAYER_ALPHA,
                     )
                 } else {
                     Color::NONE
                 };
-                // Flutter paints each row divider inside the row bounds
-                // (`data_table.dart:960-1010`), so the divider is the row's
-                // bottom border: with border-box sizing a 48 dp row stays
-                // 48 dp tall instead of growing by the divider thickness.
-                let row_border = if show_divider {
-                    UiRect::new(
-                        Val::ZERO,
-                        Val::ZERO,
-                        Val::ZERO,
-                        Val::Px(divider_thickness_dp),
-                    )
-                } else {
-                    UiRect::ZERO
-                };
+                // Flutter's table-row border is paint-only: the cell
+                // centres over the full row height, the border does
+                // not inset the content (`data_table.dart:1109-1113`,
+                // `showBottomBorder: false`). A `Node` border would
+                // consume layout space and shift the centred text by
+                // half the thickness, so the divider is an absolute
+                // overlay child on the row's top edge instead (the
+                // banner divider pattern); every data row including
+                // the last carries one, so no line paints below the
+                // final row, and overlays travel with their row
+                // entity through re-sorts.
                 let mut row_commands = child.spawn((
                     Md3DataTableRow(index),
                     BackgroundColor(background),
                     BorderColor::all(divider_color),
                     Node {
-                        width: Val::Percent(100.0),
+                        width: Val::Auto,
                         // Flutter constrains a row with
                         // `BoxConstraints(minHeight: dataRowMinHeight,
                         // maxHeight: dataRowMaxHeight)`; the row grows with its
@@ -659,24 +670,37 @@ impl Md3DataTable {
                         max_height: Val::Px(row_max),
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Center,
-                        column_gap: Val::Px(column_spacing_dp),
+                        column_gap: Val::ZERO,
                         flex_shrink: 0.0,
-                        padding: UiRect::axes(Val::Px(horizontal_margin_dp), Val::ZERO),
-                        border: row_border,
+                        padding: UiRect::ZERO,
+                        border: UiRect::ZERO,
                         ..Node::default()
                     },
                 ));
                 row_entities.push(row_commands.id());
                 row_commands.with_children(|row_child| {
+                    if show_divider {
+                        row_child.spawn((
+                            Node {
+                                position_type: PositionType::Absolute,
+                                top: Val::Px(0.0),
+                                left: Val::Px(0.0),
+                                right: Val::Px(0.0),
+                                height: Val::Px(divider_thickness_dp),
+                                ..Node::default()
+                            },
+                            BackgroundColor(divider_color),
+                            Pickable::IGNORE,
+                        ));
+                    }
                     for (column_index, column) in columns.iter().enumerate() {
                         let value = row.cells.get(column_index).cloned().unwrap_or_default();
-                        let token = if row.selected {
-                            SemanticToken::Primary
-                        } else {
-                            theme_data
-                                .data_text_color
-                                .unwrap_or(SemanticToken::OnSurface)
-                        };
+                        // Selection recolours only the row background:
+                        // Flutter's data cells keep the `bodyMedium`
+                        // `onSurface` ink (`data_table.dart:980-990`).
+                        let token = theme_data
+                            .data_text_color
+                            .unwrap_or(SemanticToken::OnSurface);
                         let _ = spawn_cell(
                             row_child,
                             theme,
@@ -686,6 +710,13 @@ impl Md3DataTable {
                             &value,
                             token,
                             TypeScaleToken::BodyMedium,
+                            table_cell_padding(
+                                theme.direction,
+                                column_index,
+                                columns.len(),
+                                horizontal_margin_dp,
+                                column_spacing_dp,
+                            ),
                             None,
                         );
                     }
@@ -699,6 +730,7 @@ impl Md3DataTable {
             columns: columns.clone(),
             rows: row_entities.into_iter().zip(rows).collect(),
         });
+        root.insert(Md3DataTableColumnLayout::default());
 
         root.id()
     }
@@ -933,12 +965,14 @@ fn on_md3_data_table_heading_activated(
     for (index, (entity, _)) in sorted_rows.iter().enumerate() {
         commands.entity(*entity).insert(Md3DataTableRow(index));
     }
+    // Divider overlays are uniform across data rows and travel
+    // with their row entities, so a re-sort needs no divider moves.
     if let Ok(mut data) = sort_data.get_mut(table) {
         data.rows = sorted_rows;
     }
 
-    // Repaint the heading labels: the sorted column reads `onSurface`, the
-    // rest fall back to `onSurfaceVariant` (the token the theme sync mirrors).
+    // Repaint the heading labels: every column reads `onSurface` (the
+    // token the theme sync mirrors), sorted or not.
     if let Some(theme) = theme.as_deref() {
         let scheme = theme.color_scheme();
         let heading_cells: Vec<Entity> = children
@@ -952,11 +986,7 @@ fn on_md3_data_table_heading_activated(
                 .data_table_theme
                 .as_ref()
                 .and_then(|theme_data| theme_data.heading_text_color)
-                .unwrap_or(if heading_column == column {
-                    SemanticToken::OnSurface
-                } else {
-                    SemanticToken::OnSurfaceVariant
-                });
+                .unwrap_or(SemanticToken::OnSurface);
             let text_entity = children
                 .get_mut(heading_cell)
                 .ok()
@@ -983,16 +1013,6 @@ fn on_md3_data_table_heading_activated(
     }
 }
 
-/// Spawn-time sort configuration of one heading cell (internal).
-struct Md3SortArrowSpec {
-    /// Owning table root.
-    table: Entity,
-    /// Initial sort direction.
-    ascending: bool,
-    /// Whether the column is the sorted one at spawn.
-    sorted: bool,
-}
-
 /// Built-in label variant naming one heading's sort state.
 const fn sort_label(sorted: bool, ascending: bool) -> Md3BuiltInLabel {
     if sorted && ascending {
@@ -1004,10 +1024,39 @@ const fn sort_label(sorted: bool, ascending: bool) -> Md3BuiltInLabel {
     }
 }
 
+/// Per-cell padding of one column, mirroring Flutter's
+/// `EdgeInsetsDirectional.only(start: ..., end: ...)` construction
+/// (`data_table.dart:1166-1179`): the horizontal margin at the table
+/// edges, half the column spacing between columns.
+fn table_cell_padding(
+    direction: LayoutDirection,
+    column_index: usize,
+    column_count: usize,
+    horizontal_margin_dp: f32,
+    column_spacing_dp: f32,
+) -> UiRect {
+    let start = if column_index == 0 {
+        horizontal_margin_dp
+    } else {
+        column_spacing_dp / 2.0
+    };
+    let end = if column_index + 1 == column_count {
+        horizontal_margin_dp
+    } else {
+        column_spacing_dp / 2.0
+    };
+    super::directional_padding(direction, start, 0.0, end, 0.0)
+}
+
 /// Spawns one cell container and its text label.
 ///
-/// Selected rows do not bind a theme text colour, so their `primary` tint
-/// survives `sync_theme_colors_system`.
+/// A cell whose token is `primary` (only reachable through a theme
+/// `data_text_color` override) does not bind a theme text colour, so
+/// its tint survives `sync_theme_colors_system`.
+#[allow(
+    clippy::too_many_lines,
+    reason = "cohesive cell spawn: container, heading toggle paint, label and sort arrow"
+)]
 fn spawn_cell(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
@@ -1017,6 +1066,7 @@ fn spawn_cell(
     label: &str,
     token: SemanticToken,
     type_token: TypeScaleToken,
+    padding: UiRect,
     sort_arrow: Option<Md3SortArrowSpec>,
 ) -> Entity {
     // Numeric columns align to the trailing edge and text columns to the
@@ -1038,13 +1088,20 @@ fn spawn_cell(
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
             justify_content: justify,
-            // Heading cells carry a (possibly hidden) sort arrow next to
-            // the label; keep a visible gap between the two glyphs.
-            column_gap: if sort_arrow.is_some() {
-                Val::Px(DATA_TABLE_SORT_ARROW_GAP_DP)
+            // Heading cells fill the heading row height so the
+            // InkWell hover/press paint covers the full cell, like
+            // Flutter's heading `Container(height: ...)`
+            // (`data_table.dart:920-940`).
+            height: if row.is_none() {
+                Val::Percent(100.0)
             } else {
-                Val::ZERO
+                Val::Auto
             },
+            // No gap between the label and the (possibly hidden) sort
+            // arrow: Flutter puts its `_sortArrowPadding` spacer on the
+            // arrow's far side (`data_table.dart:904-908`).
+            column_gap: Val::ZERO,
+            padding,
             flex_grow: if column.width_dp.is_some() { 0.0 } else { 1.0 },
             width: column.width_dp.map_or(Val::Auto, Val::Px),
             flex_shrink: 0.0,
@@ -1071,6 +1128,13 @@ fn spawn_cell(
                     .to_owned(),
             );
         }
+        // The heading's `InkWell` paints the plain theme ink layers
+        // (hover 4 %, focus 12 %, highlight press, ripple) like every
+        // other plain InkWell surface in the crate.
+        let heading_fade = Md3StateLayerFade::default()
+            .with_hover_alpha(INK_WELL_HOVER_ALPHA)
+            .with_focus_alpha(INK_WELL_FOCUS_ALPHA)
+            .with_plain_ink_well(true);
         cell.insert((
             UiWidgetButton,
             PickingInteraction::default(),
@@ -1078,6 +1142,15 @@ fn spawn_cell(
             TabIndex(0),
             Md3FocusRing::new(),
             heading_meta,
+            Md3InteractionState::default(),
+            heading_fade,
+            Md3StackedHighlights::plain(),
+            Md3MaxSplashes::DEFAULT,
+            Md3RippleState {
+                base_alpha: 0.0,
+                ..Md3RippleState::new(SemanticToken::Surface)
+            }
+            .with_corner_radii_array([0.0; 4]),
         ));
         cell.observe(on_md3_data_table_heading_activated);
     }
@@ -1085,49 +1158,37 @@ fn spawn_cell(
     let font_size = FontSize::Px(theme.scaled_sp(style.size_sp));
     let color = theme.color_scheme().color(token);
     cell.with_children(|cell_child| {
-        let mut text = cell_child.spawn((
-            Text::new(label.to_owned()),
-            TextFont {
+        // Flutter lays a heading row out in text direction: `rtl` for
+        // numeric columns, so the sort arrow (and its far-side spacer)
+        // sit on the leading side of the label (`data_table.dart:896-908`).
+        if trailing_aligned && sort_arrow.is_some() {
+            spawn_sort_arrow_spacer(cell_child);
+            if let Some(spec) = &sort_arrow {
+                spawn_sort_arrow(cell_child, theme, spec, column_index);
+            }
+            spawn_cell_label(
+                cell_child,
+                label,
+                token,
+                type_token,
+                color,
                 font_size,
-                ..TextFont::default()
-            },
-            TextColor(color),
-            ThemeTypography::new(type_token),
-            Pickable::IGNORE,
-        ));
-        if mirror_theme {
-            text.insert(ThemeTextColor::new(token));
-        }
-        if let Some(spec) = sort_arrow {
-            // One arrow glyph for both directions: descending is the same
-            // `▲` rotated by π, exactly like `_SortArrow`'s rotation.
-            let arrow_style = TypeScaleToken::LabelSmall.style();
-            // The arrow paints in the sorted heading colour at both ends of
-            // its fade: a hidden arrow that gains the sort must fade in as
-            // `onSurface`, not in the unsorted label colour it spawned with.
-            let arrow_color = theme.color_scheme().color(SemanticToken::OnSurface);
-            let transition = if spec.sorted {
-                Md3DataTableSortArrowTransition::spawned(spec.ascending, arrow_color)
-            } else {
-                Md3DataTableSortArrowTransition::hidden(spec.ascending, arrow_color)
-            };
-            let initial_color = arrow_color.with_alpha(arrow_color.alpha() * transition.opacity());
-            let _ = cell_child.spawn((
-                Md3DataTableSortArrow {
-                    column: column_index,
-                    table: spec.table,
-                },
-                transition,
-                Text::new("▲"),
-                TextFont {
-                    font_size: FontSize::Px(theme.scaled_sp(arrow_style.size_sp)),
-                    ..TextFont::default()
-                },
-                TextColor(initial_color),
-                ThemeTypography::new(TypeScaleToken::LabelSmall),
-                UiTransform::from_rotation(Rot2::radians(transition.angle_radians())),
-                Pickable::IGNORE,
-            ));
+                mirror_theme,
+            );
+        } else {
+            spawn_cell_label(
+                cell_child,
+                label,
+                token,
+                type_token,
+                color,
+                font_size,
+                mirror_theme,
+            );
+            if let Some(spec) = &sort_arrow {
+                spawn_sort_arrow(cell_child, theme, spec, column_index);
+                spawn_sort_arrow_spacer(cell_child);
+            }
         }
     });
     cell.id()
@@ -1141,7 +1202,7 @@ fn spawn_cell(
 ///
 /// The system reads the current [`Md3DataTableState`] of each arrow's table:
 /// a direction flip on the sorted column starts a 150 ms rotation of the same
-/// `▲` glyph (0 for ascending, π for descending, `π * easeIn(0.5) ≈ 0.99 rad`
+/// arrow glyph (0 for ascending, π for descending, `π * easeIn(0.5) ≈ 0.99 rad`
 /// at the midpoint), and the sortedness fade tracks whether the arrow's
 /// column is sorted.
 ///

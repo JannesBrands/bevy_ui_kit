@@ -1,5 +1,6 @@
 use super::common::{
     children_of, close_enough, color_close, current_theme, spawn_ui_frame, test_app_containment,
+    test_app_with_ui, tick,
 };
 
 use super::{click_pointer, display_of};
@@ -157,7 +158,7 @@ fn expansion_tile_animates_body_height_and_chevron() {
         .expect("expanded border");
     assert!(color_close(
         border.top,
-        scheme.color(SemanticToken::OutlineVariant)
+        scheme.color(SemanticToken::Outline)
     ));
     // The tile shape carries top/bottom borders only (no side borders), so
     // a collapsed tile stacks 56 dp header + 1 + 1 dp borders = 58 dp.
@@ -648,9 +649,11 @@ fn expansion_panel_gap_tracks_neighbour_expansion() {
     assert_eq!(children.len(), 3, "gap node is always spawned");
     let gap = children[1];
     assert!(app.world().get::<Md3ExpansionPanelGap>(gap).is_some());
+    // Collapsed, the gap node carries just the 1 dp inter-panel
+    // divider (the sync system opens it to the full gap on expand).
     assert_eq!(
         app.world().get::<Node>(gap).expect("gap").height,
-        Val::Px(0.0)
+        Val::Px(1.0)
     );
 
     // The first panel sits inside its wrapper; with the panel default
@@ -675,8 +678,8 @@ fn expansion_panel_gap_tracks_neighbour_expansion() {
     app.update();
     assert_eq!(
         app.world().get::<Node>(gap).expect("gap").height,
-        Val::Px(0.0),
-        "collapsing both neighbours hides the gap"
+        Val::Px(1.0),
+        "collapsing both neighbours hides the gap to the divider"
     );
 }
 
@@ -796,14 +799,14 @@ fn expansion_panel_wrapper_header_metrics_and_expanded_padding_targets() {
     // Flutter panel headers: collapsed height floor
     // `_kPanelHeaderCollapsedHeight = kMinInteractiveDimension` (48 dp,
     // `expansion_panel.dart:19`) and, while expanded, an animated margin
-    // from `_kPanelHeaderExpandedDefaultPadding` — `64 - 48 = 16 dp` of
-    // vertical space, 8 dp above and below the header
-    // (`expansion_panel.dart:20-22, 425-428`).
+    // from `_kPanelHeaderExpandedDefaultPadding` —
+    // `EdgeInsets.symmetric(vertical: 64 - 48)`, i.e. 16 dp above and
+    // 16 dp below the header (`expansion_panel.dart:20-22, 425-428`).
     use bevy_ui_foundation::EasingCurve;
 
     assert_eq!(EXPANSION_PANEL_HEADER_MIN_HEIGHT_DP, 48.0);
-    assert_eq!(EXPANSION_PANEL_EXPANDED_HEADER_PADDING_SIDE_DP, 8.0);
-    assert_eq!(expansion_panel_header_padding_dp(true), 8.0);
+    assert_eq!(EXPANSION_PANEL_EXPANDED_HEADER_PADDING_SIDE_DP, 16.0);
+    assert_eq!(expansion_panel_header_padding_dp(true), 16.0);
     assert_eq!(expansion_panel_header_padding_dp(false), 0.0);
 
     let mut app = test_app_containment(Duration::from_millis(16));
@@ -839,8 +842,10 @@ fn expansion_panel_wrapper_header_metrics_and_expanded_padding_targets() {
         .world()
         .get::<AnimatedPaddingState>(wrappers[0])
         .expect("open wrapper padding");
-    assert_eq!(open_padding.padding_value().top, Val::Px(8.0));
-    assert_eq!(open_padding.padding_value().bottom, Val::Px(8.0));
+    assert_eq!(open_padding.padding_value().top, Val::Px(16.0));
+    // The margin's bottom component sits between header and body, not
+    // below the tile: the wrapper bottom stays zero while expanded.
+    assert_eq!(open_padding.padding_value().bottom, Val::ZERO);
     assert_eq!(open_padding.padding_value().left, Val::Px(0.0));
     let shut_padding = app
         .world()
@@ -871,7 +876,8 @@ fn expansion_panel_wrapper_header_metrics_and_expanded_padding_targets() {
     assert_eq!(top.to, EXPANSION_PANEL_EXPANDED_HEADER_PADDING_SIDE_DP);
     assert_eq!(
         retargeted.bottom_timed.expect("timed bottom padding").to,
-        EXPANSION_PANEL_EXPANDED_HEADER_PADDING_SIDE_DP
+        0.0,
+        "the wrapper bottom stays zero; the body carries the margin bottom"
     );
     assert_eq!(retargeted.left_timed.expect("timed left padding").to, 0.0);
     assert_eq!(top.full_duration_secs, 0.4);
@@ -970,5 +976,296 @@ fn expansion_tile_muted_accrual_jumps_on_resume() {
         app.world().get::<Node>(parts.body).expect("body").height,
         Val::Auto,
         "the accrued 200 ms run settles fully expanded on resume"
+    );
+}
+
+/// Panel tiles carry no top/bottom borders of their own — the list
+/// draws the inter-panel divider in the closed gap instead
+/// (`expansion_panel.dart:486-490`), and paints no divider while a
+/// `MaterialGap` is open around an expanded panel.
+#[test]
+fn expansion_panel_tiles_have_no_borders_and_gap_paints_divider() {
+    use bevy_ui_material::components::containment::{Md3ExpansionPanelGap, Md3ExpansionTileConfig};
+
+    let mut app = test_app_containment(Duration::from_millis(16));
+    let list = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3ExpansionPanelList::new()
+            .panel(Md3ExpansionPanel::new("One").row("A"))
+            .panel(Md3ExpansionPanel::new("Two").row("B"))
+            .spawn(parent, theme)
+    });
+    app.update();
+
+    // Every panel tile opts out of the standalone tile borders.
+    let wrappers: Vec<Entity> = children_of(&app, list)
+        .into_iter()
+        .filter(|entity| {
+            app.world()
+                .get::<Md3ExpansionPanelWrapper>(*entity)
+                .is_some()
+        })
+        .collect();
+    assert_eq!(wrappers.len(), 2);
+    for wrapper in &wrappers {
+        let tile = children_of(&app, *wrapper)[0];
+        let config = app
+            .world()
+            .get::<Md3ExpansionTileConfig>(tile)
+            .expect("panel tile config");
+        assert!(!config.show_borders, "panel tiles draw no tile borders");
+        assert_eq!(
+            app.world().get::<Node>(tile).expect("tile node").border,
+            UiRect::ZERO
+        );
+    }
+
+    // The closed gap between the panels paints the 1 dp divider.
+    let gap = children_of(&app, list)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3ExpansionPanelGap>(*entity).is_some())
+        .expect("panel gap");
+    assert_eq!(
+        app.world().get::<Node>(gap).expect("gap node").height,
+        Val::Px(1.0)
+    );
+    let divider = children_of(&app, gap)[0];
+    assert_eq!(
+        app.world()
+            .get::<Node>(divider)
+            .expect("divider node")
+            .height,
+        Val::Px(1.0)
+    );
+}
+
+/// The expansion header is a plain `InkWell` surface: hovering it
+/// must advance the stacked hover channel and publish a non-zero
+/// state-layer alpha to its ripple material (Flutter
+/// `ThemeData.hoverColor` at 4 %, `theme_data.dart:468`), and a
+/// held press must advance the pressed channel on the 200 ms
+/// highlight clock (`ink_well.dart:994-1002`).
+#[test]
+fn expansion_header_hover_and_press_advance_stacked_channels() {
+    use bevy_ui_material::Md3StackedHighlights;
+    use bevy_ui_material::core::interaction::Md3InteractionState;
+
+    let mut app = test_app_containment(Duration::from_millis(10));
+    let tile = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3ExpansionTile::new("Details")
+            .child("First row")
+            .content_height(80.0)
+            .spawn(parent, theme)
+    });
+    let parts = *app
+        .world()
+        .get::<Md3ExpansionTileParts>(tile)
+        .expect("expansion parts");
+    let header = parts.header;
+
+    // Hover: settle the hover channel.
+    app.world_mut()
+        .get_mut::<Md3InteractionState>(header)
+        .expect("header interaction state")
+        .hovered = true;
+    for _ in 0..10 {
+        app.update();
+    }
+    let stacked = app
+        .world()
+        .get::<Md3StackedHighlights>(header)
+        .expect("header stacked highlights");
+    assert!(
+        (stacked.hover.progress() - 1.0).abs() < 0.01,
+        "hover channel should settle at 1.0, got {}",
+        stacked.hover.progress()
+    );
+    let ripple = app
+        .world()
+        .get::<Md3RippleState>(header)
+        .expect("header ripple state");
+    assert!(
+        ripple.state_alpha > 0.03,
+        "hover state alpha should be published to the ripple state, got {}",
+        ripple.state_alpha
+    );
+
+    // Held press: after 100 ms (10 x 10 ms) the pressed channel is
+    // halfway through its 200 ms fade.
+    app.world_mut()
+        .get_mut::<Md3InteractionState>(header)
+        .expect("header interaction state")
+        .pressed = true;
+    for _ in 0..10 {
+        app.update();
+    }
+    let stacked = app
+        .world()
+        .get::<Md3StackedHighlights>(header)
+        .expect("header stacked highlights");
+    assert!(
+        (stacked.pressed.progress() - 0.5).abs() < 0.06,
+        "pressed channel at 100 ms should be ~0.5, got {}",
+        stacked.pressed.progress()
+    );
+}
+
+/// Mid-flight the clipped body shows the centre slice of the full
+/// content (Flutter `ClipRect` + `Align(heightFactor:)` under
+/// `Alignment.center`, `expansible.dart:474-475`), not its top: the
+/// content node is offset by half the hidden height, reaching zero
+/// offset when fully expanded.
+#[test]
+fn expansion_body_mid_flight_is_centre_aligned() {
+    let mut app = test_app_containment(Duration::from_millis(50));
+    let tile = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3ExpansionTile::new("Details")
+            .child("First row")
+            .content_height(80.0)
+            .spawn(parent, theme)
+    });
+    let parts = *app
+        .world()
+        .get::<Md3ExpansionTileParts>(tile)
+        .expect("expansion parts");
+    click_pointer(&mut app, parts.header);
+    let state = *app
+        .world()
+        .get::<Md3ExpansionTileState>(tile)
+        .expect("expansion state");
+    let factor = state.height_factor();
+    assert!(
+        factor > 0.0 && factor < 1.0,
+        "mid-flight factor was {factor}"
+    );
+    let offset = app
+        .world()
+        .get::<UiTransform>(parts.content)
+        .expect("content transform")
+        .translation
+        .y;
+    let expected = -(1.0 - factor) * 80.0 * 0.5;
+    assert!(
+        matches!(offset, Val::Px(value) if (value - expected).abs() < 0.01),
+        "centre-aligned offset should be {expected}, got {offset:?}"
+    );
+    for _ in 0..6 {
+        app.update();
+    }
+    let offset = app
+        .world()
+        .get::<UiTransform>(parts.content)
+        .expect("content transform")
+        .translation
+        .y;
+    assert_eq!(offset, Val::ZERO, "settled expansion has no offset");
+}
+
+/// Panel bodies crossfade (`AnimatedCrossFade` second child:
+/// `Interval(0.4, 1.0, fastOutSlowIn)` opacity on the controller,
+/// `expansion_panel.dart:460-470`): shortly after opening, the
+/// body is still (mostly) transparent even though its height has
+/// started growing; settled, it is fully opaque.
+#[test]
+fn expansion_panel_body_fades_in_on_the_crossfade_clock() {
+    let mut app = test_app_containment(Duration::from_millis(50));
+    let list = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3ExpansionPanelList::new()
+            .panel(Md3ExpansionPanel::new("Shipping").row("Main Street 1"))
+            .panel(Md3ExpansionPanel::new("Payment").row("Card"))
+            .spawn(parent, theme)
+    });
+    let wrappers: Vec<Entity> = children_of(&app, list)
+        .into_iter()
+        .filter(|entity| {
+            app.world()
+                .get::<Md3ExpansionPanelWrapper>(*entity)
+                .is_some()
+        })
+        .collect();
+    let tile = children_of(&app, wrappers[0])[0];
+    let parts = *app
+        .world()
+        .get::<Md3ExpansionTileParts>(tile)
+        .expect("first panel parts");
+    let icon = parts.icon.expect("first panel icon");
+    click_pointer(&mut app, icon);
+    let opacity = app
+        .world()
+        .get::<bevy_ui_foundation::display::UiOpacity>(parts.content)
+        .map_or(1.0, |opacity| opacity.0);
+    assert!(
+        opacity < 0.5,
+        "panel body should still be fading in shortly after opening, got opacity {opacity}"
+    );
+    for _ in 0..8 {
+        app.update();
+    }
+    let opacity = app
+        .world()
+        .get::<bevy_ui_foundation::display::UiOpacity>(parts.content)
+        .expect("panel content opacity after fade-in")
+        .0;
+    assert!(
+        (opacity - 1.0).abs() < 0.01,
+        "settled panel body should be opaque, got {opacity}"
+    );
+}
+
+/// Same hover path through the real picking interaction sync
+/// (`UiPlugin` harness): setting `PickingInteraction::Hovered` on
+/// the header must mirror into `Md3InteractionState.hovered` and
+/// publish the hover state alpha.
+#[test]
+fn expansion_header_picking_hover_publishes_state_alpha() {
+    use bevy::picking::hover::PickingInteraction;
+    use bevy_ui_material::core::interaction::Md3InteractionState;
+
+    let mut app = test_app_with_ui();
+    let tile = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3ExpansionTile::new("Details")
+            .child("First row")
+            .content_height(80.0)
+            .spawn(parent, theme)
+    });
+    let parts = *app
+        .world()
+        .get::<Md3ExpansionTileParts>(tile)
+        .expect("expansion parts");
+    let header = parts.header;
+    // The label column inside the header must not block the
+    // header's picking: a blocking layout node over the tap target
+    // keeps the header out of the hover map, so hover/press state
+    // never mirrors into `Md3InteractionState`.
+    let label_pickable = app
+        .world()
+        .get::<bevy::picking::Pickable>(parts.header_label)
+        .expect("header label pickable");
+    assert_eq!(
+        *label_pickable,
+        bevy::picking::Pickable::IGNORE,
+        "header label container must not block header picking"
+    );
+    app.world_mut()
+        .entity_mut(header)
+        .insert(PickingInteraction::Hovered);
+    for _ in 0..10 {
+        tick(&mut app, Duration::from_millis(10));
+    }
+    let state = app
+        .world()
+        .get::<Md3InteractionState>(header)
+        .expect("header interaction state");
+    assert!(
+        state.hovered,
+        "picking hover must mirror into Md3InteractionState"
+    );
+    let ripple = app
+        .world()
+        .get::<Md3RippleState>(header)
+        .expect("header ripple state");
+    assert!(
+        ripple.state_alpha > 0.03,
+        "hover state alpha should be published, got {}",
+        ripple.state_alpha
     );
 }

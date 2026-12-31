@@ -149,7 +149,11 @@ pub(super) fn expansion_hint(
 pub struct Md3ExpansionTileState {
     /// Whether the tile is expanded or expanding.
     pub expanded: bool,
-    /// Eased `0.0..=1.0` height factor of the body.
+    /// Linear animation-controller value in `0.0..=1.0`, mirroring
+    /// Flutter's `AnimationController` (`expansible.dart:389-402`):
+    /// the eased height factor is derived from it through
+    /// `expand_curve`/`collapse_curve` in [`Self::height_factor`],
+    /// so both directions ease the controller value itself.
     pub factor: TimedCurve,
     /// Duration of one expand or collapse transition in seconds.
     pub duration_secs: f32,
@@ -179,7 +183,7 @@ impl Md3ExpansionTileState {
         let duration_secs = u32_to_f32(duration_ms) / 1000.0;
         Self {
             expanded,
-            factor: TimedCurve::new(value, value, duration_secs, EasingCurve::EaseIn),
+            factor: TimedCurve::new(value, value, duration_secs, EasingCurve::Linear),
             duration_secs,
             expand_curve: EasingCurve::EaseIn,
             collapse_curve: EasingCurve::EaseIn,
@@ -193,10 +197,25 @@ impl Md3ExpansionTileState {
         self.expanded
     }
 
-    /// Current eased height factor in `0.0..=1.0`.
+    /// Raw linear controller value in `0.0..=1.0`, before easing:
+    /// Flutter's border/background tweens ease this value directly
+    /// (`expansion_tile.dart:696-717`).
+    #[must_use]
+    pub fn raw_factor(self) -> f32 {
+        self.factor.value().clamp(0.0, 1.0)
+    }
+
+    /// Current eased height factor in `0.0..=1.0`: the active curve
+    /// applied to the raw controller value, in both directions
+    /// (`CurvedAnimation` semantics, `expansible.dart:399-402`).
     #[must_use]
     pub fn height_factor(self) -> f32 {
-        self.factor.value().clamp(0.0, 1.0)
+        let curve = if self.expanded {
+            self.expand_curve
+        } else {
+            self.collapse_curve
+        };
+        curve.ease(self.raw_factor())
     }
 
     /// Current chevron rotation as a fraction of a full turn.
@@ -222,20 +241,19 @@ impl Md3ExpansionTileState {
 
     /// Requests `expanded` and starts the matching transition.
     ///
-    /// Retargeting mid-flight continues from the current rendered factor, so a
-    /// second tap never makes the body jump.
+    /// The controller keeps its current raw value and runs toward the
+    /// new target at the same speed (Flutter's
+    /// `AnimationController.forward()/reverse()`), so a mid-flight
+    /// retarget never jumps and takes proportionally less time.
     pub fn set_expanded(&mut self, expanded: bool) {
         if self.expanded == expanded {
             return;
         }
         self.expanded = expanded;
         self.factor.full_duration_secs = self.duration_secs.max(0.0);
-        self.factor.curve = if expanded {
-            self.expand_curve
-        } else {
-            self.collapse_curve
-        };
-        self.factor.set_target(if expanded { 1.0 } else { 0.0 });
+        self.factor.curve = EasingCurve::Linear;
+        self.factor
+            .set_target_proportional(if expanded { 1.0 } else { 0.0 });
     }
 
     /// Flips the expanded state.
@@ -275,8 +293,10 @@ impl Default for Md3ExpansionTileState {
 /// Flutter's Material 3 defaults are `textColor = onSurface`,
 /// `collapsedTextColor = onSurface`, `iconColor = primary`, and
 /// `collapsedIconColor = onSurfaceVariant` (`expansion_tile.dart:1140-1160`),
-/// with a transparent background and an `outlineVariant` top/bottom border in
-/// the expanded shape (`expansion_tile.dart:1146-1175`).
+/// with a transparent background and an `outline` top/bottom border in
+/// the expanded shape — `theme.dividerColor`, which resolves to
+/// `colorScheme.outline` in M3 (`expansion_tile.dart:826-827`,
+/// `theme_data.dart:455`).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3ExpansionTileStyle {
     /// Chevron role while expanded.
@@ -304,7 +324,7 @@ impl Default for Md3ExpansionTileStyle {
             collapsed_text_color: SemanticToken::OnSurface,
             background: None,
             collapsed_background: None,
-            border_color: SemanticToken::OutlineVariant,
+            border_color: SemanticToken::Outline,
         }
     }
 }
@@ -410,6 +430,10 @@ impl Md3ExpansionHeaderBuilder {
 /// The header builder is always retained because the header rebuilds on
 /// every toggle regardless of `maintain_state`.
 #[derive(Component, Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "public Flutter-parity config; flags mirror independent Flutter options"
+)]
 pub struct Md3ExpansionTileConfig {
     /// Whether tapping the header toggles (icon-only when `false`).
     pub can_tap_on_header: bool,
@@ -441,6 +465,24 @@ pub struct Md3ExpansionTileConfig {
     /// `ExpansionTile.splashColor`, `expansion_tile.dart:433,653`):
     /// bound onto the header's pressed tint at spawn.
     pub splash_color: Option<Color>,
+    /// The `expandedAlignment` the body `Align` uses (Flutter
+    /// `Alignment.center` by default, `expansion_tile.dart:686`):
+    /// the frame system offsets the clipped body content by it
+    /// while the height factor is mid-flight (`expansible.dart`
+    /// `ClipRect` + `Align(heightFactor:)`), so the visible slice
+    /// is the aligned window of the full body, not its top.
+    pub expanded_alignment: Option<(f32, f32)>,
+    /// Whether the body fades in on the panel crossfade clock
+    /// (`AnimatedCrossFade` second-child `Interval(0.4, 1.0,
+    /// fastOutSlowIn)`, `expansion_panel.dart:460-470`) instead of
+    /// staying opaque like an `ExpansionTile` body.
+    pub panel_crossfade: bool,
+    /// Whether the tile draws its top/bottom border and reserves its
+    /// `1 dp` thickness. Standalone tiles always do (Flutter's tile
+    /// shape carries a transparent border); expansion panels do not —
+    /// `MergeableMaterial` draws the inter-panel divider instead
+    /// (`expansion_panel.dart:486-490`).
+    pub show_borders: bool,
 }
 
 /// Marks the clickable header row of an expansion tile.
@@ -527,6 +569,12 @@ pub struct Md3ExpansionTile {
     expanded_cross_axis_alignment: Md3Align,
     trailing_glyph: Option<String>,
     pub(super) corner_radius_dp: Option<f32>,
+    /// Whether the tile draws/reserves its top/bottom borders
+    /// (panel tiles opt out; see [`Md3ExpansionTileConfig::show_borders`]).
+    pub(super) show_borders: bool,
+    /// Panel tiles only: fade the body on the crossfade clock (see
+    /// [`Md3ExpansionTileConfig::panel_crossfade`]).
+    pub(super) panel_crossfade: bool,
     header_builder: Option<Md3ExpansionHeaderBuilder>,
     content_builder: Option<Md3ExpansionContentBuilder>,
     pub(super) leading_entity: Option<Entity>,
@@ -573,6 +621,8 @@ impl Md3ExpansionTile {
             expanded_cross_axis_alignment: Md3Align::Center,
             trailing_glyph: None,
             corner_radius_dp: None,
+            show_borders: true,
+            panel_crossfade: false,
             header_builder: None,
             content_builder: None,
             leading_entity: None,
@@ -910,6 +960,8 @@ impl Md3ExpansionTile {
             expanded_cross_axis_alignment,
             trailing_glyph,
             corner_radius_dp,
+            show_borders,
+            panel_crossfade,
             header_builder,
             content_builder,
             leading_entity,
@@ -968,7 +1020,6 @@ impl Md3ExpansionTile {
         let mut state = Md3ExpansionTileState::with_duration(initially_expanded, duration_ms);
         state.expand_curve = expand_curve;
         state.collapse_curve = collapse_curve;
-        state.factor.curve = expand_curve;
         state.content_height_dp = content_height_dp.unwrap_or(0.0).max(0.0);
 
         // The header height follows the ListTile tiers (subtitle-aware,
@@ -1005,12 +1056,16 @@ impl Md3ExpansionTile {
                 // top and bottom borders only (no side borders), and the
                 // border-box height stacks header + borders (56 + 1 + 1 =
                 // 58 dp collapsed), matching Flutter's tile height.
-                border: UiRect::new(
-                    Val::ZERO,
-                    Val::ZERO,
-                    Val::Px(EXPANSION_TILE_BORDER_THICKNESS_DP),
-                    Val::Px(EXPANSION_TILE_BORDER_THICKNESS_DP),
-                ),
+                border: if show_borders {
+                    UiRect::new(
+                        Val::ZERO,
+                        Val::ZERO,
+                        Val::Px(EXPANSION_TILE_BORDER_THICKNESS_DP),
+                        Val::Px(EXPANSION_TILE_BORDER_THICKNESS_DP),
+                    )
+                } else {
+                    UiRect::ZERO
+                },
                 // WP-27-2/F27: the spawn-state shape (expanded or
                 // collapsed radii per corner); the frame system
                 // lerps between the two on every toggle.
@@ -1145,6 +1200,9 @@ impl Md3ExpansionTile {
             shape_radii,
             collapsed_shape_radii,
             splash_color,
+            expanded_alignment,
+            panel_crossfade,
+            show_borders,
         });
 
         if disabled {

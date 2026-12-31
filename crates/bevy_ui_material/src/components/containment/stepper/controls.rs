@@ -19,8 +19,8 @@
 
 use super::state::{
     Md3StepControlButton, Md3StepControlKind, Md3StepperScrollView,
-    STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP, STEPPER_CONTROLS_HEIGHT_DP,
-    STEPPER_CONTROLS_RADIUS_DP, step_control_disabled,
+    STEPPER_CONTROLS_BUTTON_HEIGHT_DP, STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP,
+    STEPPER_CONTROLS_HEIGHT_DP, STEPPER_CONTROLS_RADIUS_DP, step_control_disabled,
 };
 use super::transition::on_md3_step_control_activated;
 use crate::components::containment::{spawn_text, spawn_text_tinted};
@@ -30,9 +30,12 @@ use crate::core::interaction::Md3InteractionState;
 use crate::core::layout::Md3ScrollViewport;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
-use crate::foundations::theme::Md3Theme;
-use crate::foundations::typography::TypeScaleToken;
-use bevy::color::{Alpha, Color};
+use crate::foundations::state_layer::{
+    DISABLED_CONTENT_OPACITY, disabled_color, disabled_color_for,
+};
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
+use crate::foundations::typography::{Md3TextColorExplicit, TypeScaleToken};
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -148,10 +151,13 @@ pub(super) fn spawn_default_step_controls(
     } else {
         SemanticToken::OnPrimary
     };
+    // Cancel ink at Flutter's nominal alpha, re-solved so Bevy's
+    // linear blend over the surface equals Flutter's sRGB blend
+    // (`stepper.dart:613-616`).
     let cancel_color = if dark {
-        Color::WHITE.with_alpha(0.70)
+        disabled_color_for(&scheme, Color::WHITE, 0.70)
     } else {
-        Color::BLACK.with_alpha(0.54)
+        disabled_color_for(&scheme, Color::BLACK, 0.54)
     };
     let mut wrapper = parent.spawn(Node {
         flex_direction: FlexDirection::Column,
@@ -224,6 +230,16 @@ fn spawn_control_button(
     foreground: ControlForeground,
     margin_left: Val,
 ) {
+    let scheme = theme.color_scheme();
+    // A disabled step control paints no background and the disabled
+    // ink (`onSurface` 38 %), like Flutter's disabled `TextButton`
+    // (`stepper.dart:636-657`).
+    let background = if disabled { Color::NONE } else { background };
+    let foreground = if disabled {
+        ControlForeground::Tinted(disabled_color(&scheme, DISABLED_CONTENT_OPACITY))
+    } else {
+        foreground
+    };
     let mut a11y = Md3A11yMeta::new(Md3A11yRole::Button).with_label(label.to_owned());
     if disabled {
         a11y = a11y.with_disabled();
@@ -239,12 +255,16 @@ fn spawn_control_button(
         },
         BackgroundColor(background),
         Node {
-            height: Val::Px(STEPPER_CONTROLS_HEIGHT_DP),
+            // The M3 button visual is 40 dp high inside the 48 dp
+            // tap-target row (`stepper.dart:627-677` paints a
+            // `TextButton` in a `SizedBox(height: 48)` whose button
+            // surface is the standard 40 dp M3 height).
+            height: Val::Px(STEPPER_CONTROLS_BUTTON_HEIGHT_DP),
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
             padding: UiRect::axes(Val::Px(STEPPER_CONTROLS_BUTTON_PADDING_DP), Val::ZERO),
-            margin: UiRect::new(margin_left, Val::ZERO, Val::ZERO, Val::ZERO),
+            margin: UiRect::new(margin_left, Val::ZERO, Val::Px(4.0), Val::Px(4.0)),
             border_radius: BorderRadius::all(Val::Px(STEPPER_CONTROLS_RADIUS_DP)),
             flex_shrink: 0.0,
             ..Node::default()
@@ -254,6 +274,14 @@ fn spawn_control_button(
         button.insert((Md3Disabled, InteractionDisabled));
     } else {
         button.insert((TabIndex(0), Md3FocusRing::new()));
+        // Bind an enabled light-scheme Continue background to its
+        // token so the stepper cross-fade's `ThemeColorAlpha` can
+        // fade it with the rest of the body.
+        if kind == Md3StepControlKind::Continue
+            && background == scheme.color(SemanticToken::Primary)
+        {
+            button.insert(ThemeBackgroundColor::new(SemanticToken::Primary));
+        }
     }
     button.observe(on_md3_step_control_activated);
     button.with_children(|content| match foreground {
@@ -267,13 +295,20 @@ fn spawn_control_button(
             );
         }
         ControlForeground::Tinted(color) => {
-            spawn_text_tinted(
+            let entity = spawn_text_tinted(
                 content,
                 theme,
                 label.to_owned(),
                 color,
                 TypeScaleToken::LabelLarge,
             );
+            // Protect the deliberate tint from the typography sync's
+            // slot-colour write (the cross-fade walk rewrites this
+            // TextColor every frame during step changes).
+            content
+                .commands()
+                .entity(entity)
+                .insert(Md3TextColorExplicit);
         }
     });
 }

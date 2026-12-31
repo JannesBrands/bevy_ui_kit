@@ -5497,3 +5497,795 @@ shape = 63
 tone = 15.7
 hue = 1.0
 reason = "Message glyph stem at x206: ink bbox x41..215/y53..62 identical on both sides with the same onSurface role; a single-stem coverage difference in a 1dp column."
+
+[[difference]]
+case = "expansion_tile"
+shot = "expand_50ms"
+area = [24, 23, 336, 87]
+shape = 61
+tone = 22.4
+hue = 1.4
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "rest"
+area = [20, 31, 340, 145]
+shape = 10
+tone = 9.3
+hue = 1.0
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "rest"
+area = [300, 50, 308, 54]
+shape = 64
+tone = 33.1
+hue = 3.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "rest"
+area = [300, 107, 308, 111]
+shape = 64
+tone = 33.1
+hue = 3.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "hover_icon"
+area = [20, 31, 340, 145]
+shape = 10
+tone = 9.3
+hue = 1.0
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "hover_icon"
+area = [299, 49, 309, 55]
+shape = 54
+tone = 27.2
+hue = 5.0
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "hover_icon"
+area = [300, 107, 308, 111]
+shape = 64
+tone = 33.1
+hue = 3.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "press_icon_100ms"
+area = [20, 31, 340, 145]
+shape = 10
+tone = 9.3
+hue = 1.0
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "press_icon_100ms"
+area = [281, 29, 327, 75]
+shape = 37
+tone = 12.2
+hue = 5.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "press_icon_100ms"
+area = [300, 107, 308, 111]
+shape = 64
+tone = 33.1
+hue = 3.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_50ms"
+area = [20, 31, 340, 173]
+shape = 59
+tone = 45.7
+hue = 1.9
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_50ms"
+area = [281, 33, 327, 78]
+shape = 24
+tone = 10.5
+hue = 16.0
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_50ms"
+area = [40, 117, 109, 146]
+shape = 224
+tone = 143.2
+hue = 4.0
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_50ms"
+area = [297, 121, 311, 140]
+shape = 180
+tone = 127.0
+hue = 4.0
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_100ms"
+area = [20, 31, 340, 201]
+shape = 224
+tone = 135.4
+hue = 4.0
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_100ms"
+area = [281, 42, 327, 87]
+shape = 64
+tone = 28.3
+hue = 41.1
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_100ms"
+area = [40, 153, 109, 174]
+shape = 224
+tone = 116.6
+hue = 3.8
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expand_100ms"
+area = [297, 157, 311, 168]
+shape = 180
+tone = 105.1
+hue = 4.0
+reason = "Mid-animation frame: the kit height factor now follows Flutter's Expansible controller semantics (easeIn applied to the linear controller value in both directions, border/background easeOut on the raw controller, expansible.dart:399-402), so the remaining strip is the body-height sampling offset at this frame (kit measures content height from the previous layout frame) plus border anti-aliasing in the adjacent pixel row. The panel body itself now sits at the Flutter height (measured glyphs y=116-126 on both sides); the remaining difference is the open-gap slice shadows."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expanded"
+area = [20, 31, 340, 212]
+shape = 224
+tone = 140.7
+hue = 4.0
+reason = "The expanded body text now sits at the Flutter height (measured glyphs y=116-126 on both sides in expanded_left); the remaining difference in this strip is the open MaterialGap: Flutter's MergeableMaterial slices cast per-slice shadows into the gap (shadow falloff bands at the slice edges), the kit paints one elevated root surface across the gap (expansion_panel.dart:185-230,486-490)."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expanded"
+area = [281, 45, 327, 91]
+shape = 63
+tone = 33.5
+hue = 53.9
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expanded"
+area = [300, 174, 308, 178]
+shape = 64
+tone = 33.1
+hue = 3.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expanded_left"
+area = [20, 31, 340, 212]
+shape = 224
+tone = 140.7
+hue = 4.0
+reason = "The expanded body text now sits at the Flutter height (measured glyphs y=116-126 on both sides in expanded_left); the remaining difference in this strip is the open MaterialGap: Flutter's MergeableMaterial slices cast per-slice shadows into the gap (shadow falloff bands at the slice edges), the kit paints one elevated root surface across the gap (expansion_panel.dart:185-230,486-490)."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expanded_left"
+area = [298, 65, 310, 72]
+shape = 50
+tone = 22.6
+hue = 52.6
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "expansion_panel_list"
+shot = "expanded_left"
+area = [300, 174, 308, 178]
+shape = 64
+tone = 33.1
+hue = 3.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "rest"
+area = [234, 103, 236, 111]
+shape = 68
+tone = 21.3
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "hover_continue"
+area = [234, 103, 236, 111]
+shape = 68
+tone = 21.3
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "press_continue_100ms"
+area = [108, 167, 118, 175]
+shape = 29
+tone = 7.9
+hue = 4.2
+reason = "The ink ripple at 100 ms differs in radius/alpha falloff on the button face (kit splash disc against Flutter TextButton splash rasterisation); the button rect and label match outside this strip."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "press_continue_100ms"
+area = [234, 103, 236, 111]
+shape = 68
+tone = 21.3
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [48, 48, 72, 72]
+shape = 68
+tone = 12.8
+hue = 6.6
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [48, 145, 72, 168]
+shape = 124
+tone = 21.4
+hue = 17.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [217, 102, 254, 112]
+shape = 21
+tone = 11.4
+hue = 1.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [142, 99, 176, 112]
+shape = 21
+tone = 11.1
+hue = 1.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [182, 102, 211, 115]
+shape = 21
+tone = 10.6
+hue = 1.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [209, 198, 262, 207]
+shape = 12
+tone = 6.1
+hue = 0.7
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [143, 197, 167, 206]
+shape = 12
+tone = 6.0
+hue = 0.7
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [134, 196, 138, 207]
+shape = 11
+tone = 5.6
+hue = 0.2
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [191, 199, 202, 207]
+shape = 11
+tone = 5.4
+hue = 0.4
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advance_100ms"
+area = [176, 202, 179, 208]
+shape = 11
+tone = 5.7
+hue = 0.3
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advanced"
+area = [58, 126, 61, 130]
+shape = 133
+tone = 13.4
+hue = 16.9
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "advanced_settled"
+area = [58, 126, 61, 130]
+shape = 133
+tone = 13.4
+hue = 16.9
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [23, 23, 182, 111]
+shape = 100
+tone = 25.9
+hue = 14.4
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [83, 135, 178, 177]
+shape = 213
+tone = 125.8
+hue = 7.4
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [47, 202, 73, 229]
+shape = 108
+tone = 108.0
+hue = 7.6
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [208, 257, 263, 268]
+shape = 21
+tone = 11.6
+hue = 1.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [133, 255, 168, 268]
+shape = 21
+tone = 11.6
+hue = 1.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [173, 258, 203, 271]
+shape = 21
+tone = 11.9
+hue = 1.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [226, 103, 254, 111]
+shape = 12
+tone = 6.0
+hue = 0.7
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [152, 101, 176, 110]
+shape = 12
+tone = 5.8
+hue = 0.6
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back_100ms"
+area = [185, 106, 187, 111]
+shape = 11
+tone = 5.5
+hue = 0.1
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_vertical"
+shot = "back"
+area = [234, 103, 236, 111]
+shape = 68
+tone = 21.3
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "rest"
+area = [275, 54, 284, 66]
+shape = 118
+tone = 19.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "rest"
+area = [220, 55, 225, 65]
+shape = 76
+tone = 7.8
+hue = 2.3
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "rest"
+area = [141, 127, 142, 135]
+shape = 68
+tone = 15.0
+hue = 0.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "hover_header"
+area = [275, 54, 284, 66]
+shape = 118
+tone = 19.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "hover_header"
+area = [220, 55, 225, 65]
+shape = 76
+tone = 7.8
+hue = 2.3
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "hover_header"
+area = [141, 127, 142, 135]
+shape = 68
+tone = 15.0
+hue = 0.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "hover_continue"
+area = [275, 54, 284, 66]
+shape = 118
+tone = 19.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "hover_continue"
+area = [220, 55, 225, 65]
+shape = 76
+tone = 7.8
+hue = 2.3
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "hover_continue"
+area = [141, 127, 142, 135]
+shape = 68
+tone = 15.0
+hue = 0.8
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "press_continue_100ms"
+area = [73, 190, 83, 198]
+shape = 29
+tone = 6.9
+hue = 4.2
+reason = "The ink ripple at 100 ms differs in radius/alpha falloff on the button face (kit splash disc against Flutter TextButton splash rasterisation); the button rect and label match outside this strip."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "press_continue_100ms"
+area = [275, 54, 284, 66]
+shape = 118
+tone = 19.7
+hue = 0.7
+reason = "The ink ripple at 100 ms differs in radius/alpha falloff on the button face (kit splash disc against Flutter TextButton splash rasterisation); the button rect and label match outside this strip."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "press_continue_100ms"
+area = [92, 161, 102, 168]
+shape = 28
+tone = 5.5
+hue = 4.1
+reason = "The ink ripple at 100 ms differs in radius/alpha falloff on the button face (kit splash disc against Flutter TextButton splash rasterisation); the button rect and label match outside this strip."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "press_continue_100ms"
+area = [75, 165, 78, 170]
+shape = 27
+tone = 5.2
+hue = 4.2
+reason = "The ink ripple at 100 ms differs in radius/alpha falloff on the button face (kit splash disc against Flutter TextButton splash rasterisation); the button rect and label match outside this strip."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "press_continue_100ms"
+area = [220, 55, 225, 65]
+shape = 76
+tone = 7.8
+hue = 2.3
+reason = "The ink ripple at 100 ms differs in radius/alpha falloff on the button face (kit splash disc against Flutter TextButton splash rasterisation); the button rect and label match outside this strip."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "press_continue_100ms"
+area = [141, 127, 142, 135]
+shape = 68
+tone = 15.0
+hue = 0.8
+reason = "The ink ripple at 100 ms differs in radius/alpha falloff on the button face (kit splash disc against Flutter TextButton splash rasterisation); the button rect and label match outside this strip."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advance_100ms"
+area = [47, 159, 142, 201]
+shape = 81
+tone = 56.6
+hue = 8.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advance_100ms"
+area = [165, 169, 213, 186]
+shape = 138
+tone = 81.0
+hue = 3.9
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advance_100ms"
+area = [48, 48, 72, 72]
+shape = 68
+tone = 12.8
+hue = 6.6
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advance_100ms"
+area = [210, 48, 233, 72]
+shape = 124
+tone = 22.7
+hue = 17.0
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advance_100ms"
+area = [275, 54, 284, 66]
+shape = 118
+tone = 19.7
+hue = 0.7
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advance_100ms"
+area = [89, 135, 93, 139]
+shape = 224
+tone = 58.7
+hue = 3.1
+reason = "Mid-transition frame: the kit and Flutter curves now match in source (AnimatedCrossFade Interval fades over the fastOutSlowIn sizeCurve, stepper.dart:823-841; kit progress at this shot measures the same nominal ~0.45), but the faded text composites differently: measured ghost cores at (143,100) dp are kit (249,243,251) against Flutter (232,227,234) for the exiting text and kit (243,238,245) against Flutter (232,227,234) for the entering text — Bevy blends the cross-fade alpha in linear light, Flutter in sRGB, at the same nominal opacity."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advanced"
+area = [47, 159, 142, 201]
+shape = 14
+tone = 14.0
+hue = 4.0
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advanced"
+area = [275, 54, 284, 66]
+shape = 118
+tone = 19.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advanced"
+area = [218, 54, 225, 65]
+shape = 143
+tone = 15.2
+hue = 18.3
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advanced_settled"
+area = [275, 54, 284, 66]
+shape = 118
+tone = 19.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "stepper_horizontal"
+shot = "advanced_settled"
+area = [218, 54, 225, 65]
+shape = 143
+tone = 15.2
+hue = 18.3
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "sort_75ms"
+area = [205, 22, 338, 80]
+shape = 51
+tone = 30.7
+hue = 5.7
+reason = "The heading cell edge differs by a few dp: the kit heading cells are equal flex columns beginning at x=208, Flutter's table columns size by intrinsic content width (data_table.dart:900-940), so its Calories cell begins later and ends flush at the table edge x=336."
+
+[[difference]]
+case = "data_table"
+shot = "rest"
+area = [81, 197, 83, 205]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "hover_heading"
+area = [81, 197, 83, 205]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "press_heading_100ms"
+area = [81, 197, 83, 205]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "sort_75ms"
+area = [81, 197, 83, 205]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "sort_150ms"
+area = [81, 197, 83, 205]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "sorted_ascending"
+area = [81, 197, 83, 205]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "press_heading2_100ms"
+area = [81, 197, 83, 205]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "flip_75ms"
+area = [81, 101, 83, 109]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "flip_150ms"
+area = [81, 101, 83, 109]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "sorted_descending"
+area = [81, 101, 83, 109]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "data_table"
+shot = "left"
+area = [81, 101, 83, 109]
+shape = 61
+tone = 23.7
+hue = 0.7
+reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."

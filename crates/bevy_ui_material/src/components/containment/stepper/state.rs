@@ -70,6 +70,11 @@ pub const fn stepper_horizontal_header_height(has_label: bool) -> f32 {
 /// (`SizedBox(height: 48.0)`, `stepper.dart:629-630`).
 pub const STEPPER_CONTROLS_HEIGHT_DP: f32 = 48.0;
 
+/// Visual height of a default step-control button in dp: the
+/// standard M3 button height painted inside the `48 dp` tap-target
+/// row (`stepper.dart:627-677`).
+pub const STEPPER_CONTROLS_BUTTON_HEIGHT_DP: f32 = 40.0;
+
 /// Top padding above the controls row in dp
 /// (`Padding(top: 16.0)`, `stepper.dart:627-628`).
 pub const STEPPER_CONTROLS_TOP_PADDING_DP: f32 = 16.0;
