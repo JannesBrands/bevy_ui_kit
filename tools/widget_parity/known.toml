@@ -5807,7 +5807,7 @@ reason = "Mid-transition frame: the kit and Flutter curves now match in source (
 [[difference]]
 case = "stepper_vertical"
 shot = "back_100ms"
-area = [226, 103, 254, 111]
+area = [201, 103, 254, 111]
 shape = 12
 tone = 6.0
 hue = 0.7
