@@ -251,7 +251,7 @@ pub(crate) fn drive(
     mut state: ResMut<'_, DriverState>,
     mut strategy: ResMut<'_, TimeUpdateStrategy>,
     mut theme: Option<ResMut<'_, Md3Theme>>,
-    cupertino_theme: Option<Res<'_, CupertinoThemeData>>,
+    mut cupertino_theme: Option<ResMut<'_, CupertinoThemeData>>,
     fonts: Res<'_, FontHandles>,
     asset_server: Res<'_, AssetServer>,
     mut focus: Option<ResMut<'_, InputFocus>>,
@@ -278,6 +278,16 @@ pub(crate) fn drive(
                 bevy_ui_material::foundations::theme::LayoutDirection::Rtl
             } else {
                 bevy_ui_material::foundations::theme::LayoutDirection::Ltr
+            };
+        }
+        // Cupertino cases read `CupertinoThemeData::direction`; set it
+        // on the same transition so `"direction": "rtl"` works for
+        // both systems (#375).
+        if let Some(theme) = cupertino_theme.as_deref_mut() {
+            theme.direction = if rtl {
+                bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Rtl
+            } else {
+                bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Ltr
             };
         }
     }

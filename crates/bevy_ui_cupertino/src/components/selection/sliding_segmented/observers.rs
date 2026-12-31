@@ -742,8 +742,12 @@ pub(super) fn on_sliding_segment_cancel(
 }
 
 /// Arrow/`Home`/`End` keys on a focused segment rove focus *and*
-/// selection to the next enabled segment (wrapping for arrows; RTL
-/// mirrors Left/Right), through the Bevy `RadioGroup` proposal pair.
+/// selection to the next enabled segment (wrapping for arrows),
+/// through the Bevy `RadioGroup` proposal pair. Like Flutter's
+/// `RadioGroup` shortcuts (`radio_group.dart:97-100`), horizontal
+/// arrows step through reading order unconditionally: in RTL the
+/// row is mirrored, so Right advances to the segment physically on
+/// its left (#375).
 ///
 /// Bevy's group key handler only fires when the group root itself
 /// is focused; a click or programmatic/tab focus lands on the
@@ -760,8 +764,6 @@ pub(super) fn on_sliding_segment_cancel(
 )]
 pub(super) fn on_sliding_segment_focused_input(
     mut input: On<FocusedInput<KeyboardInput>>,
-    theme: Option<Res<CupertinoThemeData>>,
-    scopes: Query<&CupertinoThemeScope>,
     segments_q: Query<&CupertinoControlPart>,
     parents: Query<&ChildOf>,
     controls: Query<(&CupertinoSlidingSegmentedControlState, &Children)>,
@@ -786,7 +788,6 @@ pub(super) fn on_sliding_segment_focused_input(
     if event.state != ButtonState::Pressed || event.repeat {
         return;
     }
-    let rtl = text_direction_scoped(parent.parent(), theme.as_deref(), &scopes, &parents).is_rtl();
     let Some(current) = index_of_segment_value(&state.values, value) else {
         return;
     };
@@ -796,8 +797,8 @@ pub(super) fn on_sliding_segment_focused_input(
         .map(|candidate| !state.is_segment_disabled(*candidate))
         .collect();
     let next = match event.key_code {
-        KeyCode::ArrowRight | KeyCode::ArrowDown => roving_next_index(&enabled, current, !rtl),
-        KeyCode::ArrowLeft | KeyCode::ArrowUp => roving_next_index(&enabled, current, rtl),
+        KeyCode::ArrowRight | KeyCode::ArrowDown => roving_next_index(&enabled, current, true),
+        KeyCode::ArrowLeft | KeyCode::ArrowUp => roving_next_index(&enabled, current, false),
         KeyCode::Home => enabled.iter().position(|segment_enabled| *segment_enabled),
         KeyCode::End => enabled.iter().rposition(|segment_enabled| *segment_enabled),
         _ => return,
