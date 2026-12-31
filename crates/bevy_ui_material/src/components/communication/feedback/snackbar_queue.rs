@@ -488,6 +488,12 @@ impl Md3SnackbarEntry {
             )
     }
 
+    /// Whether the entry expires on its own, so its timer has to run.
+    #[must_use]
+    pub const fn has_timer(&self) -> bool {
+        !self.persist && self.duration_secs.is_some()
+    }
+
     /// Advances the visibility timer and returns `true` when it expired.
     ///
     /// A persistent snackbar's timer never runs (Flutter only creates the
@@ -495,7 +501,7 @@ impl Md3SnackbarEntry {
     /// frozen and the return is always `false`.
     #[must_use]
     pub const fn advance(&mut self, delta_secs: f32) -> bool {
-        if self.persist || self.duration_secs.is_none() {
+        if !self.has_timer() {
             return false;
         }
         if delta_secs.is_finite() && delta_secs > 0.0 {
@@ -559,7 +565,7 @@ impl Md3SnackbarEntry {
 /// through the returned surface / [`Self::action_entity`] on its entry.
 ///
 /// [`Self::action_entity`]: Md3SnackbarEntry::action_entity
-#[derive(Resource, Debug, Default, Clone)]
+#[derive(Resource, Debug, Default, Clone, PartialEq)]
 pub struct Md3SnackbarQueue {
     entries: VecDeque<Md3SnackbarEntry>,
     next_id: u64,

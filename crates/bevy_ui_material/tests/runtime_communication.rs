@@ -138,6 +138,8 @@ mod badges_and_avatars;
 mod banners;
 #[path = "runtime_communication/circular_progress.rs"]
 mod circular_progress;
+#[path = "runtime_communication/idle_change_marks.rs"]
+mod idle_change_marks;
 #[path = "runtime_communication/linear_progress.rs"]
 mod linear_progress;
 #[path = "runtime_communication/loading_indicators.rs"]

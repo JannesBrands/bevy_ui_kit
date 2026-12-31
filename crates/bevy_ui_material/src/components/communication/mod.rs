@@ -253,6 +253,11 @@ pub fn advance_snackbar_queue_system(
     mut queue: ResMut<Md3SnackbarQueue>,
     surfaces: Query<(&Md3SnackbarEntry, &Md3SnackbarTransition)>,
 ) {
+    // Read-only check first: borrowing the queue mutably marks it changed
+    // even when no timer runs (empty queue or persistent front entry).
+    if !queue.current().is_some_and(Md3SnackbarEntry::has_timer) {
+        return;
+    }
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     let front_entering = queue.current().is_some_and(|front| {
         let mut has_surface = false;
@@ -268,7 +273,13 @@ pub fn advance_snackbar_queue_system(
     if front_entering {
         return;
     }
-    if let Some(entry) = queue.advance_timer(delta_secs)
+    // Advance on a copy so a zero delta (or an already frozen clock)
+    // does not mark the queue changed; `set_if_neq` only writes when
+    // the timer actually moved or the front entry expired.
+    let mut next = queue.clone();
+    let expired = next.advance_timer(delta_secs);
+    queue.set_if_neq(next);
+    if let Some(entry) = expired
         && let Some(entity) = entry.entity
     {
         commands.trigger(Md3Dismissed {
@@ -320,10 +331,16 @@ pub fn advance_standalone_snackbar_timers_system(
 ) {
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     for (entity, mut entry, transition) in &mut surfaces {
-        if transition.exiting || transition.enter < 1.0 {
+        if transition.exiting || transition.enter < 1.0 || !entry.has_timer() {
             continue;
         }
-        if entry.advance(delta_secs) {
+        // Advance on a copy with `set_if_neq`, like the loading/refresh
+        // clocks, so a zero delta does not mark the entry changed.
+        let current: &Md3SnackbarEntry = &entry;
+        let mut next = current.clone();
+        let expired = next.advance(delta_secs);
+        entry.set_if_neq(next);
+        if expired {
             let target = entry.entity.unwrap_or(entity);
             commands.trigger(Md3Dismissed {
                 entity: target,
@@ -337,7 +354,9 @@ pub fn advance_standalone_snackbar_timers_system(
 ///
 /// The system reads Reduced Motion from [`Md3Theme`] and freezes the animation
 /// when it is enabled. Missing [`Time`] or [`Md3Theme`] resources are tolerated
-/// so the system can run in headless tests.
+/// so the system can run in headless tests. The advance runs on a copy with
+/// `set_if_neq`, so a determinate (or reduced-motion frozen) indicator at
+/// rest marks nothing changed.
 pub fn advance_progress_indicators_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
@@ -346,7 +365,10 @@ pub fn advance_progress_indicators_system(
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
     for mut indicator in &mut indicators {
-        indicator.advance(delta_secs, reduced_motion);
+        let current: &Md3ProgressState = &indicator;
+        let mut next = current.clone();
+        next.advance(delta_secs, reduced_motion);
+        indicator.set_if_neq(next);
     }
 }
 
