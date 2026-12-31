@@ -7,37 +7,68 @@
 use std::time::Duration;
 
 use bevy::app::{App, Last, Update};
+use bevy::color::Color;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::query::Changed;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Query, Res, ResMut};
-use bevy::prelude::{Entity, MinimalPlugins};
+use bevy::math::Vec2;
+use bevy::picking::hover::PickingInteraction;
+use bevy::prelude::{BackgroundColor, ComputedNode, Entity, MinimalPlugins, Node};
 use bevy::time::TimeUpdateStrategy;
+use bevy::ui::{UiTransform, Val};
 
+use bevy_ui_material::components::communication::avatar::{
+    Md3CircleAvatarState, Md3CircleAvatarTransition, advance_avatar_transitions_system,
+};
+use bevy_ui_material::components::communication::banner::{
+    Md3BannerClipContent, Md3BannerTransition, advance_banner_transitions_system,
+    sync_banner_transition_nodes_system,
+};
 use bevy_ui_material::components::communication::feedback::Md3StandaloneSnackbar;
+use bevy_ui_material::components::communication::feedback::advance_snackbar_transitions_system;
 use bevy_ui_material::components::communication::{
-    Md3ProgressKind, Md3ProgressShape, Md3ProgressState, Md3Snackbar, Md3SnackbarEntry,
-    Md3SnackbarQueue, Md3SnackbarTransition, advance_progress_indicators_system,
-    advance_snackbar_queue_system, advance_standalone_snackbar_timers_system,
+    Md3CommunicationPlugin, Md3ProgressKind, Md3ProgressShape, Md3ProgressState, Md3Snackbar,
+    Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarTransition, Md3TooltipState,
+    advance_progress_indicators_system, advance_snackbar_queue_system,
+    advance_standalone_snackbar_timers_system,
 };
 
 /// Per-test `Changed` tallies collected by the probe system.
-#[derive(Resource, Default)]
+#[derive(Resource, Default, Clone)]
 struct Marked {
     progress: usize,
     queue: usize,
     standalone: usize,
+    banner: usize,
+    snackbar_transition: usize,
+    avatar_transition: usize,
+    tooltip: usize,
+    node: usize,
+    background: usize,
 }
 
 fn probe(
     progress: Query<(), Changed<Md3ProgressState>>,
     queue: Res<Md3SnackbarQueue>,
     standalone: Query<(), Changed<Md3SnackbarEntry>>,
+    banner: Query<(), Changed<Md3BannerTransition>>,
+    snackbar_transition: Query<(), Changed<Md3SnackbarTransition>>,
+    avatar_transition: Query<(), Changed<Md3CircleAvatarTransition>>,
+    tooltip: Query<(), Changed<Md3TooltipState>>,
+    node: Query<(), Changed<Node>>,
+    background: Query<(), Changed<BackgroundColor>>,
     mut marked: ResMut<Marked>,
 ) {
     marked.progress += progress.iter().count();
     marked.queue += usize::from(queue.is_changed());
     marked.standalone += standalone.iter().count();
+    marked.banner += banner.iter().count();
+    marked.snackbar_transition += snackbar_transition.iter().count();
+    marked.avatar_transition += avatar_transition.iter().count();
+    marked.tooltip += tooltip.iter().count();
+    marked.node += node.iter().count();
+    marked.background += background.iter().count();
 }
 
 fn idle_app() -> App {
@@ -206,4 +237,362 @@ fn a_timed_standalone_snackbar_expires() {
         entry.elapsed_secs
     );
     assert!(entry.is_expired());
+}
+
+// --- Second group (issue #370 follow-up): the other transition/drive
+// systems of the communication module, measured on resting instances.
+
+/// Minimal app registering exactly one extra `Update` system.
+fn single_system_app(register: impl FnOnce(&mut App)) -> App {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            16,
+        )))
+        .init_resource::<Md3SnackbarQueue>()
+        .init_resource::<Marked>()
+        .add_systems(Last, probe);
+    register(&mut app);
+    app
+}
+
+/// Warms up `warmup` frames (animations settle, spawn marks clear),
+/// zeroes the tallies, then counts over `frames` idle frames.
+fn settled_marks(app: &mut App, warmup: usize, frames: usize) -> Marked {
+    for _ in 0..warmup {
+        app.update();
+    }
+    *app.world_mut().resource_mut::<Marked>() = Marked::default();
+    for _ in 0..frames {
+        app.update();
+    }
+    app.world().resource::<Marked>().clone()
+}
+
+fn reset_marks(app: &mut App) {
+    *app.world_mut().resource_mut::<Marked>() = Marked::default();
+}
+
+#[test]
+fn a_settled_banner_transition_is_not_marked() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, advance_banner_transitions_system);
+    });
+    let entity = app.world_mut().spawn(Md3BannerTransition::default()).id();
+    // Default starts at enter 0 and animates to shown (~250 ms);
+    // 40 warm-up frames (640 ms) settle it, then idle must be silent.
+    let marks = settled_marks(&mut app, 40, 60);
+    assert_eq!(marks.banner, 0);
+    #[allow(deprecated)]
+    let enter = app
+        .world()
+        .get::<Md3BannerTransition>(entity)
+        .expect("banner transition")
+        .enter;
+    assert!(
+        (enter - 1.0).abs() < 1e-4,
+        "banner settled shown, enter {enter}"
+    );
+}
+
+#[test]
+fn a_banner_transition_still_animates_and_marks_while_moving() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, advance_banner_transitions_system);
+    });
+    let entity = app.world_mut().spawn(Md3BannerTransition::default()).id();
+    reset_marks(&mut app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(
+        app.world().resource::<Marked>().banner > 0,
+        "moving banner marks changed"
+    );
+    for _ in 0..40 {
+        app.update();
+    }
+    #[allow(deprecated)]
+    let enter = app
+        .world()
+        .get::<Md3BannerTransition>(entity)
+        .expect("banner transition")
+        .enter;
+    assert!(
+        (enter - 1.0).abs() < 1e-4,
+        "banner entrance completed, enter {enter}"
+    );
+}
+
+#[test]
+fn a_completed_snackbar_transition_is_not_marked() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, advance_snackbar_transitions_system);
+    });
+    app.world_mut().spawn(Md3SnackbarTransition {
+        enter: 1.0,
+        ..Default::default()
+    });
+    assert_eq!(settled_marks(&mut app, 5, 60).snackbar_transition, 0);
+}
+
+#[test]
+fn a_snackbar_transition_still_animates_and_marks_while_moving() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, advance_snackbar_transitions_system);
+    });
+    let entity = app.world_mut().spawn(Md3SnackbarTransition::default()).id();
+    reset_marks(&mut app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(
+        app.world().resource::<Marked>().snackbar_transition > 0,
+        "entering snackbar marks changed"
+    );
+    for _ in 0..40 {
+        app.update();
+    }
+    let transition = app
+        .world()
+        .get::<Md3SnackbarTransition>(entity)
+        .expect("snackbar transition");
+    assert!(
+        (transition.enter - 1.0).abs() < 1e-4,
+        "snackbar entrance completed, enter {}",
+        transition.enter
+    );
+}
+
+#[test]
+fn a_resting_avatar_transition_is_not_marked() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, advance_avatar_transitions_system);
+    });
+    let background = Color::srgb(0.25, 0.5, 0.75);
+    app.world_mut().spawn((
+        Md3CircleAvatarState {
+            initials: Some("AB".to_owned()),
+            min_diameter_dp: 40.0,
+            max_diameter_dp: Some(40.0),
+            label: None,
+            background_color: Some(background),
+            foreground_color: None,
+        },
+        Md3CircleAvatarTransition::resting(40.0, background),
+        Node::default(),
+        BackgroundColor(background),
+    ));
+    let marks = settled_marks(&mut app, 5, 60);
+    assert_eq!(marks.avatar_transition, 0);
+    assert_eq!(marks.node, 0);
+    assert_eq!(marks.background, 0);
+}
+
+#[test]
+fn an_avatar_target_change_still_lerps_and_marks() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, advance_avatar_transitions_system);
+    });
+    let background = Color::srgb(0.25, 0.5, 0.75);
+    let entity = app
+        .world_mut()
+        .spawn((
+            Md3CircleAvatarState {
+                initials: Some("AB".to_owned()),
+                min_diameter_dp: 40.0,
+                max_diameter_dp: Some(40.0),
+                label: None,
+                background_color: Some(background),
+                foreground_color: None,
+            },
+            Md3CircleAvatarTransition::resting(40.0, background),
+            Node::default(),
+            BackgroundColor(background),
+        ))
+        .id();
+    for _ in 0..5 {
+        app.update();
+    }
+    app.world_mut()
+        .entity_mut(entity)
+        .get_mut::<Md3CircleAvatarState>()
+        .expect("avatar state")
+        .min_diameter_dp = 80.0;
+    reset_marks(&mut app);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(
+        app.world().resource::<Marked>().avatar_transition > 0,
+        "avatar lerp marks changed while moving"
+    );
+    for _ in 0..40 {
+        app.update();
+    }
+    let transition = app
+        .world()
+        .get::<Md3CircleAvatarTransition>(entity)
+        .expect("avatar transition");
+    assert!(
+        (transition.displayed_diameter_dp - 80.0).abs() < 1e-3,
+        "avatar settled at new diameter, got {}",
+        transition.displayed_diameter_dp
+    );
+    let node = app.world().get::<Node>(entity).expect("avatar node");
+    assert_eq!(node.width, Val::Px(80.0));
+    // Settled again: further idle frames are silent.
+    assert_eq!(settled_marks(&mut app, 2, 60).avatar_transition, 0);
+}
+
+#[test]
+fn a_resting_tooltip_state_is_not_marked() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            16,
+        )))
+        .add_plugins(Md3CommunicationPlugin)
+        .init_resource::<Marked>()
+        .add_systems(Last, probe);
+    app.world_mut().spawn(Md3TooltipState::default());
+    assert_eq!(settled_marks(&mut app, 5, 60).tooltip, 0);
+}
+
+#[test]
+fn a_tooltip_long_press_still_shows_and_hides() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            16,
+        )))
+        .add_plugins(Md3CommunicationPlugin)
+        .init_resource::<Marked>()
+        .add_systems(Last, probe);
+    let state = Md3TooltipState {
+        long_press_delay_secs: 0.05,
+        show_duration_secs: 0.05,
+        ..Default::default()
+    };
+    let entity = app
+        .world_mut()
+        .spawn((state, PickingInteraction::Pressed))
+        .id();
+    reset_marks(&mut app);
+    let mut shown = false;
+    for _ in 0..30 {
+        app.update();
+        if app
+            .world()
+            .get::<Md3TooltipState>(entity)
+            .is_some_and(Md3TooltipState::is_visible)
+        {
+            shown = true;
+            break;
+        }
+    }
+    assert!(shown, "long press showed the tooltip");
+    assert!(
+        app.world().resource::<Marked>().tooltip > 0,
+        "tooltip marked changed while showing"
+    );
+    app.world_mut()
+        .entity_mut(entity)
+        .insert(PickingInteraction::None);
+    for _ in 0..60 {
+        app.update();
+    }
+    let state = app
+        .world()
+        .get::<Md3TooltipState>(entity)
+        .expect("tooltip state");
+    assert!(!state.is_visible(), "tooltip hid after release + hold");
+    assert!(
+        state.fade.abs() < 1e-4,
+        "tooltip fade drained, got {}",
+        state.fade
+    );
+}
+
+#[test]
+fn sync_banner_at_rest_does_not_mark_the_transition() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, sync_banner_transition_nodes_system);
+    });
+    let banner = app
+        .world_mut()
+        .spawn((
+            Md3BannerTransition::default(),
+            UiTransform::default(),
+            Node::default(),
+        ))
+        .id();
+    app.world_mut().spawn((
+        bevy::ecs::hierarchy::ChildOf(banner),
+        Md3BannerClipContent,
+        ComputedNode {
+            size: Vec2::new(400.0, 100.0),
+            ..ComputedNode::default()
+        },
+    ));
+    let marks = settled_marks(&mut app, 5, 60);
+    assert_eq!(marks.banner, 0);
+    #[allow(deprecated)]
+    let measured = app
+        .world()
+        .get::<Md3BannerTransition>(banner)
+        .expect("banner transition")
+        .measured_height_dp;
+    assert!(
+        (measured - 100.0).abs() < 1e-4,
+        "height learned, got {measured}"
+    );
+}
+
+#[test]
+fn sync_banner_learns_a_changed_height_and_marks_then() {
+    let mut app = single_system_app(|app| {
+        app.add_systems(Update, sync_banner_transition_nodes_system);
+    });
+    let banner = app
+        .world_mut()
+        .spawn((
+            Md3BannerTransition::default(),
+            UiTransform::default(),
+            Node::default(),
+        ))
+        .id();
+    let content = app
+        .world_mut()
+        .spawn((
+            bevy::ecs::hierarchy::ChildOf(banner),
+            Md3BannerClipContent,
+            ComputedNode {
+                size: Vec2::new(400.0, 100.0),
+                ..ComputedNode::default()
+            },
+        ))
+        .id();
+    for _ in 0..5 {
+        app.update();
+    }
+    app.world_mut().entity_mut(content).insert(ComputedNode {
+        size: Vec2::new(400.0, 200.0),
+        ..ComputedNode::default()
+    });
+    reset_marks(&mut app);
+    app.update();
+    assert!(
+        app.world().resource::<Marked>().banner > 0,
+        "changed measured height marks the transition"
+    );
+    let measured = app
+        .world()
+        .get::<Md3BannerTransition>(banner)
+        .expect("banner transition")
+        .measured_height_dp;
+    assert!(
+        (measured - 200.0).abs() < 1e-4,
+        "new height learned, got {measured}"
+    );
 }

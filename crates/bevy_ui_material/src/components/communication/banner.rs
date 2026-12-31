@@ -29,6 +29,7 @@
 )]
 
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChangesMut as _;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
@@ -308,7 +309,8 @@ pub struct Md3BannerClipContent;
 /// Advances every banner transition by the frame delta.
 ///
 /// Missing [`Time`] and [`Md3Theme`] resources are tolerated so the system
-/// runs headless.
+/// runs headless. The advance runs on a copy with `set_if_neq`, so a
+/// settled banner marks nothing changed.
 pub fn advance_banner_transitions_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
@@ -317,7 +319,10 @@ pub fn advance_banner_transitions_system(
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
     for mut transition in &mut transitions {
-        transition.advance(delta_secs, reduced_motion);
+        let current: &Md3BannerTransition = &transition;
+        let mut next = *current;
+        next.advance(delta_secs, reduced_motion);
+        transition.set_if_neq(next);
     }
 }
 
@@ -349,7 +354,10 @@ pub fn sync_banner_transition_nodes_system(
             && let Ok(computed) = clip_contents.get(*content)
         {
             let measured = computed.size().y * computed.inverse_scale_factor();
-            if measured.is_finite() && measured > 0.0 {
+            if measured.is_finite()
+                && measured > 0.0
+                && (transition.measured_height_dp - measured).abs() > f32::EPSILON
+            {
                 transition.measured_height_dp = measured;
             }
         }
