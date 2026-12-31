@@ -565,7 +565,7 @@ impl Md3SnackbarEntry {
 /// through the returned surface / [`Self::action_entity`] on its entry.
 ///
 /// [`Self::action_entity`]: Md3SnackbarEntry::action_entity
-#[derive(Resource, Debug, Default, Clone, PartialEq)]
+#[derive(Resource, Debug, Default, Clone)]
 pub struct Md3SnackbarQueue {
     entries: VecDeque<Md3SnackbarEntry>,
     next_id: u64,
