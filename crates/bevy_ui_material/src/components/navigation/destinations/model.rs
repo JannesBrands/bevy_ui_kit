@@ -692,24 +692,29 @@ impl Md3NavigationDrawerPlacement {
 /// allocated width — and with it the visible panel — grows from the docked
 /// edge instead of the panel sliding across the surface.
 ///
-/// The default [`Self::WidthFactor`] mirrors that allocation on the panel
-/// `Node` itself: the surface sync writes `progress × width_dp` into the
-/// node's `width`/`max_width`, so Taffy re-lays the content out in the
-/// factored width (no scale distortion, no slide translation).
+/// The default [`Self::Translation`] paints exactly that inner-align
+/// geometry: constant layout width, translated by the remaining width,
+/// so the panel's docked-edge side stays flush with the revealed edge
+/// while the content keeps its full size (parity #346).
 ///
-/// [`Self::Translation`] (the crate's original slide by the remaining width)
-/// and [`Self::Squeeze`] (`UiTransform.scale.x = progress` at constant layout
-/// width, which paints the content squeezed) remain available as opt-ins.
+/// [`Self::WidthFactor`] mirrors the allocation on the panel `Node`
+/// itself instead: the surface sync writes `progress × width_dp` into
+/// the node's `width`/`max_width`, so Taffy re-lays the content out in
+/// the factored width (no scale distortion, no slide translation).
+/// [`Self::Squeeze`] (`UiTransform.scale.x = progress` at constant layout
+/// width, which paints the content squeezed) remains available too.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3NavigationDrawerRevealMode {
     /// The panel grows from the docked edge through its allocated
-    /// width (`Align(widthFactor:)`; crate default, md-nav WP-21-1,
-    /// NAV-01): `Node.width = progress × width_dp`.
-    #[default]
+    /// width (`Align(widthFactor:)`; md-nav WP-21-1, NAV-01):
+    /// `Node.width = progress × width_dp` with the content re-laid out
+    /// in the factored width.
     WidthFactor,
     /// The panel slides in from the docked edge by translating by the
-    /// remaining width at constant layout width 304 dp.
+    /// remaining width at constant layout width 304 dp (crate default:
+    /// it paints Flutter's inner-align geometry, parity #346).
+    #[default]
     Translation,
     /// The panel squeezes open from the docked edge: `scale.x` follows
     /// the reveal progress at constant layout width (content paints

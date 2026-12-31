@@ -1,10 +1,10 @@
 use super::common::{
-    hit_data, pointer, scrim_for, sheet_state, spawn_ui_frame, test_app_with_step,
+    current_theme, hit_data, pointer, scrim_for, sheet_state, spawn_ui_frame, test_app_with_step,
 };
 
 use super::{
-    advance_until_hidden, dismiss_log, display_of, observe_dismissed, settle_frames,
-    translation_percent, ui_opacity,
+    advance_until_hidden, background_alpha, dismiss_log, display_of, observe_dismissed,
+    settle_frames, translation_percent, ui_opacity,
 };
 
 use std::time::Duration;
@@ -22,7 +22,7 @@ use bevy_ui_material::components::containment::sheets_carousel::{
 use bevy_ui_material::components::containment::sheets_carousel::open_sheet;
 use bevy_ui_material::components::containment::{
     Md3BottomSheet, Md3SheetDetent, Md3SheetState, Md3SideSheet, Md3SwipeToDismiss,
-    SHEET_DISMISS_DISTANCE_DP, dismiss_sheet,
+    SHEET_DISMISS_DISTANCE_DP, dismiss_sheet, show_modal_bottom_sheet,
 };
 
 use bevy_ui_material::core::events::DismissReason;
@@ -47,6 +47,14 @@ fn sheet_pointer_drag_never_pulls_the_surface_further_open() {
         pointer: pointer(),
         button: PointerButton::Primary,
         hit: hit_data(),
+    });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: bottom,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, -19.0),
+        delta: Vec2::new(0.0, -19.0),
     });
     // Upward travel is inward for a bottom sheet and must not raise it.
     app.world_mut().trigger(PointerDrag {
@@ -118,6 +126,14 @@ fn sheet_pointer_drag_never_pulls_the_surface_further_open() {
         button: PointerButton::Primary,
         hit: hit_data(),
     });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: leading,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(19.0, 0.0),
+        delta: Vec2::new(19.0, 0.0),
+    });
     app.world_mut().trigger(PointerDrag {
         entity: leading,
         pointer: pointer(),
@@ -159,6 +175,14 @@ fn sheet_pointer_drag_never_pulls_the_surface_further_open() {
         pointer: pointer(),
         button: PointerButton::Primary,
         hit: hit_data(),
+    });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: trailing,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(-19.0, 0.0),
+        delta: Vec2::new(-19.0, 0.0),
     });
     app.world_mut().trigger(PointerDrag {
         entity: trailing,
@@ -205,6 +229,14 @@ fn sheet_drag_back_to_the_edge_cancels_the_dismissal() {
         pointer: pointer(),
         button: PointerButton::Primary,
         hit: hit_data(),
+    });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: sheet,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, 19.0),
+        delta: Vec2::new(0.0, 19.0),
     });
     app.world_mut().trigger(PointerDrag {
         entity: sheet,
@@ -269,6 +301,14 @@ fn sheet_drag_translates_the_surface_and_dismiss_threshold_follows_height() {
         pointer: pointer(),
         button: PointerButton::Primary,
         hit: hit_data(),
+    });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: sheet,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, 19.0),
+        delta: Vec2::new(0.0, 19.0),
     });
     app.world_mut().trigger(PointerDrag {
         entity: sheet,
@@ -366,7 +406,9 @@ fn sheet_entry_exit_and_reopen_slide_with_timed_progress() {
         Val::ZERO
     );
 
-    // Exit: midway the sheet has slid partway out and both fades are live.
+    let settled_scrim_alpha = background_alpha(&app, scrim);
+    // Exit: midway the sheet has slid partway out (still opaque, only
+    // the barrier fades).
     {
         let mut commands = app.world_mut().commands();
         dismiss_sheet(&mut commands, sheet, DismissReason::Action);
@@ -379,15 +421,24 @@ fn sheet_entry_exit_and_reopen_slide_with_timed_progress() {
         "mid-exit slide offset is between docked and hidden, got {}%",
         exit_offset.y
     );
-    let exit_opacity = ui_opacity(&app, sheet);
-    assert!(
-        exit_opacity > 0.0 && exit_opacity < 1.0,
-        "mid-exit opacity is strictly between endpoints, got {exit_opacity}"
+    // Flutter never fades the sheet surface: it slides out at full
+    // opacity and only the barrier fades.
+    assert_eq!(
+        ui_opacity(&app, sheet),
+        1.0,
+        "the sheet surface stays opaque through the exit slide"
     );
-    let exit_scrim_opacity = ui_opacity(&app, scrim);
+    // The barrier fades through its background alpha (never the
+    // overlay's UiOpacity, which would wash the sheet out with it).
+    let exit_scrim_alpha = background_alpha(&app, scrim);
     assert!(
-        exit_scrim_opacity > 0.0 && exit_scrim_opacity < 1.0,
-        "the barrier fades on the same clock, got {exit_scrim_opacity}"
+        exit_scrim_alpha > 0.0 && exit_scrim_alpha < settled_scrim_alpha,
+        "the barrier fades on the same clock, got {exit_scrim_alpha} of {settled_scrim_alpha}"
+    );
+    assert_eq!(
+        ui_opacity(&app, scrim),
+        1.0,
+        "the scrim node opacity itself never fades"
     );
     assert_eq!(display_of(&app, sheet), Display::Flex);
     assert!(advance_until_hidden(&mut app, sheet, 40));
@@ -483,6 +534,14 @@ fn sheet_drag_release_settles_without_teleport_and_flings() {
         button: PointerButton::Primary,
         hit: hit_data(),
     });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: sheet,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, 19.0),
+        delta: Vec2::new(0.0, 19.0),
+    });
     for _ in 0..6 {
         app.world_mut().trigger(PointerDrag {
             entity: sheet,
@@ -542,6 +601,14 @@ fn sheet_drag_release_settles_without_teleport_and_flings() {
         button: PointerButton::Primary,
         hit: hit_data(),
     });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: sheet,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, -19.0),
+        delta: Vec2::new(0.0, -19.0),
+    });
     for _ in 0..4 {
         app.world_mut().trigger(PointerDrag {
             entity: sheet,
@@ -578,6 +645,14 @@ fn sheet_drag_release_settles_without_teleport_and_flings() {
         pointer: pointer(),
         button: PointerButton::Primary,
         hit: hit_data(),
+    });
+    // Acceptance segment past the 18dp slop (see helpers::swipe_sheet).
+    app.world_mut().trigger(PointerDrag {
+        entity: sheet,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, 19.0),
+        delta: Vec2::new(0.0, 19.0),
     });
     app.world_mut().trigger(PointerDrag {
         entity: sheet,
@@ -639,15 +714,15 @@ fn bottom_sheet_animation_style_overrides_durations_and_curves() {
         .expect("exit timed curve");
     assert_eq!(exit_curve.curve, EasingCurve::Linear);
     assert!((exit_curve.duration_secs - 0.8).abs() < 1e-4);
-    let exit_opacity_curve = app
-        .world()
-        .get::<AnimatedOpacityState>(sheet)
-        .expect("opacity state")
-        .timed
-        .as_ref()
-        .expect("exit opacity curve");
-    assert_eq!(exit_opacity_curve.curve, EasingCurve::Linear);
-    assert!((exit_opacity_curve.duration_secs - 0.8).abs() < 1e-4);
+    // The surface carries no opacity curve: Flutter slides it out opaque.
+    assert!(
+        app.world()
+            .get::<AnimatedOpacityState>(sheet)
+            .expect("opacity state")
+            .timed
+            .is_none(),
+        "the exit runs on the slide only, with no surface fade"
+    );
 
     // The 800 ms override keeps the sheet visible well past the stock
     // 200 ms exit; its linear slide is strictly between the endpoints.
@@ -675,15 +750,14 @@ fn bottom_sheet_animation_style_overrides_durations_and_curves() {
         .expect("enter timed curve");
     assert_eq!(enter_curve.curve, EasingCurve::EaseIn);
     assert!((enter_curve.duration_secs - 0.4).abs() < 1e-4);
-    let enter_opacity_curve = app
-        .world()
-        .get::<AnimatedOpacityState>(sheet)
-        .expect("opacity state")
-        .timed
-        .as_ref()
-        .expect("enter opacity curve");
-    assert_eq!(enter_opacity_curve.curve, EasingCurve::EaseIn);
-    assert!((enter_opacity_curve.duration_secs - 0.4).abs() < 1e-4);
+    assert!(
+        app.world()
+            .get::<AnimatedOpacityState>(sheet)
+            .expect("opacity state")
+            .timed
+            .is_none(),
+        "the entry runs on the slide only, with no surface fade"
+    );
 
     settle_frames(&mut app, 1);
     let mid_enter = translation_percent(&app, sheet).y;
@@ -741,4 +815,56 @@ fn bottom_sheet_no_animation_snaps_dismiss_and_reopen_end_states() {
     app.update();
     assert_eq!(ui_opacity(&app, sheet), 1.0);
     assert_eq!(ui_opacity(&app, scrim), 1.0);
+}
+
+#[test]
+fn modal_route_spawn_plays_the_entry_slide() {
+    // Parity #346: Flutter's `showModalBottomSheet` route slides the
+    // sheet in over its 250 ms controller (`bottom_sheet.dart:29,695`);
+    // a route spawn must therefore start fully out and settle docked,
+    // opaque throughout (only the barrier fades, #309). A declarative
+    // spawn stays settled (covered above).
+    let mut app = test_app_with_step(Duration::from_millis(16));
+    let parent = app.world_mut().spawn(Node::default()).id();
+    let theme = current_theme(&app);
+    let sheet = {
+        let mut commands = app.world_mut().commands();
+        show_modal_bottom_sheet(
+            &mut commands,
+            parent,
+            &theme,
+            Md3BottomSheet::new().title("Route"),
+            |_| {},
+        )
+    };
+    app.update();
+    let start = translation_percent(&app, sheet);
+    assert!(
+        start.y > 90.0,
+        "route entry starts (nearly) fully out, got {}%",
+        start.y
+    );
+    assert_eq!(ui_opacity(&app, sheet), 1.0, "the surface never fades in");
+    // The barrier fades in on the route clock (`PopupRoute.barrierCurve`
+    // = ease over the 250 ms enter): mid-entry its opacity is strictly
+    // between the ends while the surface is already opaque.
+    let scrim = scrim_for(&mut app, sheet);
+    settle_frames(&mut app, 3);
+    let scrim_mid = background_alpha(&app, scrim);
+    assert!(
+        scrim_mid > 0.05 && scrim_mid < 0.25,
+        "barrier is mid-fade during entry, got alpha {scrim_mid}"
+    );
+    settle_frames(&mut app, 20);
+    assert_eq!(
+        translation_percent(&app, sheet),
+        Vec2::ZERO,
+        "entry ends docked after 250 ms"
+    );
+    assert_eq!(ui_opacity(&app, sheet), 1.0);
+    let scrim_settled = background_alpha(&app, scrim);
+    assert!(
+        scrim_settled > scrim_mid && scrim_settled > 0.35,
+        "barrier ends fully faded in, got alpha {scrim_settled}"
+    );
 }

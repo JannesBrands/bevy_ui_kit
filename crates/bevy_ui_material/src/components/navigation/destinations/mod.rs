@@ -22,6 +22,7 @@ mod animation;
 mod bar_rail;
 mod drawer;
 mod drawer_header;
+mod drawer_pill;
 mod model;
 mod nav_theme;
 mod options;

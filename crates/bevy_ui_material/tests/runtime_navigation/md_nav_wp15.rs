@@ -54,14 +54,15 @@ fn edge_strip(app: &mut bevy::app::App) -> Entity {
 }
 
 #[test]
-fn wp15_reveal_mode_defaults_to_width_factor() {
-    // NAV-01 verdict (md-nav WP-21-1, superseding the WP-15
-    // `UMSETZEN-VEREINFACHT` default): Flutter's width-factor
-    // allocation is the default reveal; Translation and Squeeze are
-    // opt-ins. The mode predicates stay mutually exclusive.
+fn wp15_reveal_mode_defaults_to_translation() {
+    // Parity #346 supersedes the WP-21-1 NAV-01 verdict: Flutter's
+    // nested-align reveal paints the full-size panel translated by the
+    // remaining width (docked edge flush), so Translation is the
+    // default reveal; WidthFactor and Squeeze are opt-ins. The mode
+    // predicates stay mutually exclusive.
     assert_eq!(
         Md3NavigationDrawerRevealMode::default(),
-        Md3NavigationDrawerRevealMode::WidthFactor
+        Md3NavigationDrawerRevealMode::Translation
     );
     assert_eq!(
         Md3NavigationDrawerRevealMode::ALL,
@@ -160,7 +161,7 @@ fn wp15_squeeze_at_half_progress_scales_without_translation() {
 
 #[test]
 fn wp15_translation_mode_keeps_the_existing_slide_snapshot() {
-    // Explicit Translation opt-in (the WP-21-1 default is WidthFactor):
+    // Explicit Translation opt-in (also the parity-#346 default):
     // the pre-WP-15 slide must be bit-identical (closed rests one
     // width off the edge, half drag halves the remaining offset,
     // scale stays untouched at 1, layout width stays 304).

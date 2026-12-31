@@ -71,9 +71,11 @@ fn finish_tab_indicator(app: &mut App) {
     }
 }
 
-/// Advances past the 246 ms drawer settle (critically damped spring).
+/// Advances past the drawer settle (critically damped spring with
+/// stiffness 500: the snap conditions need roughly 450 ms, plus the
+/// selection controller's 500 ms after its first-tick skip).
 fn finish_drawer_settle(app: &mut App) {
-    for _ in 0..3 {
+    for _ in 0..8 {
         tick(app, Duration::from_millis(100));
     }
 }

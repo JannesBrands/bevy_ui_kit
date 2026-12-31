@@ -16,8 +16,8 @@ fn open_sheet_restores_the_open_detent_and_plays_the_entry_transition() {
     // The gallery's "Open …" fallback calls `open_sheet`, the inverse of
     // `dismiss_sheet`. It returns the detent to the builder's open resting
     // state (open bottom sheet, expanded side sheet), resets the live drag
-    // translation, and rewinds the visibility spring so the fade restarts at
-    // zero (Flutter `_controller.forward(from: 0)` in
+    // translation, and restarts the entry slide from the hidden position
+    // (Flutter `_controller.forward(from: 0)` in
     // `lib/sections/containment.dart`).
     let mut app = test_app_with_step(Duration::from_millis(16));
 
@@ -55,7 +55,9 @@ fn open_sheet_restores_the_open_detent_and_plays_the_entry_transition() {
         "the default content-sized sheet stays auto height after reopening"
     );
 
-    // The entry transition restarts from zero and climbs on the next frames.
+    // The entry transition restarts the slide from the hidden position;
+    // the surface itself stays opaque throughout (Flutter never fades
+    // the sheet, only its barrier).
     let opacity_after_open = app
         .world()
         .get::<UiOpacity>(bottom)
@@ -68,9 +70,10 @@ fn open_sheet_restores_the_open_detent_and_plays_the_entry_transition() {
         .get::<UiOpacity>(bottom)
         .expect("sheet opacity")
         .0;
-    assert!(
-        opacity_later > opacity_after_open,
-        "the surface fades back in: {opacity_after_open} -> {opacity_later}"
+    assert_eq!(
+        (opacity_after_open, opacity_later),
+        (1.0, 1.0),
+        "the surface slides back in at full opacity: {opacity_after_open} -> {opacity_later}"
     );
 
     // Opening an already open sheet leaves it untouched.

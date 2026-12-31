@@ -1142,7 +1142,12 @@ where
             max_width: resolved_constraints.width_cap,
             max_height: resolved_constraints.height_cap,
             direction: Md3Direction::Column,
-            padding: Md3EdgeInsets::new(12.0, 16.0, 12.0, 16.0),
+            // Flutter's sheet `Material` carries no padding of its own:
+            // the builder content defines the interior (the drag handle
+            // stack adds its own 48dp strip, `bottom_sheet.dart:399-411`).
+            // The crate's title section pads itself instead (see
+            // `spawn_sheet_surface`).
+            padding: Md3EdgeInsets::ZERO,
             overflow: clip_behavior.layout_overflow(),
             ..Md3LayoutSpec::default()
         },
@@ -1172,7 +1177,6 @@ where
             max_height: max_height.unwrap_or(Val::Auto),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
-            padding: UiRect::axes(Val::Px(16.0), Val::Px(12.0)),
             border_radius: shape_to_border_radius(shape),
             overflow: clip_behavior.overflow(),
             display: if state.detent.is_hidden() {

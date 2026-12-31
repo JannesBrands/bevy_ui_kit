@@ -60,8 +60,8 @@ pub(crate) fn scrims(app: &mut App) -> Vec<Entity> {
 
 /// Returns the indicator that belongs to `item`.
 ///
-/// Bar and tab items keep the indicator as a direct child; drawer items carry
-/// it on the item root itself.
+/// Bar and tab items keep the indicator as a direct child; drawer items
+/// keep it behind a clip wrapper (grandchild).
 pub(crate) fn indicator_of(app: &App, item: Entity) -> Option<Entity> {
     if app
         .world()
@@ -71,12 +71,25 @@ pub(crate) fn indicator_of(app: &App, item: Entity) -> Option<Entity> {
     {
         return Some(item);
     }
-    children_of(app, item).into_iter().find(|child| {
-        app.world()
-            .entity(*child)
+    for child in children_of(app, item) {
+        if app
+            .world()
+            .entity(child)
             .get::<Md3NavigationIndicator>()
             .is_some()
-    })
+        {
+            return Some(child);
+        }
+        if let Some(grandchild) = children_of(app, child).into_iter().find(|grandchild| {
+            app.world()
+                .entity(*grandchild)
+                .get::<Md3NavigationIndicator>()
+                .is_some()
+        }) {
+            return Some(grandchild);
+        }
+    }
+    None
 }
 
 /// Returns the pixel `left` of an indicator node currently sliding.

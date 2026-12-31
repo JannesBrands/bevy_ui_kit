@@ -10,7 +10,8 @@ use super::sheet_interaction::{detent_for_fraction, sheet_proportional_duration}
 use super::sheet_state::{
     Md3SheetAnimationStyle, Md3SheetDetent, Md3SheetDetents, Md3SheetDragAxis, Md3SheetDragTracker,
     Md3SheetRestingDetent, Md3SheetRestingFraction, Md3SheetSizing, Md3SheetState,
-    Md3SwipeToDismiss, SHEET_DETENT_DISTANCE_DP, SHEET_FLING_VELOCITY_DP_S, sheet_outward_offset,
+    Md3SwipeToDismiss, SHEET_DETENT_DISTANCE_DP, SHEET_DRAG_SLOP_DP, SHEET_FLING_VELOCITY_DP_S,
+    sheet_outward_offset,
 };
 use crate::components::containment::{axis_dominant, drag_axes};
 use crate::core::events::{DismissReason, Md3Dismissed};
@@ -82,7 +83,7 @@ pub(super) fn apply_sheet_drag_event(
     nodes: &mut Query<&mut Node>,
     computed: &Query<&ComputedNode>,
 ) -> bool {
-    let Ok((mut state, axis, tracker)) = sheets.get_mut(sheet) else {
+    let Ok((mut state, axis, mut tracker)) = sheets.get_mut(sheet) else {
         return false;
     };
     let axis = *axis;
@@ -107,14 +108,33 @@ pub(super) fn apply_sheet_drag_event(
         }
     }
     let outward_dp = axis.project(space.to_dp(drag.delta));
+    // Flutter's vertical drag recognizer debits the travel up to
+    // acceptance: movement only starts translating the sheet on the
+    // segment after the accumulated travel first exceeds the touch
+    // slop (`onlyAcceptDragOnThreshold`, `bottom_sheet.dart:1455`).
+    // Bevy's first `PointerDrag` delta carries the whole pre-acceptance
+    // travel, so the tracker holds it back until acceptance lands.
+    let applied_dp = if let Some(tracker) = tracker.as_deref_mut() {
+        tracker.raw_offset_dp += outward_dp;
+        if tracker.accepted_base_dp.is_some() {
+            outward_dp
+        } else {
+            if tracker.raw_offset_dp.abs() > SHEET_DRAG_SLOP_DP {
+                tracker.accepted_base_dp = Some(tracker.raw_offset_dp);
+            }
+            0.0
+        }
+    } else {
+        outward_dp
+    };
     // Track the live offset in both directions: inward travel pulls the
     // surface back toward its docked edge, so the dismissal threshold must see
     // the current offset, not the largest offset seen during the gesture.
-    state.apply_drag(outward_dp);
+    state.apply_drag(applied_dp);
     let mut live_dp = 0.0;
     if let Some(mut tracker) = tracker {
-        if outward_dp < 0.0 {
-            tracker.inward_dp += outward_dp;
+        if applied_dp < 0.0 {
+            tracker.inward_dp += applied_dp;
         } else {
             tracker.inward_dp = 0.0;
         }
@@ -125,7 +145,7 @@ pub(super) fn apply_sheet_drag_event(
         // bottom sheet only moves down and a side sheet only moves outward.
         // Side sheets still record inward travel for their detent extension;
         // bottom sheets ignore upward travel on release as well.
-        tracker.live_offset_dp = (tracker.live_offset_dp + outward_dp).max(0.0);
+        tracker.live_offset_dp = (tracker.live_offset_dp + applied_dp).max(0.0);
         live_dp = tracker.live_offset_dp;
         if let Some(time) = time {
             tracker.velocity.record(outward_dp, time.delta_secs());

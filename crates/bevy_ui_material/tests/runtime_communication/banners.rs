@@ -14,11 +14,9 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 
 use bevy::prelude::{BackgroundColor, Node, Text, Val, Vec2};
-use bevy::text::{FontSize, LineHeight, TextFont};
+use bevy::text::{FontSize, LetterSpacing, LineHeight, TextFont};
 
-use bevy::ui::{
-    AlignItems, BorderColor, ComputedNode, FlexDirection, Overflow, UiRect, UiTransform,
-};
+use bevy::ui::{AlignItems, ComputedNode, FlexDirection, Overflow, UiRect, UiTransform};
 
 use bevy::ui_widgets::Button as UiWidgetButton;
 
@@ -27,6 +25,7 @@ use bevy_ui_foundation::{
     VerticalDirection,
 };
 
+use bevy_ui_material::components::actions::Md3ActionPaintedSurface;
 use bevy_ui_material::components::communication::{
     BANNER_ACTION_GAP_DP, BANNER_MAX_CONTENT_TEXT_SCALE, BANNER_MIN_ACTION_BAR_HEIGHT_DP,
     BANNER_TRANSITION_DURATION_SECS, Md3Banner, Md3BannerActionButton, Md3BannerActionPressed,
@@ -35,8 +34,8 @@ use bevy_ui_material::components::communication::{
 use bevy_ui_material::core::layout::Md3EdgeInsets;
 
 use bevy_ui_material::{
-    ElevationLevel, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeBorderColor,
-    ThemeElevation, ThemeTextScaleClamp,
+    ElevationLevel, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeElevation,
+    ThemeTextScaleClamp,
 };
 
 /// Counts every stock button in the world.
@@ -61,6 +60,24 @@ fn find_overflow_bar(app: &App, root: Entity) -> Option<Entity> {
         }
     }
     None
+}
+
+/// Returns the divider overlay entity of `banner` (the 1dp absolute
+/// line on the surface's bottom edge).
+fn divider_of(app: &App, banner: Entity) -> Entity {
+    let mut stack = vec![banner];
+    while let Some(entity) = stack.pop() {
+        if let Some(node) = app.world().get::<Node>(entity)
+            && node.height == Val::Px(1.0)
+            && node.position_type == bevy::ui::PositionType::Absolute
+        {
+            return entity;
+        }
+        if let Some(children) = app.world().get::<Children>(entity) {
+            stack.extend(children.iter().copied());
+        }
+    }
+    panic!("banner divider overlay");
 }
 
 /// Returns the first descendant of `root` whose [`Text`] equals `needle`.
@@ -146,7 +163,7 @@ fn banner_layout_actions_and_divider() {
             .map(|text| text.0.as_str()),
         Some("An update is available")
     );
-    let action = text_with_token(&mut app, SemanticToken::Primary);
+    let action = find_banner_text(&app, banner, "Later").expect("banner action label");
     assert_eq!(
         app.world()
             .entity(action)
@@ -155,23 +172,29 @@ fn banner_layout_actions_and_divider() {
         Some("Later")
     );
     // At the default elevation zero the banner closes with the
-    // outline-variant divider instead of a shadow (`banner.dart:425`).
+    // outline-variant divider instead of a shadow (`banner.dart:425`):
+    // a 1dp overlay line inside the surface's last layout row, with no
+    // border-box growth.
+    let divider = divider_of(&app, banner);
     assert_eq!(
         app.world()
             .entity(banner)
             .get::<Node>()
             .map(|node| node.border),
-        Some(UiRect::bottom(Val::Px(1.0))),
-        "a default (flat) banner has the closing divider"
-    );
-    assert_eq!(
-        app.world().entity(banner).get::<BorderColor>(),
-        Some(&BorderColor::all(scheme.outline_variant))
+        Some(UiRect::ZERO),
+        "a default (flat) banner has no border-box divider"
     );
     assert_eq!(
         app.world()
-            .entity(banner)
-            .get::<ThemeBorderColor>()
+            .entity(divider)
+            .get::<BackgroundColor>()
+            .map(|color| color.0),
+        Some(scheme.outline_variant)
+    );
+    assert_eq!(
+        app.world()
+            .entity(divider)
+            .get::<ThemeBackgroundColor>()
             .map(|marker| marker.0),
         Some(SemanticToken::OutlineVariant)
     );
@@ -218,18 +241,27 @@ fn banner_layout_actions_and_divider() {
         .get::<Node>()
         .expect("banner node")
         .clone();
-    assert_eq!(node.border, UiRect::bottom(Val::Px(1.0)));
+    assert_eq!(
+        node.border,
+        UiRect::ZERO,
+        "divider is an overlay, not a border"
+    );
     assert_close(px(node.margin.bottom), 0.0, EPS, "no elevated margin");
     let scheme = current_theme(&flat_app).color_scheme();
+    let divider = divider_of(&flat_app, flat);
     assert_eq!(
-        flat_app.world().entity(flat).get::<BorderColor>(),
-        Some(&BorderColor::all(scheme.outline_variant))
+        flat_app
+            .world()
+            .entity(divider)
+            .get::<BackgroundColor>()
+            .map(|color| color.0),
+        Some(scheme.outline_variant)
     );
     assert_eq!(
         flat_app
             .world()
-            .entity(flat)
-            .get::<ThemeBorderColor>()
+            .entity(divider)
+            .get::<ThemeBackgroundColor>()
             .map(|marker| marker.0),
         Some(SemanticToken::OutlineVariant)
     );
@@ -439,10 +471,30 @@ fn banner_action_buttons_carry_text_button_minimum_width() {
         query.iter(world).map(|(entity, _)| entity).collect()
     };
     assert_eq!(buttons.len(), 1, "one banner action button");
+    // The common-button root floors at the 48dp tap target; the painted
+    // text-button surface inside carries the 64x40 minimum.
     let node = app.world().get::<Node>(buttons[0]).expect("action node");
     assert_eq!(node.min_width, Val::Px(64.0));
-    assert_eq!(node.min_height, Val::Px(40.0));
-    assert_eq!(node.padding, UiRect::horizontal(Val::Px(12.0)));
+    assert_eq!(node.min_height, Val::Px(48.0), "48dp tap-target floor");
+    let painted = {
+        let world = app.world_mut();
+        let mut stack = vec![buttons[0]];
+        let mut found = None;
+        while let Some(entity) = stack.pop() {
+            if world.get::<Md3ActionPaintedSurface>(entity).is_some() {
+                found = Some(entity);
+                break;
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().copied());
+            }
+        }
+        found.expect("painted action surface")
+    };
+    let painted_node = app.world().get::<Node>(painted).expect("painted node");
+    assert_eq!(painted_node.min_width, Val::Px(64.0));
+    // The painted 40dp height is the common text button's own minimum
+    // (covered by the button suites); the banner only forwards it.
 }
 
 #[test]
@@ -472,14 +524,18 @@ fn banner_color_overrides_replace_theme_bindings() {
             .is_none(),
         "an explicit banner colour detaches the theme binding"
     );
+    let divider_entity = divider_of(&app, banner);
     assert_eq!(
-        app.world().entity(banner).get::<BorderColor>(),
-        Some(&BorderColor::all(divider))
+        app.world()
+            .entity(divider_entity)
+            .get::<BackgroundColor>()
+            .map(|color| color.0),
+        Some(divider)
     );
     assert!(
         app.world()
-            .entity(banner)
-            .get::<ThemeBorderColor>()
+            .entity(divider_entity)
+            .get::<ThemeBackgroundColor>()
             .is_none(),
         "an explicit divider colour detaches the theme binding"
     );
@@ -618,8 +674,21 @@ fn banner_text_scale_is_clamped_at_one_point_five() {
         ),
         other => panic!("banner line height is {other:?}"),
     }
+    // bodyMedium tracking (0.25 dp) rides along at the clamped scale:
+    // without it the message ends several dp short of Flutter's.
+    match app.world().get::<LetterSpacing>(message) {
+        Some(LetterSpacing::Px(px)) => assert_close(
+            *px,
+            0.25 * 1.5,
+            EPS,
+            "bodyMedium letter spacing 0.25 sp at the clamped 1.5 scale",
+        ),
+        other => panic!("banner message letter spacing is {other:?}"),
+    }
 
-    let action = text_with_token(&mut app, SemanticToken::Primary);
+    // The common-button label carries no ThemeTextColor binding of its
+    // own (the painted surface does), so find it by its text.
+    let action = find_banner_text(&app, banner, "Later").expect("banner action label");
     assert_close(
         font_size_px(&app, action),
         14.0 * 1.5,

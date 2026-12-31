@@ -1,11 +1,11 @@
 //! md-nav WP-21-1 acceptance tests (NAV-01 + NAV-02):
-//! the default drawer reveal is Flutter's
+//! the `WidthFactor` opt-in mirrors Flutter's
 //! `Align(widthFactor: _controller.value)` allocation
 //! (`material/drawer.dart:721-730`, `:642-645`) — the panel `Node`
 //! allocates `progress × width_dp` (304 dp default, `drawer.dart:61`)
 //! at identity transform, so content re-lays out in the factored
-//! width instead of sliding (`Translation`) or painting squeezed
-//! (`Squeeze`, WP-15). The modal drawer scrim defaults to Flutter's
+//! width instead of sliding (`Translation`, the parity-#346 default)
+//! or painting squeezed (`Squeeze`, WP-15). The modal drawer scrim defaults to Flutter's
 //! `Colors.black54` (0.54, `drawer.dart:694`); the M3 scrim token
 //! (0.32) remains an explicit opt-in. Settle, fling, and edge-drag
 //! geometry stay mode-agnostic (finger travel maps to progress over
@@ -33,8 +33,9 @@ use bevy::ui::{
 use bevy_ui_material::components::containment::{BOTTOM_SHEET_BARRIER_ALPHA, MODAL_SCRIM_ALPHA};
 use bevy_ui_material::components::navigation::{
     Md3NavigationDrawer, Md3NavigationDrawerEdgeStrip, Md3NavigationDrawerPlacement,
-    Md3NavigationDrawerScrimStyle, Md3NavigationDrawerVariant, Md3NavigationScrim,
-    Md3NavigationState, NAVIGATION_DRAWER_SCRIM_OPACITY, NAVIGATION_SCRIM_OPACITY,
+    Md3NavigationDrawerRevealMode, Md3NavigationDrawerScrimStyle, Md3NavigationDrawerVariant,
+    Md3NavigationScrim, Md3NavigationState, NAVIGATION_DRAWER_SCRIM_OPACITY,
+    NAVIGATION_SCRIM_OPACITY,
 };
 
 /// The drawer's painted transform.
@@ -87,9 +88,11 @@ fn scrim_alpha(app: &mut bevy::app::App, drawer: Entity) -> f32 {
 }
 
 #[test]
-fn wp21_default_width_factor_at_half_drag_allocates_half_width() {
-    // No `reveal_mode` call: NAV-01 makes the widthFactor allocation
-    // the default (Flutter `drawer.dart:725`).
+fn wp21_default_translation_at_half_drag_slides_half_width() {
+    // No `reveal_mode` call: parity #346 makes the Translation slide
+    // the default, painting Flutter's nested-align geometry (constant
+    // layout width translated by the remaining width, docked edge
+    // flush; `drawer.dart:779-790`).
     let mut app = test_app_with_keyboard();
     let drawer = spawn_ui(&mut app, |parent, theme| {
         Md3NavigationDrawer::new(destinations(3))
@@ -99,28 +102,20 @@ fn wp21_default_width_factor_at_half_drag_allocates_half_width() {
     });
     app.update();
 
-    // Closed widthFactor: zero allocation, identity transform (no
-    // slide offset, no squeeze scale), hidden by display.
+    // Closed Translation: full allocation translated one width out,
+    // hidden by display.
     assert_eq!(
         allocated_width(&app, drawer),
-        0.0,
-        "closed panel allocates 0 dp"
-    );
-    assert_eq!(
-        app.world()
-            .entity(drawer)
-            .get::<Node>()
-            .expect("drawer node")
-            .max_width,
-        Val::Px(0.0)
+        304.0,
+        "closed panel keeps its constant 304 dp allocation"
     );
     let closed = transform(&app, drawer);
     assert_eq!(
         closed.translation.x,
-        Val::Px(0.0),
-        "widthFactor never slides"
+        Val::Px(-304.0),
+        "the closed default panel rests one width out"
     );
-    assert_eq!(closed.scale.x, 1.0, "widthFactor never distorts");
+    assert_eq!(closed.scale.x, 1.0, "translation never distorts");
     assert_eq!(
         app.world()
             .entity(drawer)
@@ -130,31 +125,21 @@ fn wp21_default_width_factor_at_half_drag_allocates_half_width() {
         Display::None
     );
 
-    // Drag the panel 152 dp right: progress 152/304 = 0.5 allocates
-    // exactly half of Flutter's 304 dp (`drawer.dart:61,725`) on the
-    // `Node`, with the transform still at identity.
+    // Drag the panel 152 dp right: progress 152/304 = 0.5 translates
+    // the full-width panel by the remaining 152 dp.
     drag(&mut app, drawer, Vec2::new(152.0, 0.0));
     let halved_width = allocated_width(&app, drawer);
     assert!(
-        (halved_width - 152.0).abs() < 1e-3,
-        "half progress allocates 152 dp, got {halved_width}"
-    );
-    assert_eq!(
-        app.world()
-            .entity(drawer)
-            .get::<Node>()
-            .expect("drawer node")
-            .max_width,
-        Val::Px(152.0),
-        "max_width tracks the factored allocation"
+        (halved_width - 304.0).abs() < 1e-3,
+        "half progress keeps the constant 304 dp allocation, got {halved_width}"
     );
     let halved = transform(&app, drawer);
     assert_eq!(
         halved.translation.x,
-        Val::Px(0.0),
-        "the widthFactor panel never slides"
+        Val::Px(-152.0),
+        "half progress translates by the remaining width"
     );
-    assert_eq!(halved.scale.x, 1.0, "the widthFactor panel never scales");
+    assert_eq!(halved.scale.x, 1.0, "translation never scales");
     assert_eq!(halved.scale.y, 1.0);
     assert_eq!(
         app.world()
@@ -188,6 +173,7 @@ fn wp21_width_factor_settle_allocates_between_the_ends_and_reopens_mid_close() {
         Md3NavigationDrawer::new(destinations(3))
             .variant(Md3NavigationDrawerVariant::Modal)
             .open(true)
+            .reveal_mode(Md3NavigationDrawerRevealMode::WidthFactor)
             .spawn(parent, theme)
     });
     app.update();
@@ -257,6 +243,7 @@ fn wp21_width_factor_edge_strip_drag_allocates_with_the_finger() {
         Md3NavigationDrawer::new(destinations(3))
             .variant(Md3NavigationDrawerVariant::Modal)
             .open(false)
+            .reveal_mode(Md3NavigationDrawerRevealMode::WidthFactor)
             .spawn(parent, theme)
     });
     app.update();
@@ -299,6 +286,7 @@ fn wp21_width_factor_allocates_fraction_of_a_custom_width() {
         Md3NavigationDrawer::new(destinations(3))
             .variant(Md3NavigationDrawerVariant::Modal)
             .open(false)
+            .reveal_mode(Md3NavigationDrawerRevealMode::WidthFactor)
             .width_dp(240.0)
             .spawn(parent, theme)
     });
@@ -337,6 +325,7 @@ fn real_layout_drawer(
             drawer = Md3NavigationDrawer::new(destinations(3))
                 .variant(Md3NavigationDrawerVariant::Modal)
                 .placement(placement)
+                .reveal_mode(Md3NavigationDrawerRevealMode::WidthFactor)
                 .open(true)
                 .spawn(parent, &theme);
         });
@@ -475,6 +464,7 @@ fn wp21_drawer_scrim_defaults_to_black54() {
         Md3NavigationDrawer::new(destinations(3))
             .variant(Md3NavigationDrawerVariant::Modal)
             .open(true)
+            .reveal_mode(Md3NavigationDrawerRevealMode::WidthFactor)
             .spawn(parent, theme)
     });
     app.update();

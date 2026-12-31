@@ -120,7 +120,7 @@ impl Md3NavigationDrawer<()> {
             edge_drag_width_dp: super::model::NAVIGATION_DRAWER_EDGE_DRAG_WIDTH_DP,
             width_dp: NAVIGATION_DRAWER_WIDTH_DP,
             drag_start_behavior: DragStartBehavior::Start,
-            reveal_mode: Md3NavigationDrawerRevealMode::WidthFactor,
+            reveal_mode: Md3NavigationDrawerRevealMode::Translation,
             action: (),
         }
     }
@@ -376,24 +376,27 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
     /// Sets how the panel reveals while it settles or is dragged
     /// (md-nav WP-15, NAV-13; md-nav WP-21-1, NAV-01).
     ///
-    /// Flutter fits the panel into its slot with
-    /// `Align(widthFactor: _controller.value)` (`material/drawer.dart:725`),
-    /// so the allocated width grows from the docked edge.
+    /// Flutter fits the panel into its slot with a nested
+    /// `Align(widthFactor: _controller.value)` whose inner alignment
+    /// anchors the far edge (`material/drawer.dart:779-790`): the
+    /// allocated width grows from the docked edge while the full-size
+    /// content shifts toward that edge, so the revealed edge is flush
+    /// and the content keeps its size.
     ///
-    /// [`Md3NavigationDrawerRevealMode::WidthFactor`] is the default. It
-    /// mirrors the allocation on the panel `Node`: the surface sync
-    /// writes `progress × width` into `width`/`max_width`, Taffy
-    /// re-lays the content out in the factored width, and the transform
-    /// stays at identity.
+    /// [`Md3NavigationDrawerRevealMode::Translation`] is the default. It
+    /// paints exactly that geometry: the panel translates by the
+    /// remaining width at constant layout width.
     ///
     /// The docked edge is anchored by the host layout (the flex
     /// start/end or absolute placement the host gives the panel — the
     /// Bevy analogue of Flutter's outer `Align` at the docked edge,
     /// `drawer.dart:642-645`).
     ///
-    /// [`Md3NavigationDrawerRevealMode::Translation`] keeps the crate's
-    /// established slide: the panel translates by the remaining width
-    /// at constant layout width.
+    /// [`Md3NavigationDrawerRevealMode::WidthFactor`] mirrors only the
+    /// allocation on the panel `Node`: the surface sync writes
+    /// `progress × width` into `width`/`max_width`, Taffy re-lays the
+    /// content out in the factored width, and the transform stays at
+    /// identity (the content compresses instead of sliding).
     ///
     /// [`Md3NavigationDrawerRevealMode::Squeeze`] paints
     /// `UiTransform.scale.x = progress` at constant layout width,
@@ -673,9 +676,11 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
                 width: Val::Px(initial_width_dp),
                 max_width: Val::Px(initial_width_dp),
                 height: Val::Percent(100.0),
-                padding: UiRect::axes(Val::Px(tile_padding_dp), Val::Px(16.0)),
+                // Flutter's NavigationDrawer ListView starts at the panel
+                // top with no vertical padding (`navigation_drawer.dart:201-206`);
+                // only the horizontal tile padding insets the destinations.
+                padding: UiRect::axes(Val::Px(tile_padding_dp), Val::Px(0.0)),
                 flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(4.0),
                 border_radius: drawer_radius,
                 display: if open { Display::Flex } else { Display::None },
                 ..Default::default()
@@ -766,7 +771,8 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
                     width: Val::Percent(100.0),
                     overflow: Overflow::scroll_y(),
                     flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(4.0),
+                    // Flutter's destination ListView stacks tiles gap-free;
+                    // spacing lives inside each tile.
                     ..Default::default()
                 },
             ));

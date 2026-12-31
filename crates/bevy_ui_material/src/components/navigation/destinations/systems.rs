@@ -135,10 +135,6 @@ pub(crate) fn sync_navigation_surface_state_system(
         ),
     >,
     icons: Query<(), With<Md3NavigationIcon>>,
-    mut item_backgrounds: Query<
-        (&mut BackgroundColor, Option<&Md3NavigationIndicatorStyle>),
-        With<Md3NavigationItem>,
-    >,
     mut surfaces: Query<
         (
             Entity,
@@ -544,8 +540,9 @@ pub(crate) fn sync_navigation_surface_state_system(
                 }
             }
             // WP-10 (N-22): advance each drawer destination's 500 ms
-            // selection controller and paint the background mix onto
-            // the item itself (the item is its own pill).
+            // selection controller and paint its scaled pill child
+            // (Flutter's `NavigationIndicator`: scale 0.4 -> 1.0 along
+            // the emphasized curve, fill on the 100 ms fade).
             collect_descendants(&children, entity, &mut descendant_buf);
             for child in descendant_buf.iter().copied() {
                 let Some(scheme) = scheme.as_ref() else {
@@ -564,12 +561,30 @@ pub(crate) fn sync_navigation_surface_state_system(
                 if anim.disabled {
                     continue;
                 }
-                let token = item_backgrounds
-                    .get(child)
+                let pill_entity = children.get(child).ok().and_then(|item_children| {
+                    // The pill sits behind a clip wrapper (grandchild);
+                    // accept a direct pill child too for robustness.
+                    item_children.iter().copied().find_map(|direct| {
+                        if pills.get(direct).is_ok() {
+                            return Some(direct);
+                        }
+                        children.get(direct).ok().and_then(|grandchildren| {
+                            grandchildren
+                                .iter()
+                                .copied()
+                                .find(|grandchild| pills.get(*grandchild).is_ok())
+                        })
+                    })
+                });
+                let Some(pill_entity) = pill_entity else {
+                    continue;
+                };
+                let token = pills
+                    .get(pill_entity)
                     .ok()
-                    .and_then(|(_, style)| style.map(|style| style.token))
+                    .and_then(|(_, _, _, style)| style.map(|style| style.token))
                     .unwrap_or(SemanticToken::SecondaryContainer);
-                if let Ok((mut background, _)) = item_backgrounds.get_mut(child) {
+                if let Ok((_, mut background, _, _)) = pills.get_mut(pill_entity) {
                     let base = scheme.color(token);
                     let desired = if anim.is_settled_unselected() {
                         Color::NONE
@@ -582,12 +597,20 @@ pub(crate) fn sync_navigation_surface_state_system(
                         background.0 = desired;
                     }
                 }
+                let desired_scale = anim.scale();
+                if let Ok(mut transform) = transforms.get_mut(pill_entity)
+                    && transform.scale.x.to_bits() != desired_scale.to_bits()
+                {
+                    transform.scale.x = desired_scale;
+                }
                 if anim.is_settled_selected() && !anim.pill_token_active {
                     commands
-                        .entity(child)
+                        .entity(pill_entity)
                         .insert(ThemeBackgroundColor::new(token));
                 } else if !anim.is_settled_selected() && anim.pill_token_active {
-                    commands.entity(child).remove::<ThemeBackgroundColor>();
+                    commands
+                        .entity(pill_entity)
+                        .remove::<ThemeBackgroundColor>();
                 }
                 if let Ok((_, mut real_anim)) = selection_anims.get_mut(child) {
                     let token_active = pill_token_active_after(&anim);

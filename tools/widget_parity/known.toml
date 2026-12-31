@@ -264,7 +264,6 @@ tone = 6.6
 hue = 13.0
 reason = "Rasterization of the One label line with Two focused: One ink bbox identical on both sides (x542..593 px, min-channel < 150 measured), darkest primary (101,85,143) both, kit ink 48407 against 58358 (-17%); Two bbox (333,386) both sides, darkest onSurfaceVariant (73,69,78) both. Same measured sliver as rest."
 
-
 [[difference]]
 case = "tabs_scrollable_rtl"
 shot = "rest"
@@ -345,7 +344,6 @@ shape = 173
 tone = 50.0
 hue = 15.0
 reason = "Rasterization of the label line after the rightward RTL drag: the drag lands on the same offset (Components indicator bar x369..542 px in the kit against x370..542 in Flutter), word fragments at the left edge align within 2 px (first ink runs (53,57) against (55,60) px, min-channel < 150 measured), Overview bbox (391,539) against (393,539) with darkest primary (101,85,143) both, and kit ink is 15-23% lower in the left/mid regions (82918/107259 and 163135/196449 for the Typography/Components words) — the coverage gap on the partially clipped words."
-
 
 [[difference]]
 case = "tabs_primary_keyboard"
@@ -5184,7 +5182,6 @@ tone = 18.5
 hue = 0.0
 reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
 
-
 [[difference]]
 case = "tab_bar_view"
 shot = "rest"
@@ -5266,7 +5263,6 @@ tone = 13.2
 hue = 15.4
 reason = "Rasterization fragment of the Page three label in RTL: whole word bbox kit x276..444 px against Flutter x275..444 px (y331..361 against 332..362), darkest (29,27,32) both, ink 2052 against 2263 (-9%)."
 
-
 [[difference]]
 case = "tab_bar_view"
 shot = "mid_swipe"
@@ -5293,3 +5289,211 @@ shape = 105
 tone = 13.2
 hue = 15.4
 reason = "Rasterization fragment of the Page three label line mid-swipe-back in RTL: whole word bbox kit x116..284 px against Flutter x115..284 px (y331..361 against 332..362), darkest (29,27,32) both, ink 2052 against 2263 (-9%)."
+
+[[difference]]
+case = "bottom_sheet_modal"
+shot = "opening_60ms"
+area = [63, 36, 79, 44]
+shape = 31
+tone = 1.9
+hue = 3.1
+gap = 32
+reason = "Button splash at 60ms after the tap: the Show sheet button carries Flutter's InkSparkle speckles around the tap point against the kit's InkRipple disc (the shared ripple-pattern difference recorded across the button cases). Sheet position, barrier alpha ((222,216,223) sampled both sides) and handle pill colour all match."
+
+[[difference]]
+case = "drawer_modal"
+shot = "opening_80ms"
+area = [188, 31, 193, 329]
+shape = 40
+tone = 13.0
+hue = 1.7
+reason = "Panel right-edge strip during opening: panel edges match within 2dp (x191 in Flutter against x189 in the kit at y200, measured on the panel colour run); the strip is the anti-aliased edge zone at the moving clip boundary."
+
+[[difference]]
+case = "drawer_modal"
+shot = "opening_80ms"
+area = [162, 25, 181, 78]
+shape = 20
+tone = 6.2
+hue = 13.0
+reason = "Home pill right end during opening: panel edges match within 2dp (see the edge strip); the pill's rounded end lands differently under the reveal clip (lavender span ends x179 against x190 at the Home row) — phase and anti-aliasing at the moving clip boundary, settled geometry identical."
+
+[[difference]]
+case = "drawer_modal"
+shot = "opening_80ms"
+area = [0, 161, 15, 169]
+shape = 175
+tone = 53.7
+hue = 1.7
+reason = "Favorites row glyphs at the panel's left edge during opening: ink at the translated position (Flutter x0..13/y161..168, 42 dark px against kit x0..11/y162..168, 30 px) — stem coverage of the clipped glyphs in the same row and role."
+
+[[difference]]
+case = "drawer_modal"
+shot = "open"
+area = [54, 51, 62, 61]
+shape = 160
+tone = 29.8
+hue = 2.4
+reason = "Home glyph design: filled Material Symbols home against Material Icons home inside the locked bbox (x55..72, y44..59 on both sides; ink 202 against 169 dark px), same onSecondaryContainer role — font design only, pill geometry and colour match."
+
+[[difference]]
+case = "drawer_modal"
+shot = "open"
+area = [66, 51, 74, 61]
+shape = 160
+tone = 29.7
+hue = 2.4
+reason = "Home glyph design: filled Material Symbols home against Material Icons home inside the locked bbox (x55..72, y44..59 on both sides; ink 202 against 169 dark px), same onSecondaryContainer role — font design only, pill geometry and colour match."
+
+[[difference]]
+case = "drawer_modal"
+shot = "select_100ms"
+area = [74, 79, 203, 137]
+shape = 19
+tone = 20.1
+hue = 11.1
+reason = "Search pill interior at 100ms: the splash now paints through the pill overlay from the tap point (sampled (219,213,229) at (150,108) and (230,221,246) against (229,220,243) at (200,108) on both sides; spans identical x58..285); the remaining diff is the InkSparkle speckle pattern inside the disc against the kit ripple, at the same tap-centred origin."
+
+[[difference]]
+case = "drawer_modal"
+shot = "select_100ms"
+area = [54, 49, 74, 61]
+shape = 175
+tone = 63.3
+hue = 1.1
+reason = "Deselecting Home glyph: outlined home design (Material Symbols outline against Material Icons home_outlined) inside the locked bbox (x55..72 on both sides), same onSurfaceVariant role."
+
+[[difference]]
+case = "drawer_modal"
+shot = "selected"
+area = [54, 49, 74, 61]
+shape = 175
+tone = 63.3
+hue = 1.1
+reason = "Home glyph at rest: outlined home design (Material Symbols outline against Material Icons home_outlined) inside the locked bbox (x55..72 on both sides; ink 116 against 115 dark px at the settled measurement), same onSurfaceVariant role."
+
+[[difference]]
+case = "drawer_modal"
+shot = "closing_100ms"
+area = [113, 24, 127, 336]
+shape = 166
+tone = 70.2
+hue = 43.0
+reason = "Panel right-edge strip while closing: panel edges match within 2dp (x123 in Flutter against x125 in the kit at y200; pill row x111 against x113); the strip is the anti-aliased edge zone plus glyph and splash residue under the moving panel."
+
+[[difference]]
+case = "drawer_modal"
+shot = "closing_100ms"
+area = [93, 80, 115, 136]
+shape = 20
+tone = 8.7
+hue = 16.7
+reason = "Search pill right portion while closing: the pill is clipped at the panel edge (x111 against x113 at the Search row); the remaining diff is the pill's fade and splash tint inside the clip zone."
+
+[[difference]]
+case = "banner_single_action"
+shot = "rest"
+area = [303, 47, 308, 55]
+shape = 0
+tone = 7.3
+hue = 12.2
+reason = "Undo label last stem: ink bbox x279..312 in Flutter against x280..312 in the kit (right-aligned in its 64x40 button); only the final stem's coverage differs, same primary role."
+
+[[difference]]
+case = "banner_single_action"
+shot = "left"
+area = [303, 47, 308, 55]
+shape = 0
+tone = 7.3
+hue = 12.2
+reason = "Undo label last stem: ink bbox x279..312 in Flutter against x280..312 in the kit (right-aligned in its 64x40 button); only the final stem's coverage differs, same primary role."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "rest"
+area = [215, 93, 221, 101]
+shape = 96
+tone = 15.0
+hue = 17.7
+reason = "Later label stem coverage: ink bbox x200..279/y93..105 on both sides; the x215..221 stem differs in coverage (kit 93 against Flutter 110 dark px on the label), same primary role."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "rest"
+area = [206, 52, 207, 63]
+shape = 63
+tone = 15.7
+hue = 1.0
+reason = "Message glyph stem at x206: ink bbox x41..215/y53..62 identical on both sides with the same onSurface role; a single-stem coverage difference in a 1dp column."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "hover_action"
+area = [215, 93, 221, 101]
+shape = 96
+tone = 15.0
+hue = 17.7
+reason = "Later label stem coverage: ink bbox x200..279/y93..105 on both sides; the x215..221 stem differs in coverage (kit 93 against Flutter 110 dark px on the label), same primary role."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "hover_action"
+area = [206, 52, 207, 63]
+shape = 63
+tone = 15.7
+hue = 1.0
+reason = "Message glyph stem at x206: ink bbox x41..215/y53..62 identical on both sides with the same onSurface role; a single-stem coverage difference in a 1dp column."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "press_100ms"
+area = [215, 93, 221, 101]
+shape = 96
+tone = 15.0
+hue = 17.7
+reason = "Later label stem coverage: ink bbox x200..279/y93..105 on both sides; the x215..221 stem differs in coverage (kit 93 against Flutter 110 dark px on the label), same primary role."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "press_100ms"
+area = [206, 52, 207, 63]
+shape = 63
+tone = 15.7
+hue = 1.0
+reason = "Message glyph stem at x206: ink bbox x41..215/y53..62 identical on both sides with the same onSurface role; a single-stem coverage difference in a 1dp column."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "released"
+area = [215, 93, 221, 101]
+shape = 96
+tone = 15.0
+hue = 17.7
+reason = "Later label stem coverage: ink bbox x200..279/y93..105 on both sides; the x215..221 stem differs in coverage (kit 93 against Flutter 110 dark px on the label), same primary role."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "released"
+area = [206, 52, 207, 63]
+shape = 63
+tone = 15.7
+hue = 1.0
+reason = "Message glyph stem at x206: ink bbox x41..215/y53..62 identical on both sides with the same onSurface role; a single-stem coverage difference in a 1dp column."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "left"
+area = [215, 93, 221, 101]
+shape = 96
+tone = 15.0
+hue = 17.7
+reason = "Later label stem coverage: ink bbox x200..279/y93..105 on both sides; the x215..221 stem differs in coverage (kit 93 against Flutter 110 dark px on the label), same primary role."
+
+[[difference]]
+case = "banner_two_actions"
+shot = "left"
+area = [206, 52, 207, 63]
+shape = 63
+tone = 15.7
+hue = 1.0
+reason = "Message glyph stem at x206: ink bbox x41..215/y53..62 identical on both sides with the same onSurface role; a single-stem coverage difference in a 1dp column."

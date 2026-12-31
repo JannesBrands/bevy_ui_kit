@@ -1,6 +1,8 @@
-//! Bar/rail destination pill overlays: Flutter's `InkResponse` highlight
-//! colours resolved per interaction state and painted on each pill's
-//! overlay node at the sRGB blend result over the pill colour.
+//! Bar/rail/drawer destination pill overlays: Flutter's `InkResponse`
+//! highlight colours resolved per interaction state and painted on each
+//! pill's overlay node at the sRGB blend result over the pill colour
+//! (drawer rows paint only through the splash stack; their flat
+//! highlights are transparent).
 
 use super::model::{Md3NavigationIndicatorStyle, Md3NavigationItem};
 use super::spawn::{
@@ -231,18 +233,19 @@ pub(crate) fn sync_navigation_destination_overlay_system(
     }
 }
 
-/// Attaches Flutter's `_IndicatorInkWell` splash runtime to one bar/rail
-/// destination (`navigation_bar.dart:624-666`,
-/// `navigation_rail.dart:976-1055`): a contained ink response clipped
-/// (via `rectCallback`) to the indicator rect, painted through the
-/// ripple material on the overlay node. The hover/focus highlights stay
-/// with the sync above (which resolves the themed `overlayColor` per
-/// frame); this stack paints only what that sync must not: the bar's
-/// disc is the theme splash over a transparent pressed highlight
+/// Attaches Flutter's `_IndicatorInkWell` splash runtime to one
+/// bar/rail/drawer destination (`navigation_bar.dart:624-666`,
+/// `navigation_rail.dart:976-1055`, `navigation_drawer.dart:388-410`): a
+/// contained ink response clipped (via `rectCallback`) to the indicator
+/// rect, painted through the ripple material on the overlay node. The
+/// hover/focus highlights stay with the sync above (which resolves the
+/// themed `overlayColor` per frame; drawer rows skip that flat paint
+/// entirely, matching their transparent `highlightColor`); this stack
+/// paints only what that sync must not: the bar's and drawer's disc is
+/// the theme splash over a transparent pressed highlight
 /// (`highlightColor: Colors.transparent`), while the rail's disc is
 /// `primary` at 12 % over the plain pressed highlight grey the rail
-/// inherits (`navigation_rail.dart:968-996`). Drawer rows keep their
-/// overlay-only paint (no indicator overlay node spawns for them).
+/// inherits (`navigation_rail.dart:968-996`).
 #[allow(
     clippy::too_many_arguments,
     reason = "spawn-time attach mirrors the destination spawn inputs"
@@ -257,7 +260,11 @@ pub(super) fn attach_destination_splash(
     primary: Color,
 ) {
     let stacked = match layout {
-        Md3DestinationLayout::Bar => {
+        // Drawer rows share the bar's paint (`navigation_drawer.dart:388-410`):
+        // `highlightColor: Colors.transparent` with no `overlayColor`, so
+        // the disc is the theme splash over a transparent pressed
+        // highlight, clipped to the indicator stadium.
+        Md3DestinationLayout::Bar | Md3DestinationLayout::Drawer => {
             let mut stacked = Md3StackedHighlights::default()
                 .with_hover_alpha(0.0)
                 .with_focus_alpha(0.0)
@@ -300,7 +307,6 @@ pub(super) fn attach_destination_splash(
                 .with_splash_token(SemanticToken::Primary)
                 .with_splash_alpha(splash_alpha)
         }
-        Md3DestinationLayout::Drawer => return,
     };
     let ripple = Md3RippleState {
         base_token: SemanticToken::Surface,

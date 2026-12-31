@@ -184,8 +184,9 @@ fn sheet_route_reduced_media_query_feeds_the_safe_area_policy() {
     let node = app.world().get::<Node>(sheet).expect("sheet node");
     assert_eq!(
         node.padding.bottom,
-        Val::Px(12.0),
-        "the sheet safe-area policy folds the reduced child padding (no 34)"
+        Val::Px(0.0),
+        "the sheet safe-area policy folds the reduced child padding (no 34); \
+         the sheet surface carries no base padding of its own"
     );
 
     // Sanity: the theme still holds the default LTR direction and the

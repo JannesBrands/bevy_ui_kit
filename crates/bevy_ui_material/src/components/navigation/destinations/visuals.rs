@@ -7,7 +7,9 @@ use super::model::{
     Md3NavigationLabel, Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim,
     Md3NavigationState, NAVIGATION_BAR_LABEL_GAP_DP,
 };
-use super::spawn::Md3NavigationIconSelection;
+use super::spawn::{
+    Md3DestinationOverlayKind, Md3DestinationOverlayStyle, Md3NavigationIconSelection,
+};
 use super::tooltip::Md3NavigationBarTooltip;
 use crate::components::actions::buttons::md3_icon_glyph;
 use crate::components::containment::{axis_dominant, drag_axes};
@@ -129,6 +131,7 @@ pub(super) struct NavigationVisuals<'w, 's> {
         ),
     >,
     pub(super) label_behaviors: Query<'w, 's, &'static Md3NavigationLabelBehavior>,
+    pub(super) overlay_styles: Query<'w, 's, &'static Md3DestinationOverlayStyle>,
     /// Disabled destination roots (`Md3Disabled` or `InteractionDisabled`);
     /// their bound content keeps its 38 % disabled role (WP-29-1, NAV-12).
     pub(super) disabled_items:
@@ -145,6 +148,10 @@ impl NavigationVisuals<'_, '_> {
     }
 
     /// Repaints one destination item and its icon, label, and active pill.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "cohesive repaint of item root, direct-child pills and grandchild drawer pills in one traversal"
+    )]
     pub(super) fn sync_item(
         &mut self,
         item_entity: Entity,
@@ -171,12 +178,13 @@ impl NavigationVisuals<'_, '_> {
             meta.selected = selected;
         }
 
-        // Drawer items are their own active pill, so the item root may carry the
-        // indicator marker directly.
+        // Drawer destinations paint their selected label with
+        // `onSecondaryContainer` (see `sync_text`); the overlay style
+        // carried by every item names the layout.
         let is_drawer = self
-            .backgrounds
+            .overlay_styles
             .get(item_entity)
-            .is_ok_and(|(_, indicator, _, _)| indicator.is_some());
+            .is_ok_and(|style| style.kind == Md3DestinationOverlayKind::Drawer);
         if let Ok((mut background, mut indicator, mut rail_indicator, indicator_style)) =
             self.backgrounds.get_mut(item_entity)
             && (indicator.is_some() || rail_indicator.is_some())
@@ -237,6 +245,23 @@ impl NavigationVisuals<'_, '_> {
                 else {
                     continue;
                 };
+                // Drawer pills sit behind a clip wrapper (grandchildren):
+                // repaint their indicator marker like direct-child pills.
+                if let Ok((mut background, mut indicator, mut rail_indicator, indicator_style)) =
+                    self.backgrounds.get_mut(grandchild)
+                    && (indicator.is_some() || rail_indicator.is_some())
+                {
+                    sync_navigation_indicator(
+                        &mut background,
+                        indicator.as_deref_mut(),
+                        rail_indicator.as_deref_mut(),
+                        indicator_style,
+                        selected,
+                        scheme,
+                        grandchild,
+                        commands,
+                    );
+                }
                 self.sync_text(
                     grandchild,
                     selected,

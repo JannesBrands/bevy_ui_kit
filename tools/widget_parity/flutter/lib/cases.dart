@@ -523,6 +523,31 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       DropdownMenuEntry<String>(value: 'Cherry', label: 'Cherry'),
     ],
   ),
+  'bottom_sheet_modal': (_) => Builder(
+    builder: (BuildContext context) => FilledButton(
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => const SizedBox(
+          height: 120,
+          child: Center(child: Text('Sheet content')),
+        ),
+      ),
+      child: const Text('Show sheet'),
+    ),
+  ),
+  'drawer_modal': (_) => const _DrawerCase(),
+  'banner_single_action': (_) => MaterialBanner(
+    content: const Text('File deleted'),
+    actions: <Widget>[TextButton(onPressed: () {}, child: const Text('Undo'))],
+  ),
+  'banner_two_actions': (_) => MaterialBanner(
+    content: const Text('A new version is available'),
+    actions: <Widget>[
+      TextButton(onPressed: () {}, child: const Text('Later')),
+      TextButton(onPressed: () {}, child: const Text('Update')),
+    ],
+  ),
 };
 
 /// A [NavigationBar] whose selection follows the taps, like an app would
@@ -565,6 +590,52 @@ class _NavigationRailCase extends StatefulWidget {
 
   @override
   State<_NavigationRailCase> createState() => _NavigationRailCaseState();
+}
+
+/// A [Scaffold] with a modal [Drawer] holding a [NavigationDrawer] whose
+/// selection follows the taps; the button opens the drawer.
+class _DrawerCase extends StatefulWidget {
+  const _DrawerCase();
+
+  @override
+  State<_DrawerCase> createState() => _DrawerCaseState();
+}
+
+class _DrawerCaseState extends State<_DrawerCase> {
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    drawer: Drawer(
+      child: NavigationDrawer(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (int index) =>
+            setState(() => _selectedIndex = index),
+        children: const <Widget>[
+          NavigationDrawerDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: Text('Home'),
+          ),
+          NavigationDrawerDestination(
+            icon: Icon(Icons.search),
+            label: Text('Search'),
+          ),
+          NavigationDrawerDestination(
+            icon: Icon(Icons.favorite_border),
+            selectedIcon: Icon(Icons.favorite),
+            label: Text('Favorites'),
+          ),
+        ],
+      ),
+    ),
+    body: Builder(
+      builder: (BuildContext context) => FilledButton(
+        onPressed: () => Scaffold.of(context).openDrawer(),
+        child: const Text('Open drawer'),
+      ),
+    ),
+  );
 }
 
 class _NavigationRailCaseState extends State<_NavigationRailCase> {
