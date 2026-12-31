@@ -584,25 +584,34 @@ pub(crate) const fn directional_padding(
     UiRect::new(Val::Px(left), Val::Px(right), Val::Px(top), Val::Px(bottom))
 }
 
+/// Cross-axis travel in dp beyond which a drag no longer counts as
+/// axis-dominant.
+///
+/// This is the sheet/carousel/drawer drags' own veto threshold, not a
+/// tap rule: Flutter has no cross-axis veto constant for drag
+/// recognizers (axis locking there is arena-driven), so it stays at
+/// its long-standing 8 dp independently of
+/// [`Md3TouchGestureState::TAP_SLOP_DP`][tap-slop].
+///
+/// [tap-slop]: crate::core::interaction::Md3TouchGestureState
+pub(crate) const AXIS_VETO_CROSS_DP: f32 = 8.0;
+
 /// Returns `true` when a drag's primary axis dominates its cross axis.
 ///
 /// The cross axis only vetoes the gesture once it exceeds both the primary
-/// travel and the tap slop (`18 dp`, mirroring
-/// [`Md3TouchGestureState::TAP_SLOP_DP`][tap-slop]).
+/// travel and [`AXIS_VETO_CROSS_DP`].
 ///
-/// Sub-slop jitter on the cross axis never cancels an otherwise
-/// axis-consistent drag, and a purely cross-axis drag beyond the slop is
-/// left for the cross-axis consumer instead of being consumed by this
-/// gesture.
-///
-/// [tap-slop]: crate::core::interaction::Md3TouchGestureState
+/// Sub-threshold jitter on the cross axis never cancels an otherwise
+/// axis-consistent drag, and a purely cross-axis drag beyond the
+/// threshold is left for the cross-axis consumer instead of being
+/// consumed by this gesture.
 pub(crate) fn axis_dominant(primary_dp: f32, cross_dp: f32) -> bool {
     let primary = primary_dp.abs();
     let cross = cross_dp.abs();
     if !primary.is_finite() || !cross.is_finite() {
         return false;
     }
-    primary >= cross || cross <= 8.0
+    primary >= cross || cross <= AXIS_VETO_CROSS_DP
 }
 
 /// Splits a drag/offset vector into `(primary, cross)` travel magnitudes for

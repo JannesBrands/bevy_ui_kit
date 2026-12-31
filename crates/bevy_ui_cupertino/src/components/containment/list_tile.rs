@@ -677,7 +677,6 @@ impl CupertinoListTile {
             CupertinoBgColor(background),
             BackgroundColor(theme.resolved_color(&background)),
             TapSlopGuard,
-            TapSlopTracker::default(),
             ChildOf(parent),
         ));
         // WP-11/C47: only a tile with a tap handler is a focusable

@@ -24,8 +24,8 @@ use bevy::ui::{
     AlignItems, BackgroundColor, FlexDirection, InlineDirection, Node, PositionType, UiRect, Val,
     ZIndex,
 };
+use bevy_ui_foundation::TapSlopGuard;
 use bevy_ui_foundation::numeric::fraction_or;
-use bevy_ui_foundation::{TapSlopGuard, TapSlopTracker};
 
 /// Interactive target size of a checkbox, radio button, or switch in logical
 /// pixels.
@@ -486,7 +486,6 @@ pub(super) fn spawn_toggle_root(
     let mut entity = commands.spawn((
         extra,
         TapSlopGuard,
-        TapSlopTracker::default(),
         PickingInteraction::default(),
         spec.interaction,
         spec.transition,

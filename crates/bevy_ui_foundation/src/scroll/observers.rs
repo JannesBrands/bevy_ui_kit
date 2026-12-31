@@ -33,7 +33,7 @@ use crate::input::ScaleGestureState;
 use crate::input::TapSlopTracker;
 use crate::input::VelocityTrackerKind;
 use crate::input::compute_slops;
-use crate::input::tap_slop::cancel_tap_presses_below_root;
+use crate::input::tap_slop::cancel_tap_presses_to_top;
 use crate::motion::UiMotionConfig;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -962,13 +962,12 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 }
                 // The drag won the arena: every tap below the root
                 // loses (#386), marked or not.
-                cancel_tap_presses_below_root(
+                cancel_tap_presses_to_top(
                     &mut commands,
                     pointer_state.as_deref_mut(),
                     &parents,
                     &mut tap_trackers,
                     drag.original_event_target(),
-                    drag_root,
                     drag.pointer.id,
                 );
                 tracker.scrolling = true;

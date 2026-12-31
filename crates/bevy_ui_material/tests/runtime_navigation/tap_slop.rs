@@ -20,16 +20,16 @@ use bevy::ui::{ComputedNode, Overflow, UiGlobalTransform, Val};
 use bevy::window::WindowEvent;
 
 use bevy_ui_foundation::{TapSlopGuard, TapSlopTracker};
+use bevy_ui_material::Md3Checkbox;
 use bevy_ui_material::components::navigation::Md3NavigationBar;
 use bevy_ui_material::components::navigation::{Md3NavigationDestination, Md3NavigationState};
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::theme::Md3Theme;
-use bevy_ui_material::{Md3Checkbox, Md3ListItem};
 
 /// Real-picking app: window events, pointer input, a primary window and
 /// a UI picking camera, like a running app's `DefaultPlugins` subset.
-fn picking_app() -> (App, Entity) {
+pub(crate) fn picking_app() -> (App, Entity) {
     let mut app = test_app_with_ui();
     app.add_message::<WindowEvent>();
     app.add_message::<bevy::window::CursorMoved>();
@@ -47,7 +47,7 @@ fn picking_app() -> (App, Entity) {
     (app, window)
 }
 
-fn rect_of(app: &App, entity: Entity) -> (Vec2, Vec2) {
+pub(crate) fn rect_of(app: &App, entity: Entity) -> (Vec2, Vec2) {
     let world = app.world();
     let computed = world.get::<ComputedNode>(entity).expect("laid out");
     let size = computed.size() * computed.inverse_scale_factor();
@@ -60,7 +60,7 @@ fn rect_of(app: &App, entity: Entity) -> (Vec2, Vec2) {
     (centre, size)
 }
 
-fn settle_rect(app: &mut App, entity: Entity) -> (Vec2, Vec2) {
+pub(crate) fn settle_rect(app: &mut App, entity: Entity) -> (Vec2, Vec2) {
     let (mut centre, mut size) = rect_of(app, entity);
     let mut stable = 0;
     for _ in 0..40 {
@@ -79,7 +79,11 @@ fn settle_rect(app: &mut App, entity: Entity) -> (Vec2, Vec2) {
     (centre, size)
 }
 
-fn touch(app: &mut App, window: Entity, phase: TouchPhase, position: Vec2) {
+pub(crate) fn touch(app: &mut App, window: Entity, phase: TouchPhase, position: Vec2) {
+    touch_id(app, window, 42, phase, position);
+}
+
+pub(crate) fn touch_id(app: &mut App, window: Entity, id: u64, phase: TouchPhase, position: Vec2) {
     app.world_mut()
         .resource_mut::<bevy::ecs::message::Messages<WindowEvent>>()
         .write(WindowEvent::TouchInput(TouchInput {
@@ -87,7 +91,7 @@ fn touch(app: &mut App, window: Entity, phase: TouchPhase, position: Vec2) {
             position,
             window,
             force: None,
-            id: 42,
+            id,
         }));
 }
 
@@ -95,7 +99,7 @@ fn touch(app: &mut App, window: Entity, phase: TouchPhase, position: Vec2) {
 /// spawns: scroll-y container, `ScrollViewState`, material scroll
 /// config, registered drag observers) whose content starts with a
 /// 150 dp spacer, then runs `build_target` as the first tappable row.
-fn spawn_spaced_list(
+pub(crate) fn spawn_spaced_list(
     app: &mut App,
     build_target: impl FnOnce(&mut bevy::ecs::system::Commands<'_, '_>, Entity, &Md3Theme) -> Entity,
 ) -> (Entity, Entity) {
@@ -152,7 +156,7 @@ fn spawn_spaced_list(
 /// Presses `target` centre, drags up `total_dp` in 25 dp steps (one
 /// frame each), then releases at the final finger position — over the
 /// same (now scrolled) target.
-fn drag_up_and_release(app: &mut App, window: Entity, target: Entity, total_dp: f32) {
+pub(crate) fn drag_up_and_release(app: &mut App, window: Entity, target: Entity, total_dp: f32) {
     let (centre, size) = settle_rect(app, target);
     assert!(size.x > 0.0 && size.y > 0.0, "target laid out {size:?}");
     touch(app, window, TouchPhase::Started, centre);
@@ -177,128 +181,7 @@ fn drag_up_and_release(app: &mut App, window: Entity, target: Entity, total_dp: 
     }
 }
 
-#[test]
-fn scroll_drag_starting_on_a_list_tile_does_not_activate_it() {
-    let (mut app, window) = picking_app();
-    let (_root, tile) = spawn_spaced_list(&mut app, |commands, root, theme| {
-        let mut target = Entity::PLACEHOLDER;
-        commands.entity(root).with_children(|parent| {
-            target = Md3ListItem::<()>::new()
-                .headline("Ada Lovelace")
-                .leading_icon(Md3IconId::Person)
-                .spawn(parent, theme);
-        });
-        target
-    });
-    app.world_mut()
-        .get_mut::<Node>(tile)
-        .expect("tile node")
-        .flex_shrink = 0.0;
-    // A standalone tile keeps the stock Activate for host observers
-    // (and selection state lives on Md3ListState only inside a list);
-    // count activations through the tile's own Activate event.
-    let clicks = Arc::new(AtomicUsize::new(0));
-    let sink = Arc::clone(&clicks);
-    app.world_mut()
-        .entity_mut(tile)
-        .observe(move |_: On<bevy::ui_widgets::Activate>| {
-            sink.fetch_add(1, Ordering::SeqCst);
-        });
-
-    drag_up_and_release(&mut app, window, tile, 150.0);
-    assert_eq!(
-        clicks.load(Ordering::SeqCst),
-        0,
-        "a scroll drag released over the same tile must not activate it"
-    );
-}
-
-#[test]
-fn plain_tap_in_the_list_still_activates_the_tile() {
-    let (mut app, window) = picking_app();
-    let (_root, tile) = spawn_spaced_list(&mut app, |commands, root, theme| {
-        let mut target = Entity::PLACEHOLDER;
-        commands.entity(root).with_children(|parent| {
-            target = Md3ListItem::<()>::new()
-                .headline("Ada Lovelace")
-                .leading_icon(Md3IconId::Person)
-                .spawn(parent, theme);
-        });
-        target
-    });
-    app.world_mut()
-        .get_mut::<Node>(tile)
-        .expect("tile node")
-        .flex_shrink = 0.0;
-    let clicks = Arc::new(AtomicUsize::new(0));
-    let sink = Arc::clone(&clicks);
-    app.world_mut()
-        .entity_mut(tile)
-        .observe(move |_: On<bevy::ui_widgets::Activate>| {
-            sink.fetch_add(1, Ordering::SeqCst);
-        });
-    let (centre, _size) = settle_rect(&mut app, tile);
-    touch(&mut app, window, TouchPhase::Started, centre);
-    app.update();
-    app.update();
-    touch(&mut app, window, TouchPhase::Ended, centre);
-    for _ in 0..3 {
-        app.update();
-    }
-    assert_eq!(
-        clicks.load(Ordering::SeqCst),
-        1,
-        "a plain tap still activates"
-    );
-}
-
-#[test]
-fn scroll_drag_starting_on_a_host_node_does_not_click_it() {
-    let (mut app, window) = picking_app();
-    let clicks = Arc::new(AtomicUsize::new(0));
-    let sink = Arc::clone(&clicks);
-    let (_root, host) = spawn_spaced_list(&mut app, move |commands, root, _theme| {
-        let mut target = Entity::PLACEHOLDER;
-        let counter = Arc::clone(&sink);
-        commands.entity(root).with_children(|parent| {
-            target = parent
-                .spawn((
-                    bevy::picking::Pickable::default(),
-                    Node {
-                        width: Val::Px(400.0),
-                        height: Val::Px(56.0),
-                        flex_shrink: 0.0,
-                        ..Default::default()
-                    },
-                ))
-                .id();
-            parent
-                .commands()
-                .entity(target)
-                .observe(move |_: On<PointerClick>| {
-                    counter.fetch_add(1, Ordering::SeqCst);
-                });
-        });
-        target
-    });
-
-    drag_up_and_release(&mut app, window, host, 150.0);
-    assert_eq!(
-        clicks.load(Ordering::SeqCst),
-        0,
-        "a scroll drag released over the same node must not click it"
-    );
-}
-
-/// Horizontal touch drag through real picking: press inside `target`,
-/// move right `dist_dp` in ≤10 dp steps (one frame each), optionally
-/// return to the start, rest, release. Positions are window (physical)
-/// pixels: logical layout values times `scale`.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "test driver parameters mirror the touch sequences it drives"
-)]
-fn drag_right_and_release(
+pub(crate) fn drag_right_and_release(
     app: &mut App,
     window: Entity,
     target: Entity,
@@ -338,7 +221,7 @@ fn drag_right_and_release(
     }
 }
 
-fn bare_guarded_node(
+pub(crate) fn bare_guarded_node(
     app: &mut App,
     extra: impl FnOnce(&mut bevy::ecs::system::Commands<'_, '_>, Entity),
 ) -> Entity {
@@ -409,8 +292,17 @@ fn stock_button_tap_slop_and_pressed_look() {
         TouchPhase::Ended,
         start + Vec2::new(25.0, 0.0),
     );
-    for _ in 0..3 {
+    // No frame after the release may flash the pressed look back on:
+    // the latch survives the release until the next press, while
+    // PickingInteraction settles Hovered/None behind it.
+    for frame in 0..5 {
         app.update();
+        assert!(
+            !app.world()
+                .get::<Md3InteractionState>(button)
+                .is_some_and(|state| state.pressed),
+            "pressed look stays off on frame {frame} after release"
+        );
     }
     assert_eq!(clicks.load(Ordering::SeqCst), 1, "25 dp does not activate");
     // Away and back: still no activation.
@@ -706,5 +598,66 @@ fn kit_radio_group_tap_slop() {
             .selected_index,
         Some(1),
         "10 dp press selects the radio"
+    );
+}
+
+#[test]
+fn release_outside_does_not_leave_a_dead_widget() {
+    let (mut app, window) = picking_app();
+    let clicks = Arc::new(AtomicUsize::new(0));
+    let sink = Arc::clone(&clicks);
+    let node = bare_guarded_node(&mut app, move |commands, entity| {
+        let counter = Arc::clone(&sink);
+        commands.entity(entity).observe(move |_: On<PointerClick>| {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+    });
+    let (centre, _size) = settle_rect(&mut app, node);
+    // First finger: press, move past the slop and far outside, release
+    // outside the widget (no PointerRelease reaches it).
+    touch_id(&mut app, window, 42, TouchPhase::Started, centre);
+    app.update();
+    app.update();
+    touch_id(
+        &mut app,
+        window,
+        42,
+        TouchPhase::Moved,
+        centre + Vec2::new(500.0, 0.0),
+    );
+    app.update();
+    touch_id(
+        &mut app,
+        window,
+        42,
+        TouchPhase::Ended,
+        centre + Vec2::new(500.0, 0.0),
+    );
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(
+        clicks.load(Ordering::SeqCst),
+        0,
+        "dragged-out press does not click"
+    );
+    assert!(
+        !app.world()
+            .get::<Md3InteractionState>(node)
+            .is_some_and(|state| state.pressed),
+        "pressed look is not stuck after release outside"
+    );
+    // A new contact (new touch id, as every real contact gets) taps.
+    touch_id(&mut app, window, 43, TouchPhase::Started, centre);
+    app.update();
+    app.update();
+    touch_id(&mut app, window, 43, TouchPhase::Ended, centre);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(
+        clicks.load(Ordering::SeqCst),
+        1,
+        "next tap with a new id still works"
     );
 }
