@@ -175,7 +175,9 @@ fn drag_continues_past_inner_end_without_transferring_to_outer() {
         Vec2::new(0.0, -11.0),
         Vec2::new(0.0, -11.0),
     );
-    assert!((offset_y(&app, inner) - 290.0).abs() < 1e-3);
+    // Acceptance sample discards its pending travel (#384): the
+    // inner has not moved yet.
+    assert!((offset_y(&app, inner) - 280.0).abs() < 1e-3);
     assert_eq!(offset_y(&app, outer), 0.0);
 
     // Continuing the same gesture beyond the inner end must not hand off.
@@ -216,10 +218,20 @@ fn drag_mid_inner_consumes_without_touching_outer() {
         Vec2::new(0.0, -50.0),
         Vec2::new(0.0, -50.0),
     );
-
     assert!(
-        (offset_y(&app, inner) - 49.0).abs() < 1e-3,
-        "inner consumed the drag (minus the 1px mouse slop), got {}",
+        offset_y(&app, inner).abs() < 1e-3,
+        "acceptance sample discards pending travel (#384), got {}",
+        offset_y(&app, inner)
+    );
+    command_trigger_drag(
+        &mut app,
+        inner,
+        Vec2::new(0.0, -100.0),
+        Vec2::new(0.0, -50.0),
+    );
+    assert!(
+        (offset_y(&app, inner) - 50.0).abs() < 1e-3,
+        "inner consumed the post-acceptance increments, got {}",
         offset_y(&app, inner)
     );
     assert_eq!(offset_y(&app, outer), 0.0, "outer untouched mid-range");
@@ -242,12 +254,19 @@ fn drag_at_inner_edge_clamps_without_transferring_to_outer() {
     );
 
     command_drag_start(&mut app, inner);
-    // 101px of drag travel: 1px mouse slop leaves a 100px offset delta;
-    // the inner range has 20px left, so 80px would previously forward.
+    // First sample is the acceptance sample: its 101px of travel is
+    // discarded (#384). The second sample's 101px offset delta then
+    // takes the inner from 280 to its 300 end; the leftover stays.
     command_trigger_drag(
         &mut app,
         inner,
         Vec2::new(0.0, -101.0),
+        Vec2::new(0.0, -101.0),
+    );
+    command_trigger_drag(
+        &mut app,
+        inner,
+        Vec2::new(0.0, -202.0),
         Vec2::new(0.0, -101.0),
     );
 
@@ -255,7 +274,7 @@ fn drag_at_inner_edge_clamps_without_transferring_to_outer() {
     assert_eq!(
         offset_y(&app, outer),
         0.0,
-        "the leftover 100 - 20 = 80px must stay with the inner gesture"
+        "the leftover past the inner end must stay with the inner gesture"
     );
 
     command_drag_end(&mut app, inner, Vec2::new(0.0, -101.0));
@@ -457,8 +476,9 @@ fn coordinator_wheel_over_outer_only_does_not_engage() {
 
 #[test]
 fn coordinator_drag_forward_collapses_header_before_inner() {
-    // 101px of drag travel: 1px mouse slop leaves a 100px offset
-    // delta; the 150px header absorbs it all before the inner moves.
+    // The first 101px sample is the acceptance sample and discards
+    // its pending travel (#384); the second 101px sample's delta
+    // then collapses the 150px header first, before the inner moves.
     let mut app = scroll_test_app();
     let (outer, inner) = spawn_coordinated(&mut app, 0.0, 0.0, 150.0);
 
@@ -469,36 +489,45 @@ fn coordinator_drag_forward_collapses_header_before_inner() {
         Vec2::new(0.0, -101.0),
         Vec2::new(0.0, -101.0),
     );
+    command_trigger_drag(
+        &mut app,
+        inner,
+        Vec2::new(0.0, -202.0),
+        Vec2::new(0.0, -101.0),
+    );
 
     assert!(
-        (offset_y(&app, outer) - 100.0).abs() < 1e-3,
+        (offset_y(&app, outer) - 101.0).abs() < 1e-3,
         "drag delta collapses the header first, got {}",
         offset_y(&app, outer)
     );
     assert_eq!(offset_y(&app, inner), 0.0, "inner untouched behind header");
 
-    command_drag_end(&mut app, inner, Vec2::new(0.0, -101.0));
+    command_drag_end(&mut app, inner, Vec2::new(0.0, -202.0));
     app.update();
 }
 
 #[test]
 fn coordinator_drag_backward_inner_first_then_header() {
-    // 51px of downward drag travel = -50px offset delta: the inner
-    // gives back its 40px to the start, the header expands by 10px.
+    // The first 51px sample is the acceptance sample and discards
+    // its pending travel (#384); the second 51px sample applies
+    // -51px of offset delta: the inner gives back its 40px to the
+    // start, the header expands by the leftover 11px.
     let mut app = scroll_test_app();
     let (outer, inner) = spawn_coordinated(&mut app, 100.0, 40.0, 150.0);
 
     command_drag_start(&mut app, inner);
     command_trigger_drag(&mut app, inner, Vec2::new(0.0, 51.0), Vec2::new(0.0, 51.0));
+    command_trigger_drag(&mut app, inner, Vec2::new(0.0, 102.0), Vec2::new(0.0, 51.0));
 
     assert_eq!(offset_y(&app, inner), 0.0, "inner scrolls back first");
     assert!(
-        (offset_y(&app, outer) - 90.0).abs() < 1e-3,
-        "header expands with the leftover 10px, got {}",
+        (offset_y(&app, outer) - 89.0).abs() < 1e-3,
+        "header expands with the leftover 11px, got {}",
         offset_y(&app, outer)
     );
 
-    command_drag_end(&mut app, inner, Vec2::new(0.0, 51.0));
+    command_drag_end(&mut app, inner, Vec2::new(0.0, 102.0));
     app.update();
 }
 

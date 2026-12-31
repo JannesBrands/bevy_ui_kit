@@ -5947,6 +5947,63 @@
       ]
     },
     {
+      "id": "list_tiles_drag",
+      "size": [
+        360,
+        288
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            204
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            184
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            164
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            144
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            124
+          ]
+        },
+        {
+          "shot": "mid_drag"
+        },
+        {
+          "touch_up": [
+            180,
+            124
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "settled"
+        }
+      ]
+    },
+    {
       "id": "menu_popup",
       "size": [
         360,

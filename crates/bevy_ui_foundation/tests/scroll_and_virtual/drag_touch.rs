@@ -491,8 +491,8 @@ fn dragging_inkwell_child_past_slop_suppresses_tap_and_clears_pressed() {
 
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert!(
-        (state.offset.y - 39.0).abs() < 1e-3,
-        "scroll drag applied 39 px (40 px travel past the 1 px mouse slop), got {}",
+        state.offset.y.abs() < 1e-3,
+        "acceptance sample discards pending travel (#384), got {}",
         state.offset.y
     );
     let gesture = app.world().entity(inkwell).get::<GestureState>().unwrap();
@@ -532,7 +532,26 @@ fn dragging_inkwell_child_past_slop_suppresses_tap_and_clears_pressed() {
     assert_eq!(gesture.taps, 0);
     assert_eq!(gesture.double_taps, 0);
 
-    command_drag_end(&mut app, inkwell, Vec2::new(0.0, -40.0));
+    command_trigger_drag(
+        &mut app,
+        inkwell,
+        Vec2::new(0.0, -80.0),
+        Vec2::new(0.0, -40.0),
+    );
+    app.update();
+    assert!(
+        (app.world()
+            .entity(root)
+            .get::<ScrollViewState>()
+            .unwrap()
+            .offset
+            .y
+            - 40.0)
+            .abs()
+            < 1e-3,
+        "post-acceptance increments apply"
+    );
+    command_drag_end(&mut app, inkwell, Vec2::new(0.0, -80.0));
     // The witnessed release lets the drag watchdog finalize the drag
     // whose `PointerDragEnd` `ButtonPlugin` swallowed at the child.
     app.world_mut()
@@ -580,13 +599,43 @@ fn perpendicular_dismissible_does_not_block_vertical_scroll() {
         Vec2::new(0.0, -90.0),
     );
     app.update();
-    let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert!(
-        (state.offset.y - 89.0).abs() < 1e-3,
-        "perpendicular dismissible let the vertical drag scroll, got {}",
-        state.offset.y
+        app.world()
+            .entity(root)
+            .get::<ScrollViewState>()
+            .unwrap()
+            .offset
+            .y
+            .abs()
+            < 1e-3,
+        "acceptance sample discards pending travel (#384)"
     );
-    command_drag_end(&mut app, child, Vec2::new(0.0, -90.0));
+    command_trigger_drag(
+        &mut app,
+        child,
+        Vec2::new(0.0, -180.0),
+        Vec2::new(0.0, -90.0),
+    );
+    app.update();
+    assert!(
+        (app.world()
+            .entity(root)
+            .get::<ScrollViewState>()
+            .unwrap()
+            .offset
+            .y
+            - 90.0)
+            .abs()
+            < 1e-3,
+        "perpendicular dismissible let the vertical drag scroll, got {}",
+        app.world()
+            .entity(root)
+            .get::<ScrollViewState>()
+            .unwrap()
+            .offset
+            .y
+    );
+    command_drag_end(&mut app, child, Vec2::new(0.0, -180.0));
     app.update();
     assert_eq!(
         app.world()
@@ -633,11 +682,25 @@ fn configured_gesture_slop_drives_scroll_slop() {
     app.update();
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert!(
-        (state.offset.y - 15.0).abs() < 1e-3,
-        "20 px travel with a 5 px configured slop applies 15 px, got {}",
+        state.offset.y.abs() < 1e-3,
+        "acceptance sample discards pending travel (#384), got {}",
         state.offset.y
     );
-    trigger_drag_end_with(&mut app, root, touch, Vec2::new(0.0, -20.0));
+    trigger_drag_with(
+        &mut app,
+        root,
+        touch.clone(),
+        Vec2::new(0.0, -40.0),
+        Vec2::new(0.0, -20.0),
+    );
+    app.update();
+    let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
+    assert!(
+        (state.offset.y - 20.0).abs() < 1e-3,
+        "post-acceptance increments apply, got {}",
+        state.offset.y
+    );
+    trigger_drag_end_with(&mut app, root, touch, Vec2::new(0.0, -40.0));
 }
 
 // --- WP-25-9/GEST-12: scroll recognizer as an arena member ---------
@@ -704,8 +767,8 @@ fn scroll_wins_arena_against_child_pan_when_scroll_slop_breaks_first() {
 
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert_eq!(
-        state.offset.y, 32.0,
-        "scroll applied 2 px past the 18 px slop break, then 10 px/sample"
+        state.offset.y, 30.0,
+        "scroll discarded pending at the slop break, then 10 px/sample (#384)"
     );
     assert_eq!(*pan_starts.lock().unwrap(), 0, "child pan never starts");
     assert_eq!(
@@ -901,8 +964,8 @@ fn horizontal_scroll_wins_axis_competition_against_vertical_child() {
     );
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert_eq!(
-        state.offset.x, 32.0,
-        "scroll applied 2 px past the 18 px slop break, then 10 px/sample"
+        state.offset.x, 30.0,
+        "scroll discarded pending at the slop break, then 10 px/sample (#384)"
     );
     {
         let arena = app.world().resource::<GestureArenaState>();

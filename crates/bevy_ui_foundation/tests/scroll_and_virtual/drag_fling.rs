@@ -232,14 +232,14 @@ fn drag_on_tap_observer_child_scrolls_and_flings() {
         if step == 1 {
             assert_eq!(
                 offset_y(&app),
-                9.0,
-                "10 px past the 1 px mouse slop applies 9 px"
+                0.0,
+                "acceptance sample discards pending travel (#384)"
             );
         }
     }
     assert!(
-        (offset_y(&app) - 89.0).abs() < 1e-3,
-        "child drag applied 90 - 1 = 89 px, got {}",
+        (offset_y(&app) - 80.0).abs() < 1e-3,
+        "child drag applied 80 px after acceptance, got {}",
         offset_y(&app)
     );
 
@@ -262,8 +262,8 @@ fn drag_on_tap_observer_child_scrolls_and_flings() {
         tick(&mut app, 0.1);
     }
     assert!(
-        (offset_y(&app) - (89.0 + 194.314)).abs() < 1.5,
-        "fling settles at 89 + 194.314, got {}",
+        (offset_y(&app) - (80.0 + 194.314)).abs() < 1.5,
+        "fling settles at 80 + 194.314, got {}",
         offset_y(&app)
     );
     assert_eq!(

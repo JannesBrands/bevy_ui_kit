@@ -56,6 +56,28 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ],
     ),
   ),
+  'list_tiles_drag': (BuildContext context) => SizedBox(
+    width: 312,
+    height: 240,
+    child: ListView(
+      children: <Widget>[
+        for (int i = 1; i <= 8; i++)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: Container(
+              height: 56,
+              padding: const EdgeInsets.only(left: 16),
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Item $i',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ),
+          ),
+      ],
+    ),
+  ),
   'textfield_filled': (_) => const TextField(
     decoration: InputDecoration(labelText: 'Name', filled: true),
   ),

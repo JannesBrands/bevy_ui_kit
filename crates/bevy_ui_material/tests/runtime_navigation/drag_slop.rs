@@ -4,7 +4,7 @@
 //! tappables (button, list tile, chip, switch, segmented, tab, text
 //! field) and the slider the behaviour is exactly as before.
 
-#![allow(unused_assignments)]
+#![allow(unused_assignments, clippy::cast_precision_loss)]
 
 use super::common::{children_of, current_theme, tab_items, test_app_with_keyboard};
 use std::sync::Arc;
@@ -116,14 +116,19 @@ fn spawn_list_with_widget(
     (root, target)
 }
 
-/// Drags touch `-80` vertically starting on `target`; returns the
-/// list offset after the drag sample (before release).
+/// Drags touch ten `-8` steps (80 total) starting on `target`;
+/// returns the list offset after the last sample (before release).
+/// Uncontested travel applies in full (80); contested travel
+/// discards the pending travel at acceptance (#384) and applies
+/// the remaining 56.
 fn drag_touch_80(app: &mut App, root: Entity, target: Entity) -> f32 {
     let pointer = touch_pointer(41);
     trigger_press(app, target, &pointer);
     trigger_drag_start(app, target, &pointer);
-    trigger_drag(app, target, &pointer, -80.0, -80.0);
-    app.update();
+    for step in 1..=10 {
+        trigger_drag(app, target, &pointer, -8.0 * step as f32, -8.0);
+        app.update();
+    }
     let offset = list_offset(app, root);
     trigger_drag_end(app, target, &pointer, -80.0);
     app.update();
@@ -222,7 +227,7 @@ fn material_button_drag_keeps_slop() {
     let (root, button) = spawn_list_with_widget(&mut app, |commands, root, theme| {
         md_filled_button(commands, root, theme, "B")
     });
-    assert_eq!(drag_touch_80(&mut app, root, button), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, button), 56.0);
 }
 
 #[test]
@@ -243,7 +248,7 @@ fn material_list_tile_contests() {
         });
     }
     app.world_mut().flush();
-    assert_eq!(drag_touch_80(&mut app, root, target), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, target), 56.0);
 }
 
 #[test]
@@ -252,7 +257,7 @@ fn material_chip_contests() {
     let (root, target) = spawn_list_with_widget(&mut app, |commands, root, theme| {
         Md3Chip::new("Calendar", Md3ChipKind::Assist).spawn(commands, root, theme)
     });
-    assert_eq!(drag_touch_80(&mut app, root, target), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, target), 56.0);
 }
 
 #[test]
@@ -277,7 +282,7 @@ fn material_segmented_button_contests() {
     });
     // The tap target is a segment button (carries the touch gesture).
     let target = find_touch_target(&app, segmented).expect("segment button");
-    assert_eq!(drag_touch_80(&mut app, root, target), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, target), 56.0);
 }
 
 #[test]
@@ -298,7 +303,7 @@ fn material_text_field_does_not_let_the_list_swipe_for_the_first_pixels() {
     app.world_mut().flush();
     // Text fields listen for press/drag on the field (#380 D), so the
     // list drag keeps the contested excess behaviour.
-    assert_eq!(drag_touch_80(&mut app, root, target), 62.0);
+    assert_eq!(drag_touch_80(&mut app, root, target), 56.0);
 }
 
 #[test]
@@ -336,7 +341,11 @@ fn tab_in_list_contests_and_strip_drag_keeps_its_slop() {
     app.world_mut().flush();
     let _ = tabs;
     let items = tab_items(&mut app);
-    assert_eq!(drag_touch_80(&mut app, root, items[0].0), 62.0);
+    // 48, not 56: the strip's press-cancel observer stops the first
+    // drag sample before it reaches the list (pre-existing strip
+    // behaviour), so the list's acceptance discards samples 2-4
+    // (24 px) and applies samples 5-10.
+    assert_eq!(drag_touch_80(&mut app, root, items[0].0), 48.0);
 }
 
 /// First descendant (BFS) carrying an `Md3TouchGestureState`.

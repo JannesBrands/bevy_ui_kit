@@ -162,17 +162,19 @@ fn click_observer_child_contests_and_tap_still_taps() {
     app.update();
     assert_eq!(*clicks.lock().unwrap(), 1, "small-move tap still taps");
 
-    // Large single move: contested excess-only application, as today.
+    // Large travel in steps: contested pending discarded at acceptance (#384).
     command_trigger_press(&mut app, child, pointer.clone());
     command_drag_start_with(&mut app, child, pointer.clone());
-    command_trigger_drag_with(
-        &mut app,
-        child,
-        pointer.clone(),
-        Vec2::new(0.0, -80.0),
-        Vec2::new(0.0, -80.0),
-    );
-    app.update();
+    for step in 1..=10 {
+        command_trigger_drag_with(
+            &mut app,
+            child,
+            pointer.clone(),
+            Vec2::new(0.0, -8.0 * step as f32),
+            Vec2::new(0.0, -8.0),
+        );
+        app.update();
+    }
     assert_eq!(
         app.world()
             .entity(root)
@@ -180,8 +182,8 @@ fn click_observer_child_contests_and_tap_still_taps() {
             .unwrap()
             .offset
             .y,
-        62.0,
-        "contested drag discards the 18 px touch slop as before"
+        56.0,
+        "contested drag discards pending travel at acceptance (#384: ten 8 px moves apply 56)"
     );
     command_drag_end_with(&mut app, child, pointer, Vec2::new(0.0, -80.0));
 }
@@ -258,14 +260,16 @@ fn button_component_child_contests() {
     let pointer = touch_pointer_at(25, Vec2::new(100.0, 100.0));
     command_trigger_press(&mut app, child, pointer.clone());
     command_drag_start_with(&mut app, child, pointer.clone());
-    command_trigger_drag_with(
-        &mut app,
-        child,
-        pointer.clone(),
-        Vec2::new(0.0, -80.0),
-        Vec2::new(0.0, -80.0),
-    );
-    app.update();
+    for step in 1..=10 {
+        command_trigger_drag_with(
+            &mut app,
+            child,
+            pointer.clone(),
+            Vec2::new(0.0, -8.0 * step as f32),
+            Vec2::new(0.0, -8.0),
+        );
+        app.update();
+    }
     assert_eq!(
         app.world()
             .entity(root)
@@ -273,8 +277,8 @@ fn button_component_child_contests() {
             .unwrap()
             .offset
             .y,
-        62.0,
-        "Button component contests the drag"
+        56.0,
+        "Button component contests the drag (pending discarded at acceptance, #384)"
     );
     command_drag_end_with(&mut app, child, pointer, Vec2::new(0.0, -80.0));
 }
@@ -399,14 +403,16 @@ fn legacy_button_child_contests() {
     let pointer = touch_pointer_at(31, Vec2::new(100.0, 100.0));
     command_trigger_press(&mut app, child, pointer.clone());
     command_drag_start_with(&mut app, child, pointer.clone());
-    command_trigger_drag_with(
-        &mut app,
-        child,
-        pointer.clone(),
-        Vec2::new(0.0, -80.0),
-        Vec2::new(0.0, -80.0),
-    );
-    app.update();
+    for step in 1..=10 {
+        command_trigger_drag_with(
+            &mut app,
+            child,
+            pointer.clone(),
+            Vec2::new(0.0, -8.0 * step as f32),
+            Vec2::new(0.0, -8.0),
+        );
+        app.update();
+    }
     assert_eq!(
         app.world()
             .entity(root)
@@ -414,8 +420,8 @@ fn legacy_button_child_contests() {
             .unwrap()
             .offset
             .y,
-        62.0,
-        "legacy button contests the drag"
+        56.0,
+        "legacy button contests the drag (pending discarded at acceptance, #384)"
     );
     command_drag_end_with(&mut app, child, pointer, Vec2::new(0.0, -80.0));
 }
@@ -446,14 +452,16 @@ fn bare_interaction_child_contests() {
     let pointer = touch_pointer_at(32, Vec2::new(100.0, 100.0));
     command_trigger_press(&mut app, child, pointer.clone());
     command_drag_start_with(&mut app, child, pointer.clone());
-    command_trigger_drag_with(
-        &mut app,
-        child,
-        pointer.clone(),
-        Vec2::new(0.0, -80.0),
-        Vec2::new(0.0, -80.0),
-    );
-    app.update();
+    for step in 1..=10 {
+        command_trigger_drag_with(
+            &mut app,
+            child,
+            pointer.clone(),
+            Vec2::new(0.0, -8.0 * step as f32),
+            Vec2::new(0.0, -8.0),
+        );
+        app.update();
+    }
     assert_eq!(
         app.world()
             .entity(root)
@@ -461,8 +469,8 @@ fn bare_interaction_child_contests() {
             .unwrap()
             .offset
             .y,
-        62.0,
-        "bare DeprecatedInteraction contests the drag"
+        56.0,
+        "bare DeprecatedInteraction contests the drag (pending discarded at acceptance, #384)"
     );
     command_drag_end_with(&mut app, child, pointer, Vec2::new(0.0, -80.0));
 }
@@ -535,14 +543,16 @@ fn always_keep_slop_restores_slop_over_plain_content() {
     let pointer = touch_pointer_at(34, Vec2::new(100.0, 100.0));
     command_trigger_press(&mut app, root, pointer.clone());
     command_drag_start_with(&mut app, root, pointer.clone());
-    command_trigger_drag_with(
-        &mut app,
-        root,
-        pointer.clone(),
-        Vec2::new(0.0, -80.0),
-        Vec2::new(0.0, -80.0),
-    );
-    app.update();
+    for step in 1..=10 {
+        command_trigger_drag_with(
+            &mut app,
+            root,
+            pointer.clone(),
+            Vec2::new(0.0, -8.0 * step as f32),
+            Vec2::new(0.0, -8.0),
+        );
+        app.update();
+    }
     assert_eq!(
         app.world()
             .entity(root)
@@ -550,8 +560,56 @@ fn always_keep_slop_restores_slop_over_plain_content() {
             .unwrap()
             .offset
             .y,
-        62.0,
-        "always_keep_slop discards the slop over plain content"
+        56.0,
+        "always_keep_slop drops pending travel at acceptance over plain content (#384)"
     );
     command_drag_end_with(&mut app, root, pointer, Vec2::new(0.0, -80.0));
+}
+
+#[test]
+fn contested_touch_4x20_discards_first_sample_and_applies_rest() {
+    // Flutter measured (#384): four 20 px touch moves over tappable
+    // content apply 60 px — the first sample crosses the slop and
+    // its pending travel is discarded at acceptance.
+    let mut app = scroll_test_app();
+    let root = spawn_vertical_view(
+        &mut app,
+        Vec2::new(400.0, 200.0),
+        Vec2::new(400.0, 5_000.0),
+        false,
+    );
+    let child = {
+        let mut commands = app.world_mut().commands();
+        let child = Container::new().spawn_into(&mut commands, Some(root));
+        app.world_mut().flush();
+        app.world_mut()
+            .entity_mut(child)
+            .observe(|_: On<PointerClick>| {});
+        app.world_mut().flush();
+        child
+    };
+    let pointer = touch_pointer_at(35, Vec2::new(100.0, 100.0));
+    command_trigger_press(&mut app, child, pointer.clone());
+    command_drag_start_with(&mut app, child, pointer.clone());
+    for step in 1..=4 {
+        command_trigger_drag_with(
+            &mut app,
+            child,
+            pointer.clone(),
+            Vec2::new(0.0, -20.0 * step as f32),
+            Vec2::new(0.0, -20.0),
+        );
+        app.update();
+    }
+    assert_eq!(
+        app.world()
+            .entity(root)
+            .get::<ScrollViewState>()
+            .unwrap()
+            .offset
+            .y,
+        60.0,
+        "first 20 px sample discarded at acceptance, remaining 60 applied"
+    );
+    command_drag_end_with(&mut app, child, pointer, Vec2::new(0.0, -80.0));
 }
