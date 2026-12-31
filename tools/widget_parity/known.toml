@@ -4985,3 +4985,157 @@ shape = 98
 tone = 18.5
 hue = 0.0
 reason = "Off-centre squashed row: Bevy scales each row uniformly about its centre while Flutter warps it through the perspective cylinder and slants off-axis rows (UiTransform cannot shear), so the thin squashed glyphs rasterize differently at the same position and opacity. On fuller rows the ink bounding boxes agree within ~1-2 dp (the missing slant shifts the far rows by that much) with a few percent less ink (linear glyph coverage); fragments a few dp wide vary more."
+
+
+[[difference]]
+case = "tab_bar_view"
+shot = "rest"
+area = [145, 167, 207, 181]
+shape = 120
+tone = 21.1
+hue = 14.8
+reason = "Rasterization of the Page one label line: whole word kit x287..431 px against Flutter x288..432 px at DPR 2 (y331..361 against 332..362, within 0.5 dp), darkest (29,27,32) on both sides, kit ink 1790 against 1972 (-9%) — the opaque-text linear-blend coverage gap; the flagged fragments are stems of this line."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "rest"
+area = [79, 47, 80, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization of the One tab label: ink bbox kit x125..177 px against Flutter x126..178 px at DPR 2 (y83..104 against 83..103), darkest primary (101,85,143) both sides, kit ink 576 against 628 (-8%); the 1 dp sliver at x79..80 logical is the same residual as tabs_primary/rest."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "mid_swipe"
+area = [62, 68, 275, 273]
+shape = 223
+tone = 135.0
+hue = 60.1
+reason = "Shifted content mid-swipe (#380): the kit drag discards the 18 px touch slop at acceptance in this case too (measured travel 62 against Flutter's 80 logical px: purple/pink boundary at device x548 against x512, the Page one label shifted by the same 18 px, indicator bar x134..243 against x141..260). In Flutter the drag recognizer is alone in the arena over the plain page and wins right after touch down (arena.dart _tryToResolveArena; monodrag.dart acceptGesture/_checkDrag with zero pending offset), so nothing is discarded — a real kit difference tracked in #380. The settled page_two shot matches with no finding."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "mid_swipe"
+area = [175, 44, 188, 50]
+shape = 4
+tone = 11.9
+hue = 8.0
+reason = "Rasterization of the Two tab label mid-swipe: bbox kit x333..387 px against Flutter x333..386 px (y83..104 against 83..103), lerped darkest (79,72,91) against (80,73,95), kit ink 627 against 708 (-11%)."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "jump_100ms"
+area = [286, 172, 295, 178]
+shape = 99
+tone = 12.8
+hue = 15.1
+reason = "Rasterization of the clipped Page three label tail at 100 ms of the warp: bbox inside the clip kit x541..615 px against Flutter x540..615 px (y331..361 against 332..362), darkest (29,27,32) both, ink 1077 against 1181 (-9%)."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "page_three"
+area = [271, 42, 284, 52]
+shape = 0
+tone = 13.9
+hue = 12.7
+reason = "Rasterization of the Three tab label line with Three selected: bbox identical kit/Flutter x529..605 px (y83..104 against 83..103), darkest primary (101,85,143) both, ink 764 against 850 (-10%); the flagged fragments are stems of this line."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "page_three"
+area = [184, 166, 190, 177]
+shape = 0
+tone = 11.6
+hue = 15.4
+reason = "Rasterization of the Page three label line: bbox identical x276..444 px (y331..361 against 332..362), darkest (29,27,32) both, ink 2052 against 2256 (-9%); the flagged fragments are stems of this line."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "mid_swipe_back"
+area = [85, 68, 304, 273]
+shape = 219
+tone = 132.6
+hue = 100.0
+reason = "Shifted content mid-swipe-back (#380): same measured cause as mid_swipe — kit drag travel 62 against Flutter's 80 logical px (pink/green boundary at device x172 against x208, Page three label in this area kit x400..568 px against Flutter x436..604 px, indicator bar x468..596 against x452..589). Flutter's lone drag recognizer wins the arena right after touch down and discards nothing; the kit difference is tracked in #380. The settled page_two_again shot matches."
+
+[[difference]]
+case = "tab_bar_view"
+shot = "mid_swipe_back"
+area = [175, 44, 188, 50]
+shape = 4
+tone = 11.9
+hue = 8.0
+reason = "Rasterization of the Two tab label mid-swipe-back: bbox kit x333..387 px against Flutter x333..386 px (y83..104 against 83..103), lerped darkest (79,72,91) against (80,73,95), kit ink 627 against 708 (-11%), measured identical to the mid_swipe shot."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "rest"
+area = [287, 47, 288, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization of the One tab label in RTL rest: bbox kit x541..593 px against Flutter x542..594 px (y83..104 against 83..103), darkest primary (101,85,143) both, ink 576 against 628 (-8%); the 1 dp sliver at x287..288 logical mirrors the LTR rest residual."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "mid_swipe"
+area = [85, 68, 298, 273]
+shape = 223
+tone = 133.8
+hue = 62.0
+reason = "Shifted content mid-swipe in RTL (#380): kit drag travel 62 against Flutter's 80 logical px (pink/purple boundary at device x172 against x208, Page one label kit x411..555 px against Flutter x447..592 px, indicator bar x476..585 against x459..578). In Flutter the drag recognizer is alone in the arena over the plain page and wins right after touch down (arena.dart _tryToResolveArena; monodrag.dart acceptGesture/_checkDrag with zero pending offset), so nothing is discarded — a real kit difference tracked in #380. The settled page_two shot matches."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "mid_swipe"
+area = [175, 44, 188, 50]
+shape = 4
+tone = 11.9
+hue = 8.0
+reason = "Rasterization of the Two tab label mid-swipe in RTL: bbox kit x333..387 px against Flutter x333..386 px (y83..104 against 83..103), lerped darkest (79,72,91) against (80,73,95), kit ink 627 against 708 (-11%)."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "jump_100ms"
+area = [57, 166, 58, 177]
+shape = 99
+tone = 12.8
+hue = 15.1
+reason = "Rasterization of the clipped Page three label head at 100 ms of the RTL warp: bbox inside the clip kit x51..179 px against Flutter x50..179 px (y331..361 against 332..362), darkest (29,27,32) both, ink 1535 against 1694 (-9%)."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "page_three"
+area = [63, 42, 76, 52]
+shape = 0
+tone = 13.9
+hue = 12.7
+reason = "Rasterization of the Three tab label line in RTL with Three selected: bbox identical x113..189 px on both sides (y83..104 against 83..103), darkest primary (101,85,143) both, ink 764 against 850 (-10%); the flagged fragments are stems of this line."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "page_three"
+area = [154, 172, 162, 178]
+shape = 105
+tone = 13.2
+hue = 15.4
+reason = "Rasterization fragment of the Page three label in RTL: whole word bbox kit x276..444 px against Flutter x275..444 px (y331..361 against 332..362), darkest (29,27,32) both, ink 2052 against 2263 (-9%)."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "mid_swipe_back"
+area = [56, 68, 275, 273]
+shape = 219
+tone = 130.9
+hue = 100.0
+reason = "Shifted content mid-swipe-back in RTL (#380): same measured cause as mid_swipe — kit drag travel 62 against Flutter's 80 logical px (green/pink boundary at device x548 against x512, Page three label kit x152..320 px against Flutter x115..284 px, indicator bar x123..251 against x130..267). Flutter's lone drag recognizer wins the arena right after touch down and discards nothing; the kit difference is tracked in #380. The settled page_two_again shot matches."
+
+[[difference]]
+case = "tab_bar_view_rtl"
+shot = "mid_swipe_back"
+area = [175, 44, 188, 50]
+shape = 4
+tone = 11.9
+hue = 8.0
+reason = "Rasterization of the Two tab label mid-swipe-back in RTL: bbox kit x333..387 px against Flutter x333..386 px (y83..104 against 83..103), lerped darkest (79,72,91) against (80,73,95), kit ink 627 against 708 (-11%), measured identical to the mid_swipe shot."

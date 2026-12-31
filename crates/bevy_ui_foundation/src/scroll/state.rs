@@ -526,11 +526,12 @@ pub struct ScrollViewState {
     pub(super) behavior_last_inherited: Option<super::behavior::ScrollBehaviorResource>,
     /// Whether this root's content is flex-laid under a
     /// [`super::view::ScrollContentWrapper`] by the `ScrollView`
-    /// builder (WP-3/SCROLL-04). Only builder-spawned flex content
-    /// gets the reversed paint treatment (reverse wrapper flex +
+    /// builder (WP-3/SCROLL-04), or marked so by a hand-built root
+    /// through [`Self::set_flex_content`]. Only flex content gets
+    /// the reversed paint treatment (reverse wrapper flex +
     /// mirrored `ScrollPosition`); virtual lists (absolutely
-    /// positioned rows) and hand-built roots keep the historical
-    /// sign-flip-only reverse behaviour.
+    /// positioned rows) and other hand-built roots keep the
+    /// historical sign-flip-only reverse behaviour.
     pub(super) flex_content: bool,
     /// The content wrapper's flex direction before any reverse
     /// flip (the host-styled root direction the builder copied at
@@ -709,12 +710,28 @@ impl ScrollViewState {
         self.deferred_loading_recommended
     }
 
+    /// Marks this root as flex-laid content under a
+    /// [`super::view::ScrollContentWrapper`] whose pre-reverse flex
+    /// direction is `content_wrapper_base_flex` — the treatment
+    /// builder-spawned views receive at spawn (`finalize_spawn_state`,
+    /// SCROLL-04/WP-3). Hand-built roots that parent their content
+    /// under such a wrapper themselves (for example a pager whose
+    /// page slots resolve percent widths against the viewport) call
+    /// this so the sync pass flips the wrapper and mirrors the
+    /// painted [`bevy::ui::ScrollPosition`] for a reversed axis
+    /// direction exactly like builder views.
+    pub const fn set_flex_content(&mut self, content_wrapper_base_flex: FlexDirection) {
+        self.flex_content = true;
+        self.content_wrapper_base_flex = content_wrapper_base_flex;
+    }
+
     /// Whether the painted `ScrollPosition` is mirrored against the
     /// pixels-space [`Self::offset`] (SCROLL-04/WP-3): flex-laid,
     /// single-axis, reversed views only. [`ScrollAxis::Both`] views
     /// flip signs only (no layout flip — Flutter's single-axis
-    /// parity), virtual lists and hand-built roots are excluded
-    /// (they carry no flex content wrapper).
+    /// parity), virtual lists and hand-built roots without
+    /// [`Self::set_flex_content`] are excluded (they carry no flex
+    /// content wrapper).
     #[must_use]
     pub const fn paint_mirrored(&self) -> bool {
         self.flex_content
@@ -1586,4 +1603,29 @@ fn correct_axis_for_new_dimensions(
         }
     }
     offset.clamp(new_min, new_max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AxisDirection, FlexDirection, ScrollAxis, ScrollViewState};
+
+    #[test]
+    fn set_flex_content_enables_paint_mirroring_only_when_reversed() {
+        // Hand-built flex content (the `ScrollView` builder's spawn
+        // treatment, SCROLL-04/WP-3): a reversed horizontal axis
+        // mirrors the painted position; a normal direction does not,
+        // and the base flex round-trips for the wrapper fix.
+        let mut state = ScrollViewState {
+            axis: ScrollAxis::Horizontal,
+            axis_direction: AxisDirection::Left,
+            ..ScrollViewState::default()
+        };
+        assert!(!state.paint_mirrored(), "unmarked roots never mirror");
+        state.set_flex_content(FlexDirection::Row);
+        assert!(state.paint_mirrored());
+        assert_eq!(state.desired_wrapper_flex(), FlexDirection::RowReverse);
+        state.axis_direction = AxisDirection::Right;
+        assert!(!state.paint_mirrored());
+        assert_eq!(state.desired_wrapper_flex(), FlexDirection::Row);
+    }
 }

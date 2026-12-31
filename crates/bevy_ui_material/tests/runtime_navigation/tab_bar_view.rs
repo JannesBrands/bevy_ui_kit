@@ -17,13 +17,16 @@ use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
 use bevy::picking::backend::HitData;
 use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd, PointerDragStart, PointerPress};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::prelude::Node;
-use bevy::ui::{ScrollPosition, Val};
-use bevy_ui_foundation::{PageSnap, ScrollAxis, ScrollPhysics, ScrollViewState};
+use bevy::ui::{FlexDirection, ScrollPosition, Val};
+use bevy_ui_foundation::{
+    AxisDirection, PageSnap, ScrollAxis, ScrollConfig, ScrollPhysics, ScrollViewState,
+};
 
 use bevy_ui_material::Md3Theme;
 use bevy_ui_material::components::navigation::{
@@ -69,6 +72,100 @@ fn tabs_state(app: &App, tabs: Entity) -> Md3TabsState {
         .entity(tabs)
         .get::<Md3TabsState>()
         .expect("tabs state")
+}
+
+/// The pager's single inner content row (#374).
+fn content_row(app: &App, view: Entity) -> Entity {
+    let children = children_of(app, view);
+    assert_eq!(children.len(), 1, "one inner content row under the root");
+    children[0]
+}
+
+fn painted_position(app: &App, view: Entity) -> f32 {
+    app.world()
+        .entity(view)
+        .get::<ScrollPosition>()
+        .expect("scroll position")
+        .x
+}
+
+fn content_flex(app: &App, view: Entity) -> FlexDirection {
+    app.world()
+        .entity(content_row(app, view))
+        .get::<Node>()
+        .expect("content node")
+        .flex_direction
+}
+
+/// Sets the theme direction the way a runtime locale flip would.
+fn set_rtl(app: &mut App, rtl: bool) {
+    app.world_mut().resource_mut::<Md3Theme>().direction = if rtl {
+        bevy_ui_material::foundations::theme::LayoutDirection::Rtl
+    } else {
+        bevy_ui_material::foundations::theme::LayoutDirection::Ltr
+    };
+}
+
+/// [`spawn_linked`] in an RTL theme (#374).
+fn spawn_linked_rtl(
+    app: &mut App,
+    labels: &[&str],
+    selected_index: usize,
+    page_count: usize,
+) -> (Entity, Entity, Vec<Entity>) {
+    set_rtl(app, true);
+    spawn_linked(app, labels, selected_index, page_count)
+}
+
+fn pointer() -> Pointer {
+    Pointer::new(
+        PointerId::Mouse,
+        Location {
+            target: NormalizedRenderTarget::None {
+                width: 800,
+                height: 600,
+            },
+            position: Vec2::new(100.0, 100.0),
+        },
+    )
+}
+
+fn press_pager(app: &mut App, view: Entity) {
+    app.world_mut().trigger(PointerPress {
+        entity: view,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        hit: HitData::new(Entity::PLACEHOLDER, 0.0, None, None),
+        count: 1,
+    });
+    tick(app, Duration::from_millis(16));
+    app.world_mut().trigger(PointerDragStart {
+        entity: view,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        hit: HitData::new(Entity::PLACEHOLDER, 0.0, None, None),
+    });
+    tick(app, Duration::from_millis(16));
+}
+
+fn drag_move(app: &mut App, view: Entity, distance_x: f32, delta_x: f32) {
+    app.world_mut().trigger(PointerDrag {
+        entity: view,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(distance_x, 0.0),
+        delta: Vec2::new(delta_x, 0.0),
+    });
+    tick(app, Duration::from_millis(16));
+}
+
+fn release_pager(app: &mut App, view: Entity, distance_x: f32) {
+    app.world_mut().trigger(PointerDragEnd {
+        entity: view,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(distance_x, 0.0),
+    });
 }
 
 /// Spawns `page_count` plain page nodes under a fresh parent, then a
@@ -156,7 +253,19 @@ fn wp14_spawn_installs_pager_bundle_and_reparents_pages_into_slots() {
     assert!(snap.enabled);
     assert!((snap.resolved_page_extent(PAGE_DP) - PAGE_DP).abs() < 1e-3);
 
-    let slots = children_of(&app, view);
+    // Slots sit under one inner content row (the physical scroll
+    // window is the root; the row reverses in RTL, #374), in
+    // logical child order, each a third of the row's 300% width so
+    // it still measures one full viewport.
+    let content = content_row(&app, view);
+    let content_node = app
+        .world()
+        .entity(content)
+        .get::<Node>()
+        .expect("content node");
+    assert_eq!(content_node.flex_direction, FlexDirection::Row);
+    assert_eq!(content_node.width, Val::Percent(300.0));
+    let slots = children_of(&app, content);
     assert_eq!(slots.len(), 3, "one slot per page");
     for (index, slot) in slots.iter().enumerate() {
         let marker = app
@@ -166,7 +275,15 @@ fn wp14_spawn_installs_pager_bundle_and_reparents_pages_into_slots() {
             .expect("page slot marker");
         assert_eq!(marker.index, index);
         let node = app.world().entity(*slot).get::<Node>().expect("slot node");
-        assert_eq!(node.width, Val::Percent(100.0), "full-breadth slot");
+        match node.width {
+            Val::Percent(pct) => {
+                assert!(
+                    (pct - 100.0 / 3.0).abs() < 0.01,
+                    "full-breadth slot, got {pct}"
+                );
+            }
+            other => panic!("full-breadth slot, got {other:?}"),
+        }
         assert_eq!(node.height, Val::Percent(100.0));
         assert_eq!(node.flex_shrink, 0.0);
         let meta = app
@@ -425,7 +542,7 @@ fn wp14_explicit_page_width_and_viewport_fraction_shape_slots_and_snap() {
         .get::<PageSnap>()
         .expect("snap");
     assert!((snap.resolved_page_extent(999.0) - 240.0).abs() < 1e-3);
-    let slot = children_of(&app, explicit)[0];
+    let slot = children_of(&app, content_row(&app, explicit))[0];
     assert_eq!(
         app.world().entity(slot).get::<Node>().expect("slot").width,
         Val::Px(240.0)
@@ -457,7 +574,7 @@ fn wp14_explicit_page_width_and_viewport_fraction_shape_slots_and_snap() {
         .expect("snap");
     assert!((snap.viewport_fraction - 0.5).abs() < 1e-3);
     assert!((snap.resolved_page_extent(PAGE_DP) - 150.0).abs() < 1e-3);
-    let slot = children_of(&app, fractioned)[0];
+    let slot = children_of(&app, content_row(&app, fractioned))[0];
     assert_eq!(
         app.world().entity(slot).get::<Node>().expect("slot").width,
         Val::Percent(50.0)
@@ -509,4 +626,361 @@ fn wp14_layout_measures_viewport_and_content_extents() {
         "content measures three pages, got {}",
         state.content_extent.x
     );
+}
+
+#[test]
+fn rtl_spawn_mirrors_row_and_axis_and_keeps_logical_child_order() {
+    // Flutter: `PageView` takes `AxisDirection.left` in RTL
+    // (`widgets/page_view.dart:995-1001` via
+    // `textDirectionToAxisDirection`, `painting/basic_types.dart:295`);
+    // page 0 anchors at the right edge. Child order (and with it
+    // Tab/a11y order and every tab's `TabIndex(0)`, #372) stays
+    // logical under the reversed row.
+    let mut app = test_app_with_keyboard();
+    let (tabs, view, pages) = spawn_linked_rtl(&mut app, &["One", "Two", "Three"], 0, 3);
+    pin_extents(&mut app, view, 3);
+
+    assert_eq!(content_flex(&app, view), FlexDirection::RowReverse);
+    let scroll = app
+        .world()
+        .entity(view)
+        .get::<ScrollViewState>()
+        .expect("scroll state");
+    assert_eq!(scroll.axis_direction, AxisDirection::Left);
+    let config = app
+        .world()
+        .entity(view)
+        .get::<ScrollConfig>()
+        .expect("scroll config");
+    assert_eq!(config.axis_direction, Some(AxisDirection::Left));
+
+    let slots = children_of(&app, content_row(&app, view));
+    assert_eq!(slots.len(), 3);
+    for (index, slot) in slots.iter().enumerate() {
+        let marker = app
+            .world()
+            .entity(*slot)
+            .get::<Md3TabBarViewPage>()
+            .expect("page slot marker");
+        assert_eq!(marker.index, index, "slots stay in logical order");
+        assert_eq!(
+            children_of(&app, *slot),
+            vec![pages[index]],
+            "page {index} stays under its logical slot"
+        );
+    }
+    for (item, _index) in tab_items(&mut app) {
+        assert_eq!(
+            app.world().entity(item).get::<TabIndex>().copied(),
+            Some(TabIndex(0)),
+            "tab order markers stay 0 in RTL"
+        );
+    }
+    let _ = tabs;
+
+    // Page 0 at rest: logical offset 0 paints at the far (right)
+    // end of the physical scroll range.
+    tick(&mut app, Duration::from_millis(16));
+    tick(&mut app, Duration::from_millis(16));
+    assert!((pager_offset(&app, view)).abs() < 0.01);
+    assert!(
+        (painted_position(&app, view) - 2.0 * PAGE_DP).abs() < 0.01,
+        "page 0 paints at physical max in RTL, got {}",
+        painted_position(&app, view)
+    );
+}
+
+#[test]
+fn rtl_initial_offset_jumps_to_the_linked_selection_mirrored() {
+    // Flutter seeds `PageController(initialPage:)` regardless of
+    // direction (`tabs.dart:2333`); the page is logical, so page 2
+    // is logical offset 600 painting at physical 0 in RTL.
+    let mut app = test_app_with_keyboard();
+    let (_tabs, view, _pages) = spawn_linked_rtl(&mut app, &["One", "Two", "Three"], 2, 3);
+    pin_extents(&mut app, view, 3);
+    tick(&mut app, Duration::from_millis(16));
+    tick(&mut app, Duration::from_millis(16));
+    assert!(
+        (pager_offset(&app, view) - 2.0 * PAGE_DP).abs() < 0.01,
+        "logical offset on page 2, got {}",
+        pager_offset(&app, view)
+    );
+    assert!(
+        painted_position(&app, view).abs() < 0.01,
+        "page 2 paints at physical 0 in RTL, got {}",
+        painted_position(&app, view)
+    );
+}
+
+#[test]
+fn rtl_swipe_right_advances_and_swipe_left_returns() {
+    // Flutter RTL: the next page lies to the left, so a rightward
+    // swipe advances (`AxisDirection.left` drag translation,
+    // `widgets/scroll_position_with_single_context.dart:129-132`),
+    // the fractional page grows mid-drag, settle selects, and a
+    // leftward swipe goes back.
+    let mut app = test_app_with_keyboard();
+    let (tabs, view, _pages) = spawn_linked_rtl(&mut app, &["One", "Two", "Three"], 0, 3);
+    pin_extents(&mut app, view, 3);
+    app.update();
+
+    press_pager(&mut app, view);
+    drag_move(&mut app, view, 85.0, 85.0);
+    drag_move(&mut app, view, 170.0, 85.0);
+    let during = tabs_state(&app, tabs);
+    let fractional = during.fractional_value.expect("fractional mid-swipe");
+    assert!(
+        fractional > 0.3 && fractional < 0.9,
+        "rightward drag reads as advancing fractional, got {fractional}"
+    );
+    assert_eq!(during.selected_index, 0);
+    release_pager(&mut app, view, 170.0);
+
+    let settled = tick_until(&mut app, 40, |app| {
+        tabs_state(app, tabs).selected_index == 1
+    });
+    assert!(settled, "selection followed the RTL swipe settle");
+    assert!((pager_offset(&app, view) - PAGE_DP).abs() < 0.01);
+    assert!(
+        (painted_position(&app, view) - PAGE_DP).abs() < 0.01,
+        "page 1 paints mid-range either way, got {}",
+        painted_position(&app, view)
+    );
+    assert_eq!(tabs_state(&app, tabs).fractional_value, None);
+
+    // Back leftwards to page 0, painting at the physical far end.
+    press_pager(&mut app, view);
+    drag_move(&mut app, view, -85.0, -85.0);
+    drag_move(&mut app, view, -170.0, -85.0);
+    release_pager(&mut app, view, -170.0);
+    let settled = tick_until(&mut app, 40, |app| {
+        tabs_state(app, tabs).selected_index == 0
+    });
+    assert!(settled, "selection followed the return swipe");
+    assert!(pager_offset(&app, view).abs() < 0.01);
+    assert!(
+        (painted_position(&app, view) - 2.0 * PAGE_DP).abs() < 0.01,
+        "page 0 paints at physical max again, got {}",
+        painted_position(&app, view)
+    );
+}
+
+#[test]
+fn rtl_short_swipe_snaps_back_below_the_half_page_threshold() {
+    // `PageScrollPhysics` (`tabs.dart:2530`): a stationary release
+    // before the half-page point springs back to the current page
+    // in either direction.
+    let mut app = test_app_with_keyboard();
+    let (tabs, view, _pages) = spawn_linked_rtl(&mut app, &["One", "Two", "Three"], 0, 3);
+    pin_extents(&mut app, view, 3);
+    app.update();
+
+    press_pager(&mut app, view);
+    drag_move(&mut app, view, 50.0, 50.0);
+    // Hold still so the release velocity reads as stationary.
+    tick(&mut app, Duration::from_millis(100));
+    tick(&mut app, Duration::from_millis(100));
+    release_pager(&mut app, view, 50.0);
+
+    let settled = tick_until(&mut app, 40, |app| {
+        pager_offset(app, view).abs() < 0.01 && tabs_state(app, tabs).fractional_value.is_none()
+    });
+    assert!(settled, "short swipe snapped back to page 0");
+    assert_eq!(tabs_state(&app, tabs).selected_index, 0);
+    assert!(
+        (painted_position(&app, view) - 2.0 * PAGE_DP).abs() < 0.01,
+        "back on page 0 at the physical far end, got {}",
+        painted_position(&app, view)
+    );
+}
+
+#[test]
+fn rtl_tap_on_a_distant_tab_warps_the_pager_mirrored() {
+    // Flutter: a non-adjacent warp animates the `PageController`
+    // through the adjacent page (`tabs.dart:2514-2549`); in RTL the
+    // travel paints right-to-left while the logical page and the
+    // warp guard behave exactly as in LTR.
+    let mut app = test_app_with_keyboard();
+    let (tabs, view, _pages) = spawn_linked_rtl(&mut app, &["One", "Two", "Three"], 0, 3);
+    pin_extents(&mut app, view, 3);
+    app.update();
+
+    let items = tab_items(&mut app);
+    select_tab(&mut app, tabs, items[2].0);
+    tick(&mut app, Duration::from_millis(100));
+    assert_eq!(
+        tabs_state(&app, tabs).fractional_value,
+        None,
+        "warp travel must not feed back as a pager fractional value"
+    );
+
+    let settled = tick_until(&mut app, 15, |app| {
+        (pager_offset(app, view) - 2.0 * PAGE_DP).abs() < 0.01
+    });
+    assert!(
+        settled,
+        "pager warped to page 2, offset {}",
+        pager_offset(&app, view)
+    );
+    assert_eq!(tabs_state(&app, tabs).selected_index, 2);
+    assert_eq!(tabs_state(&app, tabs).fractional_value, None);
+    tick(&mut app, Duration::from_millis(16));
+    assert!(
+        painted_position(&app, view).abs() < 0.01,
+        "page 2 paints at physical 0 in RTL, got {}",
+        painted_position(&app, view)
+    );
+}
+
+#[test]
+fn runtime_direction_flip_keeps_the_settled_page() {
+    // A theme direction change re-anchors the same logical page at
+    // the mirrored physical window; selection and logical offset
+    // do not move (#374).
+    let mut app = test_app_with_keyboard();
+    let (tabs, view, _pages) = spawn_linked(&mut app, &["One", "Two", "Three"], 0, 3);
+    pin_extents(&mut app, view, 3);
+    app.update();
+    let items = tab_items(&mut app);
+    select_tab(&mut app, tabs, items[2].0);
+    let settled = tick_until(&mut app, 15, |app| {
+        (pager_offset(app, view) - 2.0 * PAGE_DP).abs() < 0.01
+    });
+    assert!(settled, "settled on page 2 in LTR");
+
+    set_rtl(&mut app, true);
+    tick(&mut app, Duration::from_millis(16));
+    tick(&mut app, Duration::from_millis(16));
+    assert_eq!(content_flex(&app, view), FlexDirection::RowReverse);
+    assert_eq!(
+        app.world()
+            .entity(view)
+            .get::<ScrollViewState>()
+            .expect("scroll state")
+            .axis_direction,
+        AxisDirection::Left
+    );
+    assert!((pager_offset(&app, view) - 2.0 * PAGE_DP).abs() < 0.01);
+    assert!(
+        painted_position(&app, view).abs() < 0.01,
+        "same page repaints at physical 0 after the flip, got {}",
+        painted_position(&app, view)
+    );
+    assert_eq!(tabs_state(&app, tabs).selected_index, 2);
+    assert_eq!(tabs_state(&app, tabs).fractional_value, None);
+
+    set_rtl(&mut app, false);
+    tick(&mut app, Duration::from_millis(16));
+    tick(&mut app, Duration::from_millis(16));
+    assert_eq!(content_flex(&app, view), FlexDirection::Row);
+    assert!(
+        (painted_position(&app, view) - 2.0 * PAGE_DP).abs() < 0.01,
+        "flipping back restores the LTR paint, got {}",
+        painted_position(&app, view)
+    );
+    assert_eq!(tabs_state(&app, tabs).selected_index, 2);
+}
+
+#[test]
+fn runtime_direction_flip_mid_swipe_keeps_the_fractional_page() {
+    // Mid-drag the logical offset/fractional page must not jump to
+    // the mirrored page when the direction flips (#374): the drag
+    // tracker, snap, and warp all speak pixels space.
+    let mut app = test_app_with_keyboard();
+    let (tabs, view, _pages) = spawn_linked(&mut app, &["One", "Two", "Three"], 1, 3);
+    pin_extents(&mut app, view, 3);
+    app.update();
+    assert!((pager_offset(&app, view) - PAGE_DP).abs() < 0.01);
+
+    press_pager(&mut app, view);
+    drag_move(&mut app, view, 40.0, 40.0);
+    drag_move(&mut app, view, 85.0, 45.0);
+    let before = tabs_state(&app, tabs)
+        .fractional_value
+        .expect("fractional mid-drag");
+    let offset_before = pager_offset(&app, view);
+    assert!(
+        before > 0.6 && before < 0.85,
+        "dragging back from page 1 reads ~0.72, got {before} (offset {offset_before})"
+    );
+
+    set_rtl(&mut app, true);
+    tick(&mut app, Duration::from_millis(16));
+    let after = tabs_state(&app, tabs)
+        .fractional_value
+        .expect("fractional after flip");
+    assert!(
+        (after - before).abs() < 0.05,
+        "flip keeps the fractional page: {before} -> {after}"
+    );
+    assert!(
+        (pager_offset(&app, view) - offset_before).abs() < 1.0,
+        "flip keeps the logical offset: {offset_before} -> {}",
+        pager_offset(&app, view)
+    );
+    assert_eq!(tabs_state(&app, tabs).selected_index, 1);
+    assert_eq!(content_flex(&app, view), FlexDirection::RowReverse);
+
+    // The finger keeps travelling right after the flip (content
+    // follows the finger physically in both directions), which in
+    // RTL logical space advances back toward page 1.
+    drag_move(&mut app, view, 130.0, 45.0);
+    release_pager(&mut app, view, 130.0);
+    let settled = tick_until(&mut app, 40, |app| {
+        (pager_offset(app, view) - PAGE_DP).abs() < 0.01
+            && tabs_state(app, tabs).fractional_value.is_none()
+    });
+    assert!(settled, "settled back on page 1 after the mid-swipe flip");
+    assert_eq!(tabs_state(&app, tabs).selected_index, 1);
+}
+
+#[test]
+fn settled_pager_and_tabs_are_change_free_in_ltr_and_rtl() {
+    // Idle cost: at rest over several frames neither the pager
+    // state nor the painted components (root/content/slot nodes,
+    // backend scroll position, foundation state) may be marked
+    // changed, in either direction.
+    fn last_changed<T: bevy::ecs::component::Component>(app: &App, entity: Entity) -> u32 {
+        app.world()
+            .entity(entity)
+            .get_change_ticks::<T>()
+            .expect("change ticks")
+            .changed
+            .get()
+    }
+    for rtl in [false, true] {
+        let mut app = test_app_with_keyboard();
+        let (tabs, view, _pages) = if rtl {
+            spawn_linked_rtl(&mut app, &["One", "Two", "Three"], 1, 3)
+        } else {
+            spawn_linked(&mut app, &["One", "Two", "Three"], 1, 3)
+        };
+        pin_extents(&mut app, view, 3);
+        tick(&mut app, Duration::from_millis(16));
+        tick(&mut app, Duration::from_millis(16));
+        let content = content_row(&app, view);
+        let slot = children_of(&app, content)[0];
+        let before = (
+            last_changed::<Md3TabBarViewState>(&app, view),
+            last_changed::<Md3TabsState>(&app, tabs),
+            last_changed::<ScrollViewState>(&app, view),
+            last_changed::<ScrollPosition>(&app, view),
+            last_changed::<Node>(&app, view),
+            last_changed::<Node>(&app, content),
+            last_changed::<Node>(&app, slot),
+        );
+        for _ in 0..5 {
+            tick(&mut app, Duration::from_millis(16));
+        }
+        let after = (
+            last_changed::<Md3TabBarViewState>(&app, view),
+            last_changed::<Md3TabsState>(&app, tabs),
+            last_changed::<ScrollViewState>(&app, view),
+            last_changed::<ScrollPosition>(&app, view),
+            last_changed::<Node>(&app, view),
+            last_changed::<Node>(&app, content),
+            last_changed::<Node>(&app, slot),
+        );
+        assert_eq!(before, after, "settled pager changed at rest (rtl={rtl})");
+    }
 }
