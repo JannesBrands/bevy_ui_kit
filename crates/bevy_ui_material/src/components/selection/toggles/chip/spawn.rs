@@ -52,7 +52,7 @@ use bevy::ui::{
     JustifyContent, Node, PositionType, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
-use bevy_ui_foundation::{TapSlopGuard, TapSlopTracker, UiTextLimits, UiTextOverflow};
+use bevy_ui_foundation::{TapSlopGuard, UiTextLimits, UiTextOverflow};
 
 impl Md3Chip {
     /// Spawns the chip as a child of `parent`.
@@ -305,7 +305,6 @@ impl Md3Chip {
                 PickingInteraction::default(),
                 Md3TouchGestureState::default(),
                 TapSlopGuard,
-                TapSlopTracker::default(),
                 Md3SelectionTransition::settled(
                     Md3SelectionTransitionKind::Chip,
                     f32::from(u8::from(selected)),

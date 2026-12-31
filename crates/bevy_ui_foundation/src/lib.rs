@@ -891,10 +891,11 @@ fn register_scroll_resources(app: &mut App) {
     app.add_observer(scroll::semantics_scroll_into_view_observer);
     // Tap-slop cancellation (#386): global pointer observers acting
     // only on entities carrying `TapSlopGuard` (see `input::tap_slop`).
-    app.add_observer(input::on_tap_slop_pointer_press);
-    app.add_observer(input::on_tap_slop_pointer_drag);
-    app.add_observer(input::on_tap_slop_pointer_release);
-    app.add_observer(input::on_tap_slop_pointer_cancel);
+    app.add_observer(input::tap_slop::on_tap_slop_pointer_press);
+    app.add_observer(input::tap_slop::on_tap_slop_pointer_drag);
+    app.add_observer(input::tap_slop::on_tap_slop_pointer_release);
+    app.add_observer(input::tap_slop::on_tap_slop_pointer_cancel);
+    app.add_observer(input::tap_slop::on_tap_slop_pointer_drag_end);
     // Scroll programmatic control + lifecycle notifications (WP-6):
     // `sync_scroll_views_system` writes/consumes these messages and
     // reads the restoration store when they exist.

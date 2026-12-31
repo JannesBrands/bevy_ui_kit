@@ -22,7 +22,7 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{BackgroundColor, BorderColor};
 use bevy::ui::Node;
 use bevy::ui_widgets::RadioButton as UiRadioButton;
-use bevy_ui_foundation::{SemanticsProperties, TapSlopGuard, TapSlopTracker};
+use bevy_ui_foundation::{SemanticsProperties, TapSlopGuard};
 
 /// Paints every segment of a classic segmented control.
 ///
@@ -166,7 +166,6 @@ pub(super) struct ClassicSegmentBundle {
     pub(super) border_binding: CupertinoBorderColor,
     pub(super) radio_button: UiRadioButton,
     pub(super) tap_slop_guard: TapSlopGuard,
-    pub(super) tap_slop_tracker: TapSlopTracker,
     pub(super) picking_interaction: PickingInteraction,
     pub(super) pickable: Pickable,
     pub(super) accessibility: SemanticsProperties,

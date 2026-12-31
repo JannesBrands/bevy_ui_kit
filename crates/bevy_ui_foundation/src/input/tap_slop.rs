@@ -32,11 +32,13 @@ use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::picking::events::{
-    PointerCancel, PointerDrag, PointerPress, PointerRelease, PointerState,
+    PointerCancel, PointerDrag, PointerDragEnd, PointerPress, PointerRelease, PointerState,
 };
 use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::ui::Pressed;
-use bevy::ui_widgets::ActivateOnPress;
+use bevy::ui_widgets::{ActivateOnPress, Button};
+
+use crate::core::MAX_ANCESTOR_WALK;
 
 use super::gesture_types::{GestureConfig, K_TOUCH_SLOP};
 use super::pointer_space::PointerSpace;
@@ -45,15 +47,21 @@ use super::pointer_space::PointerSpace;
 /// past the touch slop (see the module docs). Host widgets built on
 /// stock buttons may insert it to get Flutter's tap rule.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[require(TapSlopTracker)]
 pub struct TapSlopGuard;
 
 /// Per-entity tap-slop state, written by the global pointer observers
 /// shipped with the foundation plugin.
 ///
 /// `owner` is the pointer whose press is being tracked (first primary
-/// press wins; presses from other pointers never reset it).
-/// `exceeded` latches when that press travelled past the slop; it is
-/// cleared on release, cancel, or the next press. Interaction-state
+/// press wins; presses from other pointers never reset it). It is
+/// cleared on release, cancel and drag-end — picking only delivers
+/// release to hovered entities, so a stale owner is also detected
+/// against `PointerState` at the next press.
+/// `exceeded` latches when that press travelled past the slop and
+/// deliberately survives the release: clearing it there could let the
+/// pressed look flash back for a frame while `PickingInteraction`
+/// still says `Pressed`. It resets at the next press. Interaction-state
 /// derivation reads the latch to drop the pressed look at the crossing
 /// moment.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -102,7 +110,7 @@ fn remove_pressing_entry(
 /// click was already queued in the same picking run). The `dragging`
 /// map is left alone, so drag and drag-end delivery are unaffected.
 /// Callers latch [`TapSlopTracker::exceeded`] through their own query.
-pub fn cancel_tap_press(
+pub(crate) fn cancel_tap_press(
     commands: &mut Commands,
     pointer_state: Option<&mut PointerState>,
     entity: Entity,
@@ -133,24 +141,23 @@ fn cancel_tap_recognizer(
     commands.entity(entity).remove::<Pressed>();
 }
 
-/// Cancels the tap of `pointer` below `root` (exclusive).
+/// Cancels the tap of `pointer` from `source` to the top of the
+/// hierarchy.
 ///
-/// The scroll-arena loss Flutter applies when a scroll drag is
-/// accepted: every tap recognizer on the path loses.
-pub fn cancel_tap_presses_below_root(
+/// The scroll-arena loss Flutter applies when a scroll drag is accepted:
+/// every tap recognizer on the path loses, including tappables above
+/// the scroll root (a card containing the list). Bounded by
+/// [`MAX_ANCESTOR_WALK`].
+pub(crate) fn cancel_tap_presses_to_top(
     commands: &mut Commands,
     mut pointer_state: Option<&mut PointerState>,
     parents: &Query<&ChildOf>,
     trackers: &mut Query<&mut TapSlopTracker>,
     source: Entity,
-    root: Entity,
     pointer: PointerId,
 ) {
     let mut current = source;
-    for _ in 0..64 {
-        if current == root {
-            break;
-        }
+    for _ in 0..MAX_ANCESTOR_WALK {
         cancel_tap_press(commands, pointer_state.as_deref_mut(), current, pointer);
         if let Ok(mut tracker) = trackers.get_mut(current)
             && (tracker.owner != Some(pointer) || !tracker.exceeded)
@@ -165,37 +172,81 @@ pub fn cancel_tap_presses_below_root(
     }
 }
 
+/// Whether `owner` still tracks a live press on `entity`: the picking
+/// backend still holds the entity in that pointer's `pressing` or
+/// `dragging` map. A release outside the widget delivers no
+/// `PointerRelease` to it, so a stored owner alone proves nothing.
+/// Without a `PointerState` resource (headless event drivers) the
+/// stored owner is trusted as-is.
+fn owner_is_live(pointer_state: Option<&PointerState>, entity: Entity, owner: PointerId) -> bool {
+    let Some(state) = pointer_state else {
+        return true;
+    };
+    let Some(buttons) = state.get(owner, PointerButton::Primary) else {
+        return false;
+    };
+    buttons.pressing.contains_key(&entity) || buttons.dragging.contains_key(&entity)
+}
+
+/// Whether an entity between the hit leaf and the marked widget (both
+/// exclusive of the marked widget) is a tappable with its own rule —
+/// an unmarked stock `Button` or a foundation `GestureDetector` surface
+/// such as a `CupertinoButton`. Marked widgets share this rule and do
+/// not count. In Flutter the outer tap loses while such an inner tap
+/// keeps its own recognizer's verdict.
+fn has_own_rule_tappable_between(
+    parents: &Query<&ChildOf>,
+    guards: &Query<(), With<TapSlopGuard>>,
+    buttons: &Query<(), With<Button>>,
+    detectors: &Query<(), With<super::GestureDetectorMarker>>,
+    leaf: Entity,
+    marked: Entity,
+) -> bool {
+    let mut current = leaf;
+    for _ in 0..MAX_ANCESTOR_WALK {
+        if current == marked {
+            return false;
+        }
+        if guards.get(current).is_err()
+            && (buttons.get(current).is_ok() || detectors.get(current).is_ok())
+        {
+            return true;
+        }
+        let Ok(parent) = parents.get(current) else {
+            return false;
+        };
+        current = parent.parent();
+    }
+    false
+}
+
 /// Arms the tracker of a marked entity for a new primary press.
 ///
 /// A press from a second pointer while one is tracked, a non-primary
 /// button, and `ActivateOnPress` surfaces (which legitimately fire on
-/// press) never disturb the running press.
-pub fn on_tap_slop_pointer_press(
+/// press) never disturb the running press. A stored owner whose press
+/// is no longer in picking's `pressing`/`dragging` maps (the release
+/// happened outside the widget, so no release reached it) is stale:
+/// the new press takes over instead of being read as a second finger.
+pub(crate) fn on_tap_slop_pointer_press(
     press: On<PointerPress>,
     mut guards: Query<(&TapSlopGuard, &mut TapSlopTracker)>,
     activate_on_press: Query<(), With<ActivateOnPress>>,
     mut pointer_state: Option<ResMut<PointerState>>,
 ) {
-    if activate_on_press.get(press.entity).is_ok() {
+    if press.button != PointerButton::Primary || activate_on_press.get(press.entity).is_ok() {
         return;
     }
-    if press.button != PointerButton::Primary {
-        // The tap recognizer never tracks this press; its release must
-        // not synthesize a click on the marked entity.
-        if guards.get(press.entity).is_ok() {
-            remove_pressing_entry(
-                pointer_state.as_deref_mut(),
-                press.pointer.id,
-                press.button,
-                press.entity,
-            );
-        }
-        return;
-    }
-    let Ok((_, mut tracker)) = guards.get_mut(press.entity) else {
-        return;
+    let live_other_owner = {
+        let Ok((_, tracker)) = guards.get(press.entity) else {
+            return;
+        };
+        tracker.owner.filter(|&owner| {
+            owner != press.pointer.id
+                && owner_is_live(pointer_state.as_deref(), press.entity, owner)
+        })
     };
-    if tracker.owner.is_some_and(|owner| owner != press.pointer.id) {
+    if live_other_owner.is_some() {
         // A second finger. Drop only its own pressing entry so its
         // release cannot activate; the running press is untouched.
         remove_pressing_entry(
@@ -206,6 +257,9 @@ pub fn on_tap_slop_pointer_press(
         );
         return;
     }
+    let Ok((_, mut tracker)) = guards.get_mut(press.entity) else {
+        return;
+    };
     if tracker.owner != Some(press.pointer.id) || tracker.exceeded {
         tracker.owner = Some(press.pointer.id);
         tracker.exceeded = false;
@@ -221,12 +275,16 @@ pub fn on_tap_slop_pointer_press(
     clippy::too_many_arguments,
     reason = "observer system params mirror the other global pointer observers"
 )]
-pub fn on_tap_slop_pointer_drag(
+pub(crate) fn on_tap_slop_pointer_drag(
     drag: On<PointerDrag>,
     space: PointerSpace,
     config: Option<Res<GestureConfig>>,
     mut guards: Query<(&TapSlopGuard, &mut TapSlopTracker)>,
     activate_on_press: Query<(), With<ActivateOnPress>>,
+    parents: Query<&ChildOf>,
+    guard_markers: Query<(), With<TapSlopGuard>>,
+    buttons: Query<(), With<Button>>,
+    detectors: Query<(), With<super::GestureDetectorMarker>>,
     mut pointer_state: Option<ResMut<PointerState>>,
     mut commands: Commands,
 ) {
@@ -244,10 +302,32 @@ pub fn on_tap_slop_pointer_drag(
     }
     tracker.exceeded = true;
     cancel_tap_recognizer(&mut commands, pointer_state.as_deref_mut(), drag.entity);
+    // The pressing entry belongs to the hit leaf, which may sit below
+    // the marked widget (pickable host content inside a tile): drop
+    // it too, unless an own-rule tappable sits between leaf and marked
+    // widget — that inner tap keeps its own recognizer's verdict.
+    let leaf = drag.original_event_target();
+    if leaf != drag.entity
+        && !has_own_rule_tappable_between(
+            &parents,
+            &guard_markers,
+            &buttons,
+            &detectors,
+            leaf,
+            drag.entity,
+        )
+    {
+        remove_pressing_entry(
+            pointer_state.as_deref_mut(),
+            drag.pointer.id,
+            PointerButton::Primary,
+            leaf,
+        );
+    }
 }
 
 /// Clears the tracked press of the releasing pointer.
-pub fn on_tap_slop_pointer_release(
+pub(crate) fn on_tap_slop_pointer_release(
     release: On<PointerRelease>,
     mut trackers: Query<&mut TapSlopTracker, With<TapSlopGuard>>,
 ) {
@@ -257,18 +337,37 @@ pub fn on_tap_slop_pointer_release(
     if let Ok(mut tracker) = trackers.get_mut(release.entity)
         && tracker.owner == Some(release.pointer.id)
     {
-        *tracker = TapSlopTracker::default();
+        // Owner only: the exceeded latch survives until the next press
+        // so the pressed look cannot flash back while picking still
+        // reports the press (see TapSlopTracker docs).
+        tracker.owner = None;
     }
 }
 
 /// Clears the tracked press of the cancelled pointer, like release.
-pub fn on_tap_slop_pointer_cancel(
+pub(crate) fn on_tap_slop_pointer_cancel(
     cancel: On<PointerCancel>,
     mut trackers: Query<&mut TapSlopTracker, With<TapSlopGuard>>,
 ) {
     if let Ok(mut tracker) = trackers.get_mut(cancel.entity)
         && tracker.owner == Some(cancel.pointer.id)
     {
-        *tracker = TapSlopTracker::default();
+        tracker.owner = None;
+    }
+}
+
+/// Clears the tracked press owner at drag end (the latch survives
+/// until the next press, like release).
+pub(crate) fn on_tap_slop_pointer_drag_end(
+    drag_end: On<PointerDragEnd>,
+    mut trackers: Query<&mut TapSlopTracker, With<TapSlopGuard>>,
+) {
+    if drag_end.button != PointerButton::Primary {
+        return;
+    }
+    if let Ok(mut tracker) = trackers.get_mut(drag_end.entity)
+        && tracker.owner == Some(drag_end.pointer.id)
+    {
+        tracker.owner = None;
     }
 }

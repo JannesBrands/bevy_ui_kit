@@ -51,7 +51,7 @@ use bevy::ui::{
     InteractionDisabled, JustifyContent, Node, PositionType, UiRect, Val, ZIndex, widget::Text,
 };
 use bevy::ui_widgets::{Button as UiButton, Dialog, ModalDialog, ModalDialogBarrier};
-use bevy_ui_foundation::{TapSlopGuard, TapSlopTracker, TextScaler};
+use bevy_ui_foundation::{TapSlopGuard, TextScaler};
 
 /// Which surface owns one rendered destination, for its state overlay.
 ///
@@ -441,7 +441,6 @@ pub(super) fn spawn_destination_item(
         node,
         BackgroundColor(root_background),
         TapSlopGuard,
-        TapSlopTracker::default(),
     ));
     item.observe(on_navigation_item_activated);
     item.observe(on_navigation_item_dismissed);

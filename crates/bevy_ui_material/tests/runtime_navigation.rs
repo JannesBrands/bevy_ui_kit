@@ -239,7 +239,13 @@ mod tabs_order;
 #[path = "runtime_navigation/tabs_touch.rs"]
 mod tabs_touch;
 #[path = "runtime_navigation/tap_slop.rs"]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "helpers shared with tap_slop_scroll"
+)]
 mod tap_slop;
+#[path = "runtime_navigation/tap_slop_scroll.rs"]
+mod tap_slop_scroll;
 #[path = "runtime_navigation/toolbar.rs"]
 mod toolbar;
 #[path = "runtime_navigation/tooltips.rs"]

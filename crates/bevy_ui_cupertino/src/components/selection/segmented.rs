@@ -57,7 +57,7 @@ use bevy::ui::{
 };
 use bevy::ui_widgets::RadioButton as UiRadioButton;
 use bevy::ui_widgets::RadioGroup as UiRadioGroup;
-use bevy_ui_foundation::{SemanticsProperties, TapSlopGuard, TapSlopTracker};
+use bevy_ui_foundation::{SemanticsProperties, TapSlopGuard};
 
 // ── Segmented control geometry ─────────────────────────────────────────
 
@@ -764,7 +764,6 @@ impl CupertinoSegmentedControl {
                     border_binding: CupertinoBorderColor(border_color),
                     radio_button: UiRadioButton,
                     tap_slop_guard: TapSlopGuard,
-                    tap_slop_tracker: TapSlopTracker::default(),
                     picking_interaction: PickingInteraction::default(),
                     pickable: Pickable::default(),
                     // No focus halo: Flutter paints none on classic
