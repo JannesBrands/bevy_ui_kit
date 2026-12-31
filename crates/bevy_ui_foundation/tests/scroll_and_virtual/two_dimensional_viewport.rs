@@ -551,8 +551,8 @@ fn drag_and_wheel_follow_pointer_in_all_axis_direction_combinations() {
         let paint1 = paint_of(&app, root, cell);
         assert_eq!(
             paint1.x - paint0.x,
-            38.0,
-            "drag right: cell follows pointer +38 ({horizontal:?}/{vertical:?})"
+            40.0,
+            "drag right: cell follows pointer +40 ({horizontal:?}/{vertical:?})"
         );
         assert_eq!(paint1.y, paint0.y, "drag right: no vertical paint move");
         // The painted Node position agrees with the placement.
@@ -569,9 +569,9 @@ fn drag_and_wheel_follow_pointer_in_all_axis_direction_combinations() {
         // Pixels offset moves against the drag on a normal axis and
         // with it on a reversed one.
         let expect_x = if horizontal == AxisDirection::Left {
-            438.0
+            440.0
         } else {
-            362.0
+            360.0
         };
         assert_eq!(offset_of(&app, root).x, expect_x, "drag right pixels x");
 
@@ -741,7 +741,7 @@ fn two_dimensional_drag_and_wheel_clamp_at_both_ends() {
     tick(&mut app, 0.01);
     assert_eq!(
         offset_of(&app, root),
-        Vec2::new(800.0, 762.0),
+        Vec2::new(800.0, 760.0),
         "x clamps at max while y still scrolls back"
     );
     assert_eq!(

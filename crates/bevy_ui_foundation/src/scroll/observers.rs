@@ -19,20 +19,25 @@ use super::physics::ScrollAxis;
 use super::scrollbar::ScrollViewScrollbarTrack;
 use super::state::ScrollViewState;
 use crate::core::hierarchy_depth;
+use crate::input::CompetingEventKeys;
 use crate::input::DismissDirection;
 use crate::input::DismissibleState;
+use crate::input::DragGestureState;
 use crate::input::GestureArenaKind;
 use crate::input::GestureArenaState;
 use crate::input::GestureConfig;
 use crate::input::GesturePointerKind;
+use crate::input::GestureState;
 use crate::input::PointerSpace;
+use crate::input::ScaleGestureState;
 use crate::input::VelocityTrackerKind;
 use crate::input::compute_slops;
 use crate::motion::UiMotionConfig;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
-use bevy::ecs::query::With;
+use bevy::ecs::observer::{ObservedBy, Observer};
+use bevy::ecs::query::{Or, With};
 use bevy::ecs::system::Commands;
 use bevy::ecs::system::Query;
 use bevy::ecs::system::Res;
@@ -118,6 +123,121 @@ fn drag_source_reaches_scroll_view(
         }
         let Ok(parent) = parents.get(current) else {
             return false;
+        };
+        current = parent.parent();
+    }
+    false
+}
+
+/// Lookups for the once-per-drag competition scan (#380): entity
+/// observers on the hit path and the foundation-visible interactive
+/// components that work through global observers or systems instead
+/// of competing recognizers.
+#[derive(bevy::ecs::system::SystemParam)]
+struct DragCompetitionLookups<'w, 's> {
+    observed: Query<'w, 's, &'static ObservedBy>,
+    observers: Query<'w, 's, &'static Observer>,
+    competitors: Query<
+        'w,
+        's,
+        (),
+        Or<(
+            With<GestureState>,
+            With<DragGestureState>,
+            With<ScaleGestureState>,
+            With<DismissibleState>,
+            With<bevy::ui_widgets::Button>,
+            With<bevy::ui_widgets::Checkbox>,
+            With<bevy::ui_widgets::RadioButton>,
+            With<bevy::ui_widgets::Slider>,
+            With<Scrollbar>,
+            With<bevy::ui_widgets::ScrollbarThumb>,
+            With<bevy::ui_widgets::MenuItem>,
+            With<bevy::ui_widgets::TextInput>,
+            With<bevy::text::EditableText>,
+            // The legacy button marker (`DeprecatedInteraction`, the
+            // type behind the deprecated `bevy::ui::Interaction`
+            // alias): legacy `bevy::ui::widget::Button` surfaces
+            // listen through systems on `Changed<Interaction>`, not
+            // entity observers, so the descriptor scan cannot see
+            // them. `Hovered`/`PickingInteraction` stay excluded:
+            // picking presence states every hit node carries.
+            With<bevy::ui::DeprecatedInteraction>,
+        )>,
+    >,
+}
+
+/// Whether a drag starting at `hit` is uncontested (#380): nothing
+/// on the hit path — from `hit` up through `root` and its
+/// ancestors — listens to the pointer in a way that competes with
+/// this scroll view's drag recognizer.
+///
+/// Decided once per drag at drag start; any doubt reads as contested
+/// (the previous discard-the-slop behaviour): a broken or over-deep
+/// path, an observer entity that cannot be read, a missing
+/// [`CompetingEventKeys`] set, or [`ScrollConfig::always_keep_slop`].
+/// Hover-only observers (over/out/enter/leave/move/scroll) never
+/// contest. The root's own registered drag observers are exempt on
+/// the root itself (their event types are the set's scroll-own
+/// subset); a root observer for any other competing event (a host
+/// click handler on the root entity) still contests. Arena
+/// membership is consulted too: any member that is not this root's
+/// scroll member contests (nested scroll roots, foundation gesture
+/// surfaces).
+fn drag_is_uncontested(
+    hit: Entity,
+    root: Entity,
+    pointer_id: PointerId,
+    arena: Option<&GestureArenaState>,
+    keys: Option<&CompetingEventKeys>,
+    lookups: &DragCompetitionLookups<'_, '_>,
+    parents: &Query<&ChildOf>,
+    nested_roots: &Query<(), With<ScrollDragTracker>>,
+) -> bool {
+    let Some(keys) = keys else {
+        return false;
+    };
+    if let Some(arena) = arena
+        && arena
+            .members(pointer_id)
+            .iter()
+            .any(|member| !(member.entity() == root && member.kind().is_scroll_family()))
+    {
+        return false;
+    }
+    // The walk continues past `root` to the top of the hierarchy:
+    // ancestors above the root (an outer scroll root, a wrapping
+    // gesture surface) compete in Flutter's arena too, and in a real
+    // pointer stream their press-time arena join already says so —
+    // the walk keeps the answer correct for drag streams that reach
+    // drag-start without a preceding press dispatch.
+    let mut current = hit;
+    let mut seen_root = false;
+    for _ in 0..MAX_HIERARCHY_DEPTH {
+        let is_root = current == root;
+        seen_root |= is_root;
+        if !is_root && nested_roots.contains(current) {
+            return false;
+        }
+        if lookups.competitors.contains(current) {
+            return false;
+        }
+        if let Ok(observed) = lookups.observed.get(current) {
+            for observer_entity in observed.get() {
+                let Ok(observer) = lookups.observers.get(*observer_entity) else {
+                    return false;
+                };
+                for key in observer.descriptor().event_keys() {
+                    if keys.sees_competing(*key) && !(is_root && keys.is_scroll_own(*key)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        let Ok(parent) = parents.get(current) else {
+            // Reached the top: uncontested only when the root was on
+            // the path (a broken path below it stays contested).
+            return seen_root;
         };
         current = parent.parent();
     }
@@ -390,7 +510,9 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
               tracks: Query<(), With<ScrollViewScrollbarTrack>>,
               bars: Query<(), With<Scrollbar>>,
               thumbs: Query<(), With<UiScrollbarThumb>>,
-              mut arena: Option<ResMut<GestureArenaState>>| {
+              mut arena: Option<ResMut<GestureArenaState>>,
+              competition: DragCompetitionLookups<'_, '_>,
+              competing_keys: Option<Res<CompetingEventKeys>>| {
             if start.button != PointerButton::Primary {
                 return;
             }
@@ -583,6 +705,25 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 held.map(|(pointer, saw, _)| (pointer.unwrap_or(start.pointer.id), saw));
             tracker.begin_drag_pointers(&initial_pointers, now, held_pointer);
             tracker.tracked_pointers.clone_from(&initial_pointers);
+            // #380: decide once per drag whether anything on the
+            // hit→root path competes for this pointer. Uncontested
+            // drags follow the finger from the first sample (the
+            // lone-recognizer arena win in Flutter); contested drags
+            // keep the discard-the-slop acceptance below. The arena
+            // join above has already run, so membership is complete.
+            tracker.uncontested = !configs
+                .get(start_root)
+                .is_ok_and(|view_config| view_config.always_keep_slop)
+                && drag_is_uncontested(
+                    start.original_event_target(),
+                    start_root,
+                    start.pointer.id,
+                    arena.as_deref(),
+                    competing_keys.as_deref(),
+                    &competition,
+                    &parents,
+                    &nested_roots,
+                );
             // Capture this drag's resolved fling gate + velocity strategy
             // (kind-aware hit slop, Flutter `computeHitSlop` in
             // `isFlingGesture`) so the release finalize — including the
@@ -731,33 +872,54 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 // the break ships only the overshoot past the threshold on
                 // the active axis (90 px of travel applies 72 px at the
                 // 18 px touch slop).
-                let (triggered, applied) = match state.axis {
-                    ScrollAxis::Vertical => (
-                        tracker.pending.y.abs() > hit_slop,
-                        Vec2::new(0.0, excess(tracker.pending.y, hit_slop)),
-                    ),
-                    ScrollAxis::Horizontal => (
-                        tracker.pending.x.abs() > hit_slop,
-                        Vec2::new(excess(tracker.pending.x, hit_slop), 0.0),
-                    ),
-                    ScrollAxis::Both => {
-                        let applied = Vec2::new(
-                            if tracker.pending.x.abs() > pan_slop {
-                                excess(tracker.pending.x, pan_slop)
-                            } else {
-                                tracker.pending.x
-                            },
-                            if tracker.pending.y.abs() > pan_slop {
-                                excess(tracker.pending.y, pan_slop)
-                            } else {
-                                tracker.pending.y
-                            },
-                        );
-                        (
-                            tracker.pending.x.abs() > pan_slop
-                                || tracker.pending.y.abs() > pan_slop,
-                            applied,
-                        )
+                //
+                // Exception (#380): a drag decided uncontested at drag
+                // start follows Flutter's lone-recognizer arena win —
+                // it breaks on the first nonzero axis travel and ships
+                // the full pending travel, because nothing was ever
+                // discarded. Axis filtering still applies (perpendicular
+                // travel never applies on a single-axis view).
+                let (triggered, applied) = if tracker.uncontested {
+                    match state.axis {
+                        ScrollAxis::Vertical => (
+                            tracker.pending.y.abs() > 0.0,
+                            Vec2::new(0.0, tracker.pending.y),
+                        ),
+                        ScrollAxis::Horizontal => (
+                            tracker.pending.x.abs() > 0.0,
+                            Vec2::new(tracker.pending.x, 0.0),
+                        ),
+                        ScrollAxis::Both => (tracker.pending != Vec2::ZERO, tracker.pending),
+                    }
+                } else {
+                    match state.axis {
+                        ScrollAxis::Vertical => (
+                            tracker.pending.y.abs() > hit_slop,
+                            Vec2::new(0.0, excess(tracker.pending.y, hit_slop)),
+                        ),
+                        ScrollAxis::Horizontal => (
+                            tracker.pending.x.abs() > hit_slop,
+                            Vec2::new(excess(tracker.pending.x, hit_slop), 0.0),
+                        ),
+                        ScrollAxis::Both => {
+                            let applied = Vec2::new(
+                                if tracker.pending.x.abs() > pan_slop {
+                                    excess(tracker.pending.x, pan_slop)
+                                } else {
+                                    tracker.pending.x
+                                },
+                                if tracker.pending.y.abs() > pan_slop {
+                                    excess(tracker.pending.y, pan_slop)
+                                } else {
+                                    tracker.pending.y
+                                },
+                            );
+                            (
+                                tracker.pending.x.abs() > pan_slop
+                                    || tracker.pending.y.abs() > pan_slop,
+                                applied,
+                            )
+                        }
                     }
                 };
                 if !triggered {

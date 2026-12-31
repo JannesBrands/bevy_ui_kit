@@ -17,8 +17,9 @@
 use super::helpers::{pointer_with_id, trigger_drag_end_with, trigger_drag_with};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::observer::On;
 use bevy::math::Vec2;
-use bevy::picking::events::{Pointer, PointerDragStart};
+use bevy::picking::events::{Pointer, PointerClick, PointerDragStart};
 use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy_ui_foundation::IntoUiElement;
 use bevy_ui_foundation::ScrollViewState;
@@ -48,6 +49,12 @@ fn mouse_scroll_drag_accepts_below_two_pixels() {
         Vec2::new(400.0, 5_000.0),
         false,
     );
+    // A host click observer on the root makes the drag contested
+    // (#380), so the kind-aware slop values below still drive it.
+    app.world_mut()
+        .entity_mut(root)
+        .observe(|_: On<PointerClick>| {});
+    app.world_mut().flush();
     trigger_drag_start(&mut app, root);
     trigger_drag(&mut app, root, Vec2::new(0.0, -1.5), Vec2::new(0.0, -1.5));
     app.update();
@@ -74,6 +81,10 @@ fn both_axis_touch_drag_breaks_past_pan_slop() {
         app.world_mut().flush();
         entity
     };
+    app.world_mut()
+        .entity_mut(root)
+        .observe(|_: On<PointerClick>| {});
+    app.world_mut().flush();
     let touch = pointer_with_id(PointerId::Touch(4));
     trigger_drag_start_with(&mut app, root, touch.clone());
     trigger_drag_with(

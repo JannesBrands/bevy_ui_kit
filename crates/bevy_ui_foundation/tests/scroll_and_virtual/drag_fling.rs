@@ -38,11 +38,10 @@ use super::{
 };
 
 #[test]
-fn drag_scrolls_after_slop_and_flings_on_release() {
-    // A steady 1000 px/s upward mouse drag: the first 1 px is eaten by
-    // the precise-pointer hit slop (Flutter `kPrecisePointerHitSlop` =
-    // 1 px for mice, `gestures/constants.dart:103` — WP-7 kind-aware
-    // slop), the rest applies 1:1, and the release seeds a 1000 px/s
+fn drag_scrolls_and_flings_on_release() {
+    // A steady 1000 px/s upward mouse drag over plain content: the
+    // drag is uncontested (#380), so every pixel applies 1:1 from the
+    // first sample, and the release seeds a 1000 px/s
     // scroll fling whose clamping-spline coast adds Flutter's 194.314 px
     // (see `clamping_scroll_simulation_...`).
     let mut app = scroll_test_app();
@@ -62,18 +61,17 @@ fn drag_scrolls_after_slop_and_flings_on_release() {
     };
 
     trigger_drag_start(&mut app, root);
-    // 10 px of travel: past the 1 px mouse slop, so 9 px applies.
+    // 10 px of travel applies in full on the first sample.
     tick(&mut app, 0.01);
     trigger_drag(&mut app, root, Vec2::new(0.0, -10.0), Vec2::new(0.0, -10.0));
     app.update();
     assert_eq!(
         offset_y(&app),
-        9.0,
-        "inside the 1 px mouse slop only the first pixel is eaten"
+        10.0,
+        "uncontested drag applies the full first-sample travel"
     );
 
-    // Continue at a steady -1000 px/s (10 px per 10 ms tick): the slop
-    // break at -10 px of travel already applied the overshoot past 1 px.
+    // Continue at a steady -1000 px/s (10 px per 10 ms tick).
     for step in 2..=9 {
         tick(&mut app, 0.01);
         let distance = -10.0 * step as f32;
@@ -85,10 +83,10 @@ fn drag_scrolls_after_slop_and_flings_on_release() {
         );
         app.update();
     }
-    // 90 px of pointer travel, first 1 px eaten by the mouse slop.
+    // 90 px of pointer travel applies in full (uncontested, #380).
     assert!(
-        (offset_y(&app) - 89.0).abs() < 1e-3,
-        "drag applied 90 - 1 = 89 px, got {}",
+        (offset_y(&app) - 90.0).abs() < 1e-3,
+        "drag applied 90 px, got {}",
         offset_y(&app)
     );
 
@@ -106,8 +104,8 @@ fn drag_scrolls_after_slop_and_flings_on_release() {
         tick(&mut app, 0.1);
     }
     assert!(
-        (offset_y(&app) - (89.0 + 194.314)).abs() < 1.5,
-        "fling settles at 89 + 194.314, got {}",
+        (offset_y(&app) - (90.0 + 194.314)).abs() < 1.5,
+        "fling settles at 90 + 194.314, got {}",
         offset_y(&app)
     );
     assert_eq!(
@@ -317,8 +315,8 @@ fn mouse_drag_without_drag_end_finalizes_when_button_released() {
         app.update();
     }
     assert!(
-        (offset_y(&app) - 89.0).abs() < 1e-3,
-        "drag applied 89 px before the swallowed release, got {}",
+        (offset_y(&app) - 90.0).abs() < 1e-3,
+        "drag applied 90 px before the swallowed release, got {}",
         offset_y(&app)
     );
 
@@ -342,8 +340,8 @@ fn mouse_drag_without_drag_end_finalizes_when_button_released() {
         tick(&mut app, 0.1);
     }
     assert!(
-        (offset_y(&app) - (89.0 + 194.314)).abs() < 1.5,
-        "watchdog fling settles at 89 + 194.314, got {}",
+        (offset_y(&app) - (90.0 + 194.314)).abs() < 1.5,
+        "watchdog fling settles at 90 + 194.314, got {}",
         offset_y(&app)
     );
 }

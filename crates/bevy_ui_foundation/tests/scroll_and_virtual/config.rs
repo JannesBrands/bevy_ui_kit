@@ -660,7 +660,11 @@ fn clamping_drag_has_no_start_threshold() {
         Vec2::new(0.0, -10.0),
     );
     app.update();
-    assert_eq!(offset_y(&app), 9.0, "full post-slop delta applies");
+    assert_eq!(
+        offset_y(&app),
+        10.0,
+        "full delta applies at once (uncontested, #380)"
+    );
 
     tick(&mut app, 0.06);
     trigger_drag_with(
@@ -680,7 +684,7 @@ fn clamping_drag_has_no_start_threshold() {
         Vec2::new(0.0, -10.0),
     );
     app.update();
-    assert_eq!(offset_y(&app), 19.0, "no easing after the stillness either");
+    assert_eq!(offset_y(&app), 20.0, "no easing after the stillness either");
 }
 
 #[test]

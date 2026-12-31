@@ -447,8 +447,8 @@ fn reversed_drag_and_fling_seed_forward() {
     trigger_drag(&mut app, root, Vec2::new(0.0, 10.0), Vec2::new(0.0, 10.0));
     app.update();
     assert!(
-        (offset_y(&app) - 1_009.0).abs() < 1e-3,
-        "downward drag on Up applies +9 past the 1px mouse slop, got {}",
+        (offset_y(&app) - 1_010.0).abs() < 1e-3,
+        "downward drag on Up applies the full 10 px on the first sample (uncontested, #380), got {}",
         offset_y(&app)
     );
     for step in 2..=9u32 {
@@ -462,8 +462,8 @@ fn reversed_drag_and_fling_seed_forward() {
         app.update();
     }
     assert!(
-        (offset_y(&app) - 1_089.0).abs() < 1e-3,
-        "90px downward drag applies 89px forward, got {}",
+        (offset_y(&app) - 1_090.0).abs() < 1e-3,
+        "90px downward drag applies 90px forward, got {}",
         offset_y(&app)
     );
     trigger_drag_end(&mut app, root, Vec2::new(0.0, 90.0));

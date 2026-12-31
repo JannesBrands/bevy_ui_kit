@@ -463,10 +463,10 @@ fn scroll_view_fixed_extent_snap_does_not_fight_an_active_drag() {
             .offset
             .x
     };
-    // 250 + (90 px travel − 1 px mouse hit slop) = 339, applied
+    // 250 + 90 px travel applied in full (uncontested, #380) = 340, applied
     // through `apply_user_offset` by the drag observers.
     assert!(
-        (offset_x(&app) - 339.0).abs() < 1e-3,
+        (offset_x(&app) - 340.0).abs() < 1e-3,
         "got {}",
         offset_x(&app)
     );
@@ -476,7 +476,7 @@ fn scroll_view_fixed_extent_snap_does_not_fight_an_active_drag() {
     for _ in 0..3 {
         tick(&mut app, 0.1);
     }
-    assert_eq!(offset_x(&app), 339.0, "no snap while the drag is active");
+    assert_eq!(offset_x(&app), 340.0, "no snap while the drag is active");
     assert_eq!(
         app.world()
             .entity(root)

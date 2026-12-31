@@ -99,6 +99,11 @@ pub struct ScrollDragTracker {
     /// Whether the drag has travelled past the touch slop and started
     /// applying offsets.
     pub(super) scrolling: bool,
+    /// Whether this drag was decided uncontested at drag start
+    /// (#380): nothing on the hit→root path competes for the pointer,
+    /// so the first sample applies its full travel instead of discarding
+    /// the slop-sized pending travel the way a contested drag does.
+    pub(super) uncontested: bool,
     /// Pointer delta accumulated before the slop break.
     pub(super) pending: Vec2,
     /// Bouncing carried momentum captured at drag start
@@ -178,6 +183,7 @@ impl Default for ScrollDragTracker {
             held_velocity: Vec2::ZERO,
             saw_pointer_down: false,
             scrolling: false,
+            uncontested: false,
             pending: Vec2::ZERO,
             carried_velocity: Vec2::ZERO,
             last_non_stationary_secs: f32::NEG_INFINITY,
@@ -193,6 +199,7 @@ impl Default for ScrollDragTracker {
 pub(super) fn clear_drag_tracking(tracker: &mut ScrollDragTracker) {
     tracker.active = false;
     tracker.scrolling = false;
+    tracker.uncontested = false;
     tracker.pending = Vec2::ZERO;
     tracker.accepted_pointers.clear();
     tracker.tracked_pointers.clear();

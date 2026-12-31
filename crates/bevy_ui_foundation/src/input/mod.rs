@@ -263,6 +263,7 @@ pub use form_validation::{
     sync_form_group_validation_announcements_system,
 };
 pub use forms::{AutovalidateMode, FormFieldState, FormGroupState};
+pub(crate) use gesture_arena::CompetingEventKeys;
 pub use gesture_arena::{
     ArenaMode, GestureArenaKind, GestureArenaMember, GestureArenaState,
     update_gesture_arenas_system,

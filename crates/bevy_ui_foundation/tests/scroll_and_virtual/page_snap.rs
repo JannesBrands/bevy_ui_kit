@@ -434,9 +434,9 @@ fn page_snap_does_not_snap_while_drag_is_active() {
             .offset
             .x
     };
-    // 250 + (90 px travel − 1 px mouse hit slop) = 339.
+    // 250 + 90 px travel applied in full (uncontested, #380) = 340.
     assert!(
-        (offset_x(&app) - 339.0).abs() < 1e-3,
+        (offset_x(&app) - 340.0).abs() < 1e-3,
         "got {}",
         offset_x(&app)
     );
@@ -448,7 +448,7 @@ fn page_snap_does_not_snap_while_drag_is_active() {
     }
     assert_eq!(
         offset_x(&app),
-        339.0,
+        340.0,
         "no page snap while the drag is active"
     );
     assert_eq!(
