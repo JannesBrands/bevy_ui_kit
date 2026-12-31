@@ -2291,7 +2291,7 @@ area = [41, 31, 84, 43]
 shape = 176
 tone = 42.4
 hue = 57.3
-reason = "label rasterization (hinting): ink bbox within the area x41.0..83.5, y31.0..42.5 in Flutter against x41.0..83.5, y31.5..42.5 in the kit (boxes agree within 0.5dp); mean ink 301 in the kit against 376 in Flutter (0.80x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "Three label: ink bbox x40.0..84.5, y31.0..44.5 in Flutter against x40.0..84.5, y31.0..44.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 389 in the kit against 430 in Flutter (0.90x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
@@ -2300,52 +2300,25 @@ area = [92, 31, 123, 43]
 shape = 177
 tone = 38.8
 hue = 54.2
-reason = "label rasterization (hinting): ink bbox within the area x92.0..122.5, y31.0..42.5 in Flutter against x92.5..122.5, y31.5..42.5 in the kit (boxes agree within 0.5dp); mean ink 214 in the kit against 265 in Flutter (0.81x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "Two label: ink bbox x92.0..122.5, y31.0..43.0 in Flutter against x92.5..123.0, y31.5..43.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 238 in the kit against 275 in Flutter (0.87x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
 shot = "rest"
-area = [161, 37, 169, 45]
+area = [142, 35, 169, 45]
 shape = 223
 tone = 28.9
 hue = 40.3
-reason = "label rasterization (hinting): ink bbox within the area x161.0..167.5, y37.0..43.0 in Flutter against x161.0..167.5, y37.0..44.0 in the kit (boxes agree within 1.0dp); mean ink 61 in the kit against 54 in Flutter (1.13x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "One (selected, white on blue) label: ink bbox x137.0..167.5, y31.0..43.0 in Flutter against x137.5..167.5, y31.5..44.0 in the kit (agree within 0.5dp); white glyph cores sample (255, 255, 255) on the blue fill on both sides; mean ink 323 in the kit against 327 in Flutter (0.99x) — the remaining difference is glyph-edge antialiasing of the same fractional-position stems as the edge entry below"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
 shot = "rest"
-area = [128, 25, 129, 51]
-shape = 0
-tone = 12.3
-hue = 15.0
-reason = "stroke edge coverage: the 1dp segment-boundary/frame stroke renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (max-diff pixel at (128.0,25.0)dp: kit (255, 255, 255) against Flutter (255, 255, 255)); fills and labels otherwise match"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "rest"
-area = [175, 27, 176, 49]
+area = [128, 25, 176, 51]
 shape = 0
 tone = 17.7
 hue = 21.7
-reason = "stroke edge coverage: the 1dp segment-boundary/frame stroke renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (max-diff pixel at (175.0,38.0)dp: kit (255, 255, 255) against Flutter (130, 190, 255)); fills and labels otherwise match"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "rest"
-area = [147, 35, 157, 43]
-shape = 97
-tone = 16.5
-hue = 33.4
-reason = "label rasterization (hinting): ink bbox within the area x147.0..156.5, y35.0..42.5 in Flutter against x147.0..156.5, y35.0..42.5 in the kit (boxes agree within 0.0dp); mean ink 76 in the kit against 77 in Flutter (1.00x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "rest"
-area = [142, 43, 145, 45]
-shape = 148
-tone = 17.3
-hue = 31.3
-reason = "label rasterization (hinting): ink bbox within the area x142.0..144.5, y43.0..43.0 in Flutter against x142.0..144.5, y44.0..44.5 in the kit (boxes agree within 1.5dp); mean ink 6 in the kit against 3 in Flutter (1.83x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "segment frame/divider strokes: Flutter paints the control at fractional device-pixel positions and antialiases (red channel at y=28dp: left stroke x79..81 with partial pixels 6/249 at x79/x81, Three/Two boundary x168..170 with 211/7 at x168/x170, filled-segment start x258=169, right end x350=136) against the kit's whole-pixel rounding (crisp x80..81, x169..170, filled from x259, right end x349); measured on this shot's pictures"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
@@ -2354,7 +2327,7 @@ area = [41, 31, 84, 43]
 shape = 176
 tone = 42.4
 hue = 57.3
-reason = "label rasterization (hinting): ink bbox within the area x41.0..83.5, y31.0..42.5 in Flutter against x41.0..83.5, y31.5..42.5 in the kit (boxes agree within 0.5dp); mean ink 301 in the kit against 376 in Flutter (0.80x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "Three label: ink bbox x40.0..84.5, y31.0..44.5 in Flutter against x40.0..84.5, y31.0..44.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 389 in the kit against 430 in Flutter (0.90x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
@@ -2363,52 +2336,61 @@ area = [92, 31, 123, 43]
 shape = 177
 tone = 38.8
 hue = 54.2
-reason = "label rasterization (hinting): ink bbox within the area x92.0..122.5, y31.0..42.5 in Flutter against x92.5..122.5, y31.5..42.5 in the kit (boxes agree within 0.5dp); mean ink 214 in the kit against 265 in Flutter (0.81x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "Two label: ink bbox x92.0..122.5, y31.0..43.0 in Flutter against x92.5..123.0, y31.5..43.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 238 in the kit against 275 in Flutter (0.87x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
 shot = "focus"
-area = [161, 37, 169, 45]
+area = [142, 35, 169, 45]
 shape = 223
 tone = 28.9
 hue = 40.3
-reason = "label rasterization (hinting): ink bbox within the area x161.0..167.5, y37.0..43.0 in Flutter against x161.0..167.5, y37.0..44.0 in the kit (boxes agree within 1.0dp); mean ink 61 in the kit against 54 in Flutter (1.13x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "One (selected, white on blue) label: ink bbox x137.0..167.5, y31.0..43.0 in Flutter against x137.5..167.5, y31.5..44.0 in the kit (agree within 0.5dp); white glyph cores sample (255, 255, 255) on the blue fill on both sides; mean ink 323 in the kit against 327 in Flutter (0.99x) — the remaining difference is glyph-edge antialiasing of the same fractional-position stems as the edge entry below"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
 shot = "focus"
-area = [128, 25, 129, 51]
-shape = 0
-tone = 12.3
-hue = 15.0
-reason = "stroke edge coverage: the 1dp segment-boundary/frame stroke renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (max-diff pixel at (128.0,25.0)dp: kit (255, 255, 255) against Flutter (255, 255, 255)); fills and labels otherwise match"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "focus"
-area = [175, 27, 176, 49]
+area = [128, 25, 176, 51]
 shape = 0
 tone = 17.7
 hue = 21.7
-reason = "stroke edge coverage: the 1dp segment-boundary/frame stroke renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (max-diff pixel at (175.0,38.0)dp: kit (255, 255, 255) against Flutter (130, 190, 255)); fills and labels otherwise match"
+reason = "segment frame/divider strokes: Flutter paints the control at fractional device-pixel positions and antialiases (red channel at y=28dp: left stroke x79..81 with partial pixels 6/249 at x79/x81, Three/Two boundary x168..170 with 211/7 at x168/x170, filled-segment start x258=169, right end x350=136) against the kit's whole-pixel rounding (crisp x80..81, x169..170, filled from x259, right end x349); measured on this shot's pictures"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
-shot = "focus"
-area = [147, 35, 157, 43]
-shape = 97
-tone = 16.5
-hue = 33.4
-reason = "label rasterization (hinting): ink bbox within the area x147.0..156.5, y35.0..42.5 in Flutter against x147.0..156.5, y35.0..42.5 in the kit (boxes agree within 0.0dp); mean ink 76 in the kit against 77 in Flutter (1.00x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+shot = "arrow_left"
+area = [41, 31, 84, 43]
+shape = 176
+tone = 42.4
+hue = 57.3
+reason = "Three label: ink bbox x40.0..84.5, y31.0..44.5 in Flutter against x40.0..84.5, y31.0..44.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 389 in the kit against 430 in Flutter (0.90x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
-shot = "focus"
-area = [142, 43, 145, 45]
-shape = 148
-tone = 17.3
-hue = 31.3
-reason = "label rasterization (hinting): ink bbox within the area x142.0..144.5, y43.0..43.0 in Flutter against x142.0..144.5, y44.0..44.5 in the kit (boxes agree within 1.5dp); mean ink 6 in the kit against 3 in Flutter (1.83x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+shot = "arrow_left"
+area = [92, 31, 123, 43]
+shape = 177
+tone = 38.8
+hue = 54.2
+reason = "Two label: ink bbox x92.0..122.5, y31.0..43.0 in Flutter against x92.5..123.0, y31.5..43.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 238 in the kit against 275 in Flutter (0.87x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
+
+[[difference]]
+case = "cupertino_segmented_rtl_keyboard"
+shot = "arrow_left"
+area = [142, 35, 169, 45]
+shape = 223
+tone = 28.9
+hue = 40.3
+reason = "One (selected, white on blue) label: ink bbox x137.0..167.5, y31.0..43.0 in Flutter against x137.5..167.5, y31.5..44.0 in the kit (agree within 0.5dp); white glyph cores sample (255, 255, 255) on the blue fill on both sides; mean ink 323 in the kit against 327 in Flutter (0.99x) — the remaining difference is glyph-edge antialiasing of the same fractional-position stems as the edge entry below"
+
+[[difference]]
+case = "cupertino_segmented_rtl_keyboard"
+shot = "arrow_left"
+area = [128, 25, 176, 51]
+shape = 0
+tone = 17.7
+hue = 21.7
+reason = "segment frame/divider strokes: Flutter paints the control at fractional device-pixel positions and antialiases (red channel at y=28dp: left stroke x79..81 with partial pixels 6/249 at x79/x81, Three/Two boundary x168..170 with 211/7 at x168/x170, filled-segment start x258=169, right end x350=136) against the kit's whole-pixel rounding (crisp x80..81, x169..170, filled from x259, right end x349); measured on this shot's pictures"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
@@ -2417,7 +2399,16 @@ area = [41, 31, 84, 43]
 shape = 176
 tone = 42.4
 hue = 57.3
-reason = "label rasterization (hinting): ink bbox within the area x41.0..83.5, y31.0..42.5 in Flutter against x41.0..83.5, y31.5..42.5 in the kit (boxes agree within 0.5dp); mean ink 301 in the kit against 376 in Flutter (0.80x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "Three label: ink bbox x40.0..84.5, y31.0..44.5 in Flutter against x40.0..84.5, y31.0..44.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 389 in the kit against 430 in Flutter (0.90x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
+
+[[difference]]
+case = "cupertino_segmented_rtl_keyboard"
+shot = "arrow_right"
+area = [92, 32, 124, 45]
+shape = 165
+tone = 20.3
+hue = 33.7
+reason = "Two (selected, white on blue) label: ink bbox x92.0..123.0, y31.0..43.0 in Flutter against x92.0..123.0, y31.5..44.0 in the kit (agree within 0.5dp); white glyph cores sample (255, 255, 255) on the blue fill on both sides; mean ink 304 in the kit against 309 in Flutter (0.98x) — the remaining difference is glyph-edge antialiasing of the same fractional-position stems as the edge entry below"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
@@ -2426,7 +2417,7 @@ area = [137, 33, 168, 43]
 shape = 176
 tone = 46.4
 hue = 57.2
-reason = "label rasterization (hinting): ink bbox within the area x137.5..167.5, y33.0..42.5 in Flutter against x137.5..167.5, y33.0..42.5 in the kit (boxes agree within 0.0dp); mean ink 201 in the kit against 253 in Flutter (0.79x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "One label: ink bbox x137.5..167.5, y33.0..43.0 in Flutter against x137.5..167.5, y33.0..43.5 in the kit (agree within 0.5dp), core glyph colour sampled (0, 122, 255) against (0, 122, 255); mean ink 229 in the kit against 264 in Flutter (0.86x) — the saturated blue glyphs on white lose ink to Bevy's linear-space blending against Flutter's sRGB-blended hinted stems at this size, as in the LTR cupertino_segmented entries"
 
 [[difference]]
 case = "cupertino_segmented_rtl_keyboard"
@@ -2435,88 +2426,7 @@ area = [173, 24, 176, 52]
 shape = 0
 tone = 6.1
 hue = 31.4
-reason = "stroke edge coverage: the 1dp segment-boundary/frame stroke renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (max-diff pixel at (173.0,24.0)dp: kit (194, 208, 255) against Flutter (0, 122, 255)); fills and labels otherwise match"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_right"
-area = [92, 32, 102, 34]
-shape = 68
-tone = 14.9
-hue = 23.7
-reason = "label rasterization (hinting): ink bbox within the area x92.0..101.0, y32.0..33.5 in Flutter against x92.0..101.5, y33.0..33.5 in the kit (boxes agree within 1.0dp); mean ink 20 in the kit against 17 in Flutter (1.15x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_right"
-area = [115, 35, 124, 45]
-shape = 165
-tone = 20.3
-hue = 33.7
-reason = "label rasterization (hinting): ink bbox within the area x115.0..123.0, y35.0..43.0 in Flutter against x115.0..123.0, y35.0..43.5 in the kit (boxes agree within 0.5dp); mean ink 87 in the kit against 82 in Flutter (1.06x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_left"
-area = [41, 31, 84, 43]
-shape = 176
-tone = 42.4
-hue = 57.3
-reason = "label rasterization (hinting): ink bbox within the area x41.0..83.5, y31.0..42.5 in Flutter against x41.0..83.5, y31.5..42.5 in the kit (boxes agree within 0.5dp); mean ink 301 in the kit against 376 in Flutter (0.80x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_left"
-area = [92, 31, 123, 43]
-shape = 177
-tone = 38.8
-hue = 54.2
-reason = "label rasterization (hinting): ink bbox within the area x92.0..122.5, y31.0..42.5 in Flutter against x92.5..122.5, y31.5..42.5 in the kit (boxes agree within 0.5dp); mean ink 214 in the kit against 265 in Flutter (0.81x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_left"
-area = [161, 37, 169, 45]
-shape = 223
-tone = 28.9
-hue = 40.3
-reason = "label rasterization (hinting): ink bbox within the area x161.0..167.5, y37.0..43.0 in Flutter against x161.0..167.5, y37.0..44.0 in the kit (boxes agree within 1.0dp); mean ink 61 in the kit against 54 in Flutter (1.13x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_left"
-area = [128, 25, 129, 51]
-shape = 0
-tone = 12.3
-hue = 15.0
-reason = "stroke edge coverage: the 1dp segment-boundary/frame stroke renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (max-diff pixel at (128.0,25.0)dp: kit (255, 255, 255) against Flutter (255, 255, 255)); fills and labels otherwise match"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_left"
-area = [175, 27, 176, 49]
-shape = 0
-tone = 17.7
-hue = 21.7
-reason = "stroke edge coverage: the 1dp segment-boundary/frame stroke renders with a half-pixel coverage difference against Flutter's stroke at the same boundary (max-diff pixel at (175.0,38.0)dp: kit (255, 255, 255) against Flutter (130, 190, 255)); fills and labels otherwise match"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_left"
-area = [147, 35, 157, 43]
-shape = 97
-tone = 16.5
-hue = 33.4
-reason = "label rasterization (hinting): ink bbox within the area x147.0..156.5, y35.0..42.5 in Flutter against x147.0..156.5, y35.0..42.5 in the kit (boxes agree within 0.0dp); mean ink 76 in the kit against 77 in Flutter (1.00x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
-
-[[difference]]
-case = "cupertino_segmented_rtl_keyboard"
-shot = "arrow_left"
-area = [142, 43, 145, 45]
-shape = 148
-tone = 17.3
-hue = 31.3
-reason = "label rasterization (hinting): ink bbox within the area x142.0..144.5, y43.0..43.0 in Flutter against x142.0..144.5, y44.0..44.5 in the kit (boxes agree within 1.5dp); mean ink 6 in the kit against 3 in Flutter (1.83x) from Bevy linear-space text compositing against Flutter's sRGB-blended hinted stems (same cause as the LTR cupertino_segmented entries)"
+reason = "segment frame/divider strokes: Flutter paints the control at fractional device-pixel positions and antialiases (red channel at y=28dp: left stroke x79..81 with partial pixels 6/249 at x79/x81, Three/Two boundary x168..170 with 211/7 at x168/x170, filled-segment start x258=169, right end x350=136) against the kit's whole-pixel rounding (crisp x80..81, x169..170, filled from x259, right end x349); measured on this shot's pictures"
 
 [[difference]]
 case = "cupertino_sliding_segmented"
