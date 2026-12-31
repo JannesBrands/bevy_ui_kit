@@ -1,7 +1,7 @@
 //! Eased selection transitions shared by the toggles.
 
 use super::checkbox::{Md3CheckboxState, Md3CheckboxStyleProperties};
-use super::chip::{CHIP_AVATAR_DP, ChipLeading, Md3ChipAvatar, Md3ChipCheckmark, Md3ChipState};
+use super::chip::{Md3ChipAvatar, Md3ChipCheckmark};
 use super::common::{
     Md3CheckboxIndicator, Md3CheckboxMarkPlate, Md3CheckboxStroke, Md3CheckboxStrokeKind,
     Md3ToggleReactionDisc, RADIO_DOT_DP, checkbox_border_token_for_state, checkbox_fill_token,
@@ -28,10 +28,9 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Query, Res};
-use bevy::math::Vec2;
 use bevy::prelude::{Text, TextColor};
 use bevy::time::Time;
-use bevy::ui::{AlignSelf, BorderRadius, Display, JustifySelf, Node, UiRect, UiTransform, Val};
+use bevy::ui::{AlignSelf, BorderRadius, JustifySelf, Node, UiRect, UiTransform, Val};
 use bevy::ui::{BackgroundColor, BorderColor};
 use bevy_ui_foundation::TickerGate;
 use bevy_ui_foundation::motion::{EasingCurve, ReducedMotionStyle, TimedCurve};
@@ -669,38 +668,6 @@ pub(in crate::components::selection) struct SelectionTransitionQueries<'w, 's> {
             Option<&'static Md3CheckboxStyleProperties>,
         ),
     >,
-    chip_marks: Query<
-        'w,
-        's,
-        (
-            &'static mut Node,
-            &'static mut Text,
-            &'static mut TextColor,
-            &'static Md3ChipCheckmark,
-            &'static mut UiTransform,
-        ),
-        (
-            With<Md3ChipCheckmark>,
-            Without<Md3SwitchThumb>,
-            Without<Md3SwitchThumbIcon>,
-            Without<Md3RadioDot>,
-            Without<Md3ChipAvatar>,
-            Without<Md3CheckboxStroke>,
-        ),
-    >,
-    chip_avatars: Query<
-        'w,
-        's,
-        &'static mut Node,
-        (
-            With<Md3ChipAvatar>,
-            Without<Md3ChipCheckmark>,
-            Without<Md3SwitchThumb>,
-            Without<Md3RadioDot>,
-            Without<Md3CheckboxStroke>,
-        ),
-    >,
-    chips: Query<'w, 's, &'static Md3ChipState>,
 }
 
 /// Advances the checkbox, switch, radio, and chip transitions.
@@ -742,9 +709,6 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
         checkbox_strokes,
         checkbox_indicators,
         checkbox_states,
-        chip_marks,
-        chip_avatars,
-        chips,
     } = &mut queries;
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
@@ -1190,86 +1154,10 @@ pub(in crate::components::selection) fn advance_selection_transitions_system(
                     transform.rotation = bevy::math::Rot2::radians(angle);
                 }
             }
-            Md3SelectionTransitionKind::Chip => {
-                // Flutter reveals the checkmark with a transform scale and an
-                // opacity fade (`chip.dart:1067-1070`), not a font resize:
-                // the glyph keeps its 18 dp font while its container scales
-                // and its colour alpha follows the eased reveal. The
-                // checkmark lives under the 32 dp paint child, so descend
-                // one level before matching markers.
-                let mut candidates: Vec<Entity> = root_children.iter().copied().collect();
-                for child in root_children.iter().copied() {
-                    if let Ok(grandchildren) = children.get(child) {
-                        candidates.extend(grandchildren.iter().copied());
-                    }
-                }
-                // `showCheckmark=false` (WP-5, `chip.dart:1363-1364,1808`)
-                // suppresses the checkmark entirely: the glyph stays hidden
-                // and the avatar drawer never draws the avatar out, so the
-                // leading avatar/icon remains in place when selected.
-                let checkmark_allowed = chips
-                    .get(entity)
-                    .map_or(true, |state| state.show_checkmark.unwrap_or(true));
-                // Slot-capable chips (no avatar/icon competing for the
-                // slot) animate the checkmark node's width with the
-                // drawer instead of unmounting it at the settle; see
-                // `chip_checkmark_slot_capable` in the chip tokens.
-                let slot_capable = chips.get(entity).is_ok_and(|state| {
-                    state.show_checkmark.unwrap_or(true)
-                        && matches!(state.leading, ChipLeading::None | ChipLeading::Checkmark)
-                        && (state.kind.is_toggling() || state.leading.is_checkmark())
-                });
-                for child in candidates {
-                    if let Ok((mut node, mut text, mut color, mark, mut transform)) =
-                        chip_marks.get_mut(child)
-                    {
-                        let scale = if checkmark_allowed {
-                            progress.clamp(0.0, 1.0)
-                        } else {
-                            0.0
-                        };
-                        transform.scale = Vec2::splat(scale);
-                        color.0 = color.0.with_alpha(mark.base_alpha * scale);
-                        if checkmark_allowed && (progress > 0.0 || transition.curve.to > 0.0) {
-                            node.display = Display::Flex;
-                            if slot_capable {
-                                node.width = Val::Px(mark.slot_width_dp * scale);
-                            }
-                        } else if slot_capable {
-                            // Settled dismissed: stay mounted at width 0
-                            // (no glyph space reserved) so the drawer can
-                            // animate from here on the next selection.
-                            node.display = Display::Flex;
-                            node.width = Val::Px(0.0);
-                            text.0.clear();
-                        } else {
-                            node.display = Display::None;
-                            // Settled hidden: clear the glyph so the slot
-                            // reserves no space, exactly as at spawn.
-                            text.0.clear();
-                        }
-                    }
-                    if let Ok(mut node) = chip_avatars.get_mut(child) {
-                        // Avatar drawer (`chip.dart:1876-1888`): the slot
-                        // width follows the eased progress complement, so
-                        // selecting draws the avatar out and deselecting
-                        // draws it back in over the same select controller.
-                        // With `showCheckmark=false` the drawer stays open
-                        // and the avatar keeps its full width.
-                        let width = if checkmark_allowed {
-                            CHIP_AVATAR_DP * (1.0 - progress.clamp(0.0, 1.0))
-                        } else {
-                            CHIP_AVATAR_DP
-                        };
-                        node.width = Val::Px(width);
-                        node.display = if width > 0.01 {
-                            Display::Flex
-                        } else {
-                            Display::None
-                        };
-                    }
-                }
-            }
+            // Chip transitions are owned by the chip-local controllers in
+            // `chip/transition.rs` (separate select/drawer controllers);
+            // this shared system deliberately does not write chip nodes.
+            Md3SelectionTransitionKind::Chip => {}
         }
     }
 }

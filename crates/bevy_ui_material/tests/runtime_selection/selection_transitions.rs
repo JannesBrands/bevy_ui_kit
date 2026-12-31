@@ -11,12 +11,10 @@ use std::time::Duration;
 
 use bevy::picking::events::{PointerDrag, PointerDragEnd};
 use bevy::picking::pointer::PointerButton;
-use bevy::prelude::{Node, Vec2};
-
-use bevy::text::{FontSize, TextFont};
+use bevy::prelude::{Entity, Node, Vec2};
 
 use bevy::time::Time;
-use bevy::ui::{Display, UiTransform, Val};
+use bevy::ui::{Display, Val};
 
 use bevy_ui_material::components::selection::{Md3Checkbox, Md3Chip, Md3ChipKind, Md3Switch};
 
@@ -120,7 +118,7 @@ fn selection_transitions_animate_and_settle() {
     let strokes = children_of(&app, plate);
     let short_stroke = strokes[0];
     let long_stroke = strokes[1];
-    let stroke_width = |app: &App, stroke: bevy::ecs::entity::Entity| match app
+    let stroke_width = |app: &App, stroke: Entity| match app
         .world()
         .get::<Node>(stroke)
         .expect("check stroke")
@@ -183,8 +181,9 @@ fn selection_transitions_animate_and_settle() {
 
     // Chip: the check mark is revealed over the 195 ms select controller
     // with the `Interval(1 - 150/195, 1)` `fastOutSlowIn` tail
-    // (`chip.dart:42-44,1067-1070`). The glyph keeps its 18 dp font; the
-    // container scales instead.
+    // (`chip.dart:42-44,1067-1070`), drawing the stroke path
+    // progressively: short leg first, then the long leg
+    // (`chip.dart:2194-2205`).
     activate(&mut app, chip);
     let paint = children_of(&app, chip)[0];
     let checkmark = children_of(&app, paint)[0];
@@ -195,45 +194,44 @@ fn selection_transitions_animate_and_settle() {
             .display,
         Display::Flex
     );
-    let checkmark_scale = |app: &App| {
-        app.world()
-            .get::<UiTransform>(checkmark)
-            .expect("checkmark transform")
-            .scale
-            .x
-    };
-    let checkmark_font = |app: &App| match app
+    let plate = children_of(&app, checkmark)[0];
+    let strokes = children_of(&app, plate);
+    let stroke_width = |app: &App, entity: Entity| match app
         .world()
-        .get::<TextFont>(checkmark)
-        .expect("checkmark font")
-        .font_size
+        .get::<Node>(entity)
+        .expect("chip stroke")
+        .width
     {
-        FontSize::Px(size) => size,
-        other => panic!("expected px font size, got {other:?}"),
+        Val::Px(width) => width,
+        other => panic!("expected px stroke width, got {other:?}"),
     };
-    assert!(
-        checkmark_scale(&app) < 0.01,
-        "the check mark starts scaled out"
+    assert_eq!(
+        stroke_width(&app, strokes[0]),
+        0.0,
+        "the check mark starts undrawn"
     );
-    assert!(
-        (checkmark_font(&app) - 18.0).abs() < f32::EPSILON,
-        "the glyph font never resizes during the reveal"
-    );
+    assert_eq!(stroke_width(&app, strokes[1]), 0.0);
     // Halfway through the 195 ms select run the interval tail is at
-    // `fastOutSlowIn(0.35) = 0.5`.
+    // `fastOutSlowIn(0.35) = 0.5`: short leg complete, long leg not started.
     tick(&mut app, Duration::from_micros(97_500));
-    let scale = checkmark_scale(&app);
+    let full_short = 3.75_f32.hypot(3.75) + 2.0 * 20.0 / 24.0 / 2.0;
     assert!(
-        (scale - 0.5).abs() < 0.03,
-        "the check mark is half revealed at t=0.5, got scale {scale}"
+        (stroke_width(&app, strokes[0]) - full_short).abs() < 0.15,
+        "short leg complete (with joint extension) at t=0.5, got {}",
+        stroke_width(&app, strokes[0])
     );
     assert!(
-        (checkmark_font(&app) - 18.0).abs() < f32::EPSILON,
-        "the glyph font stays 18 dp mid-reveal"
+        stroke_width(&app, strokes[1]) < 2.0,
+        "long leg barely started at t=0.5, got {}",
+        stroke_width(&app, strokes[1])
     );
     tick(&mut app, Duration::from_millis(200));
-    assert!((checkmark_scale(&app) - 1.0).abs() < f32::EPSILON);
-    assert!((checkmark_font(&app) - 18.0).abs() < f32::EPSILON);
+    let full_long = 6.75_f32.hypot(6.75) - 2.0 * 20.0 / 24.0 / 2.0;
+    assert!(
+        (stroke_width(&app, strokes[1]) - full_long).abs() < 0.05,
+        "long leg complete at settle, got {}",
+        stroke_width(&app, strokes[1])
+    );
 
     // A settled control has no follow-up animation and emits no extra event.
     let settled = thumb_node(&app);
@@ -310,9 +308,12 @@ fn reduced_motion_selection_snaps_to_the_instant_end_state() {
             .display,
         Display::Flex
     );
+    // Reduced motion snaps the stroke path to its full drawn widths.
+    let chip_plate = children_of(&app, checkmark)[0];
+    let chip_long = children_of(&app, chip_plate)[1];
     assert_matches!(
-        app.world().get::<TextFont>(checkmark).expect("checkmark font").font_size,
-        FontSize::Px(size) if (size - 18.0).abs() < f32::EPSILON
+        app.world().get::<Node>(chip_long).expect("long stroke").width,
+        Val::Px(width) if (width - 8.71).abs() < 0.05
     );
 
     activate(&mut app, checkbox);

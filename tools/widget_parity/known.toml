@@ -365,24 +365,6 @@ reason = "Rasterization of the One label line 50 ms after Enter: One ink bbox ki
 
 [[difference]]
 case = "chip_filter"
-shot = "select_100ms"
-area = [35, 30, 92, 66]
-shape = 160
-tone = 81.2
-hue = 6.1
-reason = "Checkmark glyph and label/disc edge at 100 ms: the dominant cluster is the checkmark box (Flutter stroke ink x35.5..40.5 against kit scaled glyph x39..45, sampled (40,49) background (232,222,248) in Flutter against glyph ink (112,106,125) in the kit - glyph design separate from the splash); disc samples now match ((58,48): (220,214,230) against (221,215,230); (88,48): (229,220,244) against (226,217,238)) and label ink bbox matches on both sides."
-
-[[difference]]
-case = "chip_filter"
-shot = "deselect_30ms"
-area = [34, 44, 48, 52]
-shape = 99
-tone = 31.2
-hue = 11.6
-reason = "Fading checkmark glyph at 30 ms (separate from the splash): glyph-box ink sum 32.2 in Flutter against 17.8 in the kit; sampled (40,49) glyph ink (126,118,142) in Flutter against background (227,223,228) in the kit. Sampled interiors match ((231,227,233) at (35,33) both sides) and the border side colour now matches during the lerp (top (151,148,154) against (151,149,153) at (70,29.5); bottom (151,148,154) against (155,152,158) at (70,66.5)) with the fading shadow below it matching ((236,231,238) against (231,226,233) at (70,67.0)); bottom-row corner AA still differs by at most 20/255 (mean 1.6 along the row)."
-
-[[difference]]
-case = "chip_filter"
 shot = "deselect_30ms"
 area = [115, 38, 116, 58]
 shape = 6
@@ -393,29 +375,11 @@ reason = "Disc edge at the right border at 30 ms: sampled (115.5,48) (228,224,23
 [[difference]]
 case = "chip_input"
 shot = "select_100ms"
-area = [35, 46, 46, 53]
-shape = 123
-tone = 62.2
-hue = 41.3
-reason = "Checkmark glyph at 100 ms (separate from the splash): Flutter draws the stroke path progressively (ink x35.5..40.5, y46.5..51.5, sum 19.2) while the kit scales its font glyph with the interval value (ink x39..45, y46..50, sum 11.3); sampled (40,49) is background (214,208,223) in Flutter against glyph ink (123,111,156) in the kit. The splash disc interior matches elsewhere in the chip."
-
-[[difference]]
-case = "chip_input"
-shot = "select_100ms"
 area = [98, 32, 104, 64]
 shape = 6
 tone = 4.4
 hue = 3.6
 reason = "Disc tint at the chip right strip at 100 ms: sampled (100,48) dp (216,209,227) in Flutter against (213,208,223) in the kit (at most 4/255 across x96..101 at y36..62) plus the top-right corner pixel; the disc interior elsewhere matches ((214,208,223) in Flutter against (213,208,223) in the kit at (35,48))."
-
-[[difference]]
-case = "chip_choice"
-shot = "deselect_30ms"
-area = [35, 44, 48, 52]
-shape = 99
-tone = 31.6
-hue = 11.6
-reason = "Fading checkmark glyph at 30 ms (separate from the splash): glyph-box ink sum 31.9 in Flutter against 17.8 in the kit; sampled (40,49) glyph ink (126,118,142) in Flutter against background (231,227,232) in the kit. Sampled interiors match within 1/255 ((221,217,221) against (221,218,222) at (90,36)) and the border side colour now matches Flutter during the toggle (top (151,148,154) against (151,149,153) at (70,29.5); bottom (151,148,154) against (155,152,158) at (70,66.5)) with the fading shadow below it matching ((236,231,238) against (231,226,233) at (70,67.0)); bottom-row corner AA still differs by at most 24/255 (mean 1.6 along the row)."
 
 [[difference]]
 case = "fab"

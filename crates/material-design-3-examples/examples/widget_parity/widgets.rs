@@ -510,6 +510,54 @@ pub(crate) fn spawn_widget(
         "chip_input" => {
             let _ = Md3Chip::new("Ada", Md3ChipKind::Input).spawn(commands, root, theme);
         }
+        // Flutter: InputChip(label: Text('Ada'), avatar:
+        // CircleAvatar(child: Text('A')), selected: <host state>,
+        // onSelected: <setState>), starting unselected. The host avatar
+        // entity is the ECS equivalent of the CircleAvatar: a 20 dp
+        // primaryContainer circle with its initial centred (the chip
+        // constrains the avatar box to the 20 dp content size).
+        "chip_input_avatar" => {
+            let scheme = theme.color_scheme();
+            let host = commands
+                .spawn((
+                    Node {
+                        width: Val::Px(20.0),
+                        height: Val::Px(20.0),
+                        border_radius: BorderRadius::all(Val::Px(10.0)),
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..Node::default()
+                    },
+                    BackgroundColor(scheme.color(SemanticToken::PrimaryContainer)),
+                    ChildOf(root),
+                ))
+                .id();
+            let title_style = TypeScaleToken::TitleMedium.style();
+            commands.spawn((
+                Text::new("A"),
+                TextFont {
+                    font_size: FontSize::Px(16.0),
+                    weight: FontWeight::MEDIUM,
+                    ..TextFont::default()
+                },
+                LineHeight::RelativeToFont(title_style.line_height_ratio()),
+                TextColor(scheme.color(SemanticToken::OnPrimaryContainer)),
+                // Centre the glyph in the 20 dp circle the way
+                // CircleAvatar's Center widget centres its titleMedium
+                // line box (the kit text box anchors by ascent).
+                Node {
+                    margin: UiRect {
+                        top: Val::Px(4.0),
+                        ..UiRect::ZERO
+                    },
+                    ..Node::default()
+                },
+                ChildOf(host),
+            ));
+            let _ = Md3Chip::new("Ada", Md3ChipKind::Input)
+                .avatar_entity(host)
+                .spawn(commands, root, theme);
+        }
         // Flutter: ChoiceChip(label: Text('Sharks'), selected: <host state>,
         // onSelected: <setState>), starting selected.
         "chip_choice" => {
