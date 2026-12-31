@@ -1315,7 +1315,7 @@ mod tests {
         use super::cleanup_md3_splash_children_system;
         use crate::effects::ripple::{
             attach_md3_ripple_materials_system, on_md3_ripple_pressed, on_md3_ripple_released,
-            update_md3_ripple_materials_system,
+            update_md3_ripple_materials_system, wake_md3_ripples_system,
         };
         use bevy::asset::Assets;
         use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -1326,6 +1326,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.init_resource::<Assets<crate::effects::Md3RippleMaterial>>();
+        app.init_resource::<crate::effects::ripple::Md3RippleMaterialSelfWrites>();
         app.insert_resource(light_theme());
         app.add_observer(on_md3_ripple_pressed)
             .add_observer(on_md3_ripple_released);
@@ -1333,6 +1334,7 @@ mod tests {
             Update,
             (
                 attach_md3_ripple_materials_system,
+                wake_md3_ripples_system,
                 update_md3_ripple_materials_system,
                 cleanup_md3_splash_children_system,
             )
