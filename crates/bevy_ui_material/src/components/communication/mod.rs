@@ -273,12 +273,26 @@ pub fn advance_snackbar_queue_system(
     if front_entering {
         return;
     }
-    // Advance on a copy so a zero delta (or an already frozen clock)
-    // does not mark the queue changed; `set_if_neq` only writes when
-    // the timer actually moved or the front entry expired.
-    let mut next = queue.clone();
-    let expired = next.advance_timer(delta_secs);
-    queue.set_if_neq(next);
+    // Advance in place through a change-detection bypass, comparing
+    // only the front entry's timer snapshot (length + id + elapsed
+    // bits): a zero delta leaves it equal and marks nothing, without
+    // cloning the queue.
+    let before = (
+        queue.len(),
+        queue
+            .current()
+            .map(|front| (front.id, front.elapsed_secs.to_bits())),
+    );
+    let expired = queue.bypass_change_detection().advance_timer(delta_secs);
+    let after = (
+        queue.len(),
+        queue
+            .current()
+            .map(|front| (front.id, front.elapsed_secs.to_bits())),
+    );
+    if before != after {
+        queue.set_changed();
+    }
     if let Some(entry) = expired
         && let Some(entity) = entry.entity
     {
@@ -334,12 +348,14 @@ pub fn advance_standalone_snackbar_timers_system(
         if transition.exiting || transition.enter < 1.0 || !entry.has_timer() {
             continue;
         }
-        // Advance on a copy with `set_if_neq`, like the loading/refresh
-        // clocks, so a zero delta does not mark the entry changed.
-        let current: &Md3SnackbarEntry = &entry;
-        let mut next = current.clone();
-        let expired = next.advance(delta_secs);
-        entry.set_if_neq(next);
+        // The timer only moves `elapsed_secs`: advance through a
+        // bypass and compare just its bits, so a zero delta marks
+        // nothing without cloning the (string-carrying) entry.
+        let before_bits = entry.elapsed_secs.to_bits();
+        let expired = entry.bypass_change_detection().advance(delta_secs);
+        if entry.elapsed_secs.to_bits() != before_bits {
+            entry.set_changed();
+        }
         if expired {
             let target = entry.entity.unwrap_or(entity);
             commands.trigger(Md3Dismissed {
@@ -354,9 +370,11 @@ pub fn advance_standalone_snackbar_timers_system(
 ///
 /// The system reads Reduced Motion from [`Md3Theme`] and freezes the animation
 /// when it is enabled. Missing [`Time`] or [`Md3Theme`] resources are tolerated
-/// so the system can run in headless tests. The advance runs on a copy with
-/// `set_if_neq`, so a determinate (or reduced-motion frozen) indicator at
-/// rest marks nothing changed.
+/// so the system can run in headless tests. `advance` only moves the
+/// four phase clocks, so the system snapshots just those `Copy` fields
+/// around a bypassed advance and marks changed only when one moved: a
+/// determinate (or reduced-motion frozen) indicator at rest stays
+/// silent without cloning the state (its semantics strings included).
 pub fn advance_progress_indicators_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
@@ -365,10 +383,24 @@ pub fn advance_progress_indicators_system(
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
     for mut indicator in &mut indicators {
-        let current: &Md3ProgressState = &indicator;
-        let mut next = current.clone();
-        next.advance(delta_secs, reduced_motion);
-        indicator.set_if_neq(next);
+        let before = (
+            indicator.phase.to_bits(),
+            indicator.wave_phase.to_bits(),
+            indicator.circular_phase.to_bits(),
+            indicator.circular_rotation.to_bits(),
+        );
+        indicator
+            .bypass_change_detection()
+            .advance(delta_secs, reduced_motion);
+        let after = (
+            indicator.phase.to_bits(),
+            indicator.wave_phase.to_bits(),
+            indicator.circular_phase.to_bits(),
+            indicator.circular_rotation.to_bits(),
+        );
+        if before != after {
+            indicator.set_changed();
+        }
     }
 }
 
@@ -874,11 +906,24 @@ fn drive_tooltip_visibility_system(
     {
         // Work through a change-detection bypass and only mark the state
         // changed when a field actually moved this frame, so a resting
-        // tooltip (hidden, or shown and held) stays silent.
-        let before: Md3TooltipState = {
-            let current: &Md3TooltipState = &tooltip_mut;
-            current.clone()
+        // tooltip (hidden, or shown and held) stays silent. The snapshot
+        // covers only the `Copy` fields this drive can mutate (timers,
+        // fade, visibility flags), so a resting tooltip allocates
+        // nothing — no clone of the content strings or action list.
+        let snapshot = |state: &Md3TooltipState| {
+            (
+                state.visible,
+                state.fade.to_bits(),
+                state.fade_progress.to_bits(),
+                state.hover_elapsed_secs.to_bits(),
+                state.long_press_elapsed_secs.to_bits(),
+                state.visible_elapsed_secs.to_bits(),
+                state.exit_pending_secs.to_bits(),
+                state.hover_dismissed,
+                state.touch_hold,
+            )
         };
+        let before = snapshot(&tooltip_mut);
         let tooltip = tooltip_mut.bypass_change_detection();
         seen.insert(entity);
         let was_visible = tooltip.is_visible();
@@ -931,7 +976,7 @@ fn drive_tooltip_visibility_system(
                 tooltip.end_hover();
             }
             tooltip.advance_fade(delta_secs, reduced_motion);
-            if *tooltip != before {
+            if snapshot(tooltip) != before {
                 tooltip_mut.set_changed();
             }
             continue;
@@ -982,7 +1027,7 @@ fn drive_tooltip_visibility_system(
                 just_shown.push(entity);
             }
         }
-        if *tooltip != before {
+        if snapshot(tooltip) != before {
             tooltip_mut.set_changed();
         }
     }
