@@ -150,6 +150,13 @@ struct CachedTextIntrinsic {
     /// Pixel font size the widths were measured at (0 for non-pixel
     /// sizes, which kit cell labels never use).
     font_size_px: f32,
+    /// Debug identity of the label's `FontSource` at measure time.
+    /// Shaping can happen against a fallback font before the theme
+    /// font asset has loaded (or under feature unification that
+    /// enables a default font); without this key those widths would
+    /// stick forever in an `exact` entry even after the real font
+    /// arrives and metrics change.
+    font_key: String,
     /// Max intrinsic width (the label on one line).
     max_width: f32,
     /// Min intrinsic width (its longest word).
@@ -282,6 +289,7 @@ fn resolve_label_intrinsic(
     child: Entity,
     text: &str,
     font_size_px: f32,
+    font_key: &str,
     shaped: Option<(f32, f32, bool)>,
 ) -> Option<(f32, f32)> {
     let estimated = if font_size_px > 0.0 && !text.is_empty() {
@@ -297,10 +305,16 @@ fn resolve_label_intrinsic(
     } else {
         None
     };
-    match cache.get_mut(&child) {
-        Some(entry) if entry.text == text && (entry.font_size_px - font_size_px).abs() < 0.01 => {
+    let mut replaced_estimate = false;
+    let intrinsic = match cache.get_mut(&child) {
+        Some(entry)
+            if entry.text == text
+                && (entry.font_size_px - font_size_px).abs() < 0.01
+                && entry.font_key == font_key =>
+        {
             if let Some((max_width, min_width, exact)) = shaped {
                 if entry.estimated || (exact && !entry.exact) {
+                    replaced_estimate = entry.estimated;
                     entry.max_width = max_width;
                     entry.min_width = min_width;
                     entry.exact = exact;
@@ -321,6 +335,7 @@ fn resolve_label_intrinsic(
                     CachedTextIntrinsic {
                         text: text.to_owned(),
                         font_size_px,
+                        font_key: font_key.to_owned(),
                         max_width,
                         min_width,
                         exact,
@@ -330,7 +345,15 @@ fn resolve_label_intrinsic(
                 (max_width, min_width)
             })
         }
+    };
+    if replaced_estimate {
+        // Shaping just became available for this table (fonts
+        // loaded): drop every other estimated entry so the next
+        // solve recomputes from one consistent measurement regime
+        // instead of mixing estimates with shaped widths.
+        cache.retain(|entity, entry| *entity == child || !entry.estimated);
     }
+    intrinsic
 }
 
 /// Measures one cell's (max, min) intrinsic widths including its
@@ -373,9 +396,14 @@ fn measure_cell_intrinsics(
                 (Ok(node), Ok(info)) => shaped_text_intrinsics(text, info, node),
                 _ => None,
             };
-            if let Some((max_width, min_width)) =
-                resolve_label_intrinsic(cache, *child, text, font_size_px, shaped)
-            {
+            if let Some((max_width, min_width)) = resolve_label_intrinsic(
+                cache,
+                *child,
+                text,
+                font_size_px,
+                &format!("{:?}", font.font),
+                shaped,
+            ) {
                 cell_max = cell_max.max(max_width);
                 cell_min = cell_min.max(min_width);
             }

@@ -755,14 +755,27 @@ fn data_table_heading_and_selected_ink_and_arrow_side_match_flutter() {
     let mut app = test_app_with_ui();
     let theme = Md3Theme::default();
     let scheme = theme.color_scheme();
-    let table = spawn_ui_frame(&mut app, |parent, _theme| {
-        Md3DataTable::new()
-            .column("Dessert")
-            .numeric_column("Calories")
-            .row_spec(Md3DataRow::new(["Ice cream", "237"]))
-            .row_spec(Md3DataRow::new(["Frozen yoghurt", "159"]).selected(true))
-            .row_spec(Md3DataRow::new(["Eclair", "262"]))
-            .spawn(parent, &theme)
+    // A definite 312 dp parent (the parity case width): with an
+    // indefinite parent the available width is the fit-content sum
+    // of the current widths, so the flex column's growth — and this
+    // test's Dessert > Calories ordering — would depend on whether
+    // fonts have finished shaping (estimated vs measured widths).
+    let mut table = Entity::PLACEHOLDER;
+    spawn_ui_frame(&mut app, |parent, _theme| {
+        let mut slot = parent.spawn(Node {
+            width: Val::Px(312.0),
+            ..Node::default()
+        });
+        slot.with_children(|slot_parent| {
+            table = Md3DataTable::new()
+                .column("Dessert")
+                .numeric_column("Calories")
+                .row_spec(Md3DataRow::new(["Ice cream", "237"]))
+                .row_spec(Md3DataRow::new(["Frozen yoghurt", "159"]).selected(true))
+                .row_spec(Md3DataRow::new(["Eclair", "262"]))
+                .spawn(slot_parent, &theme);
+        });
+        table
     });
     let rows: Vec<Entity> = children_of(&app, table)
         .into_iter()
