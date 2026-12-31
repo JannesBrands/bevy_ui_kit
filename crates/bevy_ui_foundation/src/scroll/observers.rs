@@ -30,8 +30,10 @@ use crate::input::GesturePointerKind;
 use crate::input::GestureState;
 use crate::input::PointerSpace;
 use crate::input::ScaleGestureState;
+use crate::input::TapSlopTracker;
 use crate::input::VelocityTrackerKind;
 use crate::input::compute_slops;
+use crate::input::tap_slop::cancel_tap_presses_below_root;
 use crate::motion::UiMotionConfig;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -50,6 +52,7 @@ use bevy::picking::events::PointerDragEnd;
 use bevy::picking::events::PointerDragStart;
 use bevy::picking::events::PointerPress;
 use bevy::picking::events::PointerRelease;
+use bevy::picking::events::PointerState;
 use bevy::picking::pointer::PointerButton;
 use bevy::picking::pointer::PointerId;
 use bevy::time::Time;
@@ -789,6 +792,9 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
               coordinators: Query<&NestedScrollCoordinator>,
               exempt: Query<(), With<KeyboardScrollExempt>>,
               mut arena: Option<ResMut<GestureArenaState>>,
+              mut pointer_state: Option<ResMut<PointerState>>,
+              mut tap_trackers: Query<&mut TapSlopTracker>,
+              mut commands: Commands,
               space: PointerSpace| {
             if drag.button != PointerButton::Primary {
                 return;
@@ -954,6 +960,17 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                         }
                     }
                 }
+                // The drag won the arena: every tap below the root
+                // loses (#386), marked or not.
+                cancel_tap_presses_below_root(
+                    &mut commands,
+                    pointer_state.as_deref_mut(),
+                    &parents,
+                    &mut tap_trackers,
+                    drag.original_event_target(),
+                    drag_root,
+                    drag.pointer.id,
+                );
                 tracker.scrolling = true;
                 tracker.pending = Vec2::ZERO;
                 applied

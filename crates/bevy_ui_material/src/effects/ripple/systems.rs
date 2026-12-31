@@ -525,7 +525,7 @@ pub fn update_md3_ripple_materials_system(
         // Pointer hold -> `Md3TouchGestureState` -> `Md3LongPress`.
         //
         // The gesture accumulates `Time` deltas only, so long-press timing is
-        // deterministic. A hold that leaves the 8 dp tap slop is a drag and
+        // deterministic. A hold that leaves the 18 dp tap slop is a drag and
         // never becomes a long press (Flutter cancels the long-press recognizer
         // once the contact moves past `kTouchSlop`).
         if let Some(gesture_ref) = gesture_state.as_mut()

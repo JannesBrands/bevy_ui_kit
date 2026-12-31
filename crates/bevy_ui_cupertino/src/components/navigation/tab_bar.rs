@@ -33,7 +33,9 @@ use bevy::input_focus::FocusedInput;
 use bevy::picking::events::PointerClick;
 use bevy::picking::pointer::PointerButton;
 use bevy::text::LetterSpacing;
-use bevy_ui_foundation::{ControlledOutcome, ControlledSync, SemanticsProperties, reconcile};
+use bevy_ui_foundation::{
+    ControlledOutcome, ControlledSync, SemanticsProperties, TapSlopGuard, TapSlopTracker, reconcile,
+};
 
 // ── Tab bar ─────────────────────────────────────────────────────────────────
 
@@ -671,6 +673,8 @@ impl CupertinoTabBar {
                         ..Node::default()
                     },
                     BackgroundColor(Color::NONE),
+                    TapSlopGuard,
+                    TapSlopTracker::default(),
                     ChildOf(root),
                 ))
                 .id();

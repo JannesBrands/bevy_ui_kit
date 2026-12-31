@@ -6,8 +6,9 @@
 //! `segmented_paint`, and interaction observers in `segmented_observers`.
 
 use super::segmented_observers::{
-    on_classic_segment_activate, on_classic_segment_cancel, on_classic_segment_focused_input,
-    on_classic_segment_press, on_classic_segment_release, on_cupertino_segment_group_value_change,
+    on_classic_segment_activate, on_classic_segment_cancel, on_classic_segment_drag,
+    on_classic_segment_focused_input, on_classic_segment_press, on_classic_segment_release,
+    on_cupertino_segment_group_value_change,
 };
 use super::segmented_paint::{
     ClassicSegmentBundle, ClassicSegmentLabel, classic_paint_colors, paint_classic_segments,
@@ -56,7 +57,7 @@ use bevy::ui::{
 };
 use bevy::ui_widgets::RadioButton as UiRadioButton;
 use bevy::ui_widgets::RadioGroup as UiRadioGroup;
-use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::{SemanticsProperties, TapSlopGuard, TapSlopTracker};
 
 // ── Segmented control geometry ─────────────────────────────────────────
 
@@ -762,6 +763,8 @@ impl CupertinoSegmentedControl {
                     border: BorderColor::all(theme.resolved_color(&border_color)),
                     border_binding: CupertinoBorderColor(border_color),
                     radio_button: UiRadioButton,
+                    tap_slop_guard: TapSlopGuard,
+                    tap_slop_tracker: TapSlopTracker::default(),
                     picking_interaction: PickingInteraction::default(),
                     pickable: Pickable::default(),
                     // No focus halo: Flutter paints none on classic
@@ -836,6 +839,7 @@ impl CupertinoSegmentedControl {
                 .observe(on_classic_segment_press)
                 .observe(on_classic_segment_release)
                 .observe(on_classic_segment_cancel)
+                .observe(on_classic_segment_drag)
                 .observe(on_classic_segment_activate)
                 .observe(on_classic_segment_focused_input);
         }

@@ -33,7 +33,9 @@ use crate::core::interaction::{
     track_md3_pointer_move, track_md3_pointer_press,
 };
 use crate::core::states::{Md3Disabled, Md3Selected};
-use bevy_ui_foundation::{tap_target_inner_node, tap_target_outer_node};
+use bevy_ui_foundation::{
+    TapSlopGuard, TapSlopTracker, tap_target_inner_node, tap_target_outer_node,
+};
 
 use crate::effects::highlights::Md3StackedHighlights;
 use crate::effects::ripple::{Md3RipplePaintTarget, Md3RipplePhase, Md3RippleState};
@@ -651,6 +653,8 @@ pub(crate) fn spawn_action_parts(
         stacked_highlights = stacked_highlights.with_tint(tint);
     }
     commands.entity(root).insert((
+        TapSlopGuard,
+        TapSlopTracker::default(),
         Md3TouchGestureState::default(),
         state_layer_fade,
         stacked_highlights,

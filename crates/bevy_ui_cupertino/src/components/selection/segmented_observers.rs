@@ -31,10 +31,10 @@ use bevy::ecs::system::{Commands, Query, ResMut};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
-use bevy::picking::events::{PointerCancel, PointerPress, PointerRelease};
+use bevy::picking::events::{PointerCancel, PointerDrag, PointerPress, PointerRelease};
 use bevy::picking::pointer::PointerButton;
 use bevy::ui_widgets::{Activate, ValueChange};
-use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::{SemanticsProperties, TapSlopTracker};
 
 /// Applies a classic-segment selection to the state, fades, paint,
 /// accessibility, and Bevy `Checked` projection, emitting
@@ -291,6 +291,37 @@ pub(super) fn on_classic_segment_cancel(
 ) {
     clear_classic_pressed(
         cancel.entity,
+        &segments,
+        &parents,
+        &mut controls,
+        &mut parts,
+        &label_marker,
+        &segment_children,
+        &mut commands,
+    );
+}
+
+/// Restores a classic segment when its press travelled past the tap
+/// slop (#386), like Flutter's `_onTapCancel`.
+pub(super) fn on_classic_segment_drag(
+    drag: On<PointerDrag>,
+    trackers: Query<&TapSlopTracker>,
+    segments: Query<&CupertinoControlPart>,
+    parents: Query<&ChildOf>,
+    mut controls: Query<(&mut CupertinoSegmentedControlState, &Children)>,
+    mut parts: Query<PartVisuals<'_>>,
+    label_marker: Query<(), With<ClassicSegmentLabel>>,
+    segment_children: Query<&Children>,
+    mut commands: Commands,
+) {
+    if drag.button != PointerButton::Primary {
+        return;
+    }
+    if !trackers.get(drag.entity).is_ok_and(|t| t.exceeded) {
+        return;
+    }
+    clear_classic_pressed(
+        drag.entity,
         &segments,
         &parents,
         &mut controls,

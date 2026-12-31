@@ -17,6 +17,7 @@ use bevy::ui::{
     JustifyContent, Node, UiRect, Val,
 };
 use bevy::ui_widgets::Button;
+use bevy_ui_foundation::{TapSlopGuard, TapSlopTracker};
 
 use super::super::{directional_padding, spawn_text, spawn_text_tinted};
 use super::baseline_metrics::Md3ListItemBaselineRefinement;
@@ -582,6 +583,8 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
         }
         if interactive {
             entity.insert((
+                TapSlopGuard,
+                TapSlopTracker::default(),
                 Button,
                 PickingInteraction::default(),
                 Md3RippleState {
