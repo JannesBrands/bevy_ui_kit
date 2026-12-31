@@ -587,7 +587,7 @@ pub(crate) const fn directional_padding(
 /// Returns `true` when a drag's primary axis dominates its cross axis.
 ///
 /// The cross axis only vetoes the gesture once it exceeds both the primary
-/// travel and the tap slop (`8 dp`, mirroring
+/// travel and the tap slop (`18 dp`, mirroring
 /// [`Md3TouchGestureState::TAP_SLOP_DP`][tap-slop]).
 ///
 /// Sub-slop jitter on the cross axis never cancels an otherwise

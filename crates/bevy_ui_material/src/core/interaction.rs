@@ -369,8 +369,9 @@ impl Md3TouchGestureState {
     /// Seconds of contact required to trigger a long press.
     pub const LONG_PRESS_SECS: f32 = 0.5;
 
-    /// Maximum contact movement, in logical pixels, still treated as a tap.
-    pub const TAP_SLOP_DP: f32 = 8.0;
+    /// Maximum contact movement, in logical pixels, still treated as a tap
+    /// (Flutter's `kTouchSlop`, `gestures/constants.dart:65`).
+    pub const TAP_SLOP_DP: f32 = 18.0;
 
     /// Starts a new gesture at `position`, resetting all previous progress.
     pub const fn begin(&mut self, position: Vec2) {

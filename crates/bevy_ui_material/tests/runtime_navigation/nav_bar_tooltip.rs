@@ -15,7 +15,9 @@ use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
-use bevy::picking::events::{Pointer, PointerClick, PointerMove, PointerPress, PointerRelease};
+use bevy::picking::events::{
+    Pointer, PointerClick, PointerDrag, PointerMove, PointerPress, PointerRelease,
+};
 use bevy::picking::hover::PickingInteraction;
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::prelude::{Children, Text};
@@ -96,6 +98,17 @@ fn touch_move(app: &mut App, entity: Entity, position: Vec2) {
         entity,
         pointer: touch_pointer_at(7, position),
         hit: hit_data(),
+        delta: position - Vec2::new(8.0, 8.0),
+    });
+    // The picking backend emits PointerDrag alongside PointerMove while
+    // a press is held, with the distance from the press origin (#386
+    // cancels the tap there); mirror that so the manual sequence stays
+    // backend-faithful.
+    app.world_mut().trigger(PointerDrag {
+        entity,
+        pointer: touch_pointer_at(7, position),
+        button: PointerButton::Primary,
+        distance: position - Vec2::new(8.0, 8.0),
         delta: position - Vec2::new(8.0, 8.0),
     });
     app.update();
@@ -292,14 +305,16 @@ fn press_moving_past_the_slop_never_shows_the_tooltip() {
         "rejection is latched for this press"
     );
 
-    // Flutter also rejects the tap here (its recognizer shares the
-    // slop). The kit release still selects: Bevy's stock picking emits
-    // PointerClick for any release over the pressed entity with no
-    // movement gate, which is general button behaviour, not specific
-    // to navigation destinations, so it is only recorded here.
+    // Flutter rejects the tap here too (its recognizer shares the
+    // slop): the release does not select (#386 cancels the tap at the
+    // slop crossing, before the click is created).
     touch_release(&mut app, items[1]);
     tick_ms(&mut app, 50);
-    assert_eq!(*selected.lock().expect("selection log"), vec![1]);
+    assert_eq!(
+        *selected.lock().expect("selection log"),
+        Vec::<usize>::new(),
+        "a slop-rejected release does not select"
+    );
 }
 
 #[test]

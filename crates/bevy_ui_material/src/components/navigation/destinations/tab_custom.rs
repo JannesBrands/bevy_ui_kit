@@ -45,7 +45,7 @@ use bevy::ui::{
     Overflow, PositionType, ScrollPosition, UiRect, Val, widget::Text,
 };
 use bevy::ui_widgets::{Activate, Button as UiButton};
-use bevy_ui_foundation::{AxisDirection, ScrollViewState};
+use bevy_ui_foundation::{AxisDirection, ScrollViewState, TapSlopGuard, TapSlopTracker};
 
 /// Inner content row of a scrollable strip: carries the slots in
 /// logical child order under a direction-aware flex row, while the
@@ -239,6 +239,7 @@ pub(super) fn spawn_tab(
         },
         BackgroundColor(Color::NONE),
     ));
+    tab.insert((TapSlopGuard, TapSlopTracker::default()));
     tab.observe(on_tab_activated);
     tab.observe(on_tab_numpad_activated);
     // `PointerDragEnd` targets the drag-start entity and does not

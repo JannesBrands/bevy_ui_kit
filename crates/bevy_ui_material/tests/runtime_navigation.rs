@@ -238,6 +238,8 @@ mod tabs_keyboard;
 mod tabs_order;
 #[path = "runtime_navigation/tabs_touch.rs"]
 mod tabs_touch;
+#[path = "runtime_navigation/tap_slop.rs"]
+mod tap_slop;
 #[path = "runtime_navigation/toolbar.rs"]
 mod toolbar;
 #[path = "runtime_navigation/tooltips.rs"]

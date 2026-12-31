@@ -204,6 +204,7 @@ mod shortcut_activators;
 mod shortcuts;
 mod shortcuts_dispatch;
 pub mod soft_keyboard;
+pub mod tap_slop;
 mod text_ime;
 mod touch_hover;
 mod widgets;
@@ -339,6 +340,10 @@ pub use shortcuts::{
     handle_shortcuts_system,
 };
 pub use shortcuts_dispatch::{ShortcutChainAccess, handle_key_dispatch_system};
+pub use tap_slop::{
+    TapSlopGuard, TapSlopTracker, on_tap_slop_pointer_cancel, on_tap_slop_pointer_drag,
+    on_tap_slop_pointer_press, on_tap_slop_pointer_release,
+};
 pub use text_ime::{
     HeadlessImeBatch, HeadlessImeStep, NativeTextInputActive, TextEditingDelta,
     TextEditingDeltaApplied, apply_headless_ime_step_to_core, apply_headless_ime_step_to_core_at,

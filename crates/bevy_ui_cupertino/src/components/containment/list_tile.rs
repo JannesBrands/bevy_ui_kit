@@ -22,14 +22,15 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::tab_navigation::TabIndex;
-use bevy::picking::events::{PointerCancel, PointerPress, PointerRelease};
+use bevy::picking::events::{PointerCancel, PointerDrag, PointerPress, PointerRelease};
+use bevy::picking::pointer::PointerButton;
 use bevy::text::{FontWeight, Justify, LetterSpacing, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, FlexDirection, InteractionDisabled, JustifyContent, Node, UiRect,
     Val,
 };
 use bevy::ui_widgets::Button;
-use bevy_ui_foundation::{UiTextLimits, UiTextOverflow};
+use bevy_ui_foundation::{TapSlopGuard, TapSlopTracker, UiTextLimits, UiTextOverflow};
 
 // ---------------------------------------------------------------------------
 // List tiles
@@ -675,6 +676,8 @@ impl CupertinoListTile {
             },
             CupertinoBgColor(background),
             BackgroundColor(theme.resolved_color(&background)),
+            TapSlopGuard,
+            TapSlopTracker::default(),
             ChildOf(parent),
         ));
         // WP-11/C47: only a tile with a tap handler is a focusable
@@ -707,6 +710,9 @@ impl CupertinoListTile {
             commands
                 .entity(tile_entity)
                 .observe(on_list_tile_pointer_cancel);
+            commands
+                .entity(tile_entity)
+                .observe(on_list_tile_pointer_drag);
             commands
                 .entity(tile_entity)
                 .observe(on_list_tile_tap_completed);
@@ -1208,6 +1214,43 @@ fn on_list_tile_pointer_cancel(
     cancel.propagate(false);
     restore_list_tile_idle(
         cancel.entity,
+        idle,
+        theme.as_deref(),
+        &mut backgrounds,
+        &mut bindings,
+    );
+}
+
+/// Observer: a press that travelled past the tap slop (#386) leaves
+/// the pending pressed state immediately, like Flutter's `onTapCancel`
+/// (`cupertino/list_tile.dart:378-380`).
+fn on_list_tile_pointer_drag(
+    drag: On<PointerDrag>,
+    trackers: Query<&TapSlopTracker>,
+    mut tiles: Query<&mut CupertinoListTileRoot>,
+    theme: Option<Res<CupertinoThemeData>>,
+    mut backgrounds: Query<&mut BackgroundColor>,
+    mut bindings: Query<&mut CupertinoBgColor>,
+) {
+    if drag.button != PointerButton::Primary {
+        return;
+    }
+    let exceeded = trackers
+        .get(drag.entity)
+        .is_ok_and(|tracker| tracker.exceeded);
+    if !exceeded {
+        return;
+    }
+    let Ok(mut tile) = tiles.get_mut(drag.entity) else {
+        return;
+    };
+    if !tile.tap_pending {
+        return;
+    }
+    let idle = tile.background;
+    tile.tap_pending = false;
+    restore_list_tile_idle(
+        drag.entity,
         idle,
         theme.as_deref(),
         &mut backgrounds,

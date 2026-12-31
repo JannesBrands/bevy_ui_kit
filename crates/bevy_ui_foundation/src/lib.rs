@@ -209,16 +209,17 @@ pub use input::{
     PAGE_DOWN_INTENT, PAGE_UP_INTENT, PointerSpace, PopInvoked, PopRequested, PopResult, PopScope,
     PortalOverlayChild, ScaleEndDetails, ScaleEndHandler, ScaleGestureState, ScaleStartDetails,
     ScaleStartHandler, ScaleUpdateDetails, ScaleUpdateHandler, ShortcutActivator,
-    ShortcutChainAccess, ShortcutMap, Shortcuts, TabGroupGatherable, TapHandler,
-    TextEditShortcutProfile, TextEditingDelta, TextEditingDeltaApplied, TextSelectionPolicy,
-    TraversalEdgeBehavior, TraversalPolicy, UnfocusDisposition, VelocityTrackerKind,
-    adopt_native_text_inputs_system, anchored_menu_position, anchored_position,
-    anchored_position_at, anchored_position_flipped, anchored_position_in_viewport,
-    apply_headless_ime_step_to_core, apply_headless_ime_step_to_core_at, apply_ime_preedit_to_core,
-    cancel_ime_composing_in_core, clear_ime_preedit_mirror, clear_touch_only_hover_system,
-    combine_key_event_results, commit_ime_to_core, commit_ime_to_core_at, compute_slops,
-    diff_text_editing_delta, dismissible_resize_height_factor, drain_ime_messages_system,
-    edit_now_ms, edit_shortcut_character, effective_navigation_key_code, form_field_native_mirror,
+    ShortcutChainAccess, ShortcutMap, Shortcuts, TabGroupGatherable, TapHandler, TapSlopGuard,
+    TapSlopTracker, TextEditShortcutProfile, TextEditingDelta, TextEditingDeltaApplied,
+    TextSelectionPolicy, TraversalEdgeBehavior, TraversalPolicy, UnfocusDisposition,
+    VelocityTrackerKind, adopt_native_text_inputs_system, anchored_menu_position,
+    anchored_position, anchored_position_at, anchored_position_flipped,
+    anchored_position_in_viewport, apply_headless_ime_step_to_core,
+    apply_headless_ime_step_to_core_at, apply_ime_preedit_to_core, cancel_ime_composing_in_core,
+    clear_ime_preedit_mirror, clear_touch_only_hover_system, combine_key_event_results,
+    commit_ime_to_core, commit_ime_to_core_at, compute_slops, diff_text_editing_delta,
+    dismissible_resize_height_factor, drain_ime_messages_system, edit_now_ms,
+    edit_shortcut_character, effective_navigation_key_code, form_field_native_mirror,
     grapheme_boundaries, grapheme_index_of_byte, handle_focus_directional_system,
     handle_focus_keys_system, handle_focus_traversal_system, handle_form_field_keyboard_system,
     handle_key_dispatch_system, handle_overlay_escape_system, handle_shortcuts_system,
@@ -888,6 +889,12 @@ fn register_scroll_resources(app: &mut App) {
     // events become `EnsureVisible` requests (the dispatch table
     // in `crate::a11y` is untouched).
     app.add_observer(scroll::semantics_scroll_into_view_observer);
+    // Tap-slop cancellation (#386): global pointer observers acting
+    // only on entities carrying `TapSlopGuard` (see `input::tap_slop`).
+    app.add_observer(input::on_tap_slop_pointer_press);
+    app.add_observer(input::on_tap_slop_pointer_drag);
+    app.add_observer(input::on_tap_slop_pointer_release);
+    app.add_observer(input::on_tap_slop_pointer_cancel);
     // Scroll programmatic control + lifecycle notifications (WP-6):
     // `sync_scroll_views_system` writes/consumes these messages and
     // reads the restoration store when they exist.

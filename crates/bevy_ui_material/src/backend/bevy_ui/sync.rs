@@ -13,7 +13,7 @@ use bevy::ui_widgets::{
     SliderThumb,
 };
 use bevy::window::{CursorIcon, SystemCursorIcon, Window};
-use bevy_ui_foundation::{MouseCursor, self_and_ancestors};
+use bevy_ui_foundation::{MouseCursor, TapSlopTracker, self_and_ancestors};
 
 use crate::components::actions::Md3ButtonIcon;
 use crate::components::selection::{
@@ -38,6 +38,7 @@ type InteractionChanged = Or<(
     Changed<InteractionDisabled>,
     Changed<Md3MouseCursor>,
     Changed<Md3Disabled>,
+    Changed<TapSlopTracker>,
 )>;
 
 /// Mirrors [`ComputedNode`] dimensions into [`Md3MeasuredSize`].
@@ -267,13 +268,14 @@ pub fn sync_bevy_ui_interaction_system(
             Option<&InteractionDisabled>,
             Option<&Md3Disabled>,
             Option<&Md3InteractionState>,
+            Option<&TapSlopTracker>,
         ),
         InteractionChanged,
     >,
     windows: Query<(Entity, Option<&CursorIcon>), With<Window>>,
     lookups: CursorLookups,
 ) {
-    for (entity, picking, disabled_marker, md3_disabled, state) in &interactions {
+    for (entity, picking, disabled_marker, md3_disabled, state, tap_slop) in &interactions {
         let Some((pointer_over, pressed)) = interaction_flags(picking) else {
             if *hovered_entity == Some(entity) {
                 *hovered_entity = None;
@@ -290,7 +292,10 @@ pub fn sync_bevy_ui_interaction_system(
             .as_deref()
             .is_some_and(|map| bevy_ui_foundation::is_touch_only_hover(map, entity));
         let hovered = pointer_over && !touch_only && !blocked;
-        let pressed = pressed && !blocked;
+        // A tap cancelled past the slop (#386) drops the pressed look
+        // at the crossing moment, like Flutter's `onTapCancel`.
+        let slop_exceeded = tap_slop.is_some_and(|tracker| tracker.exceeded);
+        let pressed = pressed && !blocked && !slop_exceeded;
 
         commands
             .entity(entity)

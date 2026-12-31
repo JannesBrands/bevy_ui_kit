@@ -2221,6 +2221,55 @@
       ]
     },
     {
+      "id": "navigation_bar_tap_slop",
+      "widget": "navigation_bar",
+      "size": [
+        360,
+        144
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            64
+          ]
+        },
+        {
+          "wait": 150
+        },
+        {
+          "shot": "pressed"
+        },
+        {
+          "touch_move": [
+            205,
+            64
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "moved"
+        },
+        {
+          "touch_up": [
+            205,
+            64
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "released"
+        }
+      ]
+    },
+    {
       "id": "navigation_rail",
       "size": [
         176,
