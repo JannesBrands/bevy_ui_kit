@@ -5,7 +5,7 @@ use super::common::{
     Md3TimePickerContent, PickerContainerAnim, TIME_DIALOG_DIAL_PADDING_START_DP,
     TIME_DIALOG_FIELD_HEIGHT_DP, TIME_DIALOG_HEADER_GAP_DP, TIME_DIALOG_HEADER_WIDTH_DP,
     TIME_DIALOG_HEIGHT_DP, TIME_DIALOG_SEPARATOR_WIDTH_DP, TIME_DIALOG_WIDTH_DP,
-    spawn_picker_actions, spawn_picker_text, time_dialog_geometry, time_dialog_text_scale,
+    spawn_picker_action, spawn_picker_text, time_dialog_geometry, time_dialog_text_scale,
     time_picker_mode_height,
 };
 use super::dialog_host::spawn_in_picker_dialog;
@@ -19,7 +19,7 @@ use super::time_state::{
     Md3TimePickerState,
 };
 use super::time_visuals::{
-    Md3TimeConfirm, Md3TimeDialLayout, Md3TimeEffectiveTheme, Md3TimeHeadline,
+    Md3TimeConfirm, Md3TimeDialLayout, Md3TimeEffectiveTheme, Md3TimeHeadline, Md3TimeHelpText,
 };
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
@@ -302,11 +302,12 @@ impl Md3TimePicker {
             return self.spawn_surface(commands, parent, theme, None);
         }
         // Dialog geometry mirrors the surface geometry computed
-        // again inside `spawn_surface`. The landscape content is
-        // padded by 24 dp inside the dialog (Flutter's `Padding`
-        // around the 524 dp content, `time_picker.dart:2674-2675`),
-        // so its dialog is 572 dp wide; the portrait surface carries
-        // its own 24 dp padding. Insets follow
+        // again inside `spawn_surface`. Flutter's dialog wraps the
+        // picker content in a 24 dp `Padding`
+        // (`time_picker.dart:2674-2675`), so the surface is the
+        // content size plus 48 dp on each axis (572 dp wide for the
+        // 524 dp landscape content, 358/360 dp for portrait
+        // dial/input). Insets follow
         // `EdgeInsets.symmetric(horizontal: 16, vertical: 24)` for
         // dial presentations and vertical 0 for input
         // (`time_picker.dart:2666-2673`).
@@ -315,13 +316,18 @@ impl Md3TimePicker {
             && matches!(self.state.mode, Md3TimePickerMode::Dial);
         let portrait_width_dp =
             if self.state.dialog_orientation == Md3PickerDialogOrientation::Portrait {
-                time_dialog_geometry(
-                    self.state.mode,
-                    Md3PickerDialogOrientation::Portrait,
-                    None,
-                    dialog_text_scale,
-                )
-                .0
+                let content_width = if self.state.input_active() {
+                    super::common::time_input_painted_content_size(self.state.use_24h).0
+                } else {
+                    time_dialog_geometry(
+                        self.state.mode,
+                        Md3PickerDialogOrientation::Portrait,
+                        None,
+                        dialog_text_scale,
+                    )
+                    .0
+                };
+                content_width + 48.0
             } else {
                 328.0
             };
@@ -424,22 +430,52 @@ impl Md3TimePicker {
         // clamped factor is captured by value for the snapshot patch.
         let dialog_text_scale = time_dialog_text_scale(theme);
         let landscape_height_dp = TIME_DIALOG_HEIGHT_DP * dialog_text_scale;
-        let portrait_width_dp = if state.dialog_orientation == Md3PickerDialogOrientation::Portrait
+        // Flutter's dialog pads the content by 24 dp on every side, so
+        // a modal portrait surface is the content size plus 48 dp
+        // (`time_picker.dart:2674-2675`); inline surfaces keep the
+        // legacy width as their full surface.
+        let portrait_geometry = if state.dialog_orientation == Md3PickerDialogOrientation::Portrait
         {
-            time_dialog_geometry(
+            Some(time_dialog_geometry(
                 state.mode,
                 Md3PickerDialogOrientation::Portrait,
                 None,
                 dialog_text_scale,
-            )
-            .0
+            ))
         } else {
-            328.0
+            None
         };
+        // Modal portrait surfaces are the painted content plus the
+        // dialog's 48 dp of padding; the input presentation paints
+        // at its content size (216 dp tall), not the constraint box.
+        let portrait_surface = portrait_geometry.map(|(width, height)| {
+            if state.modal {
+                if state.input_active() {
+                    let (painted_w, painted_h) =
+                        super::common::time_input_painted_content_size(state.use_24h);
+                    (painted_w + 48.0, painted_h + 48.0)
+                } else {
+                    (width + 48.0, height + 48.0)
+                }
+            } else {
+                (width, height)
+            }
+        });
+        let portrait_width_dp = portrait_surface.map_or(328.0, |(width, _)| width);
         let initial_height = if landscape {
             landscape_height_dp
+        } else if state.modal {
+            portrait_surface.map_or_else(
+                || time_picker_mode_height(state.mode, dialog_text_scale),
+                |(_, height)| height,
+            )
         } else {
             time_picker_mode_height(state.mode, dialog_text_scale)
+        };
+        let initial_width = if landscape {
+            TIME_DIALOG_WIDTH_DP
+        } else {
+            portrait_width_dp
         };
         // WP-31/THEME-03 surface slots: elevation level + tinted fill
         // (landscape content stays transparent).
@@ -468,7 +504,20 @@ impl Md3TimePicker {
                 state,
                 committed,
                 Md3TimeContainerTransition {
-                    anim: PickerContainerAnim::new(state.mode, initial_height),
+                    anim: PickerContainerAnim::new(
+                        state.mode,
+                        initial_height,
+                        initial_width,
+                        state.modal,
+                        // Flutter's time dialog animates width and
+                        // the `maxHeight` constraint only (input
+                        // content swaps instantly; the height floor
+                        // is the 252dp input dialog size plus the
+                        // 48dp dialog padding in surface units;
+                        // `time_picker.dart`).
+                        true,
+                        300.0,
+                    ),
                 },
                 ThemeContext::Dialog,
                 Md3InteractionState {
@@ -486,16 +535,34 @@ impl Md3TimePicker {
                     }),
                     height: if landscape {
                         Val::Px(landscape_height_dp)
+                    } else if state.modal && portrait_geometry.is_some() {
+                        Val::Px(initial_height)
                     } else {
                         Val::Auto
                     },
-                    min_height: if landscape { Val::Auto } else { Val::Px(360.0) },
-                    flex_direction: FlexDirection::Column,
-                    justify_content: if landscape {
-                        JustifyContent::FlexStart
+                    // Modal surfaces size to the Flutter dialog table
+                    // (the container animation owns the height); only
+                    // inline surfaces keep the legacy 360 dp floor.
+                    min_height: if landscape || state.modal {
+                        Val::Auto
                     } else {
-                        JustifyContent::Center
+                        Val::Px(360.0)
                     },
+                    // Flutter's dialog clips its content to the
+                    // animated surface (`Dialog.clipBehavior`).
+                    overflow: if state.modal && !landscape {
+                        bevy::ui::Overflow::clip()
+                    } else {
+                        bevy::ui::Overflow::visible()
+                    },
+                    flex_direction: FlexDirection::Column,
+                    // Flutter's dialog column packs from the top
+                    // (help row, flexible picker, actions): when
+                    // the animated height is shorter than the
+                    // content the flexible area absorbs the slack
+                    // instead of centring the overflow onto the
+                    // help row.
+                    justify_content: JustifyContent::FlexStart,
                     align_items: if landscape {
                         AlignItems::Stretch
                     } else {
@@ -549,6 +616,13 @@ impl Md3TimePicker {
             commands
                 .entity(entity)
                 .insert(ThemeShadowColor::new(shadow));
+        } else if state.modal {
+            // Flutter's M3 time picker casts no visible shadow at
+            // the measured surface edges (flat scrim colour), so
+            // modal surfaces stamp a transparent shadow.
+            commands
+                .entity(entity)
+                .insert(ThemeShadowColor::new(Color::NONE));
         }
 
         if state.disabled {
@@ -595,10 +669,16 @@ impl Md3TimePicker {
                 }),
                 theme_data
                     .help_text_foreground_color
-                    .unwrap_or(SemanticToken::OnSurfaceVariant),
+                    .unwrap_or(SemanticToken::OnSurface),
+                // Flutter's M3 `helpTextStyle` is a
+                // `WidgetStateTextStyle` handed to a plain `Text`,
+                // where it behaves as an empty style
+                // (`widget_state.dart:738`): the painted style is
+                // the ambient dialog default (`bodyMedium`, 14sp),
+                // not the `labelMedium` it resolves to.
                 theme_data
                     .help_text_style
-                    .unwrap_or(TypeScaleToken::LabelMedium),
+                    .unwrap_or(TypeScaleToken::BodyMedium),
             );
             commands.entity(help).insert(Node {
                 position_type: PositionType::Absolute,
@@ -637,6 +717,8 @@ impl Md3TimePicker {
                 entity,
                 Md3TimePickerField::Hour,
                 true,
+                TIME_DIALOG_FIELD_HEIGHT_DP,
+                false,
             );
             let separator_box = commands
                 .spawn((
@@ -674,6 +756,8 @@ impl Md3TimePicker {
                 entity,
                 Md3TimePickerField::Minute,
                 true,
+                TIME_DIALOG_FIELD_HEIGHT_DP,
+                false,
             );
             if !state.use_24h {
                 let _ = spawn_dial_period_segmented(
@@ -683,10 +767,6 @@ impl Md3TimePicker {
                     state,
                     entity,
                 );
-            }
-            if state.mode.is_toggleable() {
-                let _ =
-                    spawn_time_mode_toggle(commands, header_body, &effective_theme, state, entity);
             }
             let dial_area = commands
                 .spawn((
@@ -718,10 +798,12 @@ impl Md3TimePicker {
                 0.0,
             );
         } else {
-            // Header row (WP-11/TP5): default help text from the
-            // builtin labels (dial → "Select time", input → "Enter
-            // time"), overridable via `.help_text(..)`, plus the
-            // dial/input toggle for toggleable modes.
+            // Header row (WP-11/TP5): the help text alone (dial →
+            // "Select time", input → "Enter time"), overridable via
+            // `.help_text(..)`. Flutter's dial/input toggle lives in
+            // the actions row, not the header (`time_picker.dart`
+            // actions builder); modal surfaces pad the help text by
+            // the header's bottom inset.
             let header_row = commands
                 .spawn((
                     Node {
@@ -729,11 +811,20 @@ impl Md3TimePicker {
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Center,
                         justify_content: JustifyContent::SpaceBetween,
+                        // The bodyMedium help line is 4dp taller
+                        // than the labelMedium line it replaces;
+                        // the modal bottom inset drops by the same
+                        // 4dp so the header block (help line +
+                        // inset, Flutter's 20dp bottom padding at
+                        // `time_picker.dart:266-271`) keeps the
+                        // tiles at their measured position.
+                        margin: UiRect::bottom(Val::Px(if state.modal { 4.0 } else { 0.0 })),
                         ..Node::default()
                     },
                     ChildOf(entity),
                 ))
                 .id();
+            let default_help = self.help_text.is_none();
             let help_text = self.help_text.unwrap_or_else(|| {
                 md3_builtin_label(
                     &theme.locale,
@@ -744,26 +835,36 @@ impl Md3TimePicker {
                     },
                 )
             });
-            let _ = spawn_picker_text(
+            let help_entity = spawn_picker_text(
                 commands,
                 header_row,
                 &effective_theme,
                 help_text,
                 theme_data
                     .help_text_foreground_color
-                    .unwrap_or(SemanticToken::OnSurfaceVariant),
+                    .unwrap_or(SemanticToken::OnSurface),
+                // Effective painted style is the ambient dialog
+                // default (`bodyMedium`): Flutter hands the
+                // `WidgetStateTextStyle` help style to a plain
+                // `Text`, where it behaves as an empty style
+                // (`widget_state.dart:738`); see the landscape
+                // help spawn above.
                 theme_data
                     .help_text_style
-                    .unwrap_or(TypeScaleToken::LabelMedium),
+                    .unwrap_or(TypeScaleToken::BodyMedium),
             );
-            if state.mode.is_toggleable() {
-                let _ =
-                    spawn_time_mode_toggle(commands, header_row, &effective_theme, state, entity);
+            if default_help {
+                // The sync repaints the label on dial/input toggles.
+                commands
+                    .entity(help_entity)
+                    .insert(Md3TimeHelpText { picker: entity });
             }
 
             // Content container: the mode-dependent body that rebuilds
             // on toggle (WP-11/TP2), spawned through the same
-            // `spawn_time_content` the visuals rebuild uses.
+            // `spawn_time_content` the visuals rebuild uses. Modal
+            // surfaces flex it so the actions row sits at the fixed
+            // dialog height's foot (Flutter's `Flexible` picker area).
             let content = commands
                 .spawn((
                     Md3TimePickerContent {
@@ -775,6 +876,11 @@ impl Md3TimePicker {
                         width: Val::Percent(100.0),
                         flex_direction: FlexDirection::Column,
                         align_items: AlignItems::Center,
+                        flex_grow: if state.modal { 1.0 } else { 0.0 },
+                        // The flexible picker area shrinks below
+                        // its content height while the container
+                        // animates (Flutter's `Flexible` dial area).
+                        min_height: Val::Px(0.0),
                         ..Node::default()
                     },
                     ChildOf(entity),
@@ -783,16 +889,61 @@ impl Md3TimePicker {
             spawn_time_content(commands, content, &effective_theme, state, entity);
         }
 
-        let (cancel, ok) = spawn_picker_actions(
+        // Flutter's actions row leads with the entry-mode toggle
+        // (keyboard/clock icon button) and trails Cancel/OK
+        // (`time_picker.dart` actions builder). Modal portrait
+        // surfaces sit 4 dp above the actions row (the dial area's
+        // flexible slack lands there at the fixed dialog height);
+        // other surfaces keep the shared 12 dp margin.
+        let actions_row = commands
+            .spawn((
+                Node {
+                    width: Val::Percent(100.0),
+                    margin: UiRect::top(Val::Px(if state.modal && !landscape {
+                        4.0
+                    } else {
+                        12.0
+                    })),
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..Node::default()
+                },
+                ChildOf(entity),
+            ))
+            .id();
+        if state.mode.is_toggleable() {
+            let _ = spawn_time_mode_toggle(commands, actions_row, &effective_theme, state, entity);
+        }
+        let buttons_row = commands
+            .spawn((
+                Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::End,
+                    column_gap: Val::Px(8.0),
+                    flex_grow: 1.0,
+                    ..Node::default()
+                },
+                ChildOf(actions_row),
+            ))
+            .id();
+        let cancel = spawn_picker_action(
             commands,
-            entity,
+            buttons_row,
             &effective_theme,
-            state.disabled,
             cancel_text,
-            confirm_text,
+            state.disabled,
             theme_data
                 .cancel_button_foreground_color
                 .unwrap_or(SemanticToken::Primary),
+        );
+        let ok = spawn_picker_action(
+            commands,
+            buttons_row,
+            &effective_theme,
+            confirm_text,
+            state.disabled,
             theme_data
                 .confirm_button_foreground_color
                 .unwrap_or(SemanticToken::Primary),
@@ -813,6 +964,8 @@ impl Md3TimePicker {
         // builder's `landscape_dial()`/`dialog_orientation` call).
         if state.dialog_orientation == Md3PickerDialogOrientation::Unknown && !landscape {
             let mode = state.mode;
+            let modal = state.modal;
+            let use_24h = state.use_24h;
             commands.queue(move |world: &mut bevy::ecs::world::World| {
                 let viewport = world
                     .get_resource::<crate::foundations::breakpoints::Md3ViewportContext>()
@@ -821,13 +974,43 @@ impl Md3TimePicker {
                 if resolved == Md3PickerDialogOrientation::Unknown || resolved.is_landscape() {
                     return;
                 }
-                let (width_dp, _) =
+                let (content_width_dp, content_height_dp) =
                     time_dialog_geometry(mode, resolved, viewport, dialog_text_scale);
+                // Modal portrait surfaces carry the dialog's 24 dp
+                // padding around the content on every side; the
+                // input presentation paints at its content size.
+                let (width_dp, height_dp) = if modal
+                    && matches!(
+                        mode,
+                        Md3TimePickerMode::Input | Md3TimePickerMode::InputOnly
+                    ) {
+                    let (painted_w, painted_h) =
+                        super::common::time_input_painted_content_size(use_24h);
+                    (painted_w + 48.0, painted_h + 48.0)
+                } else if modal {
+                    (content_width_dp + 48.0, content_height_dp + 48.0)
+                } else {
+                    (content_width_dp, content_height_dp + 48.0)
+                };
                 if let Some(mut time_state) = world.get_mut::<Md3TimePickerState>(entity) {
                     time_state.dialog_orientation = resolved;
                 }
                 if let Some(mut node) = world.get_mut::<Node>(entity) {
                     node.width = Val::Px(width_dp);
+                    if modal {
+                        node.height = Val::Px(height_dp);
+                    }
+                }
+                if modal
+                    && let Some(mut transition) =
+                        world.get_mut::<Md3TimeContainerTransition>(entity)
+                {
+                    transition.anim.height_dp = height_dp;
+                    transition.anim.from_height_dp = height_dp;
+                    transition.anim.to_height_dp = height_dp;
+                    transition.anim.width_dp = width_dp;
+                    transition.anim.from_width_dp = width_dp;
+                    transition.anim.to_width_dp = width_dp;
                 }
                 // The hosting dialog wraps the picker at the same
                 // tight width (WP-22-7): retarget it with the patch,

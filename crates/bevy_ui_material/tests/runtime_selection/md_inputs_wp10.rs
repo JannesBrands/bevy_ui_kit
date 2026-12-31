@@ -23,6 +23,21 @@ fn content_of(app: &App, picker: Entity) -> Entity {
     children_of(app, picker)[1]
 }
 
+/// Returns the input field entity inside the content container
+/// (the portrait input form wraps it in its 98 dp band).
+fn input_field(app: &App, picker: Entity) -> Entity {
+    let mut stack = vec![content_of(app, picker)];
+    while let Some(entity) = stack.pop() {
+        if app.world().get::<Md3TextFieldState>(entity).is_some() {
+            return entity;
+        }
+        if let Some(children) = app.world().get::<bevy::ecs::hierarchy::Children>(entity) {
+            stack.extend(children.iter().copied());
+        }
+    }
+    panic!("input field not found");
+}
+
 /// Sets and submits a date input field by entity.
 fn submit_field(app: &mut App, field: Entity, text: &str) {
     {
@@ -63,8 +78,9 @@ fn modal_input_toggle_rebuilds_and_preserves_selection() {
     // toggle offers the calendar view ("Calendar" label).
     let fields = children_of(&app, content_of(&app, picker));
     assert_eq!(fields.len(), 1, "single input field");
+    let field = input_field(&app, picker);
     assert!(
-        app.world().get::<Md3TextFieldState>(fields[0]).is_some(),
+        app.world().get::<Md3TextFieldState>(field).is_some(),
         "content child is the text field"
     );
     assert!(
@@ -93,7 +109,8 @@ fn modal_input_toggle_rebuilds_and_preserves_selection() {
     app.update();
     let fields = children_of(&app, content_of(&app, picker));
     assert_eq!(fields.len(), 1);
-    assert!(app.world().get::<Md3TextFieldState>(fields[0]).is_some());
+    let field = input_field(&app, picker);
+    assert!(app.world().get::<Md3TextFieldState>(field).is_some());
 }
 
 /// WP-10/DP3: `InputOnly` never shows day cells or a toggle;
@@ -211,7 +228,7 @@ fn compact_input_and_split_error_texts() {
         .spawn(&mut commands, parent, &theme)
     };
     app.update();
-    let field = children_of(&app, content_of(&app, picker))[0];
+    let field = input_field(&app, picker);
     submit_field(&mut app, field, "9/1/26");
     let state = app
         .world()
@@ -248,7 +265,7 @@ fn compact_input_and_split_error_texts() {
         .spawn(&mut commands, parent, &german)
     };
     app.update();
-    let field = children_of(&app, content_of(&app, picker))[0];
+    let field = input_field(&app, picker);
     submit_field(&mut app, field, "1.9.26");
     let state = app
         .world()

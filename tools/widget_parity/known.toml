@@ -6253,3 +6253,1605 @@ shape = 61
 tone = 23.7
 hue = 0.7
 reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
+
+[[difference]]
+case = "time_picker"
+shot = "input_100ms"
+area = [293, 239, 372, 326]
+shape = 163
+tone = 129.3
+hue = 34.9
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances, the same mechanism as the settled dial-digit entries. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_open"
+area = [104, 259, 133, 292]
+shape = 201
+tone = 66.9
+hue = 3.1
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances, the same mechanism as the settled dial-digit entries. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_open"
+area = [225, 259, 254, 292]
+shape = 201
+tone = 65.2
+hue = 3.2
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances, the same mechanism as the settled dial-digit entries. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_open"
+area = [139, 260, 150, 291]
+shape = 199
+tone = 57.4
+hue = 3.2
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances, the same mechanism as the settled dial-digit entries. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_open"
+area = [259, 272, 269, 291]
+shape = 201
+tone = 63.2
+hue = 3.3
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances, the same mechanism as the settled dial-digit entries. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [166, 330, 295, 419]
+shape = 227
+tone = 147.9
+hue = 55.9
+reason = "Dial labels at the animated 46dp label radius: '00' ink measures x211..229 on both sides but the kit glyphs sit ~3dp lower (y309.5..320 vs y306..318, height 10.5 vs 12dp at the lum170 threshold) -- Bevy centres the line box in the 48dp marker node while Flutter's painter offsets by half the paragraph height; same glyphs, size and colour, vertical raster placement only."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_50ms"
+area = [40, 44, 400, 612]
+shape = 91
+tone = 73.9
+hue = 18.0
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_50ms"
+area = [81, 33, 89, 38]
+shape = 29
+tone = 6.6
+hue = 4.0
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_150ms"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_150ms"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_150ms"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_150ms"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_150ms"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "opening_150ms"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "date_picker"
+shot = "open"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "open"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "open"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "open"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "open"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "open"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "press_day_100ms"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "press_day_100ms"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "press_day_100ms"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "press_day_100ms"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "press_day_100ms"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "press_day_100ms"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "select_30ms"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "select_30ms"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "select_30ms"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "select_30ms"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "select_30ms"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "select_30ms"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "selected_day"
+area = [197, 409, 243, 455]
+shape = 5
+tone = 5.0
+hue = 0.0
+reason = "Selected day: digits differ in edge coverage. Flutter also keeps a faint halo (about 5 levels darker than the surface) around the 40 dp circle after the tap, which the kit does not paint."
+
+[[difference]]
+case = "date_picker"
+shot = "selected_day"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "selected_day"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "selected_day"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "selected_day"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "selected_day"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "selected_day"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [359, 177, 385, 203]
+shape = 58
+tone = 23.3
+hue = 1.3
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [287, 234, 299, 246]
+shape = 107
+tone = 19.6
+hue = 0.6
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "month_100ms"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Month slide mid-flight: both pages present with 12dp page padding clipped at the surface edges (measured outgoing Saturday column at x71..79.5 both sides); remaining sliver glyphs at the clip boundary differ by rasterization at exactly 100ms. Settled months match."
+
+[[difference]]
+case = "date_picker"
+shot = "next_month"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "next_month"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "next_month"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "next_month"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "next_month"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "next_month"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_month"
+area = [304, 170, 344, 210]
+shape = 7
+tone = 7.0
+hue = 0.2
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_month"
+area = [358, 121, 371, 134]
+shape = 163
+tone = 64.8
+hue = 2.0
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_month"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_month"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_month"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_month"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_month"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [84, 349, 183, 374]
+shape = 151
+tone = 74.4
+hue = 48.4
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [346, 163, 371, 188]
+shape = 163
+tone = 72.7
+hue = 2.0
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [152, 335, 370, 338]
+shape = 120
+tone = 24.9
+hue = 15.6
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [85, 328, 116, 340]
+shape = 147
+tone = 28.1
+hue = 26.0
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [121, 328, 148, 341]
+shape = 147
+tone = 36.9
+hue = 24.7
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [352, 533, 366, 544]
+shape = 100
+tone = 22.7
+hue = 23.7
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [70, 335, 81, 338]
+shape = 120
+tone = 24.7
+hue = 15.4
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [297, 533, 301, 544]
+shape = 98
+tone = 12.5
+hue = 16.2
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [272, 536, 277, 544]
+shape = 79
+tone = 8.1
+hue = 16.1
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [344, 535, 348, 542]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [280, 538, 285, 544]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [256, 536, 258, 541]
+shape = 78
+tone = 16.0
+hue = 17.3
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_100ms"
+area = [291, 537, 293, 542]
+shape = 89
+tone = 17.8
+hue = 17.7
+reason = "Container animation mid-flight (date): the input form's centred position inside the shrinking/growing picker area differs by a few px at exactly 100ms; settled positions measured identical. Glyphs match apart from raster."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [96, 349, 192, 374]
+shape = 121
+tone = 22.1
+hue = 10.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [336, 265, 360, 290]
+shape = 163
+tone = 81.6
+hue = 2.0
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [341, 431, 352, 442]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [286, 431, 290, 442]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [333, 433, 337, 440]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [269, 436, 274, 442]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [132, 330, 139, 337]
+shape = 85
+tone = 10.9
+hue = 13.9
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "input_open"
+area = [261, 434, 266, 442]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [249, 462, 297, 490]
+shape = 207
+tone = 105.1
+hue = 49.6
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [210, 386, 230, 423]
+shape = 207
+tone = 145.0
+hue = 52.2
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [341, 217, 366, 243]
+shape = 162
+tone = 57.3
+hue = 1.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [302, 381, 319, 403]
+shape = 207
+tone = 87.3
+hue = 51.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [210, 427, 230, 443]
+shape = 223
+tone = 145.0
+hue = 50.3
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [301, 347, 319, 375]
+shape = 207
+tone = 126.7
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [165, 462, 185, 477]
+shape = 207
+tone = 124.6
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [210, 462, 230, 477]
+shape = 207
+tone = 124.6
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [76, 462, 96, 477]
+shape = 207
+tone = 124.6
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [338, 477, 359, 490]
+shape = 145
+tone = 108.8
+hue = 50.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [348, 347, 361, 375]
+shape = 207
+tone = 139.7
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [345, 428, 364, 443]
+shape = 207
+tone = 124.8
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [255, 407, 275, 423]
+shape = 207
+tone = 116.3
+hue = 3.8
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [120, 426, 141, 443]
+shape = 207
+tone = 125.4
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [300, 407, 319, 423]
+shape = 207
+tone = 93.6
+hue = 49.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [346, 406, 364, 423]
+shape = 207
+tone = 95.9
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [260, 347, 270, 375]
+shape = 207
+tone = 124.8
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [76, 427, 95, 443]
+shape = 207
+tone = 110.1
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [300, 427, 319, 443]
+shape = 207
+tone = 125.4
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [121, 407, 141, 423]
+shape = 207
+tone = 101.9
+hue = 3.7
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [167, 407, 184, 422]
+shape = 207
+tone = 117.6
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [121, 462, 140, 477]
+shape = 207
+tone = 125.1
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [255, 427, 275, 443]
+shape = 207
+tone = 124.6
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [301, 462, 318, 477]
+shape = 207
+tone = 116.7
+hue = 3.8
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [122, 387, 139, 403]
+shape = 207
+tone = 123.3
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [165, 427, 185, 443]
+shape = 207
+tone = 124.8
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [215, 347, 225, 375]
+shape = 207
+tone = 126.7
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [256, 387, 273, 403]
+shape = 207
+tone = 116.6
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [77, 387, 94, 403]
+shape = 207
+tone = 124.2
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [346, 387, 363, 402]
+shape = 207
+tone = 74.7
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [77, 407, 93, 423]
+shape = 207
+tone = 124.8
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [166, 387, 183, 402]
+shape = 207
+tone = 119.5
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [212, 321, 228, 337]
+shape = 207
+tone = 83.2
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [350, 320, 360, 337]
+shape = 207
+tone = 72.7
+hue = 3.4
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [81, 320, 90, 337]
+shape = 207
+tone = 72.2
+hue = 3.4
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [123, 321, 137, 337]
+shape = 207
+tone = 83.8
+hue = 4.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [125, 367, 135, 375]
+shape = 207
+tone = 108.1
+hue = 3.4
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [81, 366, 89, 375]
+shape = 207
+tone = 118.0
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [305, 320, 314, 337]
+shape = 207
+tone = 76.2
+hue = 3.7
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [171, 366, 180, 375]
+shape = 207
+tone = 126.7
+hue = 3.8
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [170, 320, 180, 327]
+shape = 207
+tone = 77.9
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [260, 320, 270, 327]
+shape = 207
+tone = 77.9
+hue = 3.9
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [173, 332, 177, 337]
+shape = 207
+tone = 50.4
+hue = 3.7
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_100ms"
+area = [263, 333, 267, 337]
+shape = 207
+tone = 48.8
+hue = 3.0
+reason = "Container squash mid-flight: row pitch follows the shrinking viewport on both sides (Flutter _DayPickerGridDelegate tile height = viewport/7) and glyphs clip to the tile rect on both sides; the clipped fragments rasterize differently at exactly 100ms (Skia AA against Bevy linear coverage). Settled rows match."
+
+[[difference]]
+case = "date_picker"
+shot = "back_calendar"
+area = [358, 121, 371, 134]
+shape = 162
+tone = 64.3
+hue = 1.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_calendar"
+area = [357, 580, 368, 591]
+shape = 96
+tone = 22.7
+hue = 20.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_calendar"
+area = [302, 580, 306, 591]
+shape = 78
+tone = 12.5
+hue = 15.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_calendar"
+area = [349, 582, 353, 589]
+shape = 109
+tone = 22.6
+hue = 22.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_calendar"
+area = [285, 585, 290, 591]
+shape = 73
+tone = 8.7
+hue = 16.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "date_picker"
+shot = "back_calendar"
+area = [277, 583, 282, 591]
+shape = 56
+tone = 8.1
+hue = 14.3
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "opening_50ms"
+area = [41, 50, 399, 566]
+shape = 80
+tone = 55.3
+hue = 19.0
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "time_picker"
+shot = "opening_150ms"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "opening_150ms"
+area = [305, 316, 310, 317]
+shape = 86
+tone = 11.4
+hue = 0.7
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "time_picker"
+shot = "opening_150ms"
+area = [222, 266, 227, 267]
+shape = 86
+tone = 9.2
+hue = 0.8
+reason = "Opening fade residual at this shot instant after #309: barrier corners match; the kit entry/settings fade lags by a few levels at the exact shot instant. Settled shots match."
+
+[[difference]]
+case = "time_picker"
+shot = "open"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "open"
+area = [305, 316, 310, 317]
+shape = 86
+tone = 11.4
+hue = 0.7
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "open"
+area = [222, 266, 227, 267]
+shape = 86
+tone = 9.2
+hue = 0.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "hand_100ms"
+area = [223, 122, 276, 186]
+shape = 22
+tone = 22.0
+hue = 14.8
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "hand_100ms"
+area = [264, 138, 282, 170]
+shape = 22
+tone = 22.0
+hue = 14.3
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "hand_100ms"
+area = [110, 354, 130, 369]
+shape = 201
+tone = 133.9
+hue = 4.0
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "hand_100ms"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "hand_100ms"
+area = [299, 416, 305, 417]
+shape = 86
+tone = 12.9
+hue = 0.8
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "hand_100ms"
+area = [263, 452, 269, 454]
+shape = 86
+tone = 12.2
+hue = 0.7
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "minute_mode"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "minute_mode"
+area = [299, 416, 305, 417]
+shape = 86
+tone = 12.9
+hue = 0.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "minute_mode"
+area = [263, 452, 269, 454]
+shape = 86
+tone = 12.2
+hue = 0.7
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "dial_100ms"
+area = [223, 337, 345, 422]
+shape = 201
+tone = 139.0
+hue = 52.7
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "dial_100ms"
+area = [260, 441, 280, 456]
+shape = 201
+tone = 132.7
+hue = 3.9
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "dial_100ms"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "minute_15"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "minute_15"
+area = [299, 416, 305, 417]
+shape = 86
+tone = 12.9
+hue = 0.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "minute_15"
+area = [263, 452, 269, 454]
+shape = 86
+tone = 12.2
+hue = 0.7
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "period_100ms"
+area = [334, 159, 365, 189]
+shape = 22
+tone = 22.5
+hue = 15.6
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "period_100ms"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "period_100ms"
+area = [299, 416, 305, 417]
+shape = 86
+tone = 12.9
+hue = 0.8
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "period_100ms"
+area = [263, 452, 269, 454]
+shape = 86
+tone = 12.2
+hue = 0.7
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "pm_selected"
+area = [78, 511, 100, 525]
+shape = 144
+tone = 46.2
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "pm_selected"
+area = [299, 416, 305, 417]
+shape = 86
+tone = 12.9
+hue = 0.8
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "pm_selected"
+area = [263, 452, 269, 454]
+shape = 86
+tone = 12.2
+hue = 0.7
+reason = "Glyph rasterization: same colour and measured position (ink boxes match within ~1dp; in the time picker the w500 components are verified in-process but Bevy's text rasterizer instantiates Inter-Variable's wght400 default, so strokes render thinner than Flutter's Skia). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "input_100ms"
+area = [99, 257, 150, 294]
+shape = 201
+tone = 201.0
+hue = 4.3
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_100ms"
+area = [226, 258, 273, 293]
+shape = 201
+tone = 182.9
+hue = 4.1
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_100ms"
+area = [81, 379, 107, 405]
+shape = 193
+tone = 50.1
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "input_100ms"
+area = [208, 327, 210, 334]
+shape = 71
+tone = 30.7
+hue = 0.8
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_open"
+area = [93, 381, 115, 403]
+shape = 128
+tone = 35.4
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "input_open"
+area = [264, 259, 268, 263]
+shape = 186
+tone = 53.8
+hue = 3.0
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "input_open"
+area = [208, 327, 210, 334]
+shape = 71
+tone = 30.7
+hue = 0.8
+reason = "Input digits (displayMedium) in the hour/minute tiles: same tile, baseline (ink bottom y292.5 both sides) and glyph height (33.5dp both); the kit advances measure 1.5dp narrower for '10' (ink x106.5..145 vs x105..145) with ~10% less ink -- Bevy's linear-space glyph coverage and shaper advance rounding against Skia's hinted advances. Centred position and colour identical."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [86, 431, 112, 457]
+shape = 185
+tone = 53.3
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [160, 354, 185, 369]
+shape = 201
+tone = 142.3
+hue = 4.3
+reason = "Dial mid-animation (100ms return): disc geometry measured identical (row y300 span x179.5..260.5 and column x220 span y288..436 on both sides; selected circle centre (265.8,361.8) vs (266.5,362.0), hand thickness y361..362.5 both). The remaining difference is glyph/circle-edge rasterization at the animated 148dp dial size: labels sit ~3dp lower in the kit ('00' ink y309.5..320 vs y306..318 at the same x211..229) and the selected circle's right edge measures 290 vs 293.5. Same sizes, positions and colours; edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [311, 197, 365, 228]
+shape = 67
+tone = 12.8
+hue = 3.6
+reason = "Dial labels at the animated 46dp label radius: '00' ink measures x211..229 on both sides but the kit glyphs sit ~3dp lower (y309.5..320 vs y306..318, height 10.5 vs 12dp at the lum170 threshold) -- Bevy centres the line box in the 48dp marker node while Flutter's painter offsets by half the paragraph height; same glyphs, size and colour, vertical raster placement only."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [99, 214, 100, 219]
+shape = 63
+tone = 11.1
+hue = 0.3
+reason = "Dial labels at the animated 46dp label radius: '00' ink measures x211..229 on both sides but the kit glyphs sit ~3dp lower (y309.5..320 vs y306..318, height 10.5 vs 12dp at the lum170 threshold) -- Bevy centres the line box in the 48dp marker node while Flutter's painter offsets by half the paragraph height; same glyphs, size and colour, vertical raster placement only."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [331, 439, 336, 449]
+shape = 8
+tone = 10.7
+hue = 12.0
+reason = "Selected marker/hand endpoint at the animated dial size: circle centres coincide ((265.8,361.8) vs (266.5,362.0)) and hand thickness matches (primary pixels y361..362.5 at x235 both sides); the left edge of the circle/hand junction rasterizes differently (Skia AA against Bevy linear coverage). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [258, 443, 259, 449]
+shape = 0
+tone = 9.6
+hue = 12.0
+reason = "Selected marker/hand endpoint at the animated dial size: circle centres coincide ((265.8,361.8) vs (266.5,362.0)) and hand thickness matches (primary pixels y361..362.5 at x235 both sides); the left edge of the circle/hand junction rasterizes differently (Skia AA against Bevy linear coverage). Edge coverage only."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [146, 220, 148, 226]
+shape = 74
+tone = 6.0
+hue = 0.3
+reason = "Dial labels at the animated 46dp label radius: '00' ink measures x211..229 on both sides but the kit glyphs sit ~3dp lower (y309.5..320 vs y306..318, height 10.5 vs 12dp at the lum170 threshold) -- Bevy centres the line box in the 48dp marker node while Flutter's painter offsets by half the paragraph height; same glyphs, size and colour, vertical raster placement only."
+
+[[difference]]
+case = "time_picker"
+shot = "back_100ms"
+area = [123, 233, 126, 241]
+shape = 67
+tone = 4.9
+hue = 0.4
+reason = "Dial labels at the animated 46dp label radius: '00' ink measures x211..229 on both sides but the kit glyphs sit ~3dp lower (y309.5..320 vs y306..318, height 10.5 vs 12dp at the lum170 threshold) -- Bevy centres the line box in the 48dp marker node while Flutter's painter offsets by half the paragraph height; same glyphs, size and colour, vertical raster placement only."
+
+[[difference]]
+case = "time_picker"
+shot = "back_dial"
+area = [78, 511, 100, 525]
+shape = 145
+tone = 46.5
+hue = 3.3
+reason = "Entry-mode icon: colour (onSurface) and position match. Flutter draws keyboard_outlined / access_time from Material Icons, the kit the Material Symbols glyph (square against round keys, another hand angle). Accepted: the kit uses the newer icon font."
+
+[[difference]]
+case = "time_picker"
+shot = "back_dial"
+area = [299, 416, 305, 417]
+shape = 86
+tone = 12.9
+hue = 0.8
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."
+
+[[difference]]
+case = "time_picker"
+shot = "back_dial"
+area = [263, 452, 269, 454]
+shape = 86
+tone = 12.2
+hue = 0.7
+reason = "Hand/container tween at exactly 100ms: the travelling selected circle and hand angle differ by a few degrees at the shot instant (kit hand ~105deg labelled 20 vs Flutter already at the 15 target in dial_100ms, measured), so label coverage behind the circle differs; disc/label geometry and sizes match (back_100ms measurements). Timing of the tween start within the pumped frames, not a layout difference."

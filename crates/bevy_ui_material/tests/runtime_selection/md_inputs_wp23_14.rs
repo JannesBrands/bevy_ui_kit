@@ -111,7 +111,19 @@ fn modal_default_starts_calendar_with_toggle() {
     assert!(state.input_active(), "toggled to input");
     let fields = children_of(&app, content_of(&app, picker));
     assert_eq!(fields.len(), 1, "single input field after toggle");
-    assert!(app.world().get::<Md3TextFieldState>(fields[0]).is_some());
+    // The portrait input form wraps the field in its 98 dp band;
+    // the text state lives on the field inside it.
+    let mut stack = vec![fields[0]];
+    let mut field_state_found = false;
+    while let Some(entity) = stack.pop() {
+        if app.world().get::<Md3TextFieldState>(entity).is_some() {
+            field_state_found = true;
+        }
+        if let Some(children) = app.world().get::<bevy::ecs::hierarchy::Children>(entity) {
+            stack.extend(children.iter());
+        }
+    }
+    assert!(field_state_found, "input field carries a text state");
     assert!(
         !has_label(&app, picker, "Monday, Aug 31, 2026"),
         "calendar cells replaced by the input field"
@@ -208,6 +220,7 @@ fn show_date_picker_confirm_completes_once_with_the_pick() {
             Md3Date::new(2026, 8, 10),
             Md3Date::new(2026, 1, 1),
             Md3Date::new(2026, 12, 31),
+            None,
             Md3DatePickerEntryMode::Calendar,
             record_date_confirm,
         )
@@ -244,6 +257,35 @@ fn show_date_picker_confirm_completes_once_with_the_pick() {
     );
 }
 
+/// The route's `current_date` (Flutter's `currentDate`) seeds the
+/// outlined today cell state.
+#[test]
+fn show_date_picker_seeds_current_date() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let picker = {
+        let mut commands = app.world_mut().commands();
+        show_date_picker(
+            &mut commands,
+            parent,
+            &theme,
+            Md3Date::new(2026, 8, 10),
+            Md3Date::new(2026, 1, 1),
+            Md3Date::new(2026, 12, 31),
+            Some(Md3Date::new(2026, 8, 31)),
+            Md3DatePickerEntryMode::Calendar,
+            record_date_confirm,
+        )
+    };
+    app.update();
+    let state = app
+        .world()
+        .get::<Md3DatePickerState>(picker)
+        .expect("state");
+    assert_eq!(state.today, Some(Md3Date::new(2026, 8, 31)));
+}
+
 /// MAT-29: Cancel completes the `show_date_picker` route with
 /// `None`, like Flutter popping the route with null.
 #[test]
@@ -261,6 +303,7 @@ fn show_date_picker_cancel_completes_with_none() {
             Md3Date::new(2026, 8, 10),
             Md3Date::new(2026, 1, 1),
             Md3Date::new(2026, 12, 31),
+            None,
             Md3DatePickerEntryMode::Calendar,
             record_date_cancel,
         )
@@ -295,6 +338,7 @@ fn show_date_range_picker_confirm_completes_with_the_range() {
             Some(Md3Date::new(2026, 8, 20)),
             Md3Date::new(2026, 1, 1),
             Md3Date::new(2026, 12, 31),
+            None,
             Md3DatePickerEntryMode::Calendar,
             record_range,
         )

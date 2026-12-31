@@ -15,12 +15,13 @@ use bevy::ui::{
 
 use bevy_ui_material::{
     Md3AppBar, Md3Badge, Md3Banner, Md3BottomAppBar, Md3BottomSheet, Md3ButtonIcon, Md3Card,
-    Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3DataTable, Md3Dialog, Md3DialogAction,
-    Md3DropdownMenu, Md3ExpansionPanelList, Md3ExpansionTile, Md3ExtendedFab, Md3Fab, Md3IconId,
-    Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3PopupMenuButton, Md3ProgressIndicator,
-    Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton,
-    Md3Slider, Md3Snackbar, Md3Stepper, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip,
-    SemanticToken, ThemeTextColor, TypeScaleToken,
+    Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3DataTable, Md3DatePickerEntryMode,
+    Md3Dialog, Md3DialogAction, Md3DropdownMenu, Md3ExpansionPanelList, Md3ExpansionTile,
+    Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar, Md3NavigationRail,
+    Md3PopupMenuButton, Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger,
+    Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Stepper, Md3Switch,
+    Md3TextField, Md3Theme, Md3TimePicker, Md3Tooltip, SemanticToken, ThemeTextColor,
+    TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::containment::{Md3DataRow, Md3ExpansionPanel, Md3Step, Md3StepperAxis},
     components::navigation::destinations::Md3TabSpec,
@@ -30,10 +31,10 @@ use bevy_ui_material::{
     },
     components::selection::{Md3MenuItem, Md3RadioGroupState},
     components::text_inputs::{Md3Search, Md3TextFieldVariant},
-    core::events::Activate,
+    core::events::{Activate, Md3Date},
     material_symbol_glyph, md_elevated_button, md_filled_button, md_icon_button,
-    md_outlined_button, md_text_button, md_tonal_button, show_dialog,
-    show_modal_bottom_sheet_with_content,
+    md_outlined_button, md_text_button, md_tonal_button, show_date_picker, show_dialog,
+    show_modal_bottom_sheet_with_content, show_time_picker,
 };
 
 /// Spawns the case widget as a child of the case root.
@@ -916,6 +917,49 @@ pub(crate) fn spawn_widget(
         "badge_count_overflow" => {
             let button = md_icon_button(commands, root, theme, Md3IconId::Favorite);
             let _ = Md3Badge::count(1000).spawn(commands, button, theme);
+        }
+        // Flutter: a FilledButton 'Show date picker' that calls
+        // showDatePicker(initialDate: 2024-05-17, firstDate: 2024-01-01,
+        // lastDate: 2024-12-31, currentDate: 2024-05-17). The fixed
+        // currentDate keeps the calendar off the real today; it equals
+        // the initial date, so no today outline paints. The route is a
+        // window-level dialog like Flutter's, so the kit side shows it
+        // through show_date_picker under a window-level host.
+        "date_picker" => {
+            let button = md_filled_button(commands, root, theme, "Show date picker");
+            let window_host = spawn_window_host(commands, root);
+            commands.entity(button).observe(
+                move |_: On<Activate>, mut commands: Commands, theme: Res<Md3Theme>| {
+                    let _ = show_date_picker(
+                        &mut commands,
+                        window_host,
+                        &theme,
+                        Md3Date::new(2024, 5, 17),
+                        Md3Date::new(2024, 1, 1),
+                        Md3Date::new(2024, 12, 31),
+                        Some(Md3Date::new(2024, 5, 17)),
+                        Md3DatePickerEntryMode::Calendar,
+                        |_| {},
+                    );
+                },
+            );
+        }
+        // Flutter: a FilledButton 'Show time picker' that calls
+        // showTimePicker(initialTime: TimeOfDay(hour: 10, minute: 30)).
+        "time_picker" => {
+            let button = md_filled_button(commands, root, theme, "Show time picker");
+            let window_host = spawn_window_host(commands, root);
+            commands.entity(button).observe(
+                move |_: On<Activate>, mut commands: Commands, theme: Res<Md3Theme>| {
+                    let _ = show_time_picker(
+                        &mut commands,
+                        window_host,
+                        &theme,
+                        Md3TimePicker::new(10, 30, false),
+                        |_| {},
+                    );
+                },
+            );
         }
         // Flutter: AppBar(title: Text('Title'), leading: menu IconButton,
         // actions: [favorite IconButton]) and the centerTitle variant.

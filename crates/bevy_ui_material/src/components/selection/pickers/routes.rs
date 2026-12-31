@@ -164,12 +164,19 @@ pub fn show_date_picker(
     initial: Md3Date,
     first_date: Md3Date,
     last_date: Md3Date,
+    current_date: Option<Md3Date>,
     entry_mode: Md3DatePickerEntryMode,
     on_complete: Md3DatePickerCompletion,
 ) -> Entity {
-    let state = Md3DatePickerState::new_single(Md3DatePickerMode::Modal, initial)
+    let mut state = Md3DatePickerState::new_single(Md3DatePickerMode::Modal, initial)
         .with_bounds(first_date, last_date)
         .with_initial_entry_mode(entry_mode);
+    if let Some(current) = current_date {
+        // Flutter's `currentDate`: the outlined "today" cell. The
+        // crate stays clock-free, so hosts pass the date explicitly
+        // (Flutter defaults it to the real today).
+        state = state.with_today(current);
+    }
     let picker = Md3DatePicker::new(state).spawn(commands, parent, theme);
     commands
         .entity(picker)
@@ -204,12 +211,17 @@ pub fn show_date_range_picker(
     initial_end: Option<Md3Date>,
     first_date: Md3Date,
     last_date: Md3Date,
+    current_date: Option<Md3Date>,
     entry_mode: Md3DatePickerEntryMode,
     on_complete: Md3DateRangePickerCompletion,
 ) -> Entity {
-    let state = Md3DatePickerState::new_range(Md3DatePickerMode::Modal, initial_start, initial_end)
-        .with_bounds(first_date, last_date)
-        .with_initial_entry_mode(entry_mode);
+    let mut state =
+        Md3DatePickerState::new_range(Md3DatePickerMode::Modal, initial_start, initial_end)
+            .with_bounds(first_date, last_date)
+            .with_initial_entry_mode(entry_mode);
+    if let Some(current) = current_date {
+        state = state.with_today(current);
+    }
     let picker = Md3DatePicker::new(state).spawn(commands, parent, theme);
     commands
         .entity(picker)

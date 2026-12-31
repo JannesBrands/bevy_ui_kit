@@ -285,7 +285,8 @@ fn empty_initial_time_and_tile_geometry() {
             (px(node.width) - 96.0).abs() < 1e-3,
             "12h input tile 96 wide"
         );
-        assert!((px(node.height) - 80.0).abs() < 1e-3, "input tile 80 tall");
+        // Flutter's input tiles are `hourMinuteInputSize` (96x72).
+        assert!((px(node.height) - 72.0).abs() < 1e-3, "input tile 72 tall");
     }
 
     // 24-hour input tiles are 114 wide.
@@ -397,13 +398,13 @@ fn input_focused_and_error_borders_are_two_dp_without_fill() {
     });
     app.update();
     let node = app.world().get::<Node>(hour_box).expect("box node");
-    // The shared text-field decoration sync owns border width: the
-    // filled-style indicator paints 1 dp on unfocused error and
-    // 2 dp on focus (md-inputs WP-4/T16).
+    // Flutter's time-input decoration paints a 2dp `errorBorder`
+    // outline (unfocused or not) around the tile
+    // (`_TimePickerDefaultsM3.inputDecorationTheme`).
     assert_eq!(
         node.border.bottom,
-        Val::Px(1.0),
-        "unfocused error border 1 dp"
+        Val::Px(2.0),
+        "unfocused error border 2 dp"
     );
     let scheme = current_theme(&app).color_scheme();
     let background = app

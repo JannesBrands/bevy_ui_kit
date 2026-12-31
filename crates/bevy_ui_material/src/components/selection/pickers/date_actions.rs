@@ -110,7 +110,7 @@ pub(super) fn commit_date_input(
     commands: &mut Commands,
 ) -> bool {
     let (picker, text, is_end) = {
-        let Ok((_, marker, state)) = visuals.date_inputs.get(entity) else {
+        let Ok((_, marker, state, _)) = visuals.date_inputs.get(entity) else {
             return true;
         };
         (marker.picker, state.value.clone(), marker.is_end)
@@ -136,7 +136,7 @@ pub(super) fn commit_date_input(
         (outcome, snapshot_state)
     };
     if outcome.is_ok() {
-        if let Ok((_, mut marker, mut field_state)) = visuals.date_inputs.get_mut(entity) {
+        if let Ok((_, mut marker, mut field_state, _)) = visuals.date_inputs.get_mut(entity) {
             marker.invalid = false;
             field_state.value = if is_end {
                 snapshot_state
@@ -154,7 +154,7 @@ pub(super) fn commit_date_input(
             field_state.error_text.clear();
             field_state.error_decoration = false;
         }
-    } else if let Ok((_, mut marker, mut field_state)) = visuals.date_inputs.get_mut(entity) {
+    } else if let Ok((_, mut marker, mut field_state, _)) = visuals.date_inputs.get_mut(entity) {
         marker.invalid = true;
         let fallback = md3_builtin_label(&snapshot_state.locale, Md3BuiltInLabel::InvalidDate);
         let error_text = match outcome {
@@ -221,10 +221,7 @@ pub(super) fn on_input_date_form_submitted(
     }
     if let Some(date) = parse_date_text(&text, &locale) {
         marker.value = Some(date);
-        field_state.value = date.to_civil_jiff().map_or_else(
-            || format!("{:04}-{:02}-{:02}", date.year, date.month, date.day),
-            |civil| bevy_ui_foundation::date::format_date_compact(civil, &locale),
-        );
+        field_state.value = super::date_spawn::compact_date_text(date, &locale);
         field_state.cursor = field_state.value.len();
         field_state.selection = None;
         field_state.error_text.clear();
@@ -465,7 +462,7 @@ pub(super) fn on_date_confirmed(
     let inputs: Vec<Entity> = visuals
         .date_inputs
         .iter()
-        .filter_map(|(entity, marker, _)| (marker.picker == picker).then_some(entity))
+        .filter_map(|(entity, marker, _, _)| (marker.picker == picker).then_some(entity))
         .collect();
     for entity in inputs {
         let valid = {

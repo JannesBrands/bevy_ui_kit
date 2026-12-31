@@ -30,8 +30,8 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Color, TextColor};
 use bevy::text::{Justify, TextLayout};
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderColor, BorderRadius, FlexDirection, InteractionDisabled,
-    JustifyContent, Node, UiRect, Val,
+    AlignItems, AlignSelf, BackgroundColor, BorderColor, BorderRadius, FlexDirection,
+    InteractionDisabled, JustifyContent, Node, UiRect, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 
@@ -49,9 +49,11 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 /// picker. Clicking the box focuses the text and selects its digits so
 /// typing replaces them.
 ///
-/// Tiles are 96 dp wide in 12-hour mode and 114 dp in 24-hour mode, 80 dp
-/// tall (WP-11/TP4); the returned entity is the box (the wrapper column
-/// carries the label).
+/// In the modal portrait dialog (`fill`) the tiles share the row's width
+/// like Flutter's `Expanded` columns, also while the dialog resizes;
+/// elsewhere they are 96 dp wide in 12-hour mode and 114 dp in 24-hour
+/// mode. They are 72 dp tall (`hourMinuteInputSize`, WP-11/TP4); the returned entity is the
+/// box (the wrapper column carries the label).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive spawn of one structured time input box (tile, editable state, digit text, field label)"
@@ -66,6 +68,7 @@ pub(super) fn spawn_time_field(
     field_kind: Md3TimePickerField,
     disabled: bool,
     use_24h: bool,
+    fill: bool,
 ) -> Entity {
     let scheme = theme.color_scheme();
     let mut a11y = Md3A11yMeta::new(Md3A11yRole::TextInput).with_label(label);
@@ -86,8 +89,12 @@ pub(super) fn spawn_time_field(
         .spawn((
             Node {
                 flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                row_gap: Val::Px(4.0),
+                align_items: AlignItems::FlexStart,
+                // Flutter's input header pads 10 dp below each field
+                // before its label (`time_picker.dart` input header).
+                row_gap: Val::Px(10.0),
+                flex_grow: if fill { 1.0 } else { 0.0 },
+                flex_basis: if fill { Val::Px(0.0) } else { Val::Auto },
                 ..Node::default()
             },
             ChildOf(parent),
@@ -96,8 +103,12 @@ pub(super) fn spawn_time_field(
     let mut field = commands.spawn((
         a11y,
         Node {
-            width: Val::Px(if use_24h { 114.0 } else { 96.0 }),
-            height: Val::Px(80.0),
+            width: if fill {
+                Val::Percent(100.0)
+            } else {
+                Val::Px(if use_24h { 114.0 } else { 96.0 })
+            },
+            height: Val::Px(72.0),
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
             border: UiRect::all(Val::Px(1.0)),
@@ -123,7 +134,9 @@ pub(super) fn spawn_time_field(
         picker_theme
             .input_text_color
             .unwrap_or(SemanticToken::OnSurface),
-        TypeScaleToken::DisplaySmall,
+        // Flutter's input-mode hour/minute style is `displayMedium`
+        // (`time_picker.dart` `_hourMinuteTextStyle`).
+        TypeScaleToken::DisplayMedium,
     );
     // An `EditableText` with no `visible_width` has no intrinsic width:
     // an `Auto`-width node measures 0 and Bevy syncs the editor viewport
@@ -153,8 +166,13 @@ pub(super) fn spawn_time_field(
     });
     // The editable state lives on the box (the native mirror's owner), so
     // the shared text-input keyboard and native sync systems drive it; the
-    // text child carries the native `TextInput` buffer.
+    // text child carries the native `TextInput` buffer. Flutter's
+    // hour/minute input decoration has no underline: the filled box
+    // carries a transparent 8dp-rounded outline border
+    // (`_TimePickerDefaultsM3.inputDecorationTheme`), painted here
+    // by the box node's own border/radius.
     let mut text_state = Md3TextFieldState::with_value(formatted.clone());
+    text_state.border = Some(crate::components::text_inputs::Md3InputBorder::None);
     text_state.max_chars = Some(2);
     text_state.read_only = disabled;
     text_state.formatters = vec![digits_only];
@@ -179,14 +197,14 @@ pub(super) fn spawn_time_field(
         commands.entity(field).observe(on_time_input_submitted);
         commands.entity(field).observe(on_time_input_clicked);
     }
-    // Small field label under the tile (WP-11/TP4).
+    // Field label under the tile in `bodySmall` (WP-11/TP4).
     let _ = spawn_picker_text(
         commands,
         wrapper,
         theme,
         label,
-        SemanticToken::OnSurfaceVariant,
-        TypeScaleToken::LabelSmall,
+        SemanticToken::OnSurface,
+        TypeScaleToken::BodySmall,
     );
     field
 }
@@ -330,6 +348,10 @@ pub(super) fn spawn_period_badge(
                 width: Val::Px(52.0),
                 height: Val::Px(height_dp),
                 flex_direction: FlexDirection::Column,
+                // The badge tops align with the field tiles
+                // (Flutter's header rows are start-aligned), they
+                // do not centre in the taller field+label column.
+                align_self: AlignSelf::FlexStart,
                 ..Node::default()
             },
             ChildOf(parent),
@@ -434,6 +456,10 @@ pub(super) fn spawn_dial_period_segmented(
 }
 
 /// Spawns the structured `HH`/`MM` body used by input and scroll modes.
+#[allow(
+    clippy::too_many_lines,
+    reason = "cohesive spawn of the input header row (two fields, separator, period badge)"
+)]
 pub(super) fn spawn_time_input(
     commands: &mut Commands,
     parent: Entity,
@@ -448,15 +474,23 @@ pub(super) fn spawn_time_input(
         Md3TimePickerOrientation::Horizontal => FlexDirection::Row,
         Md3TimePickerOrientation::Vertical => FlexDirection::Column,
     };
+    // Modal portrait dialogs follow Flutter's input header spacing:
+    // the row drops 8 dp below the help text and the actions row
+    // sits at the fixed dialog height's foot (the flexing content
+    // container absorbs the slack), with no inter-field gaps beyond
+    // the 24 dp separator column and the period inset.
+    let dialog_portrait = state.modal && !state.dialog_orientation.is_landscape();
+    let fill = dialog_portrait && flex_direction != FlexDirection::Column;
     let body = commands
         .spawn((
             Node {
                 flex_direction,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
-                row_gap: Val::Px(8.0),
-                column_gap: Val::Px(8.0),
-                margin: UiRect::top(Val::Px(12.0)),
+                row_gap: Val::Px(if dialog_portrait { 0.0 } else { 8.0 }),
+                column_gap: Val::Px(if dialog_portrait { 0.0 } else { 8.0 }),
+                margin: UiRect::top(Val::Px(if dialog_portrait { 16.0 } else { 12.0 })),
+                width: if fill { Val::Percent(100.0) } else { Val::Auto },
                 ..Node::default()
             },
             ChildOf(parent),
@@ -477,21 +511,46 @@ pub(super) fn spawn_time_input(
         Md3TimePickerField::Hour,
         state.disabled,
         state.use_24h,
+        fill,
     );
+    // Flutter's `_TimeSelectorSeparator` in the input header is a
+    // 24dp-wide, one-input-tile-tall (72dp) box with the colon
+    // centred in it, top-aligned with the fields in the
+    // start-aligned header row (`time_picker.dart:466-524,1924`).
+    let separator_parent = if dialog_portrait {
+        commands
+            .spawn((
+                Node {
+                    width: Val::Px(24.0),
+                    height: Val::Px(72.0),
+                    align_self: AlignSelf::FlexStart,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    flex_shrink: 0.0,
+                    ..Node::default()
+                },
+                ChildOf(body),
+            ))
+            .id()
+    } else {
+        body
+    };
     let separator = spawn_picker_text(
         commands,
-        body,
+        separator_parent,
         theme,
         ":",
-        // WP-31/THEME-03: themed separator (this site's default is
-        // `onSurfaceVariant`, kept when unset).
+        // WP-31/THEME-03: themed separator. Flutter's M3 separator
+        // style is `displayLarge` in `onSurface`
+        // (`time_picker.dart` `_TimePickerDefaultsM3`
+        // `timeSelectorSeparatorTextStyle`/`...Color`).
         theme
             .time_picker_theme
             .clone()
             .unwrap_or_default()
             .time_selector_separator_color
-            .unwrap_or(SemanticToken::OnSurfaceVariant),
-        TypeScaleToken::HeadlineLarge,
+            .unwrap_or(SemanticToken::OnSurface),
+        TypeScaleToken::DisplayLarge,
     );
     commands
         .entity(separator)
@@ -512,9 +571,17 @@ pub(super) fn spawn_time_input(
         Md3TimePickerField::Minute,
         state.disabled,
         state.use_24h,
+        fill,
     );
     if !state.use_24h {
-        spawn_period_badge(commands, body, theme, state, picker, 72.0);
+        let badge = spawn_period_badge(commands, body, theme, state, picker, 72.0);
+        if dialog_portrait {
+            commands.queue(move |world: &mut bevy::ecs::world::World| {
+                if let Some(mut node) = world.get_mut::<Node>(badge) {
+                    node.margin.left = Val::Px(12.0);
+                }
+            });
+        }
     }
     body
 }

@@ -495,6 +495,27 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
     count: 1000,
     child: IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
   ),
+  'date_picker': (_) => Builder(
+    builder: (BuildContext context) => FilledButton(
+      onPressed: () => showDatePicker(
+        context: context,
+        initialDate: DateTime(2024, 5, 17),
+        firstDate: DateTime(2024, 1, 1),
+        lastDate: DateTime(2024, 12, 31),
+        currentDate: DateTime(2024, 5, 17),
+      ),
+      child: const Text('Show date picker'),
+    ),
+  ),
+  'time_picker': (_) => Builder(
+    builder: (BuildContext context) => FilledButton(
+      onPressed: () => showTimePicker(
+        context: context,
+        initialTime: const TimeOfDay(hour: 10, minute: 30),
+      ),
+      child: const Text('Show time picker'),
+    ),
+  ),
   'app_bar_small': (_) => AppBar(
     title: const Text('Title'),
     leading: IconButton(onPressed: () {}, icon: const Icon(Icons.menu)),

@@ -293,6 +293,18 @@ pub(super) const fn themed_state_border_for(
             shape = theme_data.shape;
         }
     }
+    // Borderless hosts (the time picker's tiles) still paint the
+    // focused/error 2dp outline, like Flutter's time-input
+    // decoration (`focusedBorder`/`errorBorder`).
+    if matches!(kind, Md3InputBorder::None) && !disabled && (focused || state.is_error()) {
+        kind = Md3InputBorder::Outline;
+        width = 2.0;
+        token = if state.is_error() {
+            SemanticToken::Error
+        } else {
+            SemanticToken::Primary
+        };
+    }
     (token, width, kind, shape)
 }
 

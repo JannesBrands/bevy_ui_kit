@@ -1,10 +1,10 @@
 //! Builder for the date picker.
 
 use super::common::{
-    DATE_PICKER_GRID_PAD_DP, DATE_PICKER_ROW_DP, Md3DateCancel, Md3DateContainerTransition,
-    Md3DateDialogKind, Md3DatePickerCommitted, Md3DatePickerContent, Md3PickerDialogOrientation,
-    PickerContainerAnim, date_dialog_geometry, date_dialog_text_scale, date_grid_pad_dp,
-    date_grid_row_dp, spawn_picker_actions,
+    DATE_PICKER_CELL_DP, DATE_PICKER_GRID_PAD_DP, DATE_PICKER_ROW_DP, Md3DateCancel,
+    Md3DateContainerTransition, Md3DateDialogKind, Md3DatePickerCommitted, Md3DatePickerContent,
+    Md3PickerDialogOrientation, PickerContainerAnim, date_dialog_geometry, date_dialog_text_scale,
+    date_grid_pad_dp, date_grid_row_dp, spawn_picker_actions,
 };
 use super::date_actions::{on_date_cancelled, on_date_confirmed, on_date_modal_dialog_dismissed};
 use super::date_spawn::{spawn_date_content, spawn_date_header};
@@ -27,7 +27,8 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Commands;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderColor, BorderRadius, FlexDirection, Node, UiRect, Val,
+    AlignItems, BackgroundColor, BorderColor, BorderRadius, FlexDirection, JustifyContent, Node,
+    UiRect, Val,
 };
 
 /// Builder for a Material Design 3 date picker.
@@ -411,6 +412,10 @@ impl Md3DatePicker {
                     anim: PickerContainerAnim::new(
                         (state.mode, state.input_active()),
                         dialog_height_dp,
+                        dialog_width_dp,
+                        state.mode.is_modal(),
+                        false,
+                        0.0,
                     ),
                 },
                 Md3DatePickerCommitted {
@@ -434,7 +439,21 @@ impl Md3DatePicker {
                     },
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
-                    padding: UiRect::all(Val::Px(12.0)),
+                    // Flutter's date dialog clips to its animated
+                    // surface (`Dialog.clipBehavior: Clip.antiAlias`).
+                    overflow: if state.mode.is_modal() && !state.dialog_orientation.is_landscape() {
+                        bevy::ui::Overflow::clip()
+                    } else {
+                        bevy::ui::Overflow::visible()
+                    },
+                    // Flutter's portrait dialog carries no outer padding
+                    // (the header/grid/actions pad themselves); legacy
+                    // and landscape surfaces keep their 12 dp inset.
+                    padding: if state.mode.is_modal() && !state.dialog_orientation.is_landscape() {
+                        UiRect::ZERO
+                    } else {
+                        UiRect::all(Val::Px(12.0))
+                    },
                     // Surface chrome per mode (WP-9/DP4): modal dialogs
                     // are borderless; the docked picker keeps its 1 dp
                     // outline-variant border.
@@ -466,6 +485,13 @@ impl Md3DatePicker {
             commands
                 .entity(entity)
                 .insert(ThemeShadowColor::new(shadow));
+        } else if state.mode.is_modal() {
+            // Flutter's M3 date-picker default `shadowColor` is
+            // transparent (`date_picker_theme.dart` defaults): the
+            // elevation-6 surface casts no shadow.
+            commands
+                .entity(entity)
+                .insert(ThemeShadowColor::new(bevy::color::Color::NONE));
         }
 
         // Header block: dialog help/headline rows (modal modes) above
@@ -488,6 +514,16 @@ impl Md3DatePicker {
                     width: Val::Percent(100.0),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(12.0),
+                    // Modal surfaces flex the content area so the
+                    // input form centres in it (Flutter's Expanded
+                    // picker); the sync flips justification with the
+                    // presentation.
+                    flex_grow: if state.mode.is_modal() { 1.0 } else { 0.0 },
+                    justify_content: if state.input_active() {
+                        JustifyContent::Center
+                    } else {
+                        JustifyContent::FlexStart
+                    },
                     ..Node::default()
                 },
                 ChildOf(entity),
@@ -509,6 +545,23 @@ impl Md3DatePicker {
                 entity,
                 theme,
                 false,
+                if state.dialog_orientation.is_landscape() {
+                    0.0
+                } else {
+                    // Flutter's dialog actions pad 8 dp horizontally
+                    // (`date_picker.dart:604`); with this kit's button
+                    // padding the labels land left of Flutter's, so
+                    // the row insets 7 dp here.
+                    7.0
+                },
+                // Portrait: the flexing content area absorbs the
+                // slack and the 52 dp actions band centres the
+                // buttons, so no extra top margin.
+                if state.dialog_orientation.is_landscape() {
+                    12.0
+                } else {
+                    0.0
+                },
                 md3_builtin_label(&theme.locale, Md3BuiltInLabel::Cancel),
                 md3_builtin_label(&theme.locale, Md3BuiltInLabel::Ok),
                 theme_data
@@ -580,6 +633,17 @@ impl Md3DatePicker {
                         node.height = Val::Px(height_dp);
                     }
                 }
+                // Keep the container animation's settled size in step
+                // with the resolved dialog geometry so a later toggle
+                // animates from the painted size.
+                if let Some(mut transition) = world.get_mut::<Md3DateContainerTransition>(entity) {
+                    transition.anim.height_dp = height_dp;
+                    transition.anim.from_height_dp = height_dp;
+                    transition.anim.to_height_dp = height_dp;
+                    transition.anim.width_dp = width_dp;
+                    transition.anim.from_width_dp = width_dp;
+                    transition.anim.to_width_dp = width_dp;
+                }
                 // The hosting dialog wraps the picker at the same
                 // tight width (WP-22-7): retarget it with the patch,
                 // Node and layout spec alike (the spec apply would
@@ -622,6 +686,20 @@ fn patch_grid_slot_heights(
             }
             if node.padding == legacy_pad {
                 node.padding = target_pad;
+            }
+            // Portrait rows paint the 40 dp day circle (Flutter's 4 dp
+            // cell padding); the Unknown-orientation spawn used the
+            // legacy 42 dp circle, so shrink those nodes too.
+            if target_row == Val::Px(48.0)
+                && node.width == Val::Px(DATE_PICKER_CELL_DP)
+                && node.height == Val::Px(DATE_PICKER_CELL_DP)
+                && node.border_radius.top_left == Val::Px(DATE_PICKER_CELL_DP / 2.0).into()
+            {
+                node.width = Val::Px(40.0);
+                node.height = Val::Px(40.0);
+                node.min_width = Val::Px(40.0);
+                node.min_height = Val::Px(40.0);
+                node.border_radius = BorderRadius::all(Val::Px(20.0));
             }
         }
         if let Some(children) = world.get::<bevy::ecs::hierarchy::Children>(entity) {
@@ -732,10 +810,7 @@ impl Md3InputDatePickerFormField {
         use bevy::ecs::hierarchy::ChildOf;
 
         let initial_text = self.value.map_or_else(String::new, |date| {
-            date.to_civil_jiff().map_or_else(
-                || format!("{:04}-{:02}-{:02}", date.year, date.month, date.day),
-                |civil| bevy_ui_foundation::date::format_date_compact(civil, &theme.locale),
-            )
+            super::date_spawn::compact_date_text(date, &theme.locale)
         });
         let root = commands
             .spawn((

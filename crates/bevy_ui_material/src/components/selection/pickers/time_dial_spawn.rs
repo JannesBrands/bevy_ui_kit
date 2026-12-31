@@ -1,8 +1,8 @@
 //! Spawning the time-picker dial.
 
 use super::common::{
-    Md3TimeDialHandAnimation, TIME_DIAL_CENTER_DOT_DP, TIME_DIAL_MINUTE_STEP,
-    TIME_DIALOG_FIELD_HEIGHT_DP, spawn_picker_row, spawn_picker_text,
+    DIAL_HAND_SECS, Md3TimeDialHandAnimation, TIME_DIAL_CENTER_DOT_DP, TIME_DIAL_MINUTE_STEP,
+    spawn_picker_row, spawn_picker_text,
 };
 use super::time_fields::spawn_period_badge;
 use super::time_handlers::{
@@ -12,7 +12,7 @@ use super::time_handlers::{
 use super::time_state::{Md3TimePickerField, Md3TimePickerState};
 use super::time_visuals::{
     Md3DialDialogField, Md3TimeDial, Md3TimeDialDigit, Md3TimeDialHand, Md3TimeDialLayout,
-    Md3TimeFieldButton, Md3TimeFieldValue, Md3TimeHeadline,
+    Md3TimeDialNeighbourClip, Md3TimeFieldButton, Md3TimeFieldValue, Md3TimeHeadline,
 };
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::interaction::Md3InteractionState;
@@ -152,10 +152,11 @@ pub(super) fn spawn_dial_hand(
         .dial_hand_color
         .unwrap_or(SemanticToken::Primary);
     let (left, top, width, height, angle) = dial_hand_geometry_with(state, layout);
-    let (from_angle, from_length, hand_active) = hand_from
-        .map_or((angle, height, false), |(from_angle, from_length)| {
-            (from_angle, from_length, true)
-        });
+    // Without an outgoing pose the run is already over; it still goes
+    // through `advance_hands` once, which paints the selected circle on
+    // markers that do not exist while the dial is being spawned.
+    let ((from_angle, from_length), elapsed) =
+        hand_from.map_or(((angle, height), DIAL_HAND_SECS), |from| (from, 0.0));
     commands.spawn((
         Md3TimeDialHand { picker },
         Md3TimeDialHandAnimation {
@@ -163,8 +164,9 @@ pub(super) fn spawn_dial_hand(
             to_angle: angle,
             from_length,
             to_length: height,
-            elapsed: 0.0,
-            active: hand_active,
+            base_radius_dp: layout.radius_dp,
+            elapsed,
+            active: true,
         },
         Node {
             position_type: PositionType::Absolute,
@@ -277,6 +279,25 @@ pub(super) fn spawn_dial_digit(
             .dial_text_style
             .unwrap_or(TypeScaleToken::TitleMedium),
     );
+    // Clip container for neighbour labels replicated inside this
+    // marker's circle while it is selected (populated by the
+    // visuals sync, mirroring `_DialPainter`'s clipped repaint).
+    commands.spawn((
+        Md3TimeDialNeighbourClip,
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(0.0),
+            top: Val::Px(0.0),
+            width: Val::Px(layout.digit_dp),
+            height: Val::Px(layout.digit_dp),
+            overflow: bevy::ui::Overflow::clip(),
+            border_radius: BorderRadius::all(Val::Px(half_digit)),
+            display: bevy::ui::Display::None,
+            ..Node::default()
+        },
+        Pickable::IGNORE,
+        ChildOf(digit_id),
+    ));
 }
 
 /// Spawns the centre dot, hand, and ring markers of one dial field.
@@ -360,6 +381,10 @@ pub(super) fn spawn_dial_children(
     clippy::too_many_lines,
     reason = "cohesive spawn of one dial headline segment (tile paint, text, activation observer)"
 )]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "cohesive tile spawn: parent/theme/state plus field, dialog painting, tile height and flex width"
+)]
 pub(super) fn spawn_dial_time_field(
     commands: &mut Commands,
     parent: Entity,
@@ -368,6 +393,8 @@ pub(super) fn spawn_dial_time_field(
     picker: Entity,
     field: Md3TimePickerField,
     dialog: bool,
+    tile_height_dp: f32,
+    flex_width: bool,
 ) -> Entity {
     let scheme = theme.color_scheme();
     let active = state.active_field == field;
@@ -423,14 +450,21 @@ pub(super) fn spawn_dial_time_field(
         },
         a11y,
         Node {
-            width: Val::Px(96.0),
-            // WP-11/TP4 tiles: portrait dial headline 96x80; the
-            // landscape dialog tile is 96x72 (`TIME_DIALOG_FIELD_HEIGHT_DP`).
-            height: Val::Px(if dialog {
-                TIME_DIALOG_FIELD_HEIGHT_DP
+            // Portrait dialog tiles flex to fill their Expanded
+            // columns (111 dp at the 310 dp content width); a zero
+            // basis keeps the shares equal regardless of glyph
+            // widths. Inline and landscape tiles keep 96 dp.
+            width: if flex_width {
+                Val::Px(0.0)
             } else {
-                80.0
-            }),
+                Val::Px(96.0)
+            },
+            flex_grow: if flex_width { 1.0 } else { 0.0 },
+            flex_shrink: if flex_width { 1.0 } else { 0.0 },
+            // WP-11/TP4 tiles: portrait dial tiles are 80 dp tall;
+            // the landscape dialog tile is 72 dp
+            // (`TIME_DIALOG_FIELD_HEIGHT_DP`, passed by the caller).
+            height: Val::Px(tile_height_dp),
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
             border_radius: BorderRadius::all(Val::Px(tile_radius)),
@@ -488,6 +522,10 @@ pub(super) fn spawn_dial_time_field(
 }
 
 /// Spawns the clickable `HH : MM` headline of a dial picker.
+#[allow(
+    clippy::too_many_lines,
+    reason = "cohesive headline-row spawn: dialog/inline row variants, tiles, separator and period badge"
+)]
 pub(super) fn spawn_time_display(
     commands: &mut Commands,
     parent: Entity,
@@ -495,8 +533,28 @@ pub(super) fn spawn_time_display(
     state: Md3TimePickerState,
     picker: Entity,
 ) -> Entity {
+    // Modal portrait dialogs use Flutter's `_DialTimePickerHeader`
+    // row: dialog tiles flexing into Expanded columns either side of
+    // a 24 dp separator, the period control trailing with a 12 dp
+    // start inset, and the row dropped 16 dp below the help text
+    // (`time_picker.dart:1887-2010`). Inline surfaces keep the
+    // legacy centred headline row.
+    let dialog_portrait = state.modal;
     // WP-11/TP4: the headline row mirrors under RTL.
-    let display_row = if theme.direction.is_rtl() {
+    let display_row = if dialog_portrait {
+        commands
+            .spawn((
+                Node {
+                    width: Val::Percent(100.0),
+                    flex_direction: bevy::ui::FlexDirection::Row,
+                    align_items: AlignItems::FlexStart,
+                    margin: UiRect::top(Val::Px(16.0)),
+                    ..Node::default()
+                },
+                ChildOf(parent),
+            ))
+            .id()
+    } else if theme.direction.is_rtl() {
         commands
             .spawn((
                 Node {
@@ -526,12 +584,36 @@ pub(super) fn spawn_time_display(
         state,
         picker,
         Md3TimePickerField::Hour,
-        false,
+        dialog_portrait,
+        80.0,
+        dialog_portrait,
     );
     let picker_theme = theme.time_picker_theme.clone().unwrap_or_default();
+    // Flutter's `_TimeSelectorSeparator` is a 24 dp column as tall as
+    // the tiles, with the colon centred in it.
+    // Flutter's `_TimeSelectorSeparator` (`time_picker.dart:466-524`)
+    // is a 24dp-wide, tile-height box with the colon text centred
+    // in it, styled with the hour/minute text style.
+    let separator_parent = if dialog_portrait {
+        commands
+            .spawn((
+                Node {
+                    width: Val::Px(24.0),
+                    height: Val::Px(80.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    flex_shrink: 0.0,
+                    ..Node::default()
+                },
+                ChildOf(display_row),
+            ))
+            .id()
+    } else {
+        display_row
+    };
     let separator = spawn_picker_text(
         commands,
-        display_row,
+        separator_parent,
         theme,
         ":",
         picker_theme
@@ -539,8 +621,13 @@ pub(super) fn spawn_time_display(
             .unwrap_or(SemanticToken::OnSurface),
         picker_theme
             .time_selector_separator_style
-            .unwrap_or(TypeScaleToken::HeadlineLarge),
+            .unwrap_or(if dialog_portrait {
+                TypeScaleToken::DisplayLarge
+            } else {
+                TypeScaleToken::HeadlineLarge
+            }),
     );
+
     commands
         .entity(separator)
         .insert(Md3TimeHeadline { picker });
@@ -551,10 +638,19 @@ pub(super) fn spawn_time_display(
         state,
         picker,
         Md3TimePickerField::Minute,
-        false,
+        dialog_portrait,
+        80.0,
+        dialog_portrait,
     );
     if !state.use_24h {
-        let _ = spawn_period_badge(commands, display_row, theme, state, picker, 80.0);
+        let badge = spawn_period_badge(commands, display_row, theme, state, picker, 80.0);
+        if dialog_portrait {
+            commands.queue(move |world: &mut bevy::ecs::world::World| {
+                if let Some(mut node) = world.get_mut::<Node>(badge) {
+                    node.margin.left = Val::Px(12.0);
+                }
+            });
+        }
     }
     display_row
 }
@@ -599,6 +695,10 @@ pub(super) fn spawn_time_dial_in(
             Node {
                 width: Val::Px(layout.diameter_dp),
                 height: Val::Px(layout.diameter_dp),
+                // The dial box never flex-shrinks: container
+                // animations scale it visually (transform) around
+                // its centre instead of squashing the disc.
+                flex_shrink: 0.0,
                 position_type: PositionType::Relative,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
@@ -644,6 +744,8 @@ pub(super) fn spawn_time_mode_toggle(
     use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
     use crate::core::assets::{Md3IconId, material_symbol_glyph};
     use crate::core::interaction::Md3InteractionState;
+    // Flutter's entry-mode icons are `keyboard_outlined` (to input)
+    // and `access_time` (to dial) (`time_picker.dart` actions).
     let (icon, label) = if state.input_active() {
         (
             Md3IconId::Schedule,
@@ -651,7 +753,7 @@ pub(super) fn spawn_time_mode_toggle(
         )
     } else {
         (
-            Md3IconId::Edit,
+            Md3IconId::Keyboard,
             md3_builtin_label(&theme.locale, Md3BuiltInLabel::EnterTime),
         )
     };
@@ -696,7 +798,8 @@ pub(super) fn spawn_time_mode_toggle(
             .clone()
             .unwrap_or_default()
             .entry_mode_icon_color
-            .unwrap_or(SemanticToken::OnSurfaceVariant),
+            // `_TimePickerDefaultsM3.entryModeIconColor`.
+            .unwrap_or(SemanticToken::OnSurface),
         TypeScaleToken::TitleLarge,
     );
     // B22: the glyph is a Material Symbols icon; carry the button
@@ -736,6 +839,9 @@ pub(super) fn spawn_time_content(
         ));
         let _ = spawn_time_display(commands, container, theme, state, picker);
         // The dial's owning picker is the root, not the container.
+        // Modal portrait dialogs drop the dial 40 dp below the tiles
+        // (Flutter's dial top padding plus its Expanded slack at the
+        // fixed dialog height); inline surfaces keep 12 dp.
         let _ = spawn_time_dial_in(
             commands,
             container,
@@ -743,7 +849,7 @@ pub(super) fn spawn_time_content(
             theme,
             state,
             Md3TimeDialLayout::inline(),
-            12.0,
+            if state.modal { 40.0 } else { 12.0 },
         );
     }
 }

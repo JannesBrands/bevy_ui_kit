@@ -99,12 +99,19 @@ fn date_picker_matches_flutter_calendar_geometry() {
 
     let calendar_entity = children_of(&app, parts[1])[0];
     let calendar = node(&app, calendar_entity);
-    assert_eq!(px(calendar.padding.left), 8.0);
-    assert_eq!(px(calendar.padding.right), 8.0);
+    // The slide viewport spans the full surface; each page
+    // (weekday row and day grid) carries its own 8dp padding.
+    assert_eq!(px(calendar.padding.left), 0.0);
+    assert_eq!(px(calendar.padding.right), 0.0);
+    // The weekday row and day grid sit inside the clipped slide area.
     let calendar_children = children_of(&app, calendar_entity);
+    assert_eq!(calendar_children.len(), 1, "clipped slide area");
+    let calendar_children = children_of(&app, calendar_children[0]);
     assert_eq!(calendar_children.len(), 2, "weekday row and day grid");
 
     let weekday_row = calendar_children[0];
+    assert_eq!(px(node(&app, weekday_row).padding.left), 8.0);
+    assert_eq!(px(node(&app, calendar_children[1]).padding.left), 8.0);
     let weekday_cells = children_of(&app, weekday_row);
     assert_eq!(weekday_cells.len(), 7, "seven weekday columns");
     let weekday_slot = node(&app, weekday_cells[0]);

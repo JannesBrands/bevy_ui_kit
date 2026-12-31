@@ -100,6 +100,8 @@ pub enum Md3IconId {
     CalendarToday,
     /// Clock face.
     Schedule,
+    /// Computer keyboard.
+    Keyboard,
     /// Play triangle.
     PlayArrow,
     /// Pause bars.
@@ -167,6 +169,7 @@ impl Md3IconId {
         ("indeterminate_check_box", Self::IndeterminateCheckBox),
         ("calendar_today", Self::CalendarToday),
         ("schedule", Self::Schedule),
+        ("keyboard", Self::Keyboard),
         ("play_arrow", Self::PlayArrow),
         ("pause", Self::Pause),
         ("refresh", Self::Refresh),
@@ -234,6 +237,7 @@ impl Md3IconId {
             Self::IndeterminateCheckBox => "indeterminate_check_box",
             Self::CalendarToday => "calendar_today",
             Self::Schedule => "schedule",
+            Self::Keyboard => "keyboard",
             Self::PlayArrow => "play_arrow",
             Self::Pause => "pause",
             Self::Refresh => "refresh",
@@ -1030,6 +1034,7 @@ pub const MATERIAL_SYMBOL_GLYPHS: &[(&str, &str)] = &[
     ("arrow_drop_down", "\u{E5C5}"),
     ("calendar_today", "\u{E935}"),
     ("schedule", "\u{E8B5}"),
+    ("keyboard", "\u{E312}"),
     ("play_arrow", "\u{E037}"),
     ("pause", "\u{E034}"),
     ("refresh", "\u{E5D5}"),
