@@ -71,8 +71,10 @@ use super::gesture_types::GestureCallbacks;
 use super::scale_gesture::scale_family_active;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::event::EventKey;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Query, ResMut};
+use bevy::ecs::world::World;
 use bevy::picking::pointer::PointerId;
 use bevy::platform::collections::HashMap;
 
@@ -918,6 +920,84 @@ impl GestureArenaState {
     #[must_use]
     pub fn arena_count(&self) -> usize {
         self.arenas.len()
+    }
+}
+
+/// The event keys whose entity observers compete with a scroll drag
+/// for the pointer (#380), plus the subset the scroll drag observers
+/// themselves register on a scroll root.
+///
+/// Filled once at interaction-registration time
+/// ([`super::register::AppInteractionUiExt::register_interaction_primitives`]
+/// path) from the world's event registry: a scroll drag consults the
+/// set to learn whether anything on the hit→root path listens for
+/// press/release/click/drag/cancel/activation events (hover-only
+/// observers — over/out/enter/leave/move/scroll — are deliberately
+/// absent). Event keys are world-local component ids, so the set is
+/// computed per app, never shared across worlds.
+#[derive(Resource, Debug, Default)]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "the gesture_arena module is private; the pub(crate) re-export in input is the crate-internal path, and no public re-export exists"
+)]
+pub(crate) struct CompetingEventKeys {
+    competing: Vec<EventKey>,
+    scroll_own: Vec<EventKey>,
+}
+
+impl CompetingEventKeys {
+    /// Whether `key` belongs to an event family that competes with a
+    /// scroll drag (press/release/click/drag/cancel/activation).
+    pub(crate) fn sees_competing(&self, key: EventKey) -> bool {
+        self.competing.contains(&key)
+    }
+
+    /// Whether `key` is one of the event types the scroll drag
+    /// observers themselves register on a scroll root (exempted on
+    /// the root itself during the competition walk).
+    pub(crate) fn is_scroll_own(&self, key: EventKey) -> bool {
+        self.scroll_own.contains(&key)
+    }
+}
+
+/// Registers (or looks up) the competing/own event keys on `world`
+/// and returns the filled [`CompetingEventKeys`] set. Called once at
+/// interaction registration, while `&mut World` is still available.
+pub(super) fn register_competing_event_keys(world: &mut World) -> CompetingEventKeys {
+    use bevy::picking::events::{
+        PointerCancel, PointerClick, PointerDrag, PointerDragDrop, PointerDragEnd,
+        PointerDragEnter, PointerDragLeave, PointerDragOver, PointerDragStart, PointerPress,
+        PointerRelease,
+    };
+    let competing = vec![
+        world.register_event_key::<PointerPress>(),
+        world.register_event_key::<PointerRelease>(),
+        world.register_event_key::<PointerClick>(),
+        world.register_event_key::<PointerDragStart>(),
+        world.register_event_key::<PointerDrag>(),
+        world.register_event_key::<PointerDragEnd>(),
+        world.register_event_key::<PointerDragEnter>(),
+        world.register_event_key::<PointerDragOver>(),
+        world.register_event_key::<PointerDragLeave>(),
+        world.register_event_key::<PointerDragDrop>(),
+        world.register_event_key::<PointerCancel>(),
+        // No pan-zoom pointer events exist in bevy 0.20.1 (trackpad
+        // pan arrives as pixel-wheel pan gestures), so there is no
+        // pan-zoom key to register here.
+        world.register_event_key::<bevy::ui_widgets::Activate>(),
+        world.register_event_key::<super::gesture_types::GestureActivated>(),
+    ];
+    let scroll_own = vec![
+        world.register_event_key::<PointerPress>(),
+        world.register_event_key::<PointerRelease>(),
+        world.register_event_key::<PointerDragStart>(),
+        world.register_event_key::<PointerDrag>(),
+        world.register_event_key::<PointerDragEnd>(),
+        world.register_event_key::<PointerCancel>(),
+    ];
+    CompetingEventKeys {
+        competing,
+        scroll_own,
     }
 }
 

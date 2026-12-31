@@ -60,6 +60,8 @@ mod context_menu_content;
 mod context_menu_gestures;
 #[path = "actions/context_menu_idle.rs"]
 mod context_menu_idle;
+#[path = "actions/drag_slop.rs"]
+mod drag_slop;
 #[path = "actions/helpers.rs"]
 #[allow(clippy::redundant_pub_crate)]
 mod helpers;

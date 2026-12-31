@@ -163,6 +163,8 @@ mod app_bar_auto_leading;
 mod app_bar_center_title;
 #[path = "runtime_navigation/app_bar_collapse_idle.rs"]
 mod app_bar_collapse_idle;
+#[path = "runtime_navigation/drag_slop.rs"]
+mod drag_slop;
 #[path = "runtime_navigation/drawer_drag.rs"]
 mod drawer_drag;
 #[path = "runtime_navigation/drawer_robustness.rs"]

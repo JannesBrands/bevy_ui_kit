@@ -216,10 +216,9 @@ fn md3_list_root_carries_material_overscroll_glow() {
 
 #[test]
 fn md3_list_drag_scrolls_and_flings_through_foundation() {
-    // Steady 1000 px/s upward mouse drag on the Md3 list root: the
-    // first 1 px is eaten by the precise-pointer hit slop (Flutter
-    // `kPrecisePointerHitSlop` = 1 px, `gestures/constants.dart:103`),
-    // the rest applies 1:1, and the release seeds a fling through
+    // Steady 1000 px/s upward mouse drag on the Md3 list root over
+    // plain content: uncontested (#380), every pixel applies 1:1
+    // from the first sample, and the release seeds a fling through
     // the foundation gates — behaviour the stock `ScrollArea` path
     // never had (no fling, no rubber-band, no slop).
     let mut app = test_app();
@@ -237,7 +236,7 @@ fn md3_list_drag_scrolls_and_flings_through_foundation() {
     tick(&mut app, Duration::from_millis(10));
     trigger_drag(&mut app, list, Vec2::new(0.0, -10.0), Vec2::new(0.0, -10.0));
     app.update();
-    assert_eq!(offset_y(&app), 9.0, "10 px travel minus the 1 px slop");
+    assert_eq!(offset_y(&app), 10.0, "10 px travel applies in full");
 
     for distance in [-20.0, -30.0, -40.0, -50.0, -60.0, -70.0, -80.0, -90.0] {
         tick(&mut app, Duration::from_millis(10));
@@ -250,8 +249,8 @@ fn md3_list_drag_scrolls_and_flings_through_foundation() {
         app.update();
     }
     assert!(
-        (offset_y(&app) - 89.0).abs() < 1e-3,
-        "90 px travel minus slop applies, got {}",
+        (offset_y(&app) - 90.0).abs() < 1e-3,
+        "90 px travel applies, got {}",
         offset_y(&app)
     );
 

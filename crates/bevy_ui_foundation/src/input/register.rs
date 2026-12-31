@@ -476,6 +476,18 @@ impl AppInteractionUiExt for App {
             // design-crate systems ordered `.after(...)` them keep
             // their edges, exactly one engine runs).
             .insert_resource(InterleavedKeyDispatchRegistered(true));
+        // #380: cache the competing pointer-event keys while the
+        // world is still mutably available; the scroll drag observers
+        // read it to tell contested drags from lone-recognizer ones.
+        // Absent on hosts that never register the primitives, where
+        // drags stay contested (previous behaviour).
+        if !self
+            .world()
+            .contains_resource::<super::gesture_arena::CompetingEventKeys>()
+        {
+            let keys = super::gesture_arena::register_competing_event_keys(self.world_mut());
+            self.insert_resource(keys);
+        }
         register_form_validation_announcements(self);
         seed_native_probes(self);
         super::soft_keyboard::register_soft_keyboard(self);

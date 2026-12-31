@@ -477,6 +477,26 @@ pub struct ScrollConfig {
     /// match the view's axis is ignored (see
     /// [`Self::axis_direction_for`]).
     pub axis_direction: Option<AxisDirection>,
+    /// Always keep the drag slop at acceptance, even when nothing
+    /// under the pointer competes for it (#380).
+    ///
+    /// By default a drag whose hit→root path carries no competing
+    /// pointer listener follows the finger from the first sample:
+    /// Flutter's drag recognizer, alone in the arena, wins at touch
+    /// down and discards nothing (`gestures/arena.dart`,
+    /// `gestures/monodrag.dart`). The competition scan reads entity
+    /// observers (`ObservedBy` descriptors) and known interactive
+    /// components on that path, so it cannot see a *global* observer
+    /// registered without an entity (`App::observe` and friends):
+    /// hosts whose tap handling lives only in such a global observer
+    /// should set this flag to keep the previous discard-the-slop
+    /// behaviour for every drag on the view. The same applies to a
+    /// host `PointerPress`/`PointerDrag` observer registered on the
+    /// scroll root entity itself: root observers are exempt beside
+    /// the scroll view's own drag observers, so they cannot contest
+    /// a drag either (a `PointerClick` observer on the root still
+    /// contests normally).
+    pub always_keep_slop: bool,
     /// Pad the root with the ambient safe-area insets
     /// (`SafeAreaNode` on the root, F-14). The extent measurement reads
     /// the node's border-box size, so a host that also pins extents
@@ -525,6 +545,7 @@ impl Default for ScrollConfig {
             pointer_axis_modifiers: vec![KeyCode::ShiftLeft, KeyCode::ShiftRight],
             reverse: false,
             axis_direction: None,
+            always_keep_slop: false,
             safe_area: false,
             shrink_wrap: false,
             always_scrollable: false,

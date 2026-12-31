@@ -63,6 +63,8 @@ mod config;
 mod core;
 #[path = "scroll_and_virtual/drag_fling.rs"]
 mod drag_fling;
+#[path = "scroll_and_virtual/drag_slop.rs"]
+mod drag_slop;
 #[path = "scroll_and_virtual/drag_touch.rs"]
 mod drag_touch;
 #[path = "scroll_and_virtual/fixed_extent.rs"]
@@ -288,6 +290,67 @@ fn command_drag_end(app: &mut App, entity: Entity, distance: Vec2) {
     app.world_mut().commands().trigger(PointerDragEnd {
         entity,
         pointer: drag_pointer(),
+        button: PointerButton::Primary,
+        distance,
+    });
+    app.world_mut().flush();
+}
+
+fn command_trigger_press(app: &mut App, entity: Entity, pointer: Pointer) {
+    app.world_mut().commands().trigger(PointerPress {
+        entity,
+        pointer,
+        button: PointerButton::Primary,
+        hit: drag_hit(),
+        count: 1,
+    });
+    app.world_mut().flush();
+}
+fn touch_pointer_at(id: u64, position: Vec2) -> Pointer {
+    Pointer::new(
+        PointerId::Touch(id),
+        Location {
+            target: NormalizedRenderTarget::None {
+                width: 800,
+                height: 600,
+            },
+            position,
+        },
+    )
+}
+/// Backend-style delivery (commands + flush) so propagation from the
+/// press target up to the scroll root runs like `bevy_picking`.
+fn command_drag_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
+    app.world_mut().commands().trigger(PointerDragStart {
+        entity,
+        pointer,
+        button: PointerButton::Primary,
+        hit: drag_hit(),
+    });
+    app.world_mut().flush();
+}
+
+fn command_trigger_drag_with(
+    app: &mut App,
+    entity: Entity,
+    pointer: Pointer,
+    distance: Vec2,
+    delta: Vec2,
+) {
+    app.world_mut().commands().trigger(PointerDrag {
+        entity,
+        pointer,
+        button: PointerButton::Primary,
+        distance,
+        delta,
+    });
+    app.world_mut().flush();
+}
+
+fn command_drag_end_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2) {
+    app.world_mut().commands().trigger(PointerDragEnd {
+        entity,
+        pointer,
         button: PointerButton::Primary,
         distance,
     });

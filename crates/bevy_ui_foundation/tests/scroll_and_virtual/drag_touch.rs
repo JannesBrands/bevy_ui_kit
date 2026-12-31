@@ -22,7 +22,6 @@
 
 use super::helpers::{pointer_with_id, trigger_drag_end_with, trigger_drag_with};
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::input::ButtonInput;
@@ -31,10 +30,8 @@ use bevy::input::touch::{TouchInput, TouchPhase, Touches};
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::Pointer;
-use bevy::picking::events::{
-    PointerClick, PointerDrag, PointerDragEnd, PointerDragStart, PointerPress, PointerRelease,
-};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::events::{PointerClick, PointerDragStart, PointerRelease};
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::ui_widgets::Activate;
 use bevy_ui_foundation::ScrollViewState;
 use bevy_ui_foundation::input::{GestureActivated, GestureState};
@@ -44,9 +41,10 @@ use std::time::Duration;
 
 use super::common::{scroll_test_app, tick};
 use super::{
-    command_drag_end, command_drag_start, command_trigger_drag, drag_hit, drag_pointer,
-    spawn_vertical_view, tracker, trigger_drag, trigger_drag_end, trigger_drag_start,
-    trigger_press_with,
+    command_drag_end, command_drag_end_with, command_drag_start, command_drag_start_with,
+    command_trigger_drag, command_trigger_drag_with, command_trigger_press, drag_hit, drag_pointer,
+    spawn_vertical_view, touch_pointer_at, tracker, trigger_drag, trigger_drag_end,
+    trigger_drag_start, trigger_press_with,
 };
 
 fn trigger_drag_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
@@ -56,17 +54,6 @@ fn trigger_drag_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
         button: PointerButton::Primary,
         hit: drag_hit(),
     });
-}
-
-fn command_trigger_press(app: &mut App, entity: Entity, pointer: Pointer) {
-    app.world_mut().commands().trigger(PointerPress {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        hit: drag_hit(),
-        count: 1,
-    });
-    app.world_mut().flush();
 }
 
 fn send_touch_phase(app: &mut App, id: u64, phase: TouchPhase) {
@@ -146,8 +133,9 @@ fn perpendicular_drag_does_not_break_vertical_slop() {
         "perpendicular travel never broke the slop"
     );
 
-    // Vertical travel now applies only its excess past the slop (the
-    // 1 px mouse hit slop, WP-7: 90 px travel applies 89 px).
+    // Vertical travel now applies in full on the first sample: the
+    // drag is uncontested over plain content (#380), so no slop is
+    // discarded (90 px travel applies 90 px).
     tick(&mut app, 0.01);
     trigger_drag(
         &mut app,
@@ -158,7 +146,7 @@ fn perpendicular_drag_does_not_break_vertical_slop() {
     app.update();
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert!(
-        (state.offset.y - 89.0).abs() < 1e-3,
+        (state.offset.y - 90.0).abs() < 1e-3,
         "got {}",
         state.offset.y
     );
@@ -168,7 +156,7 @@ fn perpendicular_drag_does_not_break_vertical_slop() {
 }
 
 #[test]
-fn both_axis_drag_preserves_diagonal_travel_past_slop() {
+fn both_axis_drag_applies_full_diagonal_when_uncontested() {
     let mut app = scroll_test_app();
     let root = {
         let mut commands = app.world_mut().commands();
@@ -179,10 +167,10 @@ fn both_axis_drag_preserves_diagonal_travel_past_slop() {
         entity
     };
     trigger_drag_start(&mut app, root);
-    // Mouse pan slop is 2 px (Flutter `kPrecisePointerPanSlop`,
-    // `gestures/constants.dart:106`): both axes break it here, applying
-    // their excess past 2 px (28 px / 8 px). Touch pointers keep the
-    // sub-threshold diagonal component instead; see the WP-7 tests.
+    // Uncontested over plain content (#380): both axes apply their
+    // full pending travel on the first sample (30 px / 10 px), with
+    // no pan-slop excess taken. Contested pan-slop behaviour stays
+    // covered by the WP-7 tests.
     trigger_drag(
         &mut app,
         root,
@@ -193,8 +181,8 @@ fn both_axis_drag_preserves_diagonal_travel_past_slop() {
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert_eq!(
         state.offset,
-        Vec2::new(28.0, 8.0),
-        "diagonal travel preserved past the slop break"
+        Vec2::new(30.0, 10.0),
+        "diagonal travel applied in full when uncontested"
     );
     trigger_drag_end(&mut app, root, Vec2::new(-30.0, -10.0));
 }
@@ -228,8 +216,9 @@ fn second_pointer_does_not_hijack_or_finalize_active_drag() {
             .offset
             .y
     };
-    // Mouse hit slop is 1 px, so 30 px of travel applies 29 px.
-    assert_eq!(offset_y(&app), 29.0);
+    // Uncontested over plain content (#380): 30 px of travel applies
+    // in full (no 1 px mouse slop discarded).
+    assert_eq!(offset_y(&app), 30.0);
 
     // A second finger starts, drags, and ends: none of it may touch the
     // mouse-driven drag.
@@ -243,7 +232,7 @@ fn second_pointer_does_not_hijack_or_finalize_active_drag() {
     );
     trigger_drag_end_with(&mut app, root, touch.clone(), Vec2::new(0.0, -80.0));
     app.update();
-    assert_eq!(offset_y(&app), 29.0, "second pointer did not move the view");
+    assert_eq!(offset_y(&app), 30.0, "second pointer did not move the view");
     let held = tracker(&app, root);
     assert!(held.is_active(), "second pointer did not finalize the drag");
     assert_eq!(held.pointer_id(), PointerId::Mouse);
@@ -265,7 +254,7 @@ fn second_pointer_does_not_hijack_or_finalize_active_drag() {
         Vec2::new(0.0, -10.0),
     );
     app.update();
-    assert_eq!(offset_y(&app), 39.0);
+    assert_eq!(offset_y(&app), 40.0);
     trigger_drag_end_with(&mut app, root, mouse, Vec2::new(0.0, -40.0));
     assert!(!tracker(&app, root).is_active());
 }
@@ -349,7 +338,7 @@ fn touch_drag_finalizes_via_touches_watchdog_without_drag_end() {
             .y
     };
     assert!(
-        (offset_y(&app) - 72.0).abs() < 1e-3,
+        (offset_y(&app) - 90.0).abs() < 1e-3,
         "got {}",
         offset_y(&app)
     );
@@ -377,8 +366,8 @@ fn touch_drag_finalizes_via_touches_watchdog_without_drag_end() {
         tick(&mut app, 0.1);
     }
     assert!(
-        (offset_y(&app) - (72.0 + 194.314)).abs() < 1.5,
-        "watchdog fling settles at 72 + 194.314, got {}",
+        (offset_y(&app) - (90.0 + 194.314)).abs() < 1.5,
+        "watchdog fling settles at 90 + 194.314, got {}",
         offset_y(&app)
     );
 }
@@ -416,7 +405,7 @@ fn touch_cancel_via_touches_watchdog_clears_without_fling() {
             .unwrap()
             .offset
             .y,
-        22.0
+        40.0
     );
 
     send_touch_phase(&mut app, 3, TouchPhase::Canceled);
@@ -429,7 +418,7 @@ fn touch_cancel_via_touches_watchdog_clears_without_fling() {
         tick(&mut app, 0.1);
     }
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
-    assert_eq!(state.offset.y, 22.0, "cancel seeds no fling");
+    assert_eq!(state.offset.y, 40.0, "cancel seeds no fling");
     assert_eq!(state.scroll_velocity, Vec2::ZERO);
 }
 
@@ -626,6 +615,12 @@ fn configured_gesture_slop_drives_scroll_slop() {
         Vec2::new(400.0, 5_000.0),
         false,
     );
+    // A host click observer on the root makes the drag contested
+    // (#380), so the configured slop still drives acceptance here.
+    app.world_mut()
+        .entity_mut(root)
+        .observe(|_: On<PointerClick>| {});
+    app.world_mut().flush();
     let touch = pointer_with_id(PointerId::Touch(3));
     trigger_drag_start_with(&mut app, root, touch.clone());
     trigger_drag_with(
@@ -646,58 +641,6 @@ fn configured_gesture_slop_drives_scroll_slop() {
 }
 
 // --- WP-25-9/GEST-12: scroll recognizer as an arena member ---------
-
-fn touch_pointer_at(id: u64, position: Vec2) -> Pointer {
-    Pointer::new(
-        PointerId::Touch(id),
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 800,
-                height: 600,
-            },
-            position,
-        },
-    )
-}
-
-/// Backend-style delivery (commands + flush) so propagation from the
-/// press target up to the scroll root runs like `bevy_picking`.
-fn command_drag_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
-    app.world_mut().commands().trigger(PointerDragStart {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        hit: drag_hit(),
-    });
-    app.world_mut().flush();
-}
-
-fn command_trigger_drag_with(
-    app: &mut App,
-    entity: Entity,
-    pointer: Pointer,
-    distance: Vec2,
-    delta: Vec2,
-) {
-    app.world_mut().commands().trigger(PointerDrag {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
-        delta,
-    });
-    app.world_mut().flush();
-}
-
-fn command_drag_end_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2) {
-    app.world_mut().commands().trigger(PointerDragEnd {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
-    });
-    app.world_mut().flush();
-}
 
 #[test]
 fn scroll_wins_arena_against_child_pan_when_scroll_slop_breaks_first() {
@@ -1063,11 +1006,11 @@ fn scroll_drag_with_ui_scale() {
         false,
     );
     trigger_drag_start(&mut app, root);
-    // 42 window px is 21 dp; past the 1 dp mouse hit slop the offset
-    // moves by the 20 dp excess.
+    // 42 window px is 21 dp; uncontested over plain content (#380)
+    // the offset moves by the full 21 dp.
     trigger_drag(&mut app, root, Vec2::new(0.0, -42.0), Vec2::new(0.0, -42.0));
     app.update();
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
-    assert_eq!(state.offset, Vec2::new(0.0, 20.0));
+    assert_eq!(state.offset, Vec2::new(0.0, 21.0));
     trigger_drag_end(&mut app, root, Vec2::new(0.0, -42.0));
 }
