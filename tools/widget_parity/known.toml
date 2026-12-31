@@ -5482,47 +5482,11 @@ reason = "Glyph-edge strip: measured text starts are identical on both sides (e.
 
 [[difference]]
 case = "expansion_panel_list"
-shot = "rest"
-area = [300, 50, 308, 54]
-shape = 64
-tone = 33.1
-hue = 3.8
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
-
-[[difference]]
-case = "expansion_panel_list"
-shot = "rest"
-area = [300, 107, 308, 111]
-shape = 64
-tone = 33.1
-hue = 3.8
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
-
-[[difference]]
-case = "expansion_panel_list"
 shot = "hover_icon"
 area = [20, 31, 340, 145]
 shape = 10
 tone = 9.3
 hue = 1.0
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
-
-[[difference]]
-case = "expansion_panel_list"
-shot = "hover_icon"
-area = [299, 49, 309, 55]
-shape = 54
-tone = 27.2
-hue = 5.0
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
-
-[[difference]]
-case = "expansion_panel_list"
-shot = "hover_icon"
-area = [300, 107, 308, 111]
-shape = 64
-tone = 33.1
-hue = 3.8
 reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
 
 [[difference]]
@@ -5541,15 +5505,6 @@ area = [281, 29, 327, 75]
 shape = 37
 tone = 12.2
 hue = 5.7
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
-
-[[difference]]
-case = "expansion_panel_list"
-shot = "press_icon_100ms"
-area = [300, 107, 308, 111]
-shape = 64
-tone = 33.1
-hue = 3.8
 reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
 
 [[difference]]
@@ -5644,39 +5599,12 @@ reason = "Glyph-edge strip: measured text starts are identical on both sides (e.
 
 [[difference]]
 case = "expansion_panel_list"
-shot = "expanded"
-area = [300, 174, 308, 178]
-shape = 64
-tone = 33.1
-hue = 3.8
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
-
-[[difference]]
-case = "expansion_panel_list"
 shot = "expanded_left"
 area = [20, 31, 340, 212]
 shape = 224
 tone = 140.7
 hue = 4.0
 reason = "The expanded body text now sits at the Flutter height (measured glyphs y=116-126 on both sides in expanded_left); the remaining difference in this strip is the open MaterialGap: Flutter's MergeableMaterial slices cast per-slice shadows into the gap (shadow falloff bands at the slice edges), the kit paints one elevated root surface across the gap (expansion_panel.dart:185-230,486-490)."
-
-[[difference]]
-case = "expansion_panel_list"
-shot = "expanded_left"
-area = [298, 65, 310, 72]
-shape = 50
-tone = 22.6
-hue = 52.6
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
-
-[[difference]]
-case = "expansion_panel_list"
-shot = "expanded_left"
-area = [300, 174, 308, 178]
-shape = 64
-tone = 33.1
-hue = 3.8
-reason = "Glyph-edge strip: measured text starts are identical on both sides (e.g. x=49 dp) and ends differ by at most 1 dp with mixed sign across strings (Frozen yoghurt ends 151 against 150, Calories 311 against 310, Eclair and Enter your name identical) — Bevy/parley advance rounding against Skia at the same Inter font, size and tracking, no positional offset to correct."
 
 [[difference]]
 case = "stepper_vertical"
