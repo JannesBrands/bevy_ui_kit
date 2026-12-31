@@ -824,6 +824,18 @@ pub(super) const CAROUSEL_FLING_VELOCITY_DP_S: f32 = 100.0;
 pub(super) struct Md3CarouselDragTracker {
     /// Scroll offset when the drag started.
     pub(super) start_offset: f32,
+    /// Signed main-axis travel accumulated before acceptance
+    /// (#390, contested drags only).
+    pub(super) pending: f32,
+    /// Whether a contested drag has accepted (pending discarded).
+    pub(super) accepted: bool,
+    /// Whether this drag was decided uncontested at drag start
+    /// (#390): nothing on the hit→carousel path competes, so the
+    /// full press-relative distance applies from the first sample.
+    pub(super) uncontested: bool,
+    /// Press-relative main-axis distance at acceptance; contested
+    /// drags apply only the travel beyond it.
+    pub(super) accept_distance: f32,
     /// Main-axis scroll velocity in dp/s (positive = scrolling forward),
     /// estimated over the last few drag events.
     pub(super) velocity: WindowedVelocity,

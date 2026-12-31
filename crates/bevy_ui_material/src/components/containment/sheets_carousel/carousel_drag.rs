@@ -16,6 +16,7 @@ use crate::foundations::theme::Md3Theme;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
+use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
@@ -23,8 +24,12 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
+use bevy::picking::pointer::PointerId;
 use bevy::time::Time;
-use bevy_ui_foundation::{AnimatedTransformState, EasingCurve, PointerSpace, ScrollViewState};
+use bevy_ui_foundation::{
+    AnimatedTransformState, DragCompetition, EasingCurve, GestureConfig, GesturePointerKind,
+    PointerSpace, ScrollConfig, ScrollDragTracker, ScrollViewState, compute_slops,
+};
 
 /// Returns the main-axis extent the carousel should resolve item
 /// extents against (the measured width, or height for a vertical
@@ -141,12 +146,17 @@ pub(super) fn reset_carousel_drag(
         &mut Md3CarouselDragTracker,
         Option<&ScrollViewState>,
     )>,
+    uncontested: bool,
 ) {
     if let Ok((state, mut tracker, scroll)) = carousels.get_mut(carousel) {
         tracker.start_offset = scroll.map_or(state.scroll_offset, |scroll| {
             state.main_extent_of(scroll.offset)
         });
         tracker.velocity.reset();
+        tracker.pending = 0.0;
+        tracker.accepted = false;
+        tracker.uncontested = uncontested;
+        tracker.accept_distance = 0.0;
     }
 }
 
@@ -183,6 +193,7 @@ pub(super) fn apply_carousel_drag(
     drag: &PointerDrag,
     space: &PointerSpace<'_>,
     time: Option<&Time>,
+    hit_slop: f32,
     carousels: &mut Query<(
         &mut Md3CarouselState,
         &mut Md3CarouselDragTracker,
@@ -207,8 +218,34 @@ pub(super) fn apply_carousel_drag(
     if !axis_dominant(primary_dp, cross_dp) {
         return false;
     }
+    let (delta_primary, _) = project_drag(space.to_dp(drag.delta), vertical, state.reverse);
+    // Velocity samples record every axis-consistent sample from the
+    // press, including pre-acceptance ones (Flutter's tracker), so
+    // the release fling is seeded exactly as before (#390).
+    if let Some(time) = time {
+        tracker.velocity.record(-delta_primary, time.delta_secs());
+    }
+    // #390: contested drags drop everything up to and including the
+    // acceptance sample (Flutter `DragStartBehavior.start`); only
+    // post-acceptance increments move the carousel. Uncontested
+    // drags keep the full press-relative distance (the previous
+    // behaviour, which is also the uncontested Flutter result).
+    let effective_primary = if tracker.uncontested {
+        primary_dp
+    } else if tracker.accepted {
+        primary_dp - tracker.accept_distance
+    } else {
+        tracker.pending += delta_primary;
+        if tracker.pending.abs() > hit_slop {
+            tracker.accepted = true;
+            tracker.accept_distance = primary_dp;
+            0.0
+        } else {
+            return false;
+        }
+    };
     let width = carousel_viewport_extent(&viewport, vertical);
-    let next = normalized_offset_for(&state, tracker.start_offset - primary_dp, width);
+    let next = normalized_offset_for(&state, tracker.start_offset - effective_primary, width);
     state.scroll_offset = next;
     // Flutter's `_CarouselViewState._handleScroll` fires `onIndexChanged`
     // as soon as `_CarouselPosition.leadingItem` changes during the
@@ -223,10 +260,6 @@ pub(super) fn apply_carousel_drag(
     viewport.offset = state.main_vec(next);
     sync_carousel_scroll_extents(&state, width, &mut scroll);
     let _ = scroll.jump_to(state.main_vec(next));
-    if let Some(time) = time {
-        let (delta_primary, _) = project_drag(space.to_dp(drag.delta), vertical, state.reverse);
-        tracker.velocity.record(-delta_primary, time.delta_secs());
-    }
     fire_carousel_index_changed(
         commands,
         carousel,
@@ -681,28 +714,78 @@ pub(super) fn on_carousel_focused_input(
         }
     }
 }
+/// #390: decide once per drag whether anything on the
+/// hit→carousel path competes (the carousel's own per-item tap
+/// observers make most drags contested, like Flutter's permanent
+/// `InkWell` overlay). `always_keep_slop` on the carousel's scroll
+/// config forces the contested path.
+fn carousel_drag_uncontested(
+    hit: Entity,
+    pointer_id: PointerId,
+    carousel: Entity,
+    configs: &Query<&ScrollConfig>,
+    competition: &DragCompetition<'_, '_>,
+    parents: &Query<&ChildOf>,
+    nested_roots: &Query<(), With<ScrollDragTracker>>,
+) -> bool {
+    !configs
+        .get(carousel)
+        .is_ok_and(|config| config.always_keep_slop)
+        && competition.is_uncontested(hit, carousel, pointer_id, parents, nested_roots)
+}
+
+/// Resolves the pointer-kind hit slop for a carousel drag: gesture
+/// defaults layered with the carousel's per-view overrides.
+fn carousel_hit_slop_px(
+    carousel: Entity,
+    kind: GesturePointerKind,
+    configs: &Query<&ScrollConfig>,
+    config: Option<&GestureConfig>,
+) -> f32 {
+    let default_config = GestureConfig::default();
+    let slops = compute_slops(kind, config.unwrap_or(&default_config));
+    configs.get(carousel).map_or(slops.hit, |view_config| {
+        view_config.resolve_slops(kind, slops.hit, slops.pan).0
+    })
+}
+
 /// Installs the carousel-level drag observers on the root.
 ///
 /// Pointer drags on an item bubble to the carousel; the observers move the
 /// state machine and the scroll viewport together. Only axis-consistent
 /// (horizontal-dominant) drags are consumed with `propagate(false)`.
-pub(super) fn install_carousel_root_observers(
-    entity: &mut EntityCommands<'_>,
-    carousel_entity: Entity,
-) {
+/// The drag-start (decision + reset, #390) and drag (travel
+/// application) observers, split out of
+/// [`install_carousel_root_observers`] to keep it readable.
+fn install_carousel_drag_observers(entity: &mut EntityCommands<'_>, carousel_entity: Entity) {
     entity.observe(
-        move |_: On<PointerDragStart>,
+        move |start: On<PointerDragStart>,
               mut carousels: Query<(
             &Md3CarouselState,
             &mut Md3CarouselDragTracker,
             Option<&ScrollViewState>,
-        )>| {
-            reset_carousel_drag(carousel_entity, &mut carousels);
+        )>,
+              configs: Query<&ScrollConfig>,
+              competition: DragCompetition<'_, '_>,
+              parents: Query<&ChildOf>,
+              nested_roots: Query<(), With<ScrollDragTracker>>| {
+            let uncontested = carousel_drag_uncontested(
+                start.original_event_target(),
+                start.pointer.id,
+                carousel_entity,
+                &configs,
+                &competition,
+                &parents,
+                &nested_roots,
+            );
+            reset_carousel_drag(carousel_entity, &mut carousels, uncontested);
         },
     );
     entity.observe(
         move |mut drag: On<PointerDrag>,
               time: Option<Res<Time>>,
+              configs: Query<&ScrollConfig>,
+              config: Option<Res<GestureConfig>>,
               mut carousels: Query<(
             &mut Md3CarouselState,
             &mut Md3CarouselDragTracker,
@@ -711,11 +794,14 @@ pub(super) fn install_carousel_root_observers(
         )>,
               mut commands: Commands,
               space: PointerSpace| {
+            let kind = GesturePointerKind::from_pointer_id(drag.pointer.id);
+            let hit_slop = carousel_hit_slop_px(carousel_entity, kind, &configs, config.as_deref());
             if apply_carousel_drag(
                 carousel_entity,
                 &drag,
                 &space,
                 time.as_deref(),
+                hit_slop,
                 &mut carousels,
                 &mut commands,
             ) {
@@ -723,6 +809,13 @@ pub(super) fn install_carousel_root_observers(
             }
         },
     );
+}
+
+pub(super) fn install_carousel_root_observers(
+    entity: &mut EntityCommands<'_>,
+    carousel_entity: Entity,
+) {
+    install_carousel_drag_observers(entity, carousel_entity);
     // Programmatic `animateToItem`/`jumpToItem` requests
     // (Flutter `CarouselController`, `carousel.dart:1958-1983`):
     // the root observer is the delivery point, so hosts trigger

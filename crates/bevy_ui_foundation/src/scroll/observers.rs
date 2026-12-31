@@ -129,14 +129,24 @@ fn drag_source_reaches_scroll_view(
     false
 }
 
-/// Lookups for the once-per-drag competition scan (#380): entity
-/// observers on the hit path and the foundation-visible interactive
-/// components that work through global observers or systems instead
-/// of competing recognizers.
+/// Lookups for the once-per-drag competition scan (#380, #390).
+///
+/// Covers entity observers on the hit path and the foundation-visible
+/// interactive components that work through global observers or
+/// systems instead of competing recognizers, plus the gesture
+/// arena and the competing-event-key cache. Shared with the
+/// Dismissible and (from the material crate) carousel drags so
+/// every drag decides contestedness the same way.
 #[derive(bevy::ecs::system::SystemParam)]
-struct DragCompetitionLookups<'w, 's> {
+pub struct DragCompetition<'w, 's> {
+    arena: Option<ResMut<'w, GestureArenaState>>,
+    keys: Option<Res<'w, CompetingEventKeys>>,
     observed: Query<'w, 's, &'static ObservedBy>,
     observers: Query<'w, 's, &'static Observer>,
+    /// Dismissible rows on the path (checked separately from the
+    /// rest of the competitor set so a scan rooted at the row
+    /// itself does not self-contest, #390).
+    dismissibles: Query<'w, 's, (), With<DismissibleState>>,
     competitors: Query<
         'w,
         's,
@@ -145,7 +155,6 @@ struct DragCompetitionLookups<'w, 's> {
             With<GestureState>,
             With<DragGestureState>,
             With<ScaleGestureState>,
-            With<DismissibleState>,
             With<bevy::ui_widgets::Button>,
             With<bevy::ui_widgets::Checkbox>,
             With<bevy::ui_widgets::RadioButton>,
@@ -188,16 +197,14 @@ fn drag_is_uncontested(
     hit: Entity,
     root: Entity,
     pointer_id: PointerId,
-    arena: Option<&GestureArenaState>,
-    keys: Option<&CompetingEventKeys>,
-    lookups: &DragCompetitionLookups<'_, '_>,
+    competition: &DragCompetition<'_, '_>,
     parents: &Query<&ChildOf>,
     nested_roots: &Query<(), With<ScrollDragTracker>>,
 ) -> bool {
-    let Some(keys) = keys else {
+    let Some(keys) = competition.keys.as_deref() else {
         return false;
     };
-    if let Some(arena) = arena
+    if let Some(arena) = competition.arena.as_deref()
         && arena
             .members(pointer_id)
             .iter()
@@ -219,12 +226,15 @@ fn drag_is_uncontested(
         if !is_root && nested_roots.contains(current) {
             return false;
         }
-        if lookups.competitors.contains(current) {
+        if competition.competitors.contains(current) {
             return false;
         }
-        if let Ok(observed) = lookups.observed.get(current) {
+        if !is_root && competition.dismissibles.contains(current) {
+            return false;
+        }
+        if let Ok(observed) = competition.observed.get(current) {
             for observer_entity in observed.get() {
-                let Ok(observer) = lookups.observers.get(*observer_entity) else {
+                let Ok(observer) = competition.observers.get(*observer_entity) else {
                     return false;
                 };
                 for key in observer.descriptor().event_keys() {
@@ -242,6 +252,23 @@ fn drag_is_uncontested(
         current = parent.parent();
     }
     false
+}
+
+impl DragCompetition<'_, '_> {
+    /// Whether a drag starting at `hit` on `root` is uncontested.
+    /// Call once per drag, at drag start; any doubt reads as
+    /// contested.
+    #[must_use]
+    pub fn is_uncontested(
+        &self,
+        hit: Entity,
+        root: Entity,
+        pointer_id: PointerId,
+        parents: &Query<&ChildOf>,
+        nested_roots: &Query<(), With<ScrollDragTracker>>,
+    ) -> bool {
+        drag_is_uncontested(hit, root, pointer_id, self, parents, nested_roots)
+    }
 }
 
 /// Keyboard dismissal at drag start (WP-5/FEHL-09): with
@@ -510,9 +537,7 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
               tracks: Query<(), With<ScrollViewScrollbarTrack>>,
               bars: Query<(), With<Scrollbar>>,
               thumbs: Query<(), With<UiScrollbarThumb>>,
-              mut arena: Option<ResMut<GestureArenaState>>,
-              competition: DragCompetitionLookups<'_, '_>,
-              competing_keys: Option<Res<CompetingEventKeys>>| {
+              mut competition: DragCompetition<'_, '_>| {
             if start.button != PointerButton::Primary {
                 return;
             }
@@ -579,7 +604,7 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                     if !state.physics.allows_user_scrolling() {
                         return;
                     }
-                    if let Some(arena) = arena.as_deref_mut() {
+                    if let Some(arena) = competition.arena.as_deref_mut() {
                         join_scroll_arena(
                             arena,
                             start.pointer.id,
@@ -676,7 +701,7 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
             // Arena adoption join (WP-25-9/GEST-12, per-axis WP-27-1)
             // for synthetic streams that reach drag-start without a
             // press observer having run; idempotent after a press join.
-            if let Some(arena) = arena.as_deref_mut() {
+            if let Some(arena) = competition.arena.as_deref_mut() {
                 join_scroll_arena(arena, start.pointer.id, start_root, scroll_axis, &parents);
             }
             let carried_from = held_velocity.unwrap_or(state.scroll_velocity);
@@ -714,13 +739,10 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
             tracker.uncontested = !configs
                 .get(start_root)
                 .is_ok_and(|view_config| view_config.always_keep_slop)
-                && drag_is_uncontested(
+                && competition.is_uncontested(
                     start.original_event_target(),
                     start_root,
                     start.pointer.id,
-                    arena.as_deref(),
-                    competing_keys.as_deref(),
-                    &competition,
                     &parents,
                     &nested_roots,
                 );

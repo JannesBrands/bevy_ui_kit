@@ -237,11 +237,16 @@ pub struct DismissibleState {
     pub target_offset: Vec2,
     /// Total drag distance reported by the pointer backend.
     pub drag_distance: Vec2,
-    /// Slop-sized vector debited on acceptance: after acceptance the
-    /// applied [`Self::offset`] is the constrained drag distance minus
-    /// this vector (excess-only travel, like the scroll views), so the
-    /// row does not jump by the pre-accept travel when the drag starts.
+    /// Travel debited on acceptance: after acceptance the applied
+    /// [`Self::offset`] is the constrained drag distance minus this
+    /// vector. Contested `start` drags debit everything pending at
+    /// acceptance (#390, Flutter's `DragStartBehavior.start`);
+    /// uncontested drags and `DragStartBehavior::Down` debit zero.
     pub drag_accept_offset: Vec2,
+    /// Whether this drag was decided uncontested at drag start
+    /// (#390): nothing on the hit→row path competes for the pointer,
+    /// so the row follows the finger from the first sample.
+    pub uncontested: bool,
     /// Main / cross extent of the row, in logical pixels.
     pub extent: Vec2,
     /// Height captured when the resize animation starts.
@@ -332,6 +337,7 @@ impl Default for DismissibleState {
             pending_direction: None,
             owns_offsets: false,
             drag_pointer_id: None,
+            uncontested: false,
         }
     }
 }

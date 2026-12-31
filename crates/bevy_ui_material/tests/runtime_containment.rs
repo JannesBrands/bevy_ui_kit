@@ -152,6 +152,8 @@ mod adaptive_wp29;
 mod cards_and_dividers;
 #[path = "runtime_containment/carousel.rs"]
 mod carousel;
+#[path = "runtime_containment/carousel_drag_start.rs"]
+mod carousel_drag_start;
 #[path = "runtime_containment/carousel_wp21_2.rs"]
 mod carousel_wp21_2;
 #[path = "runtime_containment/carousel_wp28_1.rs"]
