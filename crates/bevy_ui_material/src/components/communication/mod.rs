@@ -831,6 +831,10 @@ fn tooltip_hover_flags(
 /// tooltip never auto-hides; when the press-release and hover-leave edges
 /// land on the same frame the release owns the hide so the touch hold can
 /// start.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one cohesive drive pass: hover/press edges, fade and touch hold per tooltip"
+)]
 fn drive_tooltip_visibility_system(
     mut commands: Commands,
     time: Option<Res<Time>>,
@@ -865,9 +869,17 @@ fn drive_tooltip_visibility_system(
     seen.clear();
     just_shown.clear();
     visible_now.clear();
-    for (entity, mut tooltip, picking, interaction, is_spawned_surface, hovered_marker) in
+    for (entity, mut tooltip_mut, picking, interaction, is_spawned_surface, hovered_marker) in
         &mut tooltips
     {
+        // Work through a change-detection bypass and only mark the state
+        // changed when a field actually moved this frame, so a resting
+        // tooltip (hidden, or shown and held) stays silent.
+        let before: Md3TooltipState = {
+            let current: &Md3TooltipState = &tooltip_mut;
+            current.clone()
+        };
+        let tooltip = tooltip_mut.bypass_change_detection();
         seen.insert(entity);
         let was_visible = tooltip.is_visible();
         let (hovered, pressed) = tooltip_hover_flags(
@@ -919,6 +931,9 @@ fn drive_tooltip_visibility_system(
                 tooltip.end_hover();
             }
             tooltip.advance_fade(delta_secs, reduced_motion);
+            if *tooltip != before {
+                tooltip_mut.set_changed();
+            }
             continue;
         }
         // A press is the touch long-press path; it must not consume the hover
@@ -966,6 +981,9 @@ fn drive_tooltip_visibility_system(
             if !was_visible {
                 just_shown.push(entity);
             }
+        }
+        if *tooltip != before {
+            tooltip_mut.set_changed();
         }
     }
     // One tooltip at a time (Flutter `RawTooltip._handleMouseEnter` dismisses

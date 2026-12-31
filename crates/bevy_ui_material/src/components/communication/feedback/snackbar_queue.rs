@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 
 use bevy::color::Color;
-use bevy::ecs::change_detection::DetectChanges as _;
+use bevy::ecs::change_detection::{DetectChanges as _, DetectChangesMut as _};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -745,7 +745,8 @@ pub fn despawn_exited_standalone_snackbars_system(
 ///
 /// Missing [`Time`] and [`Md3Theme`] resources are tolerated so the system runs
 /// headless. Reduced Motion snaps to the end state, like Flutter's
-/// `accessibleNavigation` path.
+/// `accessibleNavigation` path. The advance runs on a copy with
+/// `set_if_neq`, so a completed transition marks nothing changed.
 pub fn advance_snackbar_transitions_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
@@ -754,7 +755,10 @@ pub fn advance_snackbar_transitions_system(
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
     for mut transition in &mut transitions {
-        transition.advance(delta_secs, reduced_motion);
+        let current: &Md3SnackbarTransition = &transition;
+        let mut next = *current;
+        next.advance(delta_secs, reduced_motion);
+        transition.set_if_neq(next);
     }
 }
 

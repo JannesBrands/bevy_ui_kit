@@ -16,6 +16,7 @@
 //!   with `kThemeChangeDuration`.
 
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChangesMut as _;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -477,7 +478,9 @@ fn displayed_max_diameter(from: Option<f32>, to: Option<f32>, progress: f32) -> 
 /// background target is left alone.
 ///
 /// Reduced Motion snaps the lerp in the same frame it starts. Missing
-/// [`Time`]/[`Md3Theme`] resources are tolerated headless.
+/// [`Time`]/[`Md3Theme`] resources are tolerated headless. The advance
+/// runs on a copy with `set_if_neq`, so a settled avatar marks nothing
+/// changed.
 pub fn advance_avatar_transitions_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
@@ -500,8 +503,18 @@ pub fn advance_avatar_transitions_system(
     let scheme = theme
         .as_deref()
         .map(|theme| resolve_scheme(theme, scheme_cache.as_deref_mut()));
-    for (entity, state, mut transition, mut node, mut background, theme_background) in &mut avatars
+    for (entity, state, mut transition_mut, mut node, mut background, theme_background) in
+        &mut avatars
     {
+        // Advance through a change-detection bypass and only mark the
+        // transition changed when a field actually moved, so a settled
+        // avatar stays silent. The node/background writes below stay
+        // equality-guarded as before.
+        let before: Md3CircleAvatarTransition = {
+            let current: &Md3CircleAvatarTransition = &transition_mut;
+            current.clone()
+        };
+        let transition = transition_mut.bypass_change_detection();
         let target_diameter =
             sanitize_diameter(state.target_diameter_dp(), transition.displayed_diameter_dp);
         let target_background = state
@@ -584,6 +597,9 @@ pub fn advance_avatar_transitions_system(
         }
         if background.0 != transition.displayed_background_color {
             background.0 = transition.displayed_background_color;
+        }
+        if *transition != before {
+            transition_mut.set_changed();
         }
     }
 }
