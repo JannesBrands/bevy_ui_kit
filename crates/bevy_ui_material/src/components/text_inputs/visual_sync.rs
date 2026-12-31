@@ -321,8 +321,13 @@ pub fn sync_text_field_visuals_system(
                     // `editable_text.dart:5028-5048`). Pointer-origin
                     // focus never reaches this edge: the pointer
                     // observers sync `focused` synchronously with
-                    // their caret placement.
+                    // their caret placement. The focus-acquired
+                    // selection shows no toolbar (Flutter shows it
+                    // only for user-driven selections), so suppress
+                    // it until the next selection change path sets
+                    // its own override.
                     state.select_all();
+                    state.selection_toolbar_override = Some(false);
                 }
             }
             if !focused && state.selection_toolbar_override.is_some() {
@@ -364,11 +369,14 @@ pub fn sync_text_field_visuals_system(
                     hovered,
                     input_theme_data.as_ref(),
                 );
-
             let decoration = state.decoration_enabled;
             // B25-01: border/radius/padding paint on the container
             // child (captured into the shell plan below); the
             // wrapper keeps only the width/height shell reserves.
+            // Shell-less hosts (time-picker tiles) keep their own corner radius.
+            let host_radius = node
+                .as_deref()
+                .map_or(BorderRadius::ZERO, |n| n.border_radius);
             let (plan_border, plan_radius) = if decoration {
                 let border = match border_kind {
                     super::decoration::Md3InputBorder::Outline => {
@@ -384,11 +392,11 @@ pub fn sync_text_field_visuals_system(
                 {
                     BorderRadius::all(Val::Px(shape.clamped_to(56.0).top_left))
                 } else {
-                    shell_style.map_or(BorderRadius::ZERO, |style| style.border_radius)
+                    shell_style.map_or(host_radius, |style| style.border_radius)
                 };
                 (border, radius)
             } else {
-                (UiRect::ZERO, BorderRadius::ZERO)
+                (UiRect::ZERO, host_radius)
             };
             let (plan_padding, plan_min_height, plan_max_height) = if decoration {
                 shell_style.map_or((UiRect::ZERO, Val::Auto, Val::Auto), |style| {

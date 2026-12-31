@@ -1,8 +1,8 @@
 //! Date-picker calendar repainting and activation handlers.
 
 use super::common::{
-    DATE_GRID_PAGE_WIDTH_DP, MONTH_SLIDE_SECS, Md3DateContainerTransition, Md3DateDialogKind,
-    Md3DatePageSlide, Md3DatePickerContent, date_dialog_geometry, date_dialog_text_scale,
+    DATE_GRID_PAGE_WIDTH_DP, Md3DateContainerTransition, Md3DateDialogKind, Md3DatePageSlide,
+    Md3DatePickerContent, date_dialog_geometry, date_dialog_text_scale, date_grid_pad_dp,
     date_grid_row_dp, picker_disabled_content, spawn_picker_row,
 };
 use super::date_spawn::{spawn_date_blank, spawn_date_cell, spawn_date_content, spawn_date_day};
@@ -18,11 +18,10 @@ use crate::core::events::Md3Date;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
-use crate::foundations::component_themes_more::{Md3DatePickerDayKind, Md3DatePickerThemeData};
+use crate::foundations::component_themes_more::Md3DatePickerDayKind;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
-use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::Children;
+use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
 use bevy::input::ButtonInput;
@@ -30,177 +29,15 @@ use bevy::input::keyboard::KeyCode;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::{Color, Text, TextColor};
 use bevy::time::Time;
-use bevy::ui::{
-    BackgroundColor, BorderColor, InteractionDisabled, Node, UiRect, UiTransform, Val, Val2,
-};
+use bevy::ui::{BackgroundColor, BorderColor, InteractionDisabled, Node, UiRect, UiTransform, Val};
 use bevy_ui_foundation::date::first_weekday_of_locale;
 
-/// Calendar day button of a spawned date picker.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateDayCell {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-    /// Date the button represents.
-    pub(super) date: Md3Date,
-}
-
-/// Column wrapper of one in-month calendar day.
-///
-/// Flutter paints the range band across the full grid tile, so the band lives
-/// on the 45.43 dp column wrapper instead of the 42 dp day circle. Adjacent
-/// tiles then form one continuous `secondaryContainer` row like
-/// `_HighlightPainterStyle.highlightAll` in `date_picker.dart`.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateBandCell {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-    /// Date the column represents.
-    pub(super) date: Md3Date,
-}
-
-/// Month/year headline of a spawned date picker.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateHeader {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-}
-
-/// Day grid of a spawned date picker and the page it currently renders.
-#[derive(Component, Debug, Clone, PartialEq, Eq)]
-pub(super) struct Md3DateGrid {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-    /// Year of the rendered month.
-    pub(super) year: i32,
-    /// Month of the rendered month in `1..=12`.
-    pub(super) month: u8,
-    /// Day button entities of the rendered page, in grid order.
-    ///
-    /// The repaint path iterates exactly these entities (`iter_many_mut`)
-    /// instead of scanning every picker's days and filtering by owner.
-    pub(super) cells: Vec<Entity>,
-    /// Column-wrapper (band) entities of the rendered page, in grid order.
-    pub(super) bands: Vec<Entity>,
-    /// Weekday header text entities, in column order, so a live locale
-    /// change can rewrite the weekday labels without respawning the row.
-    pub(super) weekday_labels: Vec<Entity>,
-}
-
-/// Editable date text field of an input-presentation picker.
-///
-/// The marker sits on the `Md3TextField` root next to its
-/// [`Md3TextFieldState`]. `invalid` latches when the committed text does
-/// not parse (or names a disabled date) until a valid commit or a
-/// calendar-driven repaint clears it.
-///
-/// Range input presentations carry two fields: the start field
-/// (`is_end == false`) and the end field.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateInputField {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-    /// Whether the last commit failed validation.
-    pub(super) invalid: bool,
-    /// Whether this field commits the range end (vs. start/single).
-    pub(super) is_end: bool,
-}
-
-/// Selected-date headline text entity of a modal date picker
-/// (md-inputs WP-10/DP3); the sync rewrites it from
-/// [`date_headline`](super::date_state::date_headline).
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateHeadline {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-}
-
-/// Calendar/input toggle button of a toggleable modal picker
-/// (WP-10/DP3, WP-23-14/MAT-07): flips
-/// [`Md3DatePickerState::show_input`] between the calendar and
-/// input presentations.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateModeToggle {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-}
-
-/// Header year button of a spawned date picker (WP-10/DP3): the
-/// month-title row that toggles the year grid.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateYearToggle {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-}
-
-/// Parsed value state of an `Md3InputDatePickerFormField` (WP-10/DP5).
-///
-/// Attached to the wrapper's text field next to its
-/// [`Md3TextFieldState`]; the submit observer refreshes `value` on
-/// every valid commit (compact-first parsing, ISO normalization).
-#[derive(Component, Debug, Clone, PartialEq, Eq)]
-pub struct Md3InputDateFormFieldState {
-    /// Last valid parsed date, if the field currently holds one.
-    pub value: Option<Md3Date>,
-    /// Whether an empty commit is accepted (clears `value`).
-    pub accept_empty: bool,
-    /// Error text for unparsable input; `None` uses the localized
-    /// invalid-date builtin.
-    pub error_format_text: Option<String>,
-    /// Reserved split for parsed-but-unselectable input (the form
-    /// field has no bounds, so this currently mirrors the format
-    /// fallback; kept for API symmetry with the picker state).
-    pub error_invalid_text: Option<String>,
-}
-
-/// One year button of the year grid (WP-10/DP3).
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateYearCell {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-    /// Year the button selects.
-    pub(super) year: i32,
-}
-
-/// Last state the visuals were synced from, used to skip the duplicate
-/// repaint when an observer sync and the `Changed` frame sync run in the
-/// same frame.
-#[derive(Component, Debug, Clone, PartialEq, Eq)]
-pub(super) struct Md3DateVisualSnapshot {
-    state: Md3DatePickerState,
-    input_invalid: bool,
-}
-
-/// Effective date-picker theme stamped by the builder at spawn
-/// (WP-31/THEME-03).
-///
-/// The builder's `theme_data(…)` clone is filled from
-/// `Md3Theme::date_picker_theme`, exactly like the surface slots.
-///
-/// The frame sync repaints day/today/range colours from it, falling back
-/// to the resource theme's field for pickers spawned without one, so
-/// builder-supplied day colours survive state-change repaints instead of
-/// reverting to the resource theme.
-#[derive(Component, Debug, Clone, PartialEq)]
-pub(super) struct Md3DateEffectiveTheme {
-    /// The merged picker theme resolved at spawn.
-    pub(super) data: Md3DatePickerThemeData,
-}
-
-/// One header action that pages the calendar by a month.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateMonthStep {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-    /// `true` for the next month, `false` for the previous one.
-    pub(super) forward: bool,
-}
-
-/// The `OK` action of a spawned date picker.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Md3DateConfirm {
-    /// Owning date picker entity.
-    pub(super) picker: Entity,
-}
+pub use super::date_components::Md3InputDateFormFieldState;
+pub(super) use super::date_components::{
+    Md3DateBandCell, Md3DateConfirm, Md3DateDayCell, Md3DateEffectiveTheme, Md3DateGrid,
+    Md3DateHeader, Md3DateHeadline, Md3DateInputAutoSelect, Md3DateInputField, Md3DateModeToggle,
+    Md3DateMonthRow, Md3DateMonthStep, Md3DateVisualSnapshot, Md3DateYearCell, Md3DateYearToggle,
+};
 
 /// Queries used to repaint a calendar after its state changed.
 #[derive(SystemParam)]
@@ -234,7 +71,7 @@ pub(in crate::components::selection) struct DatePickerVisuals<'w, 's> {
         (
             &'static mut Text,
             &'static mut TextColor,
-            &'static mut ThemeTextColor,
+            Option<&'static mut ThemeTextColor>,
         ),
         Without<Md3DateDayCell>,
     >,
@@ -335,6 +172,10 @@ pub(in crate::components::selection) struct DatePickerVisuals<'w, 's> {
         ),
         (With<Md3DateContainerTransition>, Without<Md3DateGrid>),
     >,
+    /// Parent links, used to reach the month row from its title
+    /// text (a dedicated month-row query would conflict with the
+    /// day/grid queries above).
+    pub(super) parents: Query<'w, 's, &'static ChildOf>,
     pub(super) bands: Query<
         'w,
         's,
@@ -352,6 +193,7 @@ pub(in crate::components::selection) struct DatePickerVisuals<'w, 's> {
             Entity,
             &'static mut Md3DateInputField,
             &'static mut Md3TextFieldState,
+            Option<&'static Md3DateInputAutoSelect>,
         ),
         Without<Md3DateDayCell>,
     >,
@@ -368,14 +210,37 @@ impl DatePickerVisuals<'_, '_> {
     /// Returns `true` when the committed snapshot already matches
     /// `state` (the same gate [`Self::sync`] applies at entry), so the
     /// caller can skip the state clone entirely on unchanged pickers.
-    pub(super) fn snapshot_current(&self, picker: Entity, state: &Md3DatePickerState) -> bool {
+    pub(super) fn snapshot_current(
+        &self,
+        picker: Entity,
+        state: &Md3DatePickerState,
+        scheme: Option<&crate::foundations::color::Md3ColorScheme>,
+    ) -> bool {
         let input_invalid = self
             .date_inputs
             .iter()
-            .any(|(_, marker, _)| marker.picker == picker && marker.invalid);
+            .any(|(_, marker, _, _)| marker.picker == picker && marker.invalid);
         self.snapshots.get(picker).is_ok_and(|snapshot| {
-            snapshot.state == *state && snapshot.input_invalid == input_invalid
+            snapshot.state == *state
+                && snapshot.input_invalid == input_invalid
+                && snapshot.scheme.as_ref() == scheme
+                && !self.selection_pending(picker)
         })
+    }
+
+    /// Returns `true` while an autofocused input field still needs
+    /// its opening full selection to survive a frame (see
+    /// [`Md3DateInputAutoSelect`]).
+    fn selection_pending(&self, picker: Entity) -> bool {
+        self.date_inputs
+            .iter()
+            .any(|(_, marker, field_state, auto)| {
+                marker.picker == picker
+                    && auto.is_some()
+                    && field_state.focused
+                    && field_state.selection.is_none()
+                    && !field_state.value.is_empty()
+            })
     }
 
     /// Returns `true` when `picker`'s content container still renders
@@ -422,6 +287,20 @@ impl DatePickerVisuals<'_, '_> {
             content.show_years = state.show_years;
             content.decade = state.decade_start();
         }
+        // The input form centres in the flexible picker area; the
+        // calendar stays top-aligned.
+        let justify_center = state.input_active();
+        let flex_grow = if state.mode.is_modal() { 1.0 } else { 0.0 };
+        commands.queue(move |world: &mut bevy::ecs::world::World| {
+            if let Some(mut node) = world.get_mut::<Node>(container) {
+                node.justify_content = if justify_center {
+                    bevy::ui::JustifyContent::Center
+                } else {
+                    bevy::ui::JustifyContent::FlexStart
+                };
+                node.flex_grow = flex_grow;
+            }
+        });
     }
 
     /// Returns `true` when `picker` still renders the month named by `state`.
@@ -453,7 +332,7 @@ impl DatePickerVisuals<'_, '_> {
         commands: &mut Commands,
         force: bool,
     ) {
-        let Some((grid, year, month, weekday_labels, children)) = self
+        let Some((grid, year, month, weekday_labels, weekday_row, outgoing_page, children)) = self
             .grids
             .iter()
             .find(|(_, grid, _, _, _, _)| grid.picker == picker)
@@ -464,6 +343,8 @@ impl DatePickerVisuals<'_, '_> {
                     grid.year,
                     grid.month,
                     grid.weekday_labels.clone(),
+                    grid.weekday_row,
+                    grid.outgoing_page,
                     children,
                 )
             })
@@ -508,9 +389,63 @@ impl DatePickerVisuals<'_, '_> {
                 })
             });
 
-        for child in children {
-            commands.entity(child).despawn();
+        // A previous slide's outgoing page never outlives a rebuild
+        // (it may already be gone if its slide landed).
+        if let Some(previous_outgoing) = outgoing_page {
+            commands.queue(move |world: &mut bevy::ecs::world::World| {
+                world.despawn(previous_outgoing);
+            });
         }
+        // Flutter's PageView keeps the outgoing page mounted beside
+        // the incoming one for the whole slide: move the old week
+        // rows (plus a fresh weekday row) into an overlay container
+        // in the clip area instead of despawning them, and let
+        // `advance_page_slides` drive both pages to rest.
+        let paging = !force && (year, month) != (state.visible_year, state.visible_month);
+        let new_outgoing = if paging
+            && weekday_row.is_some()
+            && let Ok(clip_parent) = self.parents.get(grid)
+        {
+            let clip_area = clip_parent.0;
+            let outgoing = commands
+                .spawn((
+                    Node {
+                        position_type: bevy::ui::PositionType::Absolute,
+                        left: Val::Px(0.0),
+                        top: Val::Px(0.0),
+                        width: Val::Percent(100.0),
+                        flex_direction: bevy::ui::FlexDirection::Column,
+                        // The outgoing page carries the same 12dp
+                        // (portrait) page padding as the incoming
+                        // one; the clip is the surface edge.
+                        padding: UiRect::horizontal(Val::Px(date_grid_pad_dp(
+                            state.dialog_orientation,
+                        ))),
+                        ..Node::default()
+                    },
+                    UiTransform::default(),
+                    ChildOf(clip_area),
+                ))
+                .id();
+            let _ = super::date_spawn::spawn_weekday_row(
+                commands,
+                outgoing,
+                theme,
+                state,
+                theme.direction.is_rtl(),
+                date_grid_row_dp(state.dialog_orientation),
+                false,
+            );
+            for child in &children {
+                commands.entity(*child).insert(ChildOf(outgoing));
+            }
+            Some(outgoing)
+        } else {
+            for child in &children {
+                commands.entity(*child).despawn();
+            }
+            None
+        };
         let mut cells: Vec<Entity> = Vec::new();
         let mut bands: Vec<Entity> = Vec::new();
         let mut refocus_entity: Option<Entity> = None;
@@ -538,7 +473,15 @@ impl DatePickerVisuals<'_, '_> {
                         ));
                     }
                     bands.push(slot);
-                    let day_entity = spawn_date_day(commands, slot, theme, state, picker, *date);
+                    let day_entity = spawn_date_day(
+                        commands,
+                        slot,
+                        theme,
+                        state,
+                        picker,
+                        *date,
+                        super::common::date_day_cell_dp(row_dp),
+                    );
                     if Some(*date) == refocus_date {
                         refocus_entity = Some(day_entity);
                     }
@@ -554,6 +497,20 @@ impl DatePickerVisuals<'_, '_> {
         // Flutter pages the rebuilt grid in from the side the new month
         // comes from (`calendar_date_picker.dart:748-765`): the incoming
         // page starts one page width away and slides to rest over 200 ms.
+        // The page width is the full viewport (surface) width: the
+        // 360dp portrait surface (336dp grid plus its 12dp page
+        // padding on both sides); legacy surfaces keep 328dp grid.
+        let grid_width_dp =
+            if state.dialog_orientation == super::common::Md3PickerDialogOrientation::Portrait {
+                336.0
+            } else {
+                DATE_GRID_PAGE_WIDTH_DP
+            };
+        let page_width_dp = f32::mul_add(
+            2.0,
+            date_grid_pad_dp(state.dialog_orientation),
+            grid_width_dp,
+        );
         let forward = (state.visible_year, state.visible_month) > (year, month);
         commands.entity(grid).insert((
             Md3DateGrid {
@@ -563,60 +520,19 @@ impl DatePickerVisuals<'_, '_> {
                 cells,
                 bands,
                 weekday_labels,
+                weekday_row,
+                outgoing_page: new_outgoing,
             },
             Md3DatePageSlide {
                 from_offset_dp: if forward {
-                    DATE_GRID_PAGE_WIDTH_DP
+                    page_width_dp
                 } else {
-                    -DATE_GRID_PAGE_WIDTH_DP
+                    -page_width_dp
                 },
                 elapsed: 0.0,
                 active: true,
             },
         ));
-    }
-
-    /// Advances every in-flight month page slide by one frame.
-    ///
-    /// The slide runs over 200 ms on `Curves.ease`
-    /// (`calendar_date_picker.dart:748-765`); Reduced Motion snaps the page
-    /// straight to rest.
-    pub(super) fn advance_page_slides(&mut self, dt_secs: f32, reduced_motion: bool) {
-        for (_, _, _, mut transform, slide, _) in &mut self.grids {
-            let Some(mut slide) = slide else {
-                continue;
-            };
-            if !slide.active {
-                continue;
-            }
-            if reduced_motion || !dt_secs.is_finite() {
-                slide.active = false;
-                transform.translation = Val2::ZERO;
-                continue;
-            }
-            slide.elapsed += dt_secs.max(0.0);
-            let t = (slide.elapsed / MONTH_SLIDE_SECS).clamp(0.0, 1.0);
-            if t >= 1.0 {
-                slide.active = false;
-                transform.translation = Val2::ZERO;
-            } else {
-                let eased = bevy_ui_foundation::EasingCurve::Ease.ease(t);
-                transform.translation =
-                    Val2::new(Val::Px(slide.from_offset_dp * (1.0 - eased)), Val::ZERO);
-            }
-        }
-    }
-
-    /// Advances date-picker container size animations by one frame.
-    ///
-    /// A mode switch retargets the 200 ms `Curves.easeIn` container run
-    /// (`date_picker.dart:756-760`); the painted height is explicit only
-    /// while animating and returns to `Val::Auto` at rest so the settled
-    /// layout stays exactly the spawn layout. Reduced Motion snaps.
-    pub(super) fn advance_containers(&mut self, dt_secs: f32, reduced_motion: bool) {
-        for (_, mut node, mut transition) in &mut self.containers {
-            transition.anim.advance(&mut node, dt_secs, reduced_motion);
-        }
     }
 
     /// Repaints every day cell and the headline of `picker`.
@@ -646,7 +562,8 @@ impl DatePickerVisuals<'_, '_> {
         let input_invalid = self
             .date_inputs
             .iter()
-            .any(|(_, marker, _)| marker.picker == picker && marker.invalid);
+            .any(|(_, marker, _, _)| marker.picker == picker && marker.invalid);
+        let scheme = theme.map(Md3Theme::color_scheme);
         let previous_locale = self
             .snapshots
             .get(picker)
@@ -655,6 +572,8 @@ impl DatePickerVisuals<'_, '_> {
         if let Ok(snapshot) = self.snapshots.get(picker)
             && snapshot.state == *state
             && snapshot.input_invalid == input_invalid
+            && snapshot.scheme == scheme
+            && !self.selection_pending(picker)
         {
             return;
         }
@@ -680,20 +599,20 @@ impl DatePickerVisuals<'_, '_> {
             // presentation retargets the container animation to the
             // other presentation's height, like Flutter's
             // entry-mode-driven `_dialogSize`.
+            let (to_width_dp, to_height_dp) = date_dialog_geometry(
+                state.mode,
+                state.input_active(),
+                state.dialog_orientation,
+                None,
+                text_scale,
+                dialog_kind,
+            );
             transition.anim.retarget_if_changed(
                 (state.mode, state.input_active()),
-                date_dialog_geometry(
-                    state.mode,
-                    state.input_active(),
-                    state.dialog_orientation,
-                    None,
-                    text_scale,
-                    dialog_kind,
-                )
-                .1,
+                to_height_dp,
+                to_width_dp,
             );
         }
-        let scheme = theme.map(Md3Theme::color_scheme);
         // WP-31/THEME-03: the builder-stamped effective picker theme
         // wins over the resource field (spawn/sync parity); rebuilds
         // receive a merged theme clone when the two differ so the
@@ -765,7 +684,7 @@ impl DatePickerVisuals<'_, '_> {
             let today_date = state
                 .today
                 .is_some_and(|today| date_key(today) == date_key(cell.date));
-            let today = !selected && today_date;
+            let today = enabled && today_date;
             // WP-31/THEME-03: themed day roles (bounds-first kind,
             // selected > today > range precedence, matching the
             // previous `date_day_tokens` defaults when unset).
@@ -782,6 +701,11 @@ impl DatePickerVisuals<'_, '_> {
             };
             let (background_token, text_token) = picker_theme.resolve_day(kind);
             let (today_border_token, today_border_width) = picker_theme.today_border();
+            let today_ring_token = if selected {
+                SemanticToken::OnPrimary
+            } else {
+                today_border_token
+            };
 
             background.0 = background_token
                 .zip(scheme.as_ref())
@@ -793,11 +717,11 @@ impl DatePickerVisuals<'_, '_> {
             };
             if today {
                 if let Some(scheme) = scheme.as_ref() {
-                    *border = BorderColor::all(scheme.color(today_border_token));
+                    *border = BorderColor::all(scheme.color(today_ring_token));
                 }
                 commands
                     .entity(entity)
-                    .insert(ThemeBorderColor::new(today_border_token));
+                    .insert(ThemeBorderColor::new(today_ring_token));
             } else {
                 *border = BorderColor::all(Color::NONE);
                 commands.entity(entity).remove::<ThemeBorderColor>();
@@ -831,7 +755,7 @@ impl DatePickerVisuals<'_, '_> {
             }
 
             for child in children.iter().copied() {
-                if let Ok((_, mut color, mut theme_color)) = self.texts.get_mut(child) {
+                if let Ok((_, mut color, theme_color)) = self.texts.get_mut(child) {
                     if let Some(scheme) = scheme.as_ref() {
                         // Disabled days fade to `onSurface` at 38 %
                         // (WP-9/DP2); enabled days take the token colour.
@@ -841,7 +765,9 @@ impl DatePickerVisuals<'_, '_> {
                             picker_disabled_content(scheme)
                         };
                     }
-                    theme_color.0 = text_token;
+                    if let Some(mut theme_color) = theme_color {
+                        theme_color.0 = text_token;
+                    }
                 }
             }
         }
@@ -891,14 +817,7 @@ impl DatePickerVisuals<'_, '_> {
             }
         }
 
-        for (entity, header) in &self.headers {
-            if header.picker != picker {
-                continue;
-            }
-            if let Ok((mut text, _, _)) = self.texts.get_mut(entity) {
-                format!("{} {}", state.month_name(), state.visible_year).clone_into(&mut text.0);
-            }
-        }
+        self.repaint_header(picker, state, scheme.as_ref(), &picker_theme, commands);
 
         // Month chevrons disable at the bounds (WP-9/DP4): interaction,
         // semantics, and the glyph fade to `onSurface` at 38 %.
@@ -935,10 +854,31 @@ impl DatePickerVisuals<'_, '_> {
                 if let Ok((_, mut color, _)) = self.texts.get_mut(child)
                     && let Some(scheme) = scheme.as_ref()
                 {
+                    // Enabled chevrons take the sub-header foreground
+                    // (`onSurface` at 60 % by default, matching the
+                    // month title); disabled chevrons fade further.
+                    let backdrop = scheme.color(
+                        picker_theme
+                            .background_color
+                            .unwrap_or(SemanticToken::SurfaceContainerHigh),
+                    );
                     color.0 = if can_step {
-                        scheme.color(SemanticToken::OnSurfaceVariant)
+                        picker_theme.sub_header_foreground_color.map_or_else(
+                            || {
+                                crate::foundations::state_layer::srgb_matched_color(
+                                    scheme.on_surface,
+                                    backdrop,
+                                    0.60,
+                                )
+                            },
+                            |token| scheme.color(token),
+                        )
                     } else {
-                        picker_disabled_content(scheme)
+                        crate::foundations::state_layer::srgb_matched_color(
+                            scheme.on_surface,
+                            backdrop,
+                            0.38,
+                        )
                     };
                 }
             }
@@ -1027,21 +967,25 @@ impl DatePickerVisuals<'_, '_> {
             }
         }
 
-        // Input fields mirror the selection as ISO text unless the last
-        // commit was invalid (the user's digits stay put): the start
-        // field tracks the start date, the end field the range end
-        // (empty while the range is incomplete).
-        for (_, marker, mut field_state) in &mut self.date_inputs {
+        // Input fields mirror the selection as compact text unless
+        // the last commit was invalid (the user's digits stay put):
+        // the start field tracks the start date, the end field the
+        // range end (empty while the range is incomplete).
+        for (entity, marker, mut field_state, auto_select) in &mut self.date_inputs {
             if marker.picker != picker || marker.invalid {
                 continue;
             }
+            if auto_select.is_some() && field_state.selection.is_some() {
+                // The opening selection survived a frame: retire
+                // the marker so later caret placement stands.
+                commands.entity(entity).remove::<Md3DateInputAutoSelect>();
+            }
             let formatted = if marker.is_end {
                 state.selection.end().map_or_else(String::new, |end| {
-                    format!("{:04}-{:02}-{:02}", end.year, end.month, end.day)
+                    super::date_spawn::compact_date_text(end, &state.locale)
                 })
             } else {
-                let start = state.selection.start();
-                format!("{:04}-{:02}-{:02}", start.year, start.month, start.day)
+                super::date_spawn::compact_date_text(state.selection.start(), &state.locale)
             };
             if field_state.value != formatted {
                 field_state.value = formatted;
@@ -1049,6 +993,12 @@ impl DatePickerVisuals<'_, '_> {
                 field_state.selection = None;
                 field_state.error_text.clear();
                 field_state.error_decoration = false;
+            } else if field_state.focused && field_state.selection.is_none() {
+                // The autofocused input field opens with its text
+                // selected (Flutter's auto-select on focus); the
+                // focus-acquired selection shows no toolbar.
+                field_state.select_all();
+                field_state.selection_toolbar_override = Some(false);
             }
         }
 
@@ -1085,6 +1035,7 @@ impl DatePickerVisuals<'_, '_> {
         commands.entity(picker).insert(Md3DateVisualSnapshot {
             state: state.clone(),
             input_invalid,
+            scheme,
         });
     }
 }
@@ -1177,7 +1128,13 @@ pub(in crate::components::selection) fn sync_date_picker_visuals_system(
         // arrow move must never gate out even when it stays on the
         // visible month (`state` then still equals the snapshot): the
         // queued focus move below is the whole point of the nav.
-        if nav_target.is_none() && visuals.snapshot_current(picker, &state) {
+        if nav_target.is_none()
+            && visuals.snapshot_current(
+                picker,
+                &state,
+                theme.as_deref().map(Md3Theme::color_scheme).as_ref(),
+            )
+        {
             continue;
         }
         // Clone the small state so the component borrow is released before
@@ -1212,8 +1169,8 @@ pub(in crate::components::selection) fn sync_date_picker_visuals_system(
     }
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
-    visuals.advance_page_slides(dt_secs, reduced_motion);
-    visuals.advance_containers(dt_secs, reduced_motion);
+    visuals.advance_page_slides(dt_secs, reduced_motion, &mut commands);
+    visuals.advance_containers(dt_secs, reduced_motion, &mut commands);
 }
 
 #[cfg(test)]

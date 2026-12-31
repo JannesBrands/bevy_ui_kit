@@ -38,8 +38,9 @@ pub(crate) enum Md3BuiltInLabel {
     SelectTime,
     /// Input-mode time-picker help headline.
     EnterTime,
-    /// Date text-input field label.
-    Date,
+    /// Date-picker input-presentation field label
+    /// (`MaterialLocalizations.dateInputLabel`).
+    EnterDate,
     /// Hour input field label.
     Hour,
     /// Minute input field label.
@@ -153,7 +154,7 @@ const fn english(label: Md3BuiltInLabel) -> &'static str {
         Md3BuiltInLabel::TimePicker => "Time picker",
         Md3BuiltInLabel::SelectTime => "Select time",
         Md3BuiltInLabel::EnterTime => "Enter time",
-        Md3BuiltInLabel::Date => "Date",
+        Md3BuiltInLabel::EnterDate => "Enter Date",
         Md3BuiltInLabel::Hour => "Hour",
         Md3BuiltInLabel::Minute => "Minute",
         Md3BuiltInLabel::Cut => "Cut",
@@ -210,7 +211,7 @@ const fn german(label: Md3BuiltInLabel) -> &'static str {
         Md3BuiltInLabel::TimePicker => "Zeitauswahl",
         Md3BuiltInLabel::SelectTime => "Zeit auswählen",
         Md3BuiltInLabel::EnterTime => "Uhrzeit eingeben",
-        Md3BuiltInLabel::Date => "Datum",
+        Md3BuiltInLabel::EnterDate => "Datum eingeben",
         Md3BuiltInLabel::Hour => "Stunde",
         Md3BuiltInLabel::Minute => "Minute",
         Md3BuiltInLabel::Cut => "Ausschneiden",
@@ -267,7 +268,7 @@ const fn arabic(label: Md3BuiltInLabel) -> &'static str {
         Md3BuiltInLabel::TimePicker => "منتقي الوقت",
         Md3BuiltInLabel::SelectTime => "اختر الوقت",
         Md3BuiltInLabel::EnterTime => "أدخل الوقت",
-        Md3BuiltInLabel::Date => "التاريخ",
+        Md3BuiltInLabel::EnterDate => "أدخل التاريخ",
         Md3BuiltInLabel::Hour => "ساعة",
         Md3BuiltInLabel::Minute => "دقيقة",
         Md3BuiltInLabel::Cut => "قص",

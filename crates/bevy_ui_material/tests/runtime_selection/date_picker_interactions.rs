@@ -1,5 +1,6 @@
 use super::common::{
     activate, background_token, current_theme, has_text, interaction, root, test_app, text_token,
+    tick,
 };
 
 use super::{click_pointer, descendants, labeled_descendant, observe_activate};
@@ -10,6 +11,7 @@ use bevy::ecs::observer::On;
 use std::assert_matches;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use bevy::prelude::Node;
 
@@ -266,6 +268,9 @@ fn date_picker_month_arrows_page_the_calendar() {
         None,
         "July 15 is not the selected June date"
     );
+    // The outgoing June page slides out over 200 ms beside July
+    // (Flutter's PageView); once the slide lands its cells are gone.
+    tick(&mut app, Duration::from_millis(250));
     assert!(
         descendants(&app, picker).into_iter().all(|entity| {
             app.world()
@@ -298,6 +303,9 @@ fn date_picker_month_arrows_page_the_calendar() {
     app.update();
     assert!(has_text(&app, picker, "February 2026"));
     let _ = labeled_descendant(&app, picker, "Sunday, Feb 1, 2026");
+    // The June page slides out over 200 ms beside February; once
+    // the slide lands the stale June cells are gone.
+    tick(&mut app, Duration::from_millis(250));
     assert!(
         descendants(&app, picker).into_iter().all(|entity| {
             app.world()
@@ -517,6 +525,9 @@ fn date_picker_cancel_restores_the_month_and_rebuilds_the_grid() {
     assert_eq!((state.visible_year, state.visible_month), (2026, 1));
     assert!(has_text(&app, picker, "January 2026"));
     let _ = labeled_descendant(&app, picker, "Thursday, Jan 15, 2026");
+    // The February page slides out over 200 ms after the cancel
+    // restores January; once it lands its cells are gone.
+    tick(&mut app, Duration::from_millis(250));
     assert!(
         descendants(&app, picker).into_iter().all(|entity| {
             app.world()

@@ -3,12 +3,11 @@
 use super::common::{
     ARROW_DROP_DOWN_GLYPH, CHEVRON_LEFT_GLYPH, CHEVRON_RIGHT_GLYPH, DATE_PICKER_CELL_DP,
     DATE_PICKER_COLUMN_PERCENT, DATE_PICKER_HEADER_DP, DATE_PICKER_ICON_DP, DATE_PICKER_NAV_DP,
-    DATE_PICKER_YEAR_PAGE_YEARS, Md3DatePageSlide, date_grid_pad_dp, date_grid_row_dp,
-    spawn_picker_row, spawn_picker_text,
+    Md3DatePageSlide, date_grid_pad_dp, date_grid_row_dp, spawn_picker_row, spawn_picker_text,
 };
 use super::date_actions::{
     on_date_day_activated, on_date_input_submitted, on_date_mode_toggled, on_date_month_step,
-    on_date_year_picked, on_date_year_toggled,
+    on_date_year_toggled,
 };
 use super::date_state::{
     Md3DatePickerSelection, Md3DatePickerState, date_headline, date_key, date_semantics_label,
@@ -16,16 +15,19 @@ use super::date_state::{
 };
 use super::date_visuals::{
     Md3DateBandCell, Md3DateDayCell, Md3DateGrid, Md3DateHeader, Md3DateHeadline,
-    Md3DateInputField, Md3DateModeToggle, Md3DateMonthStep, Md3DateYearCell, Md3DateYearToggle,
+    Md3DateInputAutoSelect, Md3DateInputField, Md3DateModeToggle, Md3DateMonthRow,
+    Md3DateMonthStep, Md3DateYearToggle,
 };
-use crate::components::text_inputs::Md3TextField;
+use super::date_year_spawn::spawn_date_years;
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
+use crate::components::text_inputs::{Md3TextField, Md3TextFieldState, Md3TextFieldVariant};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::events::Md3Date;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
-use crate::foundations::component_themes_more::Md3DatePickerDayKind;
+use crate::foundations::component_themes_more::{Md3DatePickerDayKind, Md3DatePickerThemeData};
+use crate::foundations::state_layer::srgb_matched_color;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
 use crate::foundations::typography::TypeScaleToken;
 use bevy::ecs::entity::Entity;
@@ -38,7 +40,7 @@ use bevy::prelude::{Color, Text, TextColor};
 use bevy::text::{FontSize, Justify, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, FlexDirection, InteractionDisabled,
-    JustifyContent, Node, UiRect, UiTransform, Val,
+    JustifyContent, Node, PositionType, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 
@@ -56,6 +58,10 @@ pub(super) fn spawn_date_cell(commands: &mut Commands, parent: Entity, row_dp: f
                 flex_shrink: 0.0,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
+                // Flutter's grid tiles clip their children to the
+                // tile rect, so squashed rows cut the glyphs
+                // instead of overflowing into the next row.
+                overflow: bevy::ui::Overflow::clip(),
                 ..Node::default()
             },
             BackgroundColor(Color::NONE),
@@ -73,6 +79,7 @@ pub(super) fn spawn_date_day(
     state: &Md3DatePickerState,
     picker: Entity,
     date: Md3Date,
+    cell_dp: f32,
 ) -> Entity {
     let scheme = theme.color_scheme();
     // WP-31/THEME-03: themed day roles (the builder passes the
@@ -82,12 +89,14 @@ pub(super) fn spawn_date_day(
     // Bounds-first paint (WP-9/DP2): a selected day outside the
     // constraints paints disabled, never selected.
     let selected = enabled && is_selected_date(state, date);
-    // Flutter outlines today's circle unless it is already selected
-    // (`calendar_date_picker.dart` `_DayPainter`).
+    // Flutter outlines today's circle: in `primary` normally, and
+    // in `onPrimary` inside the filled circle when today is the
+    // selected day (measured 1dp ring at the circle edge in the
+    // reference render).
     let today_date = state
         .today
         .is_some_and(|today| date_key(today) == date_key(date));
-    let today = !selected && today_date;
+    let today = enabled && today_date;
     let kind = if !enabled {
         Md3DatePickerDayKind::Disabled
     } else if selected {
@@ -101,6 +110,11 @@ pub(super) fn spawn_date_day(
     };
     let (background_token, text_token) = picker_theme.resolve_day(kind);
     let (today_border_token, today_border_width) = picker_theme.today_border();
+    let today_ring_token = if selected {
+        SemanticToken::OnPrimary
+    } else {
+        today_border_token
+    };
 
     let mut meta =
         Md3A11yMeta::new(Md3A11yRole::Button).with_label(date_semantics_label(state, date));
@@ -120,23 +134,23 @@ pub(super) fn spawn_date_day(
         },
         meta,
         Node {
-            width: Val::Px(DATE_PICKER_CELL_DP),
-            height: Val::Px(DATE_PICKER_CELL_DP),
-            min_width: Val::Px(DATE_PICKER_CELL_DP),
-            min_height: Val::Px(DATE_PICKER_CELL_DP),
+            width: Val::Px(cell_dp),
+            height: Val::Px(cell_dp),
+            min_width: Val::Px(cell_dp),
+            min_height: Val::Px(cell_dp),
             border: if today {
                 UiRect::all(Val::Px(today_border_width))
             } else {
                 UiRect::ZERO
             },
-            border_radius: BorderRadius::all(Val::Px(DATE_PICKER_CELL_DP / 2.0)),
+            border_radius: BorderRadius::all(Val::Px(cell_dp / 2.0)),
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
             ..Node::default()
         },
         BackgroundColor(background_token.map_or(Color::NONE, |token| scheme.color(token))),
         BorderColor::all(if today {
-            scheme.color(today_border_token)
+            scheme.color(today_ring_token)
         } else {
             Color::NONE
         }),
@@ -147,7 +161,7 @@ pub(super) fn spawn_date_day(
         day.insert(ThemeBackgroundColor::new(token));
     }
     if today {
-        day.insert(ThemeBorderColor::new(today_border_token));
+        day.insert(ThemeBorderColor::new(today_ring_token));
     }
     if !enabled {
         day.insert((InteractionDisabled, Md3Disabled));
@@ -163,7 +177,9 @@ pub(super) fn spawn_date_day(
         theme,
         date.day.to_string(),
         text_token,
-        picker_theme.day_style.unwrap_or(TypeScaleToken::BodyMedium),
+        // Flutter's M3 `dayStyle` default is `bodyLarge`
+        // (`date_picker_theme.dart` `_DatePickerDefaultsM3`).
+        picker_theme.day_style.unwrap_or(TypeScaleToken::BodyLarge),
     );
     day_id
 }
@@ -213,13 +229,40 @@ pub(super) fn spawn_date_icon(
         .id()
 }
 
+/// Returns Flutter's default sub-header foreground colour
+/// (`onSurface` at 60 %, `date_picker_theme.dart` M3 defaults),
+/// sRGB-matched over the picker surface fill.
+fn subheader_blend_color(theme: &Md3Theme, picker_theme: &Md3DatePickerThemeData) -> Color {
+    let scheme = theme.color_scheme();
+    let backdrop = scheme.color(
+        picker_theme
+            .background_color
+            .unwrap_or(SemanticToken::SurfaceContainerHigh),
+    );
+    srgb_matched_color(scheme.on_surface, backdrop, 0.60)
+}
+
+/// Repaints `entity`'s text with an explicit colour, dropping the
+/// theme-token binding (the disabled-colour precedent).
+fn patch_text_color(commands: &mut Commands, entity: Entity, color: Color) {
+    commands
+        .entity(entity)
+        .remove::<ThemeTextColor>()
+        .insert(TextColor(color));
+}
+
 /// Spawns one 48 dp header icon button that pages the calendar by a month.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "cohesive spawn inputs: parent/theme/owner/direction plus the sub-header colour override"
+)]
 pub(super) fn spawn_date_month_button(
     commands: &mut Commands,
     parent: Entity,
     theme: &Md3Theme,
     picker: Entity,
     forward: bool,
+    icon_color: Option<Color>,
 ) -> Entity {
     // WP-13/X3: under RTL the chevron glyphs mirror (previous points
     // right, next points left); the actions/labels stay semantic.
@@ -273,7 +316,7 @@ pub(super) fn spawn_date_month_button(
             ChildOf(parent),
         ))
         .id();
-    let _ = spawn_date_icon(
+    let glyph_entity = spawn_date_icon(
         commands,
         button,
         theme,
@@ -281,6 +324,9 @@ pub(super) fn spawn_date_month_button(
         glyph,
         SemanticToken::OnSurfaceVariant,
     );
+    if let Some(color) = icon_color {
+        patch_text_color(commands, glyph_entity, color);
+    }
     commands.entity(button).observe(on_date_month_step);
     button
 }
@@ -388,55 +434,140 @@ pub(super) fn spawn_date_header(
         ));
     }
 
+    // Flutter's portrait dialog header (`_DatePickerHeader`,
+    // `date_picker.dart:892,984-1005`): a 120 dp box padded start 24 /
+    // end 12 / bottom 12 holding the help text 16 dp from the top, a
+    // flexible gap, and the headline row (title + entry-mode toggle).
+    // The legacy column (landscape modal spawns) keeps its rows.
+    let portrait_header = state.mode.is_modal() && !state.dialog_orientation.is_landscape();
     if state.mode.is_modal() {
         let help_text = state
             .help_text
             .as_deref()
             .unwrap_or_else(|| md3_builtin_label(&theme.locale, Md3BuiltInLabel::SelectDate));
-        let _ = spawn_picker_text(
-            commands,
-            block,
-            theme,
-            help_text,
-            picker_theme
-                .header_foreground_color
-                .unwrap_or(SemanticToken::OnSurfaceVariant),
-            picker_theme
-                .header_help_style
-                .unwrap_or(TypeScaleToken::LabelMedium),
+        let help_style = picker_theme
+            .header_help_style
+            .unwrap_or(TypeScaleToken::LabelLarge);
+        let headline_style = picker_theme.header_headline_style.unwrap_or(
+            if matches!(state.selection, Md3DatePickerSelection::Range(..)) {
+                TypeScaleToken::HeadlineSmall
+            } else {
+                TypeScaleToken::HeadlineLarge
+            },
         );
-        let headline_row = commands
-            .spawn((
+        let foreground = picker_theme.header_foreground_color;
+        let (help_parent, headline_parent) = if portrait_header {
+            let header_box = commands
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        height: Val::Px(120.0),
+                        flex_shrink: 0.0,
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::FlexStart,
+                        padding: UiRect {
+                            left: Val::Px(24.0),
+                            right: Val::Px(12.0),
+                            bottom: Val::Px(12.0),
+                            ..UiRect::default()
+                        },
+                        ..Node::default()
+                    },
+                    ChildOf(block),
+                ))
+                .id();
+            commands.spawn((
                 Node {
-                    width: Val::Percent(100.0),
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::SpaceBetween,
+                    width: Val::Px(0.0),
+                    height: Val::Px(16.0),
+                    flex_shrink: 0.0,
                     ..Node::default()
                 },
-                ChildOf(block),
-            ))
-            .id();
+                ChildOf(header_box),
+            ));
+            let help = spawn_picker_text(
+                commands,
+                header_box,
+                theme,
+                help_text,
+                foreground.unwrap_or(SemanticToken::OnSurfaceVariant),
+                help_style,
+            );
+            commands
+                .entity(help)
+                .insert(TextLayout::justify(Justify::Left));
+            commands.spawn((
+                Node {
+                    width: Val::Px(0.0),
+                    height: Val::Px(0.0),
+                    flex_grow: 1.0,
+                    flex_shrink: 1.0,
+                    ..Node::default()
+                },
+                ChildOf(header_box),
+            ));
+            let row = commands
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::SpaceBetween,
+                        ..Node::default()
+                    },
+                    ChildOf(header_box),
+                ))
+                .id();
+            (header_box, row)
+        } else {
+            let _ = spawn_picker_text(
+                commands,
+                block,
+                theme,
+                help_text,
+                foreground.unwrap_or(SemanticToken::OnSurfaceVariant),
+                help_style,
+            );
+            let row = commands
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::SpaceBetween,
+                        ..Node::default()
+                    },
+                    ChildOf(block),
+                ))
+                .id();
+            (block, row)
+        };
         let headline = spawn_picker_text(
             commands,
-            headline_row,
+            headline_parent,
             theme,
             date_headline(state),
-            picker_theme
-                .header_foreground_color
-                .unwrap_or(SemanticToken::OnSurface),
-            picker_theme
-                .header_headline_style
-                .unwrap_or(TypeScaleToken::HeadlineMedium),
+            // Flutter's M3 header foreground is `onSurfaceVariant`
+            // for both the help text and the headline
+            // (`date_picker_theme.dart` defaults).
+            foreground.unwrap_or(SemanticToken::OnSurfaceVariant),
+            headline_style,
         );
+        if portrait_header {
+            commands
+                .entity(headline)
+                .insert(TextLayout::justify(Justify::Left));
+        }
         commands.entity(headline).insert(Md3DateHeadline { picker });
+        let _ = help_parent;
         if state.has_input_toggle() {
-            let _ = spawn_date_mode_toggle(commands, headline_row, theme, state, picker);
+            let _ = spawn_date_mode_toggle(commands, headline_parent, theme, state, picker);
         }
     }
 
     let header = commands
         .spawn((
+            Md3DateMonthRow { picker },
             Node {
                 width: Val::Percent(100.0),
                 height: Val::Px(DATE_PICKER_HEADER_DP),
@@ -444,8 +575,17 @@ pub(super) fn spawn_date_header(
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::SpaceBetween,
+                // Hidden in the input presentation (the sync keeps
+                // this in step on toggles).
+                display: if state.input_active() {
+                    bevy::ui::Display::None
+                } else {
+                    bevy::ui::Display::Flex
+                },
                 padding: UiRect {
-                    left: Val::Px(16.0),
+                    // The portrait dialog's month row sits on the grid's
+                    // 12 dp padding; legacy surfaces keep 16 dp.
+                    left: Val::Px(if portrait_header { 12.0 } else { 16.0 }),
                     right: Val::Px(4.0),
                     ..UiRect::default()
                 },
@@ -480,6 +620,12 @@ pub(super) fn spawn_date_header(
         ))
         .id();
     commands.entity(title_row).observe(on_date_year_toggled);
+    // Flutter's month title is the `titleSmall` toggle-button style in
+    // the sub-header foreground (`onSurface` at 60 % by default).
+    let subheader_override = picker_theme
+        .sub_header_foreground_color
+        .is_none()
+        .then(|| subheader_blend_color(theme, &picker_theme));
     let title = spawn_picker_text(
         commands,
         title_row,
@@ -487,12 +633,14 @@ pub(super) fn spawn_date_header(
         format!("{} {}", state.month_name(), state.visible_year),
         picker_theme
             .sub_header_foreground_color
-            .or(picker_theme.header_foreground_color)
             .unwrap_or(SemanticToken::OnSurface),
-        TypeScaleToken::TitleMedium,
+        TypeScaleToken::TitleSmall,
     );
+    if let Some(color) = subheader_override {
+        patch_text_color(commands, title, color);
+    }
     commands.entity(title).insert(Md3DateHeader { picker });
-    let _ = spawn_date_icon(
+    let caret = spawn_date_icon(
         commands,
         title_row,
         theme,
@@ -500,6 +648,9 @@ pub(super) fn spawn_date_header(
         ARROW_DROP_DOWN_GLYPH,
         SemanticToken::OnSurfaceVariant,
     );
+    if let Some(color) = subheader_override {
+        patch_text_color(commands, caret, color);
+    }
 
     let nav = commands
         .spawn((
@@ -512,12 +663,34 @@ pub(super) fn spawn_date_header(
             ChildOf(header),
         ))
         .id();
-    let _ = spawn_date_month_button(commands, nav, theme, picker, false);
-    let _ = spawn_date_month_button(commands, nav, theme, picker, true);
+    let _ = spawn_date_month_button(commands, nav, theme, picker, false, subheader_override);
+    let _ = spawn_date_month_button(commands, nav, theme, picker, true, subheader_override);
 
-    // WP-31/THEME-03: the themed divider spawns only when set (the
-    // previous layout carries none).
-    if let Some(token) = picker_theme.divider_color {
+    if portrait_header {
+        // Flutter's portrait dialog puts a 1 dp divider under the
+        // 120 dp header (`Divider(height: 0)`, `date_picker.dart:793`):
+        // the line sits on the header's bottom edge without taking
+        // layout space, so it spawns absolutely over the seam.
+        let scheme = theme.color_scheme();
+        let token = picker_theme
+            .divider_color
+            .unwrap_or(SemanticToken::OutlineVariant);
+        commands.spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Px(1.0),
+                position_type: PositionType::Absolute,
+                top: Val::Px(119.0),
+                ..Node::default()
+            },
+            BackgroundColor(scheme.color(token)),
+            ThemeBackgroundColor::new(token),
+            Pickable::IGNORE,
+            ChildOf(block),
+        ));
+    } else if let Some(token) = picker_theme.divider_color {
+        // WP-31/THEME-03: the themed divider spawns only when set (the
+        // previous layout carries none).
         let scheme = theme.color_scheme();
         commands.spawn((
             Node {
@@ -536,117 +709,86 @@ pub(super) fn spawn_date_header(
     block
 }
 
-/// Spawns one year-grid button: a 52 dp tall cell in a three-column
-/// row; the visible year paints in `primary`, others `onSurface`.
-fn spawn_date_year_button(
-    commands: &mut Commands,
-    parent: Entity,
-    theme: &Md3Theme,
-    state: &Md3DatePickerState,
-    picker: Entity,
-    year: i32,
-) -> Entity {
-    let selected = year == state.visible_year;
-    // WP-31/THEME-03: themed year roles.
-    let picker_theme = theme.date_picker_theme.clone().unwrap_or_default();
-    let token = if selected {
-        picker_theme
-            .selected_year_foreground_color
-            .unwrap_or(SemanticToken::Primary)
-    } else {
-        picker_theme
-            .year_foreground_color
-            .unwrap_or(SemanticToken::OnSurface)
+/// Formats `date` in the locale's compact form (the text Flutter's
+/// `InputDatePickerFormField` shows), falling back to ISO for dates
+/// the civil calendar cannot represent.
+/// Formats `date` the way Flutter's `formatCompactDate` does: the
+/// locale's compact numeric order with zero-padded month/day and a
+/// four-digit year (`05/22/2024` in `en_US`), expanding the
+/// foundation's short ICU form (`5/22/24`). Separators and field
+/// order come from the locale's compact pattern.
+pub(super) fn compact_date_text(
+    date: Md3Date,
+    locale: &bevy_ui_foundation::date::Locale,
+) -> String {
+    let Some(civil) = date.to_civil_jiff() else {
+        return format!("{:04}-{:02}-{:02}", date.year, date.month, date.day);
     };
-    let mut a11y = Md3A11yMeta::new(Md3A11yRole::Button).with_label(year.to_string());
-    if selected {
-        a11y = a11y.with_selected();
-    }
-    let button = commands
-        .spawn((
-            UiWidgetButton,
-            Md3DateYearCell { picker, year },
-            PickingInteraction::default(),
-            (TabIndex(0), Md3FocusRing::new()),
-            Md3InteractionState {
-                selected,
-                ..Md3InteractionState::new()
-            },
-            a11y,
-            Node {
-                width: Val::Percent(100.0 / 3.0),
-                height: Val::Px(52.0),
-                flex_shrink: 0.0,
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                ..Node::default()
-            },
-            BackgroundColor(Color::NONE),
-            ThemeTextColor::new(token),
-            ChildOf(parent),
-        ))
-        .id();
-    spawn_picker_text(
-        commands,
-        button,
-        theme,
-        year.to_string(),
-        token,
-        picker_theme.year_style.unwrap_or(TypeScaleToken::BodyLarge),
-    );
-    commands.entity(button).observe(on_date_year_picked);
-    button
+    let compact = bevy_ui_foundation::date::format_date_compact(civil, locale);
+    pad_compact_runs(&compact, date, locale)
 }
 
-/// Spawns one inert filler cell for the short last year row.
-///
-/// Ten years in three columns leave the last row one cell short;
-/// the filler keeps its width and column so the year above stays
-/// aligned. It carries no button, focus, picking, or a11y so it is
-/// never interacted with or announced.
-fn spawn_date_year_placeholder(commands: &mut Commands, parent: Entity) {
-    commands.spawn((
-        Node {
-            width: Val::Percent(100.0 / 3.0),
-            height: Val::Px(52.0),
-            flex_shrink: 0.0,
-            ..Node::default()
-        },
-        BackgroundColor(Color::NONE),
-        Pickable::IGNORE,
-        ChildOf(parent),
-    ));
-}
-
-/// Spawns the year grid (WP-10/DP3): one decade page of ten years
-/// in three columns of 52 dp rows, the last row padded with inert
-/// placeholders; the header chevrons page decades while it shows.
-fn spawn_date_years(
-    commands: &mut Commands,
-    container: Entity,
-    theme: &Md3Theme,
-    state: &Md3DatePickerState,
-    picker: Entity,
-) {
-    let decade = state.decade_start();
-    for row_offset in [0, 3, 6, 9] {
-        let row = spawn_picker_row(commands, container, 0.0);
-        for column in 0..3 {
-            if row_offset + column < DATE_PICKER_YEAR_PAGE_YEARS {
-                let year = decade + row_offset + column;
-                let _ = spawn_date_year_button(commands, row, theme, state, picker, year);
-            } else {
-                spawn_date_year_placeholder(commands, row);
+/// Zero-pads the numeric runs of a compact date string to Flutter's
+/// `formatCompactDate` widths (month/day two digits, year four),
+/// keeping the locale's separators and field order.
+fn pad_compact_runs(
+    compact: &str,
+    date: Md3Date,
+    locale: &bevy_ui_foundation::date::Locale,
+) -> String {
+    let bytes = compact.as_bytes();
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index].is_ascii_digit() {
+            let start = index;
+            while index < bytes.len() && bytes[index].is_ascii_digit() {
+                index += 1;
             }
+            runs.push((start, index));
+        } else {
+            index += 1;
         }
     }
+    if runs.len() != 3 {
+        return compact.to_owned();
+    }
+    let year_first = matches!(locale.language(), "ja" | "zh" | "ko" | "hu");
+    let day_first = super::date_state::numeric_date_is_day_first(locale);
+    let month = format!("{:02}", date.month);
+    let day = format!("{:02}", date.day);
+    let year = format!("{:04}", date.year);
+    let fields: [&str; 3] = if year_first {
+        if day_first {
+            [&year, &day, &month]
+        } else {
+            [&year, &month, &day]
+        }
+    } else if day_first {
+        [&day, &month, &year]
+    } else {
+        [&month, &day, &year]
+    };
+    let mut padded = String::with_capacity(compact.len() + 4);
+    let mut cursor = 0;
+    for ((start, end), field) in runs.iter().zip(fields.iter()) {
+        padded.push_str(&compact[cursor..*start]);
+        padded.push_str(field);
+        cursor = *end;
+    }
+    padded.push_str(&compact[cursor..]);
+    padded
 }
 
 /// Spawns one input-presentation text field of a date picker.
 ///
-/// Start/single fields carry the start date; range end fields
-/// (`is_end`) carry the range end (empty while incomplete). Both
-/// commit through [`on_date_input_submitted`].
+/// Mirrors Flutter's `InputDatePickerFormField` in the dialog input
+/// presentation: an outlined field labelled from the locale's date
+/// input label, carrying the compact formatted date, autofocused
+/// with its text selected (`date_picker.dart` input form). Start/
+/// single fields carry the start date; range end fields (`is_end`)
+/// carry the range end (empty while incomplete). Both commit
+/// through [`on_date_input_submitted`].
 fn spawn_date_input_field(
     commands: &mut Commands,
     container: Entity,
@@ -655,32 +797,36 @@ fn spawn_date_input_field(
     picker: Entity,
     is_end: bool,
 ) {
-    let (label, value) = if is_end {
+    let (label, date) = if is_end {
         (
             md3_builtin_label(&theme.locale, Md3BuiltInLabel::EndDate),
-            state.selection.end().map_or_else(String::new, |end| {
-                format!("{:04}-{:02}-{:02}", end.year, end.month, end.day)
-            }),
+            state.selection.end(),
         )
     } else if matches!(state.selection, Md3DatePickerSelection::Range(_, _)) {
-        let start = state.selection.start();
         (
             md3_builtin_label(&theme.locale, Md3BuiltInLabel::StartDate),
-            format!("{:04}-{:02}-{:02}", start.year, start.month, start.day),
+            Some(state.selection.start()),
         )
     } else {
-        let start = state.selection.start();
         (
-            md3_builtin_label(&theme.locale, Md3BuiltInLabel::Date),
-            format!("{:04}-{:02}-{:02}", start.year, start.month, start.day),
+            md3_builtin_label(&theme.locale, Md3BuiltInLabel::EnterDate),
+            Some(state.selection.start()),
         )
     };
+    let value = date.map_or_else(String::new, |day| compact_date_text(day, &theme.locale));
+    let placeholder = compact_date_text(
+        date.unwrap_or_else(|| state.selection.start()),
+        &theme.locale,
+    );
     let mut field_entity = None;
     commands.entity(container).with_children(|child| {
         field_entity = Some(
             Md3TextField::new(label)
+                .variant(Md3TextFieldVariant::Outlined)
                 .value(value)
-                .placeholder("YYYY-MM-DD")
+                .placeholder(placeholder)
+                .autofocus(!is_end)
+                .select_all_on_focus(!is_end)
                 .spawn(child, theme),
         );
     });
@@ -693,7 +839,72 @@ fn spawn_date_input_field(
                 is_end,
             })
             .observe(on_date_input_submitted);
+        if !is_end {
+            // The sync keeps re-asserting the opening selection
+            // until one survives a frame (see Md3DateInputAutoSelect).
+            commands
+                .entity(field)
+                .insert(Md3DateInputAutoSelect { picker });
+        }
+        // Flutter's autofocused input field opens with its text
+        // selected; mirror that once the spawn lands.
+        commands.queue(move |world: &mut bevy::ecs::world::World| {
+            if let Some(mut field_state) = world.get_mut::<Md3TextFieldState>(field) {
+                field_state.select_all();
+                field_state.selection_toolbar_override = Some(false);
+            }
+        });
     }
+}
+
+/// Spawns one weekday header row (seven localized narrow columns)
+/// under `parent` and returns the row plus its label entities.
+/// Shared by the calendar spawn and the month-slide outgoing page.
+pub(super) fn spawn_weekday_row(
+    commands: &mut Commands,
+    parent: Entity,
+    theme: &Md3Theme,
+    state: &Md3DatePickerState,
+    rtl: bool,
+    row_dp: f32,
+    page_padded: bool,
+) -> (Entity, Vec<Entity>) {
+    let weekday_row = spawn_picker_row(commands, parent, 0.0);
+    commands.entity(weekday_row).insert(UiTransform::default());
+    // The weekday row rides inside the month page, which carries
+    // the page's 12dp (portrait) horizontal padding. Rows spawned
+    // directly into the clip viewport inset themselves; rows
+    // spawned into the outgoing overlay inherit the overlay's
+    // page padding instead.
+    if page_padded {
+        let page_pad_dp = date_grid_pad_dp(state.dialog_orientation);
+        commands.queue(move |world: &mut bevy::ecs::world::World| {
+            if let Some(mut node) = world.get_mut::<Node>(weekday_row) {
+                node.padding = UiRect::horizontal(Val::Px(page_pad_dp));
+            }
+        });
+    }
+    let mut weekday_label_entities: Vec<Entity> = Vec::new();
+    // WP-31/THEME-03: themed weekday roles.
+    let picker_theme = theme.date_picker_theme.clone().unwrap_or_default();
+    for label in state.weekday_labels_visual(rtl) {
+        let cell = spawn_date_cell(commands, weekday_row, row_dp);
+        weekday_label_entities.push(spawn_picker_text(
+            commands,
+            cell,
+            theme,
+            label,
+            // Flutter's M3 `weekdayStyle` default is `bodyLarge` in
+            // `onSurface` (`date_picker_theme.dart`).
+            picker_theme
+                .weekday_foreground_color
+                .unwrap_or(SemanticToken::OnSurface),
+            picker_theme
+                .weekday_style
+                .unwrap_or(TypeScaleToken::BodyLarge),
+        ));
+    }
+    (weekday_row, weekday_label_entities)
 }
 
 /// Spawns the content subtree of a date picker into its content
@@ -717,9 +928,39 @@ pub(super) fn spawn_date_content(
     picker: Entity,
 ) {
     if state.input_active() {
-        spawn_date_input_field(commands, container, theme, state, picker, false);
-        if matches!(state.selection, Md3DatePickerSelection::Range(_, _)) {
-            spawn_date_input_field(commands, container, theme, state, picker, true);
+        // Flutter's portrait input form (`_inputFormPortraitHeight` =
+        // 98 dp, `date_picker.dart:52,662-668`) centres the outlined
+        // field in a 98 dp band padded 24 dp horizontally.
+        let portrait_single = state.mode.is_modal()
+            && !state.dialog_orientation.is_landscape()
+            && matches!(state.selection, Md3DatePickerSelection::Single(_));
+        let fields: &[bool] = if matches!(state.selection, Md3DatePickerSelection::Range(..)) {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        for &is_end in fields {
+            if portrait_single {
+                let wrapper = commands
+                    .spawn((
+                        Node {
+                            width: Val::Percent(100.0),
+                            flex_direction: FlexDirection::Column,
+                            padding: UiRect {
+                                left: Val::Px(24.0),
+                                right: Val::Px(24.0),
+                                top: Val::Px(21.0),
+                                bottom: Val::Px(21.0),
+                            },
+                            ..Node::default()
+                        },
+                        ChildOf(container),
+                    ))
+                    .id();
+                spawn_date_input_field(commands, wrapper, theme, state, picker, is_end);
+            } else {
+                spawn_date_input_field(commands, container, theme, state, picker, is_end);
+            }
         }
         return;
     }
@@ -734,10 +975,29 @@ pub(super) fn spawn_date_content(
             Node {
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
-                padding: UiRect::horizontal(Val::Px(date_grid_pad_dp(state.dialog_orientation))),
                 ..Node::default()
             },
             ChildOf(container),
+        ))
+        .id();
+
+    // The weekday row and day grid slide together during a month
+    // page change: Flutter's `PageView` viewport spans the whole
+    // dialog surface and clips at the surface edges, while each
+    // page carries its own 12dp horizontal padding
+    // (`_monthPickerHorizontalPaddingPortraitM3`,
+    // `calendar_date_picker.dart`). The pages below therefore pad
+    // the weekday row and the day grid themselves; the clip area
+    // is the full surface width.
+    let clip_area = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Column,
+                overflow: bevy::ui::Overflow::clip(),
+                ..Node::default()
+            },
+            ChildOf(calendar),
         ))
         .id();
 
@@ -745,25 +1005,10 @@ pub(super) fn spawn_date_content(
     // `calendar_grid()`, ordered from the first weekday of the locale.
     // WP-13/X3: under RTL the columns mirror (visual order reversed).
     let rtl = theme.direction.is_rtl();
-    let weekday_row = spawn_picker_row(commands, calendar, 0.0);
-    let mut weekday_label_entities: Vec<Entity> = Vec::new();
-    // WP-31/THEME-03: themed weekday roles.
+    let (weekday_row, weekday_label_entities) =
+        spawn_weekday_row(commands, clip_area, theme, state, rtl, row_dp, true);
+    // WP-31/THEME-03: themed range band role for the day slots below.
     let picker_theme = theme.date_picker_theme.clone().unwrap_or_default();
-    for label in state.weekday_labels_visual(rtl) {
-        let cell = spawn_date_cell(commands, weekday_row, row_dp);
-        weekday_label_entities.push(spawn_picker_text(
-            commands,
-            cell,
-            theme,
-            label,
-            picker_theme
-                .weekday_foreground_color
-                .unwrap_or(SemanticToken::OnSurfaceVariant),
-            picker_theme
-                .weekday_style
-                .unwrap_or(TypeScaleToken::BodySmall),
-        ));
-    }
 
     // Six week rows of seven cells. In-month days become headless-safe
     // buttons; adjacent-month cells stay blank like Flutter's calendar.
@@ -776,6 +1021,8 @@ pub(super) fn spawn_date_content(
                 cells: Vec::new(),
                 bands: Vec::new(),
                 weekday_labels: Vec::new(),
+                weekday_row: Some(weekday_row),
+                outgoing_page: None,
             },
             Md3DatePageSlide {
                 from_offset_dp: 0.0,
@@ -786,9 +1033,13 @@ pub(super) fn spawn_date_content(
             Node {
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
+                // The page's own horizontal padding: the viewport
+                // is the full surface width, the page content sits
+                // 12dp (portrait) inside it.
+                padding: UiRect::horizontal(Val::Px(date_grid_pad_dp(state.dialog_orientation))),
                 ..Node::default()
             },
-            ChildOf(calendar),
+            ChildOf(clip_area),
         ))
         .id();
     let grid = state.calendar_grid();
@@ -817,7 +1068,15 @@ pub(super) fn spawn_date_content(
                     ));
                 }
                 grid_bands.push(slot);
-                let day_entity = spawn_date_day(commands, slot, theme, state, picker, *date);
+                let day_entity = spawn_date_day(
+                    commands,
+                    slot,
+                    theme,
+                    state,
+                    picker,
+                    *date,
+                    super::common::date_day_cell_dp(row_dp),
+                );
                 grid_cells.push(day_entity);
             } else {
                 spawn_date_blank(commands, slot, row_dp);
@@ -831,5 +1090,7 @@ pub(super) fn spawn_date_content(
         cells: grid_cells,
         bands: grid_bands,
         weekday_labels: weekday_label_entities,
+        weekday_row: Some(weekday_row),
+        outgoing_page: None,
     });
 }

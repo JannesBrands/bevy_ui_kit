@@ -141,7 +141,7 @@ pub(super) fn install_dial_layout(app: &mut App, picker: Entity) -> Entity {
 }
 
 /// Returns the radial hand of a dial (2 dp wide since md-inputs WP-9/TP3).
-fn dial_hand(app: &App, dial: Entity) -> Entity {
+pub(super) fn dial_hand(app: &App, dial: Entity) -> Entity {
     descendants(app, dial)
         .into_iter()
         .find(|entity| {
@@ -153,7 +153,7 @@ fn dial_hand(app: &App, dial: Entity) -> Entity {
 }
 
 /// Returns the five-minute marker labels of the active minute ring.
-fn minute_digits(app: &App, picker: Entity) -> Vec<Entity> {
+pub(super) fn minute_digits(app: &App, picker: Entity) -> Vec<Entity> {
     descendants(app, picker)
         .into_iter()
         .filter(|entity| {
@@ -460,11 +460,11 @@ fn time_picker_dial_pointer_click_and_drag_update_live() {
         "hour digits respawned away"
     );
     assert_eq!(picker_field_text(&app, picker, "Hour"), "3");
-    // The hand tweens over 200 ms on `standardEasing`
-    // (`time_picker.dart:1162-1171`): the respawned minute hand tweens
-    // from the 10 o'clock pose (-1.047 rad) to minute 30 (π) along the
-    // shortest arc (-2.094 rad), so at the midpoint
-    // (`fastOutSlowIn(0.5) = 0.7756`) it sits at ~-2.671 rad.
+    // The tap puts the hand on the picked hour at once
+    // (`_updateThetaForPan`); the ring switch then tweens it over 200 ms
+    // on `standardEasing`, which is `Curves.fastOutSlowIn` for material:
+    // from 3 o'clock (pi/2) to minute 30 (pi), so at the midpoint
+    // (`fastOutSlowIn(0.5) = 0.7756`) it sits at ~2.789 rad.
     tick(&mut app, Duration::from_millis(100));
     {
         let hand = dial_hand(&app, dial);
@@ -475,10 +475,10 @@ fn time_picker_dial_pointer_click_and_drag_update_live() {
             .rotation
             .as_radians();
         let tau = core::f32::consts::TAU;
-        let delta = (actual - (-2.6712)).rem_euclid(tau);
+        let delta = (actual - 2.789).rem_euclid(tau);
         assert!(
             delta.min(tau - delta) < 0.06,
-            "the hand is mid-tween at ~-2.671 rad, got {actual}"
+            "the hand is mid-tween at ~2.789 rad, got {actual}"
         );
     }
     tick(&mut app, Duration::from_millis(100));
@@ -927,29 +927,34 @@ fn time_picker_container_animates_on_mode_switch() {
     };
     app.update();
 
-    // Dial (392 dp) -> input (256 dp) over 200 ms on `Curves.easeIn`
-    // (`time_picker.dart:43,2694-2695`): halfway (`easeIn(0.5) = 0.3154`)
-    // the container is ~349 dp tall.
-    app.world_mut()
-        .get_mut::<Md3TimePickerState>(picker)
-        .expect("time picker state")
-        .mode = Md3TimePickerMode::Input;
+    // Dial (392dp) -> input (256dp): Flutter animates width +
+    // maxHeight only (`time_picker.dart:2694`); form swaps instantly.
+    let set_mode = |app: &mut App, mode: Md3TimePickerMode| {
+        app.world_mut()
+            .get_mut::<Md3TimePickerState>(picker)
+            .expect("time picker state")
+            .mode = mode;
+    };
+    let node_height = |app: &App| app.world().get::<Node>(picker).expect("picker node").height;
+    set_mode(&mut app, Md3TimePickerMode::Input);
     app.update();
     tick(&mut app, Duration::from_millis(100));
-    let mid_height = match app.world().get::<Node>(picker).expect("picker node").height {
-        Val::Px(height) => height,
-        other => panic!("expected px height mid-animation, got {other:?}"),
-    };
     assert!(
-        (335.0..365.0).contains(&mid_height),
-        "container height is ~349 dp at the midpoint, got {mid_height}"
+        (super::helpers::px(node_height(&app)) - 256.0).abs() < 1e-3,
+        "height jumps to input height"
     );
     tick(&mut app, Duration::from_millis(100));
-    assert_eq!(
-        app.world().get::<Node>(picker).expect("picker node").height,
-        Val::Auto,
-        "the settled container returns to its natural height"
+    assert_eq!(node_height(&app), Val::Auto);
+    // Input -> dial: height eases up from the 300dp floor.
+    set_mode(&mut app, Md3TimePickerMode::Dial);
+    app.update();
+    tick(&mut app, Duration::from_millis(100));
+    assert!(
+        (320.0..340.0).contains(&super::helpers::px(node_height(&app))),
+        "height eases up ~329dp"
     );
+    tick(&mut app, Duration::from_millis(100));
+    assert_eq!(node_height(&app), Val::Auto);
 }
 
 // ---------------------------------------------------------------------------

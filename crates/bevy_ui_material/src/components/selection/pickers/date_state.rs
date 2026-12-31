@@ -986,7 +986,7 @@ fn validated_date(year: i32, month: u8, day: u8) -> Option<Md3Date> {
 /// `zh`, `ja`, …) stays month-first. The swapped reading is still
 /// tried when the locale reading is not a real date, so this choice
 /// only decides genuinely ambiguous inputs such as `05/06/2026`.
-fn numeric_date_is_day_first(locale: &Locale) -> bool {
+pub(super) fn numeric_date_is_day_first(locale: &Locale) -> bool {
     if locale.language() == "en" {
         // Region subtag is the second `-`-separated component.
         return matches!(
@@ -1229,19 +1229,45 @@ pub(super) fn shift_date(date: Md3Date, days: i32) -> Option<Md3Date> {
 }
 
 /// Formats the dialog headline of the pending selection
-/// (md-inputs WP-10/DP3): the medium date of the start (or single)
-/// date, and for ranges `start – end` with the end empty while the
-/// range is incomplete, mirroring Flutter's range dialog headline.
+/// (md-inputs WP-10/DP3): Flutter's `formatMediumDate` of the start
+/// (or single) date — abbreviated weekday, abbreviated month and
+/// day, no year (`Fri, May 17`) — and for ranges `start – end` with
+/// the end empty while the range is incomplete, mirroring Flutter's
+/// range dialog headline.
 #[must_use]
 pub(super) fn date_headline(state: &Md3DatePickerState) -> String {
-    let start = date_label(state.selection.start(), &state.locale);
+    let start = date_headline_label(state.selection.start(), &state.locale);
     match state.selection {
         Md3DatePickerSelection::Single(_) => start,
         Md3DatePickerSelection::Range(_, end) => end.map_or_else(
             || format!("{start} \u{2013} "),
-            |end| format!("{start} \u{2013} {}", date_label(end, &state.locale)),
+            |end| {
+                format!(
+                    "{start} \u{2013} {}",
+                    date_headline_label(end, &state.locale)
+                )
+            },
         ),
     }
+}
+
+/// Formats one headline endpoint the way Flutter's
+/// `MaterialLocalizations.formatMediumDate` does (`EEE, MMMd` in
+/// `en_US`, e.g. `Fri, May 17`): abbreviated weekday plus abbreviated
+/// month and day, without the year. Dates the civil calendar cannot
+/// represent fall back to the medium semantics label.
+fn date_headline_label(date: Md3Date, locale: &Locale) -> String {
+    date.to_civil_jiff().map_or_else(
+        || date_label(date, locale),
+        |civil| {
+            format!(
+                "{}, {} {}",
+                format_weekday(civil, locale, WeekdayWidth::Abbreviated),
+                format_month_name(date.year, date.month, locale, MonthWidth::Abbreviated),
+                date.day
+            )
+        },
+    )
 }
 
 /// Formats the accessible label of one calendar day in `locale`'s
@@ -1545,6 +1571,30 @@ mod tests {
             (2026, 3),
             "paging stops at the minimum month"
         );
+    }
+
+    #[test]
+    fn headline_uses_medium_date_without_year() {
+        // Flutter's dialog headline is `formatMediumDate`:
+        // abbreviated weekday + abbreviated month/day, no year.
+        let single =
+            Md3DatePickerState::new_single(Md3DatePickerMode::Modal, Md3Date::new(2024, 5, 17));
+        assert_eq!(super::date_headline(&single), "Fri, May 17");
+        let range = Md3DatePickerState::new_range(
+            Md3DatePickerMode::Modal,
+            Md3Date::new(2024, 5, 17),
+            Some(Md3Date::new(2024, 5, 22)),
+        );
+        assert_eq!(
+            super::date_headline(&range),
+            "Fri, May 17 \u{2013} Wed, May 22"
+        );
+        let incomplete = Md3DatePickerState::new_range(
+            Md3DatePickerMode::Modal,
+            Md3Date::new(2024, 5, 17),
+            None,
+        );
+        assert_eq!(super::date_headline(&incomplete), "Fri, May 17 \u{2013} ");
     }
 
     #[test]

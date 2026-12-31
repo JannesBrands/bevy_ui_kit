@@ -549,8 +549,12 @@ fn time_picker_mode_toggle_glyph_carries_button_icon() {
     };
     app.update();
 
-    for (picker, glyph, icon_name) in [(dial, "\u{E3C9}", "edit"), (input, "\u{E8B5}", "schedule")]
-    {
+    // Flutter's entry-mode icons are `keyboard_outlined` (to input,
+    // Symbols U+E312) and `access_time`/`schedule` (to dial).
+    for (picker, glyph, icon_name) in [
+        (dial, "\u{E312}", "keyboard"),
+        (input, "\u{E8B5}", "schedule"),
+    ] {
         let node = descendants(&app, picker)
             .into_iter()
             .find(|entity| {

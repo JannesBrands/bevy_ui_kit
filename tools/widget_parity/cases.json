@@ -7601,6 +7601,330 @@
           "shot": "left"
         }
       ]
+    },
+    {
+      "id": "date_picker",
+      "size": [
+        440,
+        656
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            90,
+            44
+          ]
+        },
+        {
+          "touch_up": [
+            90,
+            44
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "opening_50ms"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "opening_150ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "open"
+        },
+        {
+          "touch_down": [
+            220,
+            432
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "press_day_100ms"
+        },
+        {
+          "touch_up": [
+            220,
+            432
+          ]
+        },
+        {
+          "wait": 30
+        },
+        {
+          "shot": "select_30ms"
+        },
+        {
+          "wait": 470
+        },
+        {
+          "shot": "selected_day"
+        },
+        {
+          "touch_down": [
+            372,
+            190
+          ]
+        },
+        {
+          "touch_up": [
+            372,
+            190
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "month_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "next_month"
+        },
+        {
+          "touch_down": [
+            324,
+            190
+          ]
+        },
+        {
+          "touch_up": [
+            324,
+            190
+          ]
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "back_month"
+        },
+        {
+          "touch_down": [
+            364,
+            128
+          ]
+        },
+        {
+          "touch_up": [
+            364,
+            128
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "input_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "input_open"
+        },
+        {
+          "touch_down": [
+            348,
+            277
+          ]
+        },
+        {
+          "touch_up": [
+            348,
+            277
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "back_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "back_calendar"
+        }
+      ]
+    },
+    {
+      "id": "time_picker",
+      "size": [
+        440,
+        616
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            90,
+            44
+          ]
+        },
+        {
+          "touch_up": [
+            90,
+            44
+          ]
+        },
+        {
+          "wait": 50
+        },
+        {
+          "shot": "opening_50ms"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "opening_150ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "open"
+        },
+        {
+          "touch_down": [
+            255,
+            154
+          ]
+        },
+        {
+          "touch_up": [
+            255,
+            154
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "hand_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "minute_mode"
+        },
+        {
+          "touch_down": [
+            320,
+            362
+          ]
+        },
+        {
+          "touch_up": [
+            320,
+            362
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "dial_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "minute_15"
+        },
+        {
+          "touch_down": [
+            350,
+            174
+          ]
+        },
+        {
+          "touch_up": [
+            350,
+            174
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "period_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "pm_selected"
+        },
+        {
+          "touch_down": [
+            89,
+            518
+          ]
+        },
+        {
+          "touch_up": [
+            89,
+            518
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "input_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "input_open"
+        },
+        {
+          "touch_down": [
+            104,
+            392
+          ]
+        },
+        {
+          "touch_up": [
+            104,
+            392
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "back_100ms"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "back_dial"
+        }
+      ]
     }
   ]
 }

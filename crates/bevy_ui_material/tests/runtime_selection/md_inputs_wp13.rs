@@ -280,7 +280,9 @@ fn date_grid_mirrors_under_rtl() {
     // order is S F T W T M S (second cell Friday, not Monday).
     let content = children_of(&app, picker)[1];
     let calendar = children_of(&app, content)[0];
-    let weekday_row = children_of(&app, calendar)[0];
+    // Weekday row and day grid sit inside the clipped slide area.
+    let slide_area = children_of(&app, calendar)[0];
+    let weekday_row = children_of(&app, slide_area)[0];
     let weekday_text = |index: usize| {
         let cell = children_of(&app, weekday_row)[index];
         let label = children_of(&app, cell)[0];

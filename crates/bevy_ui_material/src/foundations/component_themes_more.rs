@@ -1388,7 +1388,7 @@ pub struct Md3TimePickerThemeData {
     pub day_period_shape: Option<ShapeSpec>,
     /// Dial/input toggle glyph role
     /// (`TimePickerThemeData.entryModeIconColor`; default
-    /// `onSurfaceVariant`).
+    /// `onSurface`).
     pub entry_mode_icon_color: Option<SemanticToken>,
     /// `HH : MM` separator label role
     /// (`TimePickerThemeData.timeSelectorSeparatorColor`; default

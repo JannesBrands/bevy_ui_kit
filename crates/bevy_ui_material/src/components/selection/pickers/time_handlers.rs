@@ -61,10 +61,12 @@ pub(super) fn on_time_dial_digit_activated(
             }
         };
         let _ = state.set_hour(hour);
+        visuals.snap_hands(digit.picker, &state);
         // WP-11/TP4: picking the hour advances to the minute ring.
         let _ = state.set_field(Md3TimePickerField::Minute);
     } else {
         let _ = state.set_minute(digit.value);
+        visuals.snap_hands(digit.picker, &state);
     }
     visuals.sync(digit.picker, *state, theme.as_deref(), &mut commands);
 }
@@ -377,6 +379,9 @@ pub(super) fn apply_dial_pointer(
     // WP-11/TP4: a tap that picks the hour advances to the minute ring
     // (drags advance on release instead, in `on_time_dial_drag_ended`).
     let advanced = advance_on_hour_pick && was_hour && picked;
+    if picked {
+        visuals.snap_hands(dial.picker, &state);
+    }
     if advanced {
         let _ = state.set_field(Md3TimePickerField::Minute);
     }
@@ -798,8 +803,8 @@ pub(in crate::components::selection) fn sync_time_picker_visuals_system(
     }
     let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
-    visuals.advance_hands(dt_secs, reduced_motion);
-    visuals.advance_containers(dt_secs, reduced_motion);
+    visuals.advance_hands(dt_secs, reduced_motion, theme.as_deref(), &mut commands);
+    visuals.advance_containers(dt_secs, reduced_motion, &mut commands);
 }
 
 #[cfg(test)]

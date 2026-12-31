@@ -30,19 +30,26 @@ fn weekdays_only(date: Md3Date) -> bool {
 fn first_weekday_slot_height(app: &App, picker: Entity) -> f32 {
     let content = children_of(app, picker)[1];
     let calendar = children_of(app, content)[0];
-    let weekday_row = children_of(app, calendar)[0];
+    // Weekday row and day grid sit inside the clipped slide area.
+    let slide_area = children_of(app, calendar)[0];
+    let weekday_row = children_of(app, slide_area)[0];
     let slot = children_of(app, weekday_row)[0];
     px(app.world().get::<Node>(slot).expect("slot node").height)
 }
 
 /// Returns the calendar node padding-left of a spawned picker.
 fn calendar_pad_left(app: &App, picker: Entity) -> f32 {
+    // The page padding rides on the day grid inside the
+    // surface-wide clip viewport (Flutter's `PageView` pages pad
+    // 12dp inside the surface bounds).
     let content = children_of(app, picker)[1];
     let calendar = children_of(app, content)[0];
+    let clip_area = children_of(app, calendar)[0];
+    let day_grid = children_of(app, clip_area)[1];
     px(app
         .world()
-        .get::<Node>(calendar)
-        .expect("calendar node")
+        .get::<Node>(day_grid)
+        .expect("day grid node")
         .padding
         .left)
 }
@@ -73,7 +80,7 @@ fn portrait_override_uses_dialog_geometry() {
     assert_eq!(
         calendar_pad_left(&app, picker),
         12.0,
-        "portrait grid padding 12"
+        "portrait page padding 12"
     );
     assert!((first_weekday_slot_height(&app, picker) - 48.0).abs() < 1e-3);
 }

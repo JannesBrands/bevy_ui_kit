@@ -1,12 +1,13 @@
 //! Time-picker dial repainting and animation.
 
 use super::common::{
-    DIAL_HAND_SECS, Md3PickerActionLabel, Md3TimeContainerTransition, Md3TimeDialHandAnimation,
-    Md3TimePickerContent, TIME_DIAL_DIAMETER_DP, TIME_DIAL_DIGIT_DP, TIME_DIAL_HAND_WIDTH_DP,
-    TIME_DIAL_INNER_RADIUS_DP, TIME_DIAL_RADIUS_DP, TIME_DIALOG_DIAL_DP,
+    Md3PickerActionLabel, Md3PickerDialogOrientation, Md3TimeContainerTransition,
+    Md3TimeDialHandAnimation, Md3TimePickerContent, TIME_DIAL_DIAMETER_DP, TIME_DIAL_DIGIT_DP,
+    TIME_DIAL_HAND_WIDTH_DP, TIME_DIAL_INNER_RADIUS_DP, TIME_DIAL_RADIUS_DP, TIME_DIALOG_DIAL_DP,
     TIME_DIALOG_DIAL_INNER_RADIUS_DP, TIME_DIALOG_DIAL_RADIUS_DP, TIME_DIALOG_DIGIT_DP,
-    TIME_DIALOG_HAND_WIDTH_DP, angle_lerp, period_segment_colors, picker_disabled_container,
-    picker_disabled_content, time_dialog_text_scale, time_picker_mode_height,
+    TIME_DIALOG_HAND_WIDTH_DP, TIME_DIALOG_HEIGHT_DP, TIME_DIALOG_WIDTH_DP, period_segment_colors,
+    picker_disabled_container, picker_disabled_content, time_dialog_geometry,
+    time_dialog_text_scale, time_picker_mode_height,
 };
 use super::dialog_host::Md3PickerDialogHost;
 use super::time_dial_spawn::{
@@ -25,7 +26,7 @@ use crate::foundations::component_themes_more::Md3TimePickerThemeData;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::Children;
+use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Commands, Query, SystemParam};
 use bevy::prelude::{Color, Text, TextColor};
@@ -41,6 +42,22 @@ pub(super) struct Md3TimeDialDigit {
     /// Ring the marker belongs to.
     pub(super) field: Md3TimePickerField,
     /// Hour (`1..=12` / `0..=23`) or minute (`0..=55`) the marker represents.
+    pub(super) value: u8,
+}
+
+/// Clip container riding a dial marker: replicates the parts of
+/// neighbouring labels that fall inside the selected marker's
+/// circle in the selected label colour (Flutter's `_DialPainter`
+/// repaints the selected labels clipped to the focused circle).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Md3TimeDialNeighbourClip;
+
+/// One cloned neighbour label inside a [`Md3TimeDialNeighbourClip`].
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Md3TimeDialNeighbourClone {
+    /// Ring the cloned marker belongs to.
+    pub(super) field: Md3TimePickerField,
+    /// Marker value the clone replicates.
     pub(super) value: u8,
 }
 
@@ -176,6 +193,15 @@ pub(super) struct Md3TimeFieldValue {
     pub(super) dial: bool,
 }
 
+/// Default help headline of a dial/input picker, repainted between
+/// the "Select time" and "Enter time" builtin labels on mode
+/// toggles (custom help text carries no marker).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Md3TimeHelpText {
+    /// Owning time picker entity.
+    pub(super) picker: Entity,
+}
+
 /// Editable `HH`/`MM` input box of an input-mode time picker.
 ///
 /// The marker sits on the box entity next to its [`Md3TextFieldState`]
@@ -263,8 +289,16 @@ pub(in crate::components::selection) struct TimePickerVisuals<'w, 's> {
             &'static mut Md3InteractionState,
             &'static mut Md3A11yMeta,
             &'static Children,
+            &'static mut Node,
+            &'static mut UiTransform,
         ),
-        (Without<Md3TimeFieldButton>, Without<Md3TimeModeToggle>),
+        (
+            Without<Md3TimeFieldButton>,
+            Without<Md3TimeModeToggle>,
+            Without<Md3TimeDialHand>,
+            Without<Md3TimeContainerTransition>,
+            Without<Md3TimeDialNeighbourClip>,
+        ),
     >,
     pub(super) dials: Query<
         'w,
@@ -276,6 +310,41 @@ pub(in crate::components::selection) struct TimePickerVisuals<'w, 's> {
             &'static Children,
         ),
     >,
+    pub(super) neighbour_clips: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static Md3TimeDialNeighbourClip,
+            &'static ChildOf,
+            &'static mut Node,
+        ),
+        (
+            Without<Md3TimeDialDigit>,
+            Without<Md3TimeDialHand>,
+            Without<Md3TimeInputField>,
+            Without<Md3TimeContainerTransition>,
+            Without<Md3TimeDialNeighbourClone>,
+        ),
+    >,
+    pub(super) neighbour_clones: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static Md3TimeDialNeighbourClone,
+            &'static ChildOf,
+            &'static mut Node,
+        ),
+        (
+            Without<Md3TimeDialDigit>,
+            Without<Md3TimeDialHand>,
+            Without<Md3TimeInputField>,
+            Without<Md3TimeContainerTransition>,
+            Without<Md3TimeDialNeighbourClip>,
+        ),
+    >,
+
     pub(super) headline_labels: Query<
         'w,
         's,
@@ -297,7 +366,10 @@ pub(in crate::components::selection) struct TimePickerVisuals<'w, 's> {
             &'static mut UiTransform,
             Option<&'static mut Md3TimeDialHandAnimation>,
         ),
-        Without<Md3TimeContainerTransition>,
+        (
+            Without<Md3TimeContainerTransition>,
+            Without<Md3TimeDialDigit>,
+        ),
     >,
     pub(super) containers: Query<
         'w,
@@ -356,6 +428,7 @@ pub(in crate::components::selection) struct TimePickerVisuals<'w, 's> {
             Option<&'static mut Md3ButtonIcon>,
             Option<&'static Md3TimeSeparatorText>,
             Option<&'static Md3PickerActionLabel>,
+            Option<&'static Md3TimeHelpText>,
         ),
     >,
     pub(super) input_boxes: Query<
@@ -401,6 +474,7 @@ pub(in crate::components::selection) struct TimePickerVisuals<'w, 's> {
     /// confirm/cancel dismiss the host dialog, barrier/Escape
     /// dismissal restores the committed snapshot through it.
     pub(super) hosts: Query<'w, 's, (Entity, &'static Md3PickerDialogHost)>,
+
     /// Builder-stamped effective picker themes (WP-31/THEME-03).
     pub(super) effective_themes: Query<'w, 's, &'static Md3TimeEffectiveTheme>,
 }
@@ -495,14 +569,51 @@ impl TimePickerVisuals<'_, '_> {
         // Mode switches retarget the container-height run here (see the
         // date-picker sync for why the state is not borrowed in
         // `advance_containers`).
-        if let Ok((_, _, mut transition)) = self.containers.get_mut(picker) {
+        if let Ok((_, node, mut transition)) = self.containers.get_mut(picker) {
             // Same single text-scale application as the spawn height
             // (WP-11/T19, clamped at 1.1) so the animation target
-            // matches the grown dialog surface.
+            // matches the grown dialog surface. Modal portrait
+            // surfaces are the Flutter content size plus the dialog's
+            // 24 dp padding on every side; the landscape content is
+            // borderless, so its size stays the content size.
             let text_scale = theme.map_or(1.0, time_dialog_text_scale);
+            let landscape_dial = state.dialog_orientation.is_landscape()
+                && matches!(state.mode, super::time_state::Md3TimePickerMode::Dial);
+            let current_width = match node.width {
+                Val::Px(width) => width,
+                _ => transition.anim.width_dp,
+            };
+            let (to_height_dp, to_width_dp) = if landscape_dial {
+                (TIME_DIALOG_HEIGHT_DP * text_scale, TIME_DIALOG_WIDTH_DP)
+            } else if state.modal
+                && state.dialog_orientation == Md3PickerDialogOrientation::Portrait
+            {
+                if matches!(
+                    state.mode,
+                    super::time_state::Md3TimePickerMode::Input
+                        | super::time_state::Md3TimePickerMode::InputOnly
+                ) {
+                    let (painted_w, painted_h) =
+                        super::common::time_input_painted_content_size(state.use_24h);
+                    (painted_h + 48.0, painted_w + 48.0)
+                } else {
+                    let (content_width, content_height) = time_dialog_geometry(
+                        state.mode,
+                        Md3PickerDialogOrientation::Portrait,
+                        None,
+                        text_scale,
+                    );
+                    (content_height + 48.0, content_width + 48.0)
+                }
+            } else {
+                (
+                    time_picker_mode_height(state.mode, text_scale),
+                    current_width,
+                )
+            };
             transition
                 .anim
-                .retarget_if_changed(state.mode, time_picker_mode_height(state.mode, text_scale));
+                .retarget_if_changed(state.mode, to_height_dp, to_width_dp);
         }
         let scheme = theme.map(Md3Theme::color_scheme);
         // WP-31/THEME-03: the builder-stamped effective picker theme
@@ -557,6 +668,15 @@ impl TimePickerVisuals<'_, '_> {
                     };
                     (transform.rotation.as_radians(), length)
                 });
+            // The outgoing hand stops here: a run it still carries must
+            // not repaint the markers despawned below.
+            for (_, hand, _, _, animation) in &mut self.hands {
+                if hand.picker == picker
+                    && let Some(mut animation) = animation
+                {
+                    animation.active = false;
+                }
+            }
             for child in children {
                 commands.entity(child).despawn();
             }
@@ -580,7 +700,7 @@ impl TimePickerVisuals<'_, '_> {
         // The old markers were despawned above; queueing further component
         // commands on them would fail once the despawn is applied.
         if !respawned_ring {
-            for (entity, digit, mut background, mut interaction, mut a11y, children) in
+            for (entity, digit, mut background, mut interaction, mut a11y, children, ..) in
                 &mut self.digits
             {
                 if digit.picker != picker {
@@ -689,6 +809,27 @@ impl TimePickerVisuals<'_, '_> {
                     write_dial_hand(&mut node, &mut transform, angle, height, hand_layout);
                 }
             }
+        }
+
+        // A running tween repaints the circle itself; respawned markers
+        // do not exist yet.
+        let tweening = self.hands.iter().any(|(_, hand, _, _, animation)| {
+            hand.picker == picker && animation.is_some_and(|a| a.active)
+        });
+        if let Some(theme) = theme
+            && !respawned_ring
+            && !tweening
+        {
+            let field = state.active_field;
+            self.paint_selector(
+                picker,
+                field,
+                hand_layout,
+                theme,
+                bevy::math::Vec2::ZERO,
+                state.value_set,
+                commands,
+            );
         }
 
         for (entity, button, mut background, mut interaction, mut a11y, dialog_field) in
@@ -800,6 +941,7 @@ impl TimePickerVisuals<'_, '_> {
             _button_icon,
             separator,
             action_label,
+            help_text,
         ) in &mut self.texts
         {
             if let Some(field) = field {
@@ -860,6 +1002,29 @@ impl TimePickerVisuals<'_, '_> {
                         commands.entity(entity).insert(ThemeTextColor::new(token));
                     }
                 }
+                continue;
+            }
+            if let Some(help) = help_text
+                && help.picker == picker
+            {
+                // The default help headline follows the presentation:
+                // "Select time" (dial) vs "Enter time" (input).
+                let key = if state.input_active() {
+                    Md3BuiltInLabel::EnterTime
+                } else {
+                    Md3BuiltInLabel::SelectTime
+                };
+                let label = theme.map_or_else(
+                    || {
+                        if state.input_active() {
+                            "Enter time"
+                        } else {
+                            "Select time"
+                        }
+                    },
+                    |theme| md3_builtin_label(&theme.locale, key),
+                );
+                label.clone_into(&mut text.0);
                 continue;
             }
             if let Some(badge) = badge
@@ -990,8 +1155,8 @@ impl TimePickerVisuals<'_, '_> {
         }
 
         // Mode toggle glyph/label follow the presentation (WP-11):
-        // dial showing → edit glyph + "Enter time"; input showing →
-        // schedule glyph + "Select time".
+        // dial showing → keyboard glyph + "Enter time"; input
+        // showing → schedule glyph + "Select time".
         for (_, toggle, mut a11y, children) in &mut self.toggles {
             if toggle.picker != picker {
                 continue;
@@ -999,7 +1164,7 @@ impl TimePickerVisuals<'_, '_> {
             let (icon, label_key) = if state.input_active() {
                 (Md3IconId::Schedule, Md3BuiltInLabel::SelectTime)
             } else {
-                (Md3IconId::Edit, Md3BuiltInLabel::EnterTime)
+                (Md3IconId::Keyboard, Md3BuiltInLabel::EnterTime)
             };
             if let Some(theme) = theme {
                 a11y.label = Some(md3_builtin_label(&theme.locale, label_key).to_owned());
@@ -1054,76 +1219,5 @@ impl TimePickerVisuals<'_, '_> {
             minute_invalid,
             scheme,
         });
-    }
-}
-
-impl TimePickerVisuals<'_, '_> {
-    /// Advances every in-flight dial hand tween by one frame.
-    ///
-    /// The hand tweens angle and length over 200 ms on `standardEasing`
-    /// (`time_picker.dart:1162-1171`); the angle takes the shortest arc, so
-    /// 11 o'clock to 1 o'clock rotates through 12 instead of sweeping the
-    /// long way round. Reduced Motion snaps to the target stop.
-    pub(super) fn advance_hands(&mut self, dt_secs: f32, reduced_motion: bool) {
-        let layouts: Vec<(Entity, Md3TimeDialLayout)> = self
-            .dials
-            .iter()
-            .map(|(_, dial, layout, _)| (dial.picker, *layout))
-            .collect();
-        for (_, hand, mut node, mut transform, animation) in &mut self.hands {
-            let layout = layouts
-                .iter()
-                .find_map(|(picker, layout)| (*picker == hand.picker).then_some(*layout))
-                .unwrap_or_else(Md3TimeDialLayout::inline);
-            let Some(mut animation) = animation else {
-                continue;
-            };
-            if !animation.active {
-                continue;
-            }
-            if reduced_motion || !dt_secs.is_finite() {
-                animation.active = false;
-                write_dial_hand(
-                    &mut node,
-                    &mut transform,
-                    animation.to_angle,
-                    animation.to_length,
-                    layout,
-                );
-                continue;
-            }
-            animation.elapsed += dt_secs.max(0.0);
-            let t = (animation.elapsed / DIAL_HAND_SECS).clamp(0.0, 1.0);
-            if t >= 1.0 {
-                animation.active = false;
-                write_dial_hand(
-                    &mut node,
-                    &mut transform,
-                    animation.to_angle,
-                    animation.to_length,
-                    layout,
-                );
-            } else {
-                let eased = bevy_ui_foundation::EasingCurve::FastOutSlowIn.ease(t);
-                let angle = angle_lerp(animation.from_angle, animation.to_angle, eased);
-                let length = f32::mul_add(
-                    animation.to_length - animation.from_length,
-                    eased,
-                    animation.from_length,
-                );
-                write_dial_hand(&mut node, &mut transform, angle, length, layout);
-            }
-        }
-    }
-
-    /// Advances time-picker container size animations by one frame.
-    ///
-    /// A mode switch retargets the 200 ms `Curves.easeIn` container run
-    /// (`time_picker.dart:2694-2695`); the painted height is explicit only
-    /// while animating and returns to `Val::Auto` at rest.
-    pub(super) fn advance_containers(&mut self, dt_secs: f32, reduced_motion: bool) {
-        for (_, mut node, mut transition) in &mut self.containers {
-            transition.anim.advance(&mut node, dt_secs, reduced_motion);
-        }
     }
 }

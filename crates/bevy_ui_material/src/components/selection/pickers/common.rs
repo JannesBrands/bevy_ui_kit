@@ -211,9 +211,11 @@ pub(super) const TIME_DIAL_HAND_WIDTH_DP: f32 = 2.0;
 /// Minute markers shown on the minute dial, in minutes.
 pub(super) const TIME_DIAL_MINUTE_STEP: u8 = 5;
 
-/// Edge length of one dial digit node (md-inputs WP-9/TP3: the 44 dp
-/// touch node around each dial label).
-pub(super) const TIME_DIAL_DIGIT_DP: f32 = 44.0;
+/// Edge length of one dial digit node: Flutter's painter draws the
+/// selected marker with `dotRadius` 24 dp (`time_picker.dart`
+/// `_TimePickerDefaultsM3`, `Size.square(48) / 2`), so the circle is
+/// 48 dp across in the portrait dial as well (md-inputs WP-9/TP3).
+pub(super) const TIME_DIAL_DIGIT_DP: f32 = 48.0;
 
 /// Diameter of the dot in the middle of the dial.
 pub(super) const TIME_DIAL_CENTER_DOT_DP: f32 = 8.0;
@@ -655,6 +657,31 @@ pub(super) const fn time_dialog_geometry(
     clamp_dialog_size((size.0, size.1 * scale), viewport)
 }
 
+/// Returns the day-circle diameter for a grid row height: Flutter
+/// pads each portrait day cell by 4 dp (`calendar_date_picker.dart`
+/// `_Day` portrait padding), so the 48 dp row paints a 40 dp circle;
+/// the 42 dp landscape/legacy row fills its circle.
+#[must_use]
+pub(super) const fn date_day_cell_dp(row_dp: f32) -> f32 {
+    if row_dp > DATE_PICKER_ROW_DP {
+        40.0
+    } else {
+        DATE_PICKER_CELL_DP
+    }
+}
+
+/// Returns the painted portrait input-dialog content size: Flutter
+/// sizes the input `AnimatedContainer` to its content (280 dp wide
+/// for 12-hour formats — the 312 dp table minus the day-period
+/// column and separator inset — 248 dp for 24-hour, and the 216 dp
+/// minimum height), not the full 312x252 constraint box
+/// (`time_picker.dart` `_dialogSize` input branches,
+/// `_kTimePickerInputMinimumHeight`).
+#[must_use]
+pub(super) const fn time_input_painted_content_size(use_24h: bool) -> (f32, f32) {
+    (if use_24h { 248.0 } else { 280.0 }, 216.0)
+}
+
 /// Returns the calendar grid row height for a dialog orientation:
 /// 48 dp in portrait, the legacy 42 dp otherwise (Flutter switches
 /// `_dayPickerRowHeight` with the landscape dialog).
@@ -693,63 +720,139 @@ pub(super) struct PickerContainerAnim<Mode> {
     pub(super) from_height_dp: f32,
     /// Height the animation is heading towards.
     pub(super) to_height_dp: f32,
+    /// Currently painted width in logical pixels (modal surfaces
+    /// animate their width with the height, like Flutter's
+    /// `AnimatedContainer` sizing the whole dialog).
+    pub(super) width_dp: f32,
+    /// Width at the last mode change.
+    pub(super) from_width_dp: f32,
+    /// Width the animation is heading towards.
+    pub(super) to_width_dp: f32,
     /// Seconds elapsed since the last mode change.
     pub(super) elapsed: f32,
     /// Whether the animation is still in flight.
     pub(super) active: bool,
+    /// Whether the settled size stays an explicit fixed size (modal
+    /// dialogs, whose Flutter size is a fixed table entry) instead
+    /// of returning to auto (inline surfaces).
+    pub(super) fixed_at_rest: bool,
+    /// Flutter's time-picker `AnimatedContainer` animates only its
+    /// width and its `maxHeight` constraint (`time_picker.dart`
+    /// `_kDialogSizeAnimationDuration`, `Curves.easeIn`): switching
+    /// to the input form swaps the content instantly, so the box
+    /// height jumps straight to the (shorter) input content height,
+    /// while returning to the dial animates `maxHeight` up from the
+    /// input size (252dp) to the dial size. The date picker instead
+    /// animates an explicit width *and* height
+    /// (`date_picker.dart:756-760`), so its height always eases.
+    pub(super) jump_height_on_shrink: bool,
+    /// Floor the height animation starts from when growing under
+    /// [`Self::jump_height_on_shrink`] (the input dialog size, 252dp
+    /// for the time picker; 0 = no floor).
+    pub(super) min_animated_height_dp: f32,
 }
 
 impl<Mode: Copy + PartialEq> PickerContainerAnim<Mode> {
-    /// Creates a settled animation at `height_dp` for `mode`.
-    pub(super) const fn new(last_mode: Mode, height_dp: f32) -> Self {
+    /// Creates a settled animation at `height_dp` x `width_dp` for
+    /// `mode`.
+    pub(super) const fn new(
+        last_mode: Mode,
+        height_dp: f32,
+        width_dp: f32,
+        fixed_at_rest: bool,
+        jump_height_on_shrink: bool,
+        min_animated_height_dp: f32,
+    ) -> Self {
         Self {
             last_mode,
             height_dp,
             from_height_dp: height_dp,
             to_height_dp: height_dp,
+            width_dp,
+            from_width_dp: width_dp,
+            to_width_dp: width_dp,
             elapsed: 0.0,
             active: false,
+            fixed_at_rest,
+            jump_height_on_shrink,
+            min_animated_height_dp,
         }
     }
 
     /// Retargets the animation when `mode` differs from the last mode.
-    pub(super) fn retarget_if_changed(&mut self, mode: Mode, to_height_dp: f32) {
+    pub(super) fn retarget_if_changed(&mut self, mode: Mode, to_height_dp: f32, to_width_dp: f32) {
         if self.last_mode != mode {
             self.last_mode = mode;
             self.from_height_dp = self.height_dp;
+            if self.jump_height_on_shrink && to_height_dp > self.height_dp {
+                // Growing back to the dial: Flutter's animated
+                // `maxHeight` starts at the input dialog size, so
+                // the painted height snaps up to that floor first.
+                self.from_height_dp = self.min_animated_height_dp.max(self.height_dp);
+                self.height_dp = self.from_height_dp;
+            }
             self.to_height_dp = to_height_dp;
+            self.from_width_dp = self.width_dp;
+            self.to_width_dp = to_width_dp;
             self.elapsed = 0.0;
             self.active = true;
         }
     }
 
-    /// Advances the animation by one frame, painting `node`'s height: a mode
-    /// switch runs the 200 ms `Curves.easeIn` container animation, Reduced
-    /// Motion (or a non-finite delta) snaps to the target, and the settled
-    /// height returns to auto.
+    /// Advances the animation by one frame, painting `node`'s size: a
+    /// mode switch runs the 200 ms `Curves.easeIn` container
+    /// animation, Reduced Motion (or a non-finite delta) snaps to the
+    /// target, and the settled size returns to auto unless the
+    /// surface is a fixed-size modal dialog.
     pub(super) fn advance(&mut self, node: &mut Mut<'_, Node>, dt_secs: f32, reduced_motion: bool) {
         if !self.active {
             return;
         }
         if reduced_motion || !dt_secs.is_finite() {
-            self.height_dp = self.to_height_dp;
-            self.active = false;
-            node.height = Val::Auto;
+            self.settle(node);
             return;
         }
         self.elapsed += dt_secs.max(0.0);
         let t = (self.elapsed / PICKER_CONTAINER_SECS).clamp(0.0, 1.0);
         if t >= 1.0 {
-            self.height_dp = self.to_height_dp;
-            self.active = false;
-            node.height = Val::Auto;
+            self.settle(node);
         } else {
-            self.height_dp = f32::mul_add(
-                self.to_height_dp - self.from_height_dp,
-                sample_cubic(FLUTTER_EASE_IN, t),
-                self.from_height_dp,
-            );
+            let eased = sample_cubic(FLUTTER_EASE_IN, t);
+            self.height_dp =
+                if self.jump_height_on_shrink && self.to_height_dp < self.from_height_dp {
+                    // Shrinking to the input form: the content swapped
+                    // instantly, so the box takes the input height at
+                    // once (only the width keeps easing).
+                    self.to_height_dp
+                } else {
+                    f32::mul_add(
+                        self.to_height_dp - self.from_height_dp,
+                        eased,
+                        self.from_height_dp,
+                    )
+                };
             node.height = Val::Px(self.height_dp);
+            if self.fixed_at_rest {
+                self.width_dp = f32::mul_add(
+                    self.to_width_dp - self.from_width_dp,
+                    eased,
+                    self.from_width_dp,
+                );
+                node.width = Val::Px(self.width_dp);
+            }
+        }
+    }
+
+    /// Lands the animation on its target size.
+    fn settle(&mut self, node: &mut Mut<'_, Node>) {
+        self.height_dp = self.to_height_dp;
+        self.width_dp = self.to_width_dp;
+        self.active = false;
+        if self.fixed_at_rest {
+            node.height = Val::Px(self.to_height_dp);
+            node.width = Val::Px(self.to_width_dp);
+        } else {
+            node.height = Val::Auto;
         }
     }
 }
@@ -798,6 +901,10 @@ pub(super) struct Md3TimeDialHandAnimation {
     pub(super) from_length: f32,
     /// Hand length the animation is heading towards.
     pub(super) to_length: f32,
+    /// Outer label radius the lengths were captured against, so
+    /// the hand follows the dial layout when a container
+    /// animation shrinks the dial mid-tween.
+    pub(super) base_radius_dp: f32,
     /// Seconds elapsed since the last retarget.
     pub(super) elapsed: f32,
     /// Whether the animation is still in flight.
@@ -834,9 +941,15 @@ pub(super) fn spawn_picker_text(
         ));
     });
     let entity = entity.unwrap_or_else(|| commands.spawn_empty().id());
-    commands
-        .entity(entity)
-        .insert((TextLayout::justify(Justify::Center), Pickable::IGNORE));
+    // Letter tracking rides the token explicitly: the typography
+    // sync owns it at runtime, but picker labels spawned mid-frame
+    // (toggles, rebuilds) must carry it from the first layout.
+    let tracking = type_token.style().tracking_sp;
+    commands.entity(entity).insert((
+        TextLayout::justify(Justify::Center),
+        bevy::text::LetterSpacing::Px(theme.scaled_sp(tracking)),
+        Pickable::IGNORE,
+    ));
     entity
 }
 
@@ -985,11 +1098,17 @@ pub(super) fn spawn_picker_action(
 ///
 /// Returns the `(Cancel, OK)` action entities. The picker builders attach their
 /// confirm observer to the `OK` action.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "cohesive action-row spawn: parent/theme/state plus both labels and foreground roles"
+)]
 pub(super) fn spawn_picker_actions(
     commands: &mut Commands,
     parent: Entity,
     theme: &Md3Theme,
     disabled: bool,
+    horizontal_padding_dp: f32,
+    top_margin_dp: f32,
     cancel_label: &str,
     confirm_label: &str,
     cancel_foreground: SemanticToken,
@@ -999,7 +1118,11 @@ pub(super) fn spawn_picker_actions(
         .spawn((
             Node {
                 width: Val::Percent(100.0),
-                margin: UiRect::top(Val::Px(12.0)),
+                // The actions band is 52dp tall with the 40dp buttons
+                // centred in it (Flutter's actions constraint).
+                min_height: Val::Px(52.0),
+                margin: UiRect::top(Val::Px(top_margin_dp.max(0.0))),
+                padding: UiRect::horizontal(Val::Px(horizontal_padding_dp.max(0.0))),
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::End,

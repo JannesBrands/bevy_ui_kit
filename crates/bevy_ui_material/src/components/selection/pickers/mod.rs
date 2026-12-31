@@ -22,15 +22,20 @@
 
 mod common;
 mod date_actions;
+mod date_animation;
 mod date_builder;
+mod date_components;
 mod date_spawn;
 mod date_state;
 mod date_visuals;
+mod date_year_spawn;
 mod dialog_host;
 mod routes;
 mod time_builder;
+mod time_containers;
 mod time_dial_spawn;
 mod time_fields;
+mod time_hand;
 mod time_handlers;
 mod time_state;
 mod time_visuals;

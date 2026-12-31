@@ -290,10 +290,12 @@ fn date_picker_mode_container_and_month_slide_animate() {
     }
     app.update();
     // WP-10 structure: root children are [header block, content, ...];
-    // the calendar node is the content container's first child.
+    // the calendar node is the content container's first child, and
+    // the day grid sits inside its clipped slide area.
     let content = children_of(&app, picker)[1];
     let calendar = children_of(&app, content)[0];
-    let grid = children_of(&app, calendar)[1];
+    let slide_area = children_of(&app, calendar)[0];
+    let grid = children_of(&app, slide_area)[1];
     let next = labeled_descendant(&app, picker, "Next month");
     click_pointer(&mut app, next);
     let state = app
@@ -331,7 +333,7 @@ fn date_picker_mode_container_and_month_slide_animate() {
 }
 
 #[test]
-fn date_picker_outlines_today_until_it_is_selected() {
+fn date_picker_outlines_today_including_when_selected() {
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
@@ -354,13 +356,15 @@ fn date_picker_outlines_today_until_it_is_selected() {
     );
     assert_eq!(border_token(&app, day), Some(SemanticToken::Primary));
 
-    // Selecting today replaces the outline with the filled selection circle.
+    // Selecting today keeps the 1dp outline, repainted in
+    // `onPrimary` inside the filled selection circle (measured in
+    // the Flutter reference render).
     activate(&mut app, day);
     assert_eq!(
         app.world().get::<Node>(day).expect("selected node").border,
-        bevy::ui::UiRect::ZERO
+        bevy::ui::UiRect::all(Val::Px(1.0))
     );
-    assert_eq!(border_token(&app, day), None);
+    assert_eq!(border_token(&app, day), Some(SemanticToken::OnPrimary));
 }
 
 use super::common::{press_logical_key, type_text};
@@ -400,12 +404,14 @@ fn date_picker_modal_input_types_date() {
         }
         found.expect("modal-input date text field")
     };
+    // The field opens on Flutter's compact format (zero-padded
+    // month/day, four-digit year).
     assert_eq!(
         app.world()
             .get::<Md3TextFieldState>(field)
             .expect("date field state")
             .value,
-        "2026-01-15"
+        "01/15/2026"
     );
 
     let picked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -471,7 +477,7 @@ fn date_picker_modal_input_types_date() {
         .world()
         .get::<Md3TextFieldState>(field)
         .expect("date field state");
-    assert_eq!(field_state.value, "2026-08-31");
+    assert_eq!(field_state.value, "08/31/2026");
     assert!(
         field_state.error_text.is_empty(),
         "a valid commit clears the flag"
@@ -508,4 +514,156 @@ fn md_date_picker_wrapper_spawns_root_state() {
         .get::<Md3DatePickerState>()
         .expect("md_date_picker root state");
     assert_eq!(state.selection.start(), Md3Date::new(2026, 3, 5));
+}
+
+/// The time help headline carries the style Flutter actually
+/// paints: the M3 `helpTextStyle` is a `WidgetStateTextStyle`
+/// handed to a plain `Text`, where it behaves as an empty style,
+/// so the ambient dialog default (`bodyMedium`: 14sp, weight 400,
+/// letterSpacing 0.25) is what renders
+/// (`time_picker.dart`, `widget_state.dart:738`).
+#[test]
+fn time_help_text_carries_m3_typography() {
+    use bevy::text::{FontSize, LetterSpacing, TextFont};
+    use bevy_ui_material::components::selection::Md3TimePicker;
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let picker = {
+        let mut commands = app.world_mut().commands();
+        Md3TimePicker::new(10, 30, false).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    app.update();
+    app.update();
+    let world = app.world();
+    let mut found = None;
+    let mut stack = vec![picker];
+    while let Some(entity) = stack.pop() {
+        if let Some(text) = world.get::<bevy::prelude::Text>(entity)
+            && text.0 == "Select time"
+        {
+            found = Some(entity);
+            break;
+        }
+        if let Some(children) = world.get::<bevy::ecs::hierarchy::Children>(entity) {
+            stack.extend(children.iter().copied());
+        }
+    }
+    let entity = found.expect("help text");
+    let spacing = world.get::<LetterSpacing>(entity).copied();
+    let font = world.get::<TextFont>(entity).expect("help font");
+    assert_eq!(
+        spacing,
+        Some(LetterSpacing::Px(0.25)),
+        "help letterSpacing, got {spacing:?}"
+    );
+    assert_eq!(
+        font.weight.0, 400,
+        "help weight, got {} size {:?}",
+        font.weight.0, font.font_size
+    );
+    assert!(
+        matches!(font.font_size, FontSize::Px(px) if (px - 14.0).abs() < 1e-3),
+        "help size, got {:?}",
+        font.font_size
+    );
+}
+
+/// Toggling the date picker to its input presentation focuses the
+/// field with all text selected (Flutter's auto-select on focus).
+#[test]
+fn date_input_field_selects_all_on_toggle() {
+    use bevy_ui_material::components::text_inputs::Md3TextFieldState;
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let picker = {
+        let mut commands = app.world_mut().commands();
+        Md3DatePicker::new(Md3DatePickerState::new_single(
+            Md3DatePickerMode::Modal,
+            Md3Date::new(2024, 5, 17),
+        ))
+        .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let toggle = labeled_descendant(&app, picker, "Input");
+    activate(&mut app, toggle);
+    app.update();
+    app.update();
+    app.update();
+    let world = app.world();
+    let mut found = None;
+    let mut stack = vec![picker];
+    while let Some(entity) = stack.pop() {
+        if let Some(state) = world.get::<Md3TextFieldState>(entity)
+            && !state.value.is_empty()
+        {
+            found = Some((state.value.clone(), state.selection, state.focused));
+            break;
+        }
+        if let Some(children) = world.get::<bevy::ecs::hierarchy::Children>(entity) {
+            stack.extend(children.iter().copied());
+        }
+    }
+    let (value, selection, focused) = found.expect("input field state");
+    assert!(
+        focused,
+        "field focused after toggle (value={value:?} selection={selection:?})"
+    );
+    assert_eq!(
+        selection,
+        Some((0, value.len())),
+        "all text selected after toggle (value={value:?} focused={focused})"
+    );
+}
+
+/// Same probe under the parity harness theme (seed colour +
+/// Android platform + standard density): the resolved tracking
+/// must survive the localization merge.
+#[test]
+fn time_help_text_tracks_under_seed_theme() {
+    use bevy::text::{LetterSpacing, TextFont};
+    use bevy_ui_material::components::selection::Md3TimePicker;
+    use bevy_ui_material::{
+        BASELINE_SEED, Md3MaterialTapTargetSize, Md3TargetPlatform, Md3Theme, Md3VisualDensity,
+    };
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let mut theme = Md3Theme::default();
+    theme.set_seed_color(BASELINE_SEED);
+    theme.platform = Some(Md3TargetPlatform::Android);
+    theme.set_visual_density(Md3VisualDensity::STANDARD);
+    theme.set_material_tap_target_size(Md3MaterialTapTargetSize::Padded);
+    app.world_mut().insert_resource(theme.clone());
+    let picker = {
+        let mut commands = app.world_mut().commands();
+        Md3TimePicker::new(10, 30, false).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    app.update();
+    app.update();
+    let world = app.world();
+    let mut found = None;
+    let mut stack = vec![picker];
+    while let Some(entity) = stack.pop() {
+        if let Some(text) = world.get::<bevy::prelude::Text>(entity)
+            && text.0 == "Select time"
+        {
+            found = Some(entity);
+            break;
+        }
+        if let Some(children) = world.get::<bevy::ecs::hierarchy::Children>(entity) {
+            stack.extend(children.iter().copied());
+        }
+    }
+    let entity = found.expect("help text");
+    let spacing = world.get::<LetterSpacing>(entity).copied();
+    let font = world.get::<TextFont>(entity).expect("help font");
+    assert_eq!(
+        spacing,
+        Some(LetterSpacing::Px(0.25)),
+        "seed-theme help letterSpacing, got {spacing:?} weight {}",
+        font.weight.0
+    );
 }

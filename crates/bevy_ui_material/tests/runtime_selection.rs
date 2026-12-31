@@ -180,6 +180,8 @@ mod slider_wp10;
 mod sliders;
 #[path = "runtime_selection/time_picker_day_period.rs"]
 mod time_picker_day_period;
+#[path = "runtime_selection/time_picker_dial.rs"]
+mod time_picker_dial;
 #[path = "runtime_selection/time_picker_ui_scale.rs"]
 mod time_picker_ui_scale;
 #[path = "runtime_selection/time_pickers.rs"]
