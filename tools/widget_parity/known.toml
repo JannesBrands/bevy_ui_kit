@@ -2444,7 +2444,7 @@ area = [173, 24, 176, 52]
 shape = 0
 tone = 6.1
 hue = 31.4
-reason = "segment frame/divider strokes: Flutter paints the control at fractional device-pixel positions and antialiases (red channel at y=28dp: left stroke x79..81 with partial pixels 6/249 at x79/x81, Three/Two boundary x168..170 with 211/7 at x168/x170, filled-segment start x258=169, right end x350=136) against the kit's whole-pixel rounding (crisp x80..81, x169..170, filled from x259, right end x349); measured on this shot's pictures"
+reason = "segment frame/divider strokes with Two selected: Flutter paints the control at fractional device-pixel positions and antialiases (red channel at y=28dp: left stroke x79..81 with 6/249 at x79/x81, filled segment x169..259 with partial pixels 211/29 at x168/x260, right stroke x349 with 119/136 at x348/x350) against the kit's whole-pixel rounding (crisp x80..81, filled x169..260, right stroke x348..349)"
 
 [[difference]]
 case = "cupertino_sliding_segmented"
