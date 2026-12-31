@@ -162,6 +162,8 @@ mod data_tables;
 mod dialogs;
 #[path = "runtime_containment/dialogs_wp3.rs"]
 mod dialogs_wp3;
+#[path = "runtime_containment/expansion_paint.rs"]
+mod expansion_paint;
 #[path = "runtime_containment/expansion_tiles.rs"]
 mod expansion_tiles;
 #[path = "runtime_containment/expansion_wp21.rs"]
@@ -191,6 +193,8 @@ mod sheets_fade_and_child_drag;
 mod stepper_wp31;
 #[path = "runtime_containment/steppers.rs"]
 mod steppers;
+#[path = "runtime_containment/steppers_paint.rs"]
+mod steppers_paint;
 #[path = "runtime_containment/steppers_wp25.rs"]
 mod steppers_wp25;
 #[path = "runtime_containment/steppers_wp29.rs"]
