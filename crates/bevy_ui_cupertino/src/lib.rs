@@ -303,15 +303,19 @@ fn register_cupertino_focus_navigation(app: &mut App) {
     }
 }
 
-/// Maps an arrow key to a [`CompassOctant`], mirroring left/right in
-/// RTL — the same reading-order convention the Md3 traversal uses
-/// for its map lookup (WP-22-9/F-08).
-const fn cupertino_arrow_octant(key: KeyCode, rtl: bool) -> Option<CompassOctant> {
-    match (key, rtl) {
-        (KeyCode::ArrowDown, _) => Some(CompassOctant::South),
-        (KeyCode::ArrowUp, _) => Some(CompassOctant::North),
-        (KeyCode::ArrowRight, false) | (KeyCode::ArrowLeft, true) => Some(CompassOctant::East),
-        (KeyCode::ArrowRight, true) | (KeyCode::ArrowLeft, false) => Some(CompassOctant::West),
+/// Maps an arrow key to a physical [`CompassOctant`]: `ArrowRight`
+/// is east on screen in both reading directions. Flutter's
+/// directional traversal sorts rectangles physically
+/// (`focus_traversal.dart` `_sortAndFilterHorizontally`); reading
+/// order only applies to sequential `Tab` and to the `RadioGroup`
+/// shortcut table. Mirroring here double-negated on mirrored rows
+/// and disagreed with the foundation's physical pass (#375).
+const fn cupertino_arrow_octant(key: KeyCode) -> Option<CompassOctant> {
+    match key {
+        KeyCode::ArrowDown => Some(CompassOctant::South),
+        KeyCode::ArrowUp => Some(CompassOctant::North),
+        KeyCode::ArrowRight => Some(CompassOctant::East),
+        KeyCode::ArrowLeft => Some(CompassOctant::West),
         _ => None,
     }
 }
@@ -390,8 +394,9 @@ fn step_cupertino_tab(
 ///
 /// Arrow presses consult Bevy's [`DirectionalNavigationMap`] (manual
 /// edges plus the foundation feed's generated geometric edges for
-/// marked roots), with horizontal arrows mirrored in RTL, exactly like
-/// the Md3 traversal.
+/// marked roots) by physical direction, in both reading directions,
+/// exactly like the Md3 traversal and Flutter's rect-based
+/// directional traversal.
 ///
 /// A `Set` moves focus, a `Blocked` is terminal, and either outcome is
 /// recorded in the shared [`FocusKeyFrameState`] so the foundation
@@ -464,9 +469,8 @@ pub fn handle_cupertino_tab_fallback_system(
     // `ResMut` since WP-22-9/F-08 so handled arrows are recorded for
     // the foundation directional pass registered after this one.
     mut frame: Option<ResMut<FocusKeyFrameState>>,
-    // WP-22-9/F-08: theme direction (RTL arrow mirroring) and the
-    // directional map (manual + foundation-fed edges).
-    theme: Option<Res<CupertinoThemeData>>,
+    // WP-22-9/F-08: the directional map (manual + foundation-fed
+    // edges). Arrows are physical, so no theme direction is read.
     directional_map: Option<Res<DirectionalNavigationMap>>,
     tab_tier: CupertinoTabTier<'_, '_>,
 ) {
@@ -515,12 +519,9 @@ pub fn handle_cupertino_tab_fallback_system(
         }
     }
     // Arrow tier (WP-22-9/F-08): consult the directional map (manual
-    // edges + foundation-fed geometric edges), mirroring Md3. No
-    // sequential resource exists on the Cupertino side — an `Auto`
+    // edges + foundation-fed geometric edges) by physical direction.
+    // No sequential resource exists on the Cupertino side — an `Auto`
     // result falls through to the foundation directional pass.
-    let rtl = theme
-        .as_deref()
-        .is_some_and(|theme| theme.direction.is_rtl());
     for key in [
         KeyCode::ArrowDown,
         KeyCode::ArrowUp,
@@ -539,7 +540,7 @@ pub fn handle_cupertino_tab_fallback_system(
         let (Some(map), Some(from), Some(octant)) = (
             directional_map.as_deref(),
             focus.get(),
-            cupertino_arrow_octant(key, rtl),
+            cupertino_arrow_octant(key),
         ) else {
             continue;
         };
@@ -833,7 +834,7 @@ impl Plugin for CupertinoMotionSyncPlugin {
 
 #[cfg(test)]
 mod tests {
-    use super::CupertinoPlugin;
+    use super::{CupertinoPlugin, CupertinoTextDirection, CupertinoThemeData};
     use bevy::app::App;
     use bevy::ecs::entity::Entity;
     use bevy::ecs::hierarchy::ChildOf;
@@ -1098,6 +1099,67 @@ mod tests {
             app.world().resource::<InputFocus>().get(),
             Some(below),
             "a manual map edge overrides the fed East edge"
+        );
+    }
+
+    /// #375: in RTL the shared arrow tier stays physical — with two
+    /// marked roots side by side on screen, `ArrowRight` moves to
+    /// the root on the right and `ArrowLeft` back, exactly as in
+    /// LTR (Flutter's rect-based directional traversal). Before the
+    /// fix the octant mirrored left/right in RTL, so both presses
+    /// went the wrong way.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "test assertions on the RTL arrow steps between the two marked roots"
+    )]
+    fn arrows_stay_physical_in_rtl_between_sibling_roots() {
+        use bevy::camera::visibility::InheritedVisibility;
+        use bevy::math::Vec2;
+        use bevy::ui::auto_directional_navigation::AutoDirectionalNavigation;
+        use bevy::ui::{ComputedNode, ComputedUiTargetCamera, UiGlobalTransform};
+
+        let (mut app, window) = cupertino_window_app();
+        app.world_mut()
+            .resource_mut::<CupertinoThemeData>()
+            .direction = CupertinoTextDirection::Rtl;
+        let marked = |app: &mut App, center: Vec2| {
+            app.world_mut()
+                .spawn((
+                    AutoDirectionalNavigation::default(),
+                    ComputedUiTargetCamera::default(),
+                    ComputedNode {
+                        size: Vec2::new(50.0, 50.0),
+                        ..ComputedNode::default()
+                    },
+                    UiGlobalTransform::from_translation(center),
+                    InheritedVisibility::VISIBLE,
+                ))
+                .id()
+        };
+        let left = marked(&mut app, Vec2::new(25.0, 25.0));
+        let right = marked(&mut app, Vec2::new(125.0, 25.0));
+        app.update();
+        app.world_mut()
+            .resource_mut::<InputFocus>()
+            .set(left, bevy::input_focus::FocusCause::Navigated);
+        app.update();
+
+        let tap = |app: &mut App, key: KeyCode| {
+            send_key(app, window, key, ButtonState::Released);
+            send_key(app, window, key, ButtonState::Pressed);
+        };
+        tap(&mut app, KeyCode::ArrowRight);
+        assert_eq!(
+            app.world().resource::<InputFocus>().get(),
+            Some(right),
+            "RTL ArrowRight moves to the root on the right"
+        );
+        tap(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(
+            app.world().resource::<InputFocus>().get(),
+            Some(left),
+            "RTL ArrowLeft moves back to the root on the left"
         );
     }
 }

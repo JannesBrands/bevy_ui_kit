@@ -22,16 +22,12 @@ use super::segmented_shared::{
     CupertinoSegmentLabels, index_of_segment_value, roving_next_index,
     sync_segment_accessibility_children,
 };
-use super::shared::{
-    CupertinoControlPart, PartVisuals, apply_radio_checked_projection, text_direction_scoped,
-};
-use crate::foundations::colors::CupertinoThemeScope;
-use crate::foundations::theme::CupertinoThemeData;
+use super::shared::{CupertinoControlPart, PartVisuals, apply_radio_checked_projection};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
-use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::ecs::system::{Commands, Query, ResMut};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
@@ -335,8 +331,13 @@ fn clear_classic_pressed(
 }
 
 /// Arrow/`Home`/`End` keys on a focused segment rove focus *and*
-/// selection to the next enabled segment (wrapping for arrows; RTL
-/// mirrors Left/Right), through the Bevy `RadioGroup` proposal pair.
+/// selection to the next enabled segment (wrapping for arrows),
+/// through the Bevy `RadioGroup` proposal pair. Like Flutter's
+/// `RadioGroup` shortcuts (`radio_group.dart:97-100`: Right/Down
+/// select next, Left/Up previous, unconditionally), horizontal
+/// arrows step through reading order in both directions: in RTL
+/// the row is mirrored, so Right advances to the segment physically
+/// on its left (#375).
 ///
 /// Bevy's group key handler only fires when the group root itself is
 /// focused; a click or programmatic/tab focus lands on the segment
@@ -352,8 +353,6 @@ fn clear_classic_pressed(
 )]
 pub(super) fn on_classic_segment_focused_input(
     mut input: On<FocusedInput<KeyboardInput>>,
-    theme: Option<Res<CupertinoThemeData>>,
-    scopes: Query<&CupertinoThemeScope>,
     segments_q: Query<&CupertinoControlPart>,
     parents: Query<&ChildOf>,
     controls: Query<(&CupertinoSegmentedControlState, &Children)>,
@@ -378,7 +377,6 @@ pub(super) fn on_classic_segment_focused_input(
     if event.state != ButtonState::Pressed || event.repeat {
         return;
     }
-    let rtl = text_direction_scoped(root, theme.as_deref(), &scopes, &parents).is_rtl();
     let Some(current) = index_of_segment_value(&state.values, value) else {
         return;
     };
@@ -388,8 +386,8 @@ pub(super) fn on_classic_segment_focused_input(
         .map(|candidate| !state.is_segment_disabled(*candidate))
         .collect();
     let next = match event.key_code {
-        KeyCode::ArrowRight | KeyCode::ArrowDown => roving_next_index(&enabled, current, !rtl),
-        KeyCode::ArrowLeft | KeyCode::ArrowUp => roving_next_index(&enabled, current, rtl),
+        KeyCode::ArrowRight | KeyCode::ArrowDown => roving_next_index(&enabled, current, true),
+        KeyCode::ArrowLeft | KeyCode::ArrowUp => roving_next_index(&enabled, current, false),
         KeyCode::Home => enabled.iter().position(|segment_enabled| *segment_enabled),
         KeyCode::End => enabled.iter().rposition(|segment_enabled| *segment_enabled),
         _ => return,

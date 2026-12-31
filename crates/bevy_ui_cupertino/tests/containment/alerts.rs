@@ -46,7 +46,7 @@ use bevy_ui_cupertino::components::containment::{
 };
 use bevy_ui_cupertino::foundation::UiOpacity;
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
-use bevy_ui_cupertino::foundations::theme::CupertinoBgColor;
+use bevy_ui_cupertino::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
 
 use super::common::{
     children_of, containment_test_app, descendants, descendants_with, find_component,
@@ -223,6 +223,48 @@ fn dialog_two_actions_are_horizontal() {
     assert_eq!(
         app.world().get::<TextLayout>(content).unwrap().justify,
         Justify::Center
+    );
+}
+
+#[test]
+fn dialog_two_actions_row_mirrors_in_rtl() {
+    // #375: Flutter lays the first horizontal action slot at the
+    // right in RTL (`cupertino/dialog.dart:2549-2570`), so the
+    // actions row is `RowReverse` in RTL and `Row` in LTR; a
+    // runtime direction flip re-mirrors it. Before the fix the row
+    // was always `Row` while the corner radii already assumed the
+    // mirrored row.
+    let mut app = containment_test_app();
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .direction = bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Rtl;
+    let surface = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoAlertDialog::new()
+            .title("Title")
+            .action(CupertinoDialogAction::new("One"))
+            .action(CupertinoDialogAction::new("Two"))
+            .spawn(commands, parent, theme)
+    });
+    let actions = find_descendant_with::<CupertinoDialogActions>(&app, surface).unwrap();
+    assert_eq!(
+        app.world().get::<Node>(actions).unwrap().flex_direction,
+        FlexDirection::RowReverse,
+        "RTL two-action row starts at the right"
+    );
+    app.update();
+    assert_eq!(
+        app.world().get::<Node>(actions).unwrap().flex_direction,
+        FlexDirection::RowReverse,
+        "stepped RTL row stays mirrored"
+    );
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .direction = bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Ltr;
+    app.update();
+    assert_eq!(
+        app.world().get::<Node>(actions).unwrap().flex_direction,
+        FlexDirection::Row,
+        "flipping back to LTR un-mirrors the row"
     );
 }
 

@@ -32,6 +32,7 @@ use bevy_ui_cupertino::components::selection::{
     SLIDING_SEGMENTED_DEFAULT_WIDTH_DP,
 };
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
+use bevy_ui_cupertino::foundations::theme::{CupertinoTextDirection, CupertinoThemeData};
 use bevy_ui_cupertino::foundations::{CupertinoBgColor, CupertinoTextColor};
 
 use super::common::{node, selection_test_app, spawn_widget, tick};
@@ -74,7 +75,7 @@ fn classic_segmented_insets_and_equalizes_segments() {
     // on the control.
     let font_size = app
         .world()
-        .resource::<bevy_ui_cupertino::foundations::theme::CupertinoThemeData>()
+        .resource::<CupertinoThemeData>()
         .text_theme
         .text
         .font_size;
@@ -145,11 +146,11 @@ fn classic_segmented_colours_follow_runtime_primary_change() {
             .get::<CupertinoBgColor>()
             .expect("selected segment binding")
             .0,
-        bevy_ui_cupertino::foundations::theme::CupertinoThemeData::default().primary_color
+        CupertinoThemeData::default().primary_color
     );
 
     app.world_mut()
-        .resource_mut::<bevy_ui_cupertino::foundations::theme::CupertinoThemeData>()
+        .resource_mut::<CupertinoThemeData>()
         .primary_color = CupertinoColors::SYSTEM_RED;
     app.update();
 
@@ -882,6 +883,96 @@ fn classic_arrow_key_roves_focus_and_selection() {
     assert_eq!(
         app.world().entity(first).get::<TabIndex>(),
         Some(&TabIndex(-1))
+    );
+}
+
+#[test]
+fn segmented_rtl_arrows_follow_radio_group_reading_order() {
+    // #375: Flutter's `RadioGroup` shortcuts are unconditional
+    // (`radio_group.dart:97-100`): Right selects next in reading
+    // order. On the mirrored RTL row that advances physically left.
+    let key_on = |app: &mut App, entity: Entity, key_code: KeyCode| {
+        app.world_mut().trigger(FocusedInput::new(
+            entity,
+            KeyboardInput {
+                key_code,
+                logical_key: Key::Unidentified(NativeKey::Unidentified),
+                state: ButtonState::Pressed,
+                text: None,
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            },
+            Entity::PLACEHOLDER,
+        ));
+        app.update();
+        app.update();
+    };
+    let rtl_app = |app: &mut App| {
+        app.world_mut()
+            .resource_mut::<CupertinoThemeData>()
+            .direction = CupertinoTextDirection::Rtl;
+    };
+    let classic_sel = |app: &App, control: Entity| {
+        app.world()
+            .entity(control)
+            .get::<CupertinoSegmentedControlState>()
+            .expect("segmented state")
+            .selected_index
+    };
+    let sliding_sel = |app: &App, control: Entity| {
+        app.world()
+            .entity(control)
+            .get::<CupertinoSlidingSegmentedControlState>()
+            .expect("sliding state")
+            .selected_index
+    };
+    let mut app = selection_test_app();
+    rtl_app(&mut app);
+    let control = spawn_widget(&mut app, |commands, parent, theme| {
+        classic_control().spawn(commands, parent, theme)
+    });
+    app.update();
+    let first = child_with(&app, control, CupertinoControlPart::Segment(0));
+    let second = child_with(&app, control, CupertinoControlPart::Segment(1));
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(first, bevy::input_focus::FocusCause::Navigated);
+    key_on(&mut app, first, KeyCode::ArrowRight);
+    assert_eq!(
+        classic_sel(&app, control),
+        Some(1),
+        "RTL classic ArrowRight selects next"
+    );
+    assert_eq!(app.world().resource::<InputFocus>().get(), Some(second));
+    key_on(&mut app, second, KeyCode::ArrowLeft);
+    assert_eq!(
+        classic_sel(&app, control),
+        Some(0),
+        "RTL classic ArrowLeft selects previous"
+    );
+    let mut app = selection_test_app();
+    rtl_app(&mut app);
+    let control = spawn_widget(&mut app, |commands, parent, theme| {
+        sliding_control().spawn(commands, parent, theme)
+    });
+    app.update();
+    let first = child_with(&app, control, CupertinoControlPart::SlidingSegment(10));
+    let second = child_with(&app, control, CupertinoControlPart::SlidingSegment(20));
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(first, bevy::input_focus::FocusCause::Navigated);
+    key_on(&mut app, first, KeyCode::ArrowRight);
+    assert_eq!(
+        sliding_sel(&app, control),
+        Some(1),
+        "RTL sliding ArrowRight selects next"
+    );
+    assert_eq!(app.world().resource::<InputFocus>().get(), Some(second));
+    key_on(&mut app, second, KeyCode::ArrowLeft);
+    assert_eq!(
+        sliding_sel(&app, control),
+        Some(0),
+        "RTL sliding ArrowLeft selects previous"
     );
 }
 

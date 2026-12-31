@@ -4041,6 +4041,48 @@
       ]
     },
     {
+      "id": "cupertino_segmented_rtl_keyboard",
+      "widget": "cupertino_segmented",
+      "direction": "rtl",
+      "system": "cupertino",
+      "size": [
+        360,
+        96
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "key": "Tab"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "shot": "focus"
+        },
+        {
+          "key": "ArrowRight"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "shot": "arrow_right"
+        },
+        {
+          "key": "ArrowLeft"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "shot": "arrow_left"
+        }
+      ]
+    },
+    {
       "id": "cupertino_segmented_disabled",
       "system": "cupertino",
       "size": [

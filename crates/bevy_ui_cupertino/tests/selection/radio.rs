@@ -277,6 +277,154 @@ fn radio_group_checked_state_is_projected_and_moves_exclusively() {
 }
 
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one table over both directions and both arrow keys, each on a fresh app"
+)]
+fn radio_arrows_follow_radio_group_reading_order_in_ltr_and_rtl() {
+    // #375 guard: Flutter's `RadioGroup` shortcuts are
+    // unconditional (`radio_group.dart:97-100`): Right/Down select
+    // next, Left/Up previous, in both reading directions. The kit
+    // radio handler already matches; this pins it in LTR and RTL.
+    use bevy::input::ButtonState;
+    use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
+    use bevy::input_focus::{FocusedInput, InputFocus};
+
+    for direction in [
+        bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Ltr,
+        bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Rtl,
+    ] {
+        let mut app = selection_test_app();
+        app.world_mut()
+            .resource_mut::<bevy_ui_cupertino::foundations::theme::CupertinoThemeData>()
+            .direction = direction;
+        let theme = theme(&app);
+        let (owner, members) = {
+            let mut commands = app.world_mut().commands();
+            let parent = commands.spawn(Node::default()).id();
+            let row = commands
+                .spawn(Node {
+                    flex_direction: bevy::ui::FlexDirection::Row,
+                    ..Node::default()
+                })
+                .id();
+            commands.entity(row).insert(ChildOf(parent));
+            let members = [10, 20, 30]
+                .into_iter()
+                .map(|value| {
+                    CupertinoRadio::new(value).selected(value == 10).spawn(
+                        &mut commands,
+                        row,
+                        &theme,
+                    )
+                })
+                .collect::<Vec<_>>();
+            app.world_mut().flush();
+            (row, members)
+        };
+        app.update();
+        let checked = |app: &App| {
+            members
+                .iter()
+                .map(|member| app.world().entity(*member).contains::<Checked>())
+                .collect::<Vec<_>>()
+        };
+        let key_on = |app: &mut App, entity: Entity, key_code: KeyCode| {
+            app.world_mut().trigger(FocusedInput::new(
+                entity,
+                KeyboardInput {
+                    key_code,
+                    logical_key: Key::Unidentified(NativeKey::Unidentified),
+                    state: ButtonState::Pressed,
+                    text: None,
+                    repeat: false,
+                    window: Entity::PLACEHOLDER,
+                },
+                Entity::PLACEHOLDER,
+            ));
+            app.update();
+            app.update();
+        };
+        app.world_mut()
+            .resource_mut::<InputFocus>()
+            .set(members[0], bevy::input_focus::FocusCause::Navigated);
+        key_on(&mut app, members[0], KeyCode::ArrowRight);
+        assert_eq!(
+            checked(&app),
+            vec![false, true, false],
+            "ArrowRight selects next in {direction:?}"
+        );
+        assert_eq!(app.world().resource::<InputFocus>().get(), Some(members[1]));
+        assert_eq!(
+            app.world()
+                .entity(owner)
+                .get::<CupertinoRadioGroupState>()
+                .expect("group state")
+                .selected_value,
+            Some(20)
+        );
+    }
+
+    // ArrowLeft from the first member wraps to the last, in both
+    // directions (fresh app per press, like the unit test in
+    // `radio/mod.rs`).
+    for direction in [
+        bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Ltr,
+        bevy_ui_cupertino::foundations::theme::CupertinoTextDirection::Rtl,
+    ] {
+        let mut app = selection_test_app();
+        app.world_mut()
+            .resource_mut::<bevy_ui_cupertino::foundations::theme::CupertinoThemeData>()
+            .direction = direction;
+        let theme = theme(&app);
+        let members = {
+            let mut commands = app.world_mut().commands();
+            let parent = commands.spawn(Node::default()).id();
+            let row = commands.spawn(Node::default()).id();
+            commands.entity(row).insert(ChildOf(parent));
+            let members = [10, 20, 30]
+                .into_iter()
+                .map(|value| {
+                    CupertinoRadio::new(value).selected(value == 10).spawn(
+                        &mut commands,
+                        row,
+                        &theme,
+                    )
+                })
+                .collect::<Vec<_>>();
+            app.world_mut().flush();
+            members
+        };
+        app.update();
+        app.world_mut()
+            .resource_mut::<InputFocus>()
+            .set(members[0], bevy::input_focus::FocusCause::Navigated);
+        app.world_mut().trigger(FocusedInput::new(
+            members[0],
+            KeyboardInput {
+                key_code: KeyCode::ArrowLeft,
+                logical_key: Key::Unidentified(NativeKey::Unidentified),
+                state: ButtonState::Pressed,
+                text: None,
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            },
+            Entity::PLACEHOLDER,
+        ));
+        app.update();
+        app.update();
+        assert_eq!(
+            members
+                .iter()
+                .map(|member| app.world().entity(*member).contains::<Checked>())
+                .collect::<Vec<_>>(),
+            vec![false, false, true],
+            "ArrowLeft wraps to last in {direction:?}"
+        );
+    }
+}
+
+#[test]
 fn radio_direct_checked_swap_and_group_write_sync_both_ways() {
     let mut app = selection_test_app();
     let theme = theme(&app);

@@ -233,6 +233,21 @@ impl CupertinoDialogActionOrientation {
     }
 }
 
+/// Flex direction of the actions container for a reading direction:
+/// the horizontal row mirrors in RTL (Flutter lays the first slot
+/// at the right, `cupertino/dialog.dart:2549-2570`), the vertical
+/// stack never does.
+const fn dialog_actions_flex_direction(
+    orientation: CupertinoDialogActionOrientation,
+    rtl: bool,
+) -> FlexDirection {
+    match orientation {
+        CupertinoDialogActionOrientation::Horizontal if rtl => FlexDirection::RowReverse,
+        CupertinoDialogActionOrientation::Horizontal => FlexDirection::Row,
+        CupertinoDialogActionOrientation::Vertical => FlexDirection::Column,
+    }
+}
+
 /// Resolves the spawn-time provisional action orientation for
 /// `action_count` actions.
 ///
@@ -1222,7 +1237,7 @@ impl CupertinoAlertDialog {
                             // known. The container itself keeps its
                             // intrinsic height (`flex_shrink: 0`).
                             flex_shrink: 0.0,
-                            flex_direction: orientation.flex_direction(),
+                            flex_direction: dialog_actions_flex_direction(orientation, rtl),
                             align_items: AlignItems::Stretch,
                             border: UiRect::top(Val::Px(DIALOG_DIVIDER_THICKNESS_DP)),
                             ..Node::default()
@@ -1531,6 +1546,14 @@ pub fn step_cupertino_alert_dialogs_system(
         }
     }
 
+    // Direction sync: a horizontal actions row mirrors in RTL
+    // (first action at the right, `cupertino/dialog.dart:2549-2570`);
+    // a vertical stack keeps its order.
+    let rtl = theme
+        .as_deref()
+        .is_some_and(|theme| theme.direction.is_rtl());
+    sync_dialog_actions_flex_direction(&mut containers, rtl);
+
     // Constraint-dependent actions-section floor on the scroll root:
     // `min(bottomMinHeight, bottomIntrinsic)` (or the accessibility
     // `maxHeight / 2` variant) once layout supplies both heights.
@@ -1543,6 +1566,20 @@ pub fn step_cupertino_alert_dialogs_system(
         &mut actions_scroller_nodes,
         accessibility,
     );
+}
+
+/// Re-mirrors every horizontal actions row to the theme direction,
+/// assigning only on a change so settled dialogs stay quiet.
+fn sync_dialog_actions_flex_direction(
+    containers: &mut Query<(Entity, &mut CupertinoDialogActions, &mut Node, &Children)>,
+    rtl: bool,
+) {
+    for (_container, marker, mut node, _children) in containers.iter_mut() {
+        let desired = dialog_actions_flex_direction(marker.orientation, rtl);
+        if node.flex_direction != desired {
+            node.flex_direction = desired;
+        }
+    }
 }
 
 #[cfg(test)]
