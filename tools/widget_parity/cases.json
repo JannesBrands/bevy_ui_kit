@@ -5638,6 +5638,224 @@
       ]
     },
     {
+      "id": "tab_bar_view",
+      "size": [
+        360,
+        296
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            250,
+            172
+          ]
+        },
+        {
+          "touch_move": [
+            170,
+            172
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "mid_swipe"
+        },
+        {
+          "touch_move": [
+            70,
+            172
+          ]
+        },
+        {
+          "touch_up": [
+            70,
+            172
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "page_two"
+        },
+        {
+          "touch_down": [
+            284,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            284,
+            48
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "jump_100ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "page_three"
+        },
+        {
+          "touch_down": [
+            100,
+            172
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            172
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "mid_swipe_back"
+        },
+        {
+          "touch_move": [
+            280,
+            172
+          ]
+        },
+        {
+          "touch_up": [
+            280,
+            172
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "page_two_again"
+        }
+      ]
+    },
+    {
+      "id": "tab_bar_view_rtl",
+      "widget": "tab_bar_view",
+      "direction": "rtl",
+      "size": [
+        360,
+        296
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            110,
+            172
+          ]
+        },
+        {
+          "touch_move": [
+            190,
+            172
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "mid_swipe"
+        },
+        {
+          "touch_move": [
+            290,
+            172
+          ]
+        },
+        {
+          "touch_up": [
+            290,
+            172
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "page_two"
+        },
+        {
+          "touch_down": [
+            76,
+            48
+          ]
+        },
+        {
+          "touch_up": [
+            76,
+            48
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "jump_100ms"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "page_three"
+        },
+        {
+          "touch_down": [
+            260,
+            172
+          ]
+        },
+        {
+          "touch_move": [
+            180,
+            172
+          ]
+        },
+        {
+          "wait": 100
+        },
+        {
+          "shot": "mid_swipe_back"
+        },
+        {
+          "touch_move": [
+            80,
+            172
+          ]
+        },
+        {
+          "touch_up": [
+            80,
+            172
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "page_two_again"
+        }
+      ]
+    },
+    {
       "id": "menu_popup",
       "size": [
         360,

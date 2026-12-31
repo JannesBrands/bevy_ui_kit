@@ -177,6 +177,53 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ],
     ),
   ),
+  'tab_bar_view': (BuildContext context) => DefaultTabController(
+    length: 3,
+    child: SizedBox(
+      width: 312,
+      height: 248,
+      child: Column(
+        children: <Widget>[
+          const TabBar(
+            tabs: <Widget>[Tab(text: 'One'), Tab(text: 'Two'), Tab(text: 'Three')],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: <Widget>[
+                ColoredBox(
+                  color: const Color(0xFFD0BCFF),
+                  child: Center(
+                    child: Text(
+                      'Page one',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ),
+                ColoredBox(
+                  color: const Color(0xFFFFD8E4),
+                  child: Center(
+                    child: Text(
+                      'Page two',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ),
+                ColoredBox(
+                  color: const Color(0xFFB9F6CA),
+                  child: Center(
+                    child: Text(
+                      'Page three',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
   'chip_assist': (_) =>
       ActionChip(label: const Text('Calendar'), onPressed: () {}),
   'chip_assist_disabled': (_) =>

@@ -19,7 +19,7 @@ use bevy_ui_material::{
     SemanticToken, ThemeTextColor, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::navigation::destinations::Md3TabSpec,
-    components::navigation::{Md3AppBarVariant, Md3NavigationDestination, Md3Tabs},
+    components::navigation::{Md3AppBarVariant, Md3NavigationDestination, Md3TabBarView, Md3Tabs},
     components::selection::{Md3MenuItem, Md3RadioGroupState},
     components::text_inputs::{Md3Search, Md3TextFieldVariant},
     core::events::Activate,
@@ -354,6 +354,73 @@ pub(crate) fn spawn_widget(
                 ])
                 .scrollable(true)
                 .spawn(parent, theme);
+            });
+        }
+        // Flutter: DefaultTabController(length: 3, child: SizedBox(
+        // width: 312, height: 248, child: Column([TabBar(...),
+        // Expanded(TabBarView(children: [ColoredBox(...Center(Text(
+        // 'Page one', bodyLarge))) x3]))]))). The kit spelling keeps
+        // the same host layout: a 312x248 column, the strip, then a
+        // 312x200 host for the pager over three coloured pages.
+        "tab_bar_view" => {
+            let scheme = theme.color_scheme();
+            let style = theme.resolved_text_style(TypeScaleToken::BodyLarge);
+            commands.entity(root).with_children(|parent| {
+                parent
+                    .spawn(Node {
+                        width: Val::Px(312.0),
+                        height: Val::Px(248.0),
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::Stretch,
+                        ..default()
+                    })
+                    .with_children(|column| {
+                        let tabs = Md3Tabs::new(["One", "Two", "Three"]).spawn(column, theme);
+                        let mut pages = Vec::new();
+                        for (label, rgb) in [
+                            ("Page one", (0xD0_u8, 0xBC_u8, 0xFF_u8)),
+                            ("Page two", (0xFF, 0xD8, 0xE4)),
+                            ("Page three", (0xB9, 0xF6, 0xCA)),
+                        ] {
+                            let page = column
+                                .spawn((
+                                    Node {
+                                        width: Val::Percent(100.0),
+                                        height: Val::Percent(100.0),
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::Center,
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::srgba_u8(rgb.0, rgb.1, rgb.2, 0xFF)),
+                                ))
+                                .with_children(|page| {
+                                    page.spawn((
+                                        Text::new(label),
+                                        TextFont {
+                                            font: FontSource::Handle(font.clone()),
+                                            font_size: FontSize::Px(style.size_sp),
+                                            weight: style.font_weight(),
+                                            ..default()
+                                        },
+                                        LineHeight::Px(style.line_height_sp),
+                                        LetterSpacing::Px(style.tracking_sp),
+                                        TextColor(scheme.on_surface),
+                                        Node::default(),
+                                    ));
+                                })
+                                .id();
+                            pages.push(page);
+                        }
+                        column
+                            .spawn(Node {
+                                width: Val::Percent(100.0),
+                                height: Val::Px(200.0),
+                                ..default()
+                            })
+                            .with_children(|host| {
+                                Md3TabBarView::new(pages).link_tabs(tabs).spawn(host, theme);
+                            });
+                    });
             });
         }
         // Flutter: ActionChip(label: Text('Calendar'), onPressed: () {}),

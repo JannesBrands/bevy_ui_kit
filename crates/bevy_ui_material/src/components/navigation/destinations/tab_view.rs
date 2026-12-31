@@ -20,11 +20,24 @@
 //!   [`ScrollConfig`], [`PageSnap`], and the foundation drag trackers
 //!   registered by `register_scroll_drag_observers`), assembled by hand
 //!   because MD3 builders spawn through `ChildSpawnerCommands`. Page
-//!   slots are direct children of the root so their percent widths
-//!   resolve against the viewport; the `ScrollContentWrapper` the
-//!   `ScrollView` builder inserts only paints bouncing overscroll, and
-//!   Flutter's default pager physics (`PageScrollPhysics` over
-//!   `ClampingScrollPhysics`, `tabs.dart:2530`) never overscrolls.
+//!   slots sit under an inner content row (the builder's
+//!   `ScrollContentWrapper` role, marked via
+//!   `ScrollViewState::set_flex_content`) so the root stays the
+//!   physical scroll window and the row reverses in RTL, like the
+//!   scrollable tab strip (#372): child order stays logical, the
+//!   foundation state keeps Flutter *pixels* offsets (`0` at the
+//!   start edge — the right edge in RTL, where the axis direction is
+//!   [`AxisDirection::Left`] per `textDirectionToAxisDirection`
+//!   (`painting/basic_types.dart:295-300`) applied by `PageView`
+//!   (`widgets/page_view.dart:995-1001`)), and only the painted
+//!   `ScrollPosition` mirrors (`max - pixels`) at the boundary.
+//!   Percent slot widths resolve against the content row, whose own
+//!   percent width (the page count times the viewport fraction)
+//!   resolves against the viewport root, so one slot still measures
+//!   exactly one page extent. A runtime direction change flips the
+//!   row, the axis direction, and the paint mirror in the sync
+//!   system; every logical offset (drag, snap, warp) is unchanged,
+//!   so the current page — including mid-swipe — stays put (#374).
 //! * Swipe end is the foundation [`PageSnap`] ballistic (Flutter's
 //!   `PageScrollPhysics`, `tabs.dart:2530-2531`): the release velocity
 //!   biases the target page exactly like `PageController`.
@@ -60,9 +73,11 @@ use super::tabs::Md3TabsState;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::foundations::theme::Md3Theme;
 use crate::{f32_to_usize, usize_to_f32};
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
+use bevy::ecs::query::With;
 use bevy::ecs::system::{Query, Res};
 use bevy::math::Vec2;
 use bevy::ui::{
@@ -71,8 +86,9 @@ use bevy::ui::{
 };
 use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
-    EasingCurve, PageSnap, ScrollAxis, ScrollConfig, ScrollDragTracker, ScrollPhysics,
-    ScrollViewState, UiMotionConfig, register_scroll_drag_observers,
+    AxisDirection, EasingCurve, PageSnap, ScrollAxis, ScrollConfig, ScrollContentWrapper,
+    ScrollDragTracker, ScrollPhysics, ScrollViewState, UiMotionConfig,
+    register_scroll_drag_observers,
 };
 
 /// Offset movement at or below this many pixels reads as "unchanged"
@@ -116,7 +132,18 @@ pub struct Md3TabBarViewState {
     warp_target_offset: Option<f32>,
     /// Whether the deferred initial positioning already ran.
     synced: bool,
+    /// Direction the pager was last laid out for; the sync flips the
+    /// content row, axis direction, and paint mirror when the theme
+    /// direction moves away from it (#374).
+    rtl: bool,
 }
+
+/// Inner content row of a [`Md3TabBarView`]: carries the page slots
+/// in logical child order under a direction-aware flex row, while
+/// the pager root stays the physical scroll window (#374, the
+/// scrollable tab strip's `Md3TabContent` shape).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Md3TabBarViewContent;
 
 /// Marker on one page slot of a [`Md3TabBarView`].
 ///
@@ -219,7 +246,7 @@ impl Md3TabBarView {
         clippy::too_many_lines,
         reason = "cohesive spawn of the pager root bundle and its page slots"
     )]
-    pub fn spawn(self, parent: &mut ChildSpawnerCommands<'_>, _theme: &Md3Theme) -> Entity {
+    pub fn spawn(self, parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Entity {
         let Self {
             pages,
             tabs,
@@ -228,13 +255,44 @@ impl Md3TabBarView {
             physics,
         } = self;
         let page_count = pages.len();
-        let slot_width = page_width_dp.map_or(Val::Percent(viewport_fraction * 100.0), Val::Px);
+        // Flutter's `PageView` takes its axis direction from the
+        // ambient directionality (`widgets/page_view.dart:995-1001`):
+        // RTL horizontal pages grow leftwards from the right edge.
+        let rtl = theme.direction.is_rtl();
+        let axis_direction = if rtl {
+            AxisDirection::Left
+        } else {
+            AxisDirection::Right
+        };
+        // Percent slots resolve against the content row below, whose
+        // width is the whole scrollable content (the page count
+        // times one page extent as a percent of the viewport root),
+        // so each slot measures `viewport_fraction` of the viewport
+        // exactly like a direct child of the root would. Explicit
+        // page widths keep their px size and the row shrink-wraps.
+        let (slot_width, content_width) = match page_width_dp {
+            Some(width) => (Val::Px(width), Val::Auto),
+            None if page_count > 0 => {
+                let count = usize_to_f32(page_count);
+                (
+                    Val::Percent(viewport_fraction * 100.0 / count),
+                    Val::Percent(viewport_fraction * 100.0 * count),
+                )
+            }
+            None => (Val::Percent(viewport_fraction * 100.0), Val::Percent(100.0)),
+        };
 
         let mut scroll_view = ScrollViewState::default();
         scroll_view.axis = ScrollAxis::Horizontal;
+        scroll_view.axis_direction = axis_direction;
         scroll_view.physics = physics;
         scroll_view.auto_measure = true;
         scroll_view.always_scrollable = true;
+        // Flex-laid content under the inner row: the foundation sync
+        // flips the wrapper flex and mirrors the painted
+        // `ScrollPosition` for the reversed axis, like a
+        // builder-spawned reversed view (SCROLL-04/WP-3).
+        scroll_view.set_flex_content(FlexDirection::Row);
 
         let page_snap = page_width_dp.map_or_else(
             || PageSnap::from_viewport().with_viewport_fraction(viewport_fraction),
@@ -252,11 +310,13 @@ impl Md3TabBarView {
                 last_offset_x: 0.0,
                 warp_target_offset: None,
                 synced: false,
+                rtl,
             },
             scroll_view,
             page_snap,
             ScrollConfig {
                 physics,
+                axis_direction: Some(axis_direction),
                 ..Default::default()
             },
             ScrollPosition(Vec2::ZERO),
@@ -277,23 +337,48 @@ impl Md3TabBarView {
         // the same registration the `ScrollView` builder performs, so
         // the pager needs no gesture code of its own.
         register_scroll_drag_observers(&mut root.commands(), owner);
+        // Page slots under the inner content row in logical child
+        // order (Tab/a11y gather follows the tree, so order and
+        // `TabIndex` stay put); the row reverses in RTL while the
+        // root stays the physical scroll window (#372/#374). The
+        // row also carries `ScrollContentWrapper` so the foundation
+        // sync flips its flex and paints bouncing overscroll
+        // through it on reversed views.
         root.with_children(|root| {
-            for (index, page) in pages.into_iter().enumerate() {
-                let mut slot = root.spawn((
-                    Md3TabBarViewPage { index },
-                    Md3A11yMeta::new(Md3A11yRole::TabPanel),
-                    Node {
-                        width: slot_width,
-                        height: Val::Percent(100.0),
-                        flex_shrink: 0.0,
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::Stretch,
-                        overflow: Overflow::clip(),
-                        ..Default::default()
+            root.spawn((
+                Md3TabBarViewContent,
+                ScrollContentWrapper,
+                Node {
+                    width: content_width,
+                    height: Val::Percent(100.0),
+                    flex_shrink: 0.0,
+                    flex_direction: if rtl {
+                        FlexDirection::RowReverse
+                    } else {
+                        FlexDirection::Row
                     },
-                ));
-                slot.add_child(page);
-            }
+                    align_items: AlignItems::Stretch,
+                    ..Default::default()
+                },
+            ))
+            .with_children(|content| {
+                for (index, page) in pages.into_iter().enumerate() {
+                    let mut slot = content.spawn((
+                        Md3TabBarViewPage { index },
+                        Md3A11yMeta::new(Md3A11yRole::TabPanel),
+                        Node {
+                            width: slot_width,
+                            height: Val::Percent(100.0),
+                            flex_shrink: 0.0,
+                            flex_direction: FlexDirection::Column,
+                            align_items: AlignItems::Stretch,
+                            overflow: Overflow::clip(),
+                            ..Default::default()
+                        },
+                    ));
+                    slot.add_child(page);
+                }
+            });
         });
         owner
     }
@@ -388,6 +473,38 @@ fn page_for_offset(snap: Option<&PageSnap>, offset: f32, viewport_main: f32, ext
     (offset - initial_page_offset(extent, viewport_main)).max(0.0) / extent
 }
 
+/// Painted `ScrollPosition.x` for a logical (pixels-space) offset:
+/// the mirror `max - offset` on a reversed (RTL) axis, the offset
+/// itself otherwise. This is the one boundary where the pager's
+/// logical offsets convert to the physical scroll window; the
+/// foundation sync paints the same mirror for flex-content views,
+/// and the sync's own jump writes stay consistent with it.
+fn painted_offset_x(logical_x: f32, max_scroll: f32, rtl: bool) -> f32 {
+    if rtl {
+        let max = positive_or(max_scroll, 0.0);
+        (max - logical_x).clamp(0.0, max)
+    } else {
+        logical_x
+    }
+}
+
+/// Records the latest logical offset on the sync tracker, writing
+/// only on a real move so settled pagers stay change-free.
+fn note_offset_x(view: &mut Mut<Md3TabBarViewState>, offset_x: f32) {
+    if (view.last_offset_x - offset_x).abs() > OFFSET_EPSILON_PX {
+        view.last_offset_x = offset_x;
+    }
+}
+
+/// Writes the painted [`ScrollPosition`] for `logical_x` into
+/// `position`, only when it moves.
+fn paint_position(position: &mut ScrollPosition, logical_x: f32, max_scroll: f32, rtl: bool) {
+    let painted = painted_offset_x(logical_x, max_scroll, rtl);
+    if (position.0.x - painted).abs() > OFFSET_EPSILON_PX {
+        position.0.x = painted;
+    }
+}
+
 /// Bidirectional `TabBarView` ↔ [`Md3TabsState`] sync (md-nav WP-14).
 ///
 /// Runs after the foundation scroll sync has advanced drags, momentum,
@@ -411,14 +528,26 @@ pub(crate) fn sync_tab_bar_view_system(
         Option<&ComputedNode>,
         Option<&ScrollDragTracker>,
         Option<&mut ScrollPosition>,
+        Option<&mut ScrollConfig>,
     )>,
+    mut contents: Query<(&ChildOf, &mut Node), With<Md3TabBarViewContent>>,
     mut tabs_states: Query<&mut Md3TabsState>,
 ) {
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion)
         || motion.as_ref().is_some_and(|motion| motion.reduced_motion);
+    let theme_rtl = theme.as_ref().map(|theme| theme.direction.is_rtl());
+    let mut flips: Vec<Entity> = Vec::new();
 
-    for (_entity, mut view, mut scroll, snap, computed, drag_tracker, mut scroll_position) in
-        &mut views
+    for (
+        entity,
+        mut view,
+        mut scroll,
+        snap,
+        computed,
+        drag_tracker,
+        mut scroll_position,
+        mut scroll_config,
+    ) in &mut views
     {
         let tabs_entity = view.tabs;
         // Flutter asserts the children/controller length match
@@ -437,6 +566,35 @@ pub(crate) fn sync_tab_bar_view_system(
         if view.page_count == 0 {
             continue;
         }
+        // Runtime direction change (#374): flip the axis direction
+        // (state + config, so the foundation sync mirrors the paint
+        // and chases the wrapper flex) and repaint the window for
+        // the new direction. The logical offset, drag tracker,
+        // snap, and warp targets are pixels-space values and do not
+        // move, so the current page — including mid-swipe — stays
+        // exactly where it was; only the content row's flex flips
+        // (second phase below). Settled pagers only read-compare
+        // here, so resting frames stay write-free.
+        if let Some(want_rtl) = theme_rtl
+            && want_rtl != view.rtl
+        {
+            let axis_direction = if want_rtl {
+                AxisDirection::Left
+            } else {
+                AxisDirection::Right
+            };
+            scroll.axis_direction = axis_direction;
+            if let Some(config) = scroll_config.as_deref_mut()
+                && config.axis_direction != Some(axis_direction)
+            {
+                config.axis_direction = Some(axis_direction);
+            }
+            view.rtl = want_rtl;
+            flips.push(entity);
+            if let Some(position) = scroll_position.as_deref_mut() {
+                paint_position(position, scroll.offset.x, scroll.max_offset().x, want_rtl);
+            }
+        }
         let viewport_main = viewport_main_for(&scroll, computed);
         let extent = page_extent_for(
             snap,
@@ -448,7 +606,7 @@ pub(crate) fn sync_tab_bar_view_system(
             // Unmeasured pager: keep the tracker honest so the offset
             // travel during the unmeasured window never reads as a
             // swipe once layout lands.
-            view.last_offset_x = scroll.offset.x;
+            note_offset_x(&mut view, scroll.offset.x);
             continue;
         }
         let max_page = usize_to_f32(view.page_count - 1);
@@ -470,7 +628,7 @@ pub(crate) fn sync_tab_bar_view_system(
             let offset_y = scroll.offset.y;
             let _ = scroll.jump_to(Vec2::new(target, offset_y));
             if let Some(position) = scroll_position.as_deref_mut() {
-                position.0.x = target;
+                paint_position(position, target, max_scroll, view.rtl);
             }
             view.synced = true;
             view.warp_target_offset = None;
@@ -480,7 +638,7 @@ pub(crate) fn sync_tab_bar_view_system(
                 view.last_tabs_selected = state.selected_index;
                 view.last_tabs_fractional = state.fractional_value;
             }
-            view.last_offset_x = scroll.offset.x;
+            note_offset_x(&mut view, scroll.offset.x);
             continue;
         }
 
@@ -502,7 +660,7 @@ pub(crate) fn sync_tab_bar_view_system(
             if reduced_motion {
                 let _ = scroll.jump_to(Vec2::new(target, offset_y));
                 if let Some(position) = scroll_position.as_deref_mut() {
-                    position.0.x = target;
+                    paint_position(position, target, max_scroll, view.rtl);
                 }
             } else {
                 scroll.animate_to(
@@ -514,7 +672,7 @@ pub(crate) fn sync_tab_bar_view_system(
             view.warp_target_offset = Some(target);
             view.last_tabs_selected = state.selected_index;
             view.last_tabs_fractional = state.fractional_value;
-            view.last_offset_x = scroll.offset.x;
+            note_offset_x(&mut view, scroll.offset.x);
             continue;
         }
 
@@ -523,7 +681,7 @@ pub(crate) fn sync_tab_bar_view_system(
         if let Some(target) = view.warp_target_offset {
             let reached = (scroll.offset.x - target).abs() <= OFFSET_EPSILON_PX;
             if scroll.is_animating() && !reached {
-                view.last_offset_x = scroll.offset.x;
+                note_offset_x(&mut view, scroll.offset.x);
                 continue;
             }
             view.warp_target_offset = None;
@@ -534,7 +692,7 @@ pub(crate) fn sync_tab_bar_view_system(
                     view.last_tabs_selected = state.selected_index;
                     view.last_tabs_fractional = state.fractional_value;
                 }
-                view.last_offset_x = scroll.offset.x;
+                note_offset_x(&mut view, scroll.offset.x);
                 continue;
             }
             // Interrupted by the user (or clamped by a resize) before
@@ -550,7 +708,14 @@ pub(crate) fn sync_tab_bar_view_system(
         if let Some(tabs_entity) = tabs_entity {
             let offset_changed = (offset_x - view.last_offset_x).abs() > OFFSET_EPSILON_PX;
             let drag_active = drag_tracker.is_some_and(ScrollDragTracker::is_active);
-            let snapping = snap.is_some_and(|snap| snap.snapping_target().is_some());
+            // A snap spring already resting on its target is not
+            // motion: at the leading edge (page 0) the foundation
+            // sync defers the snap step itself, so the target can
+            // stay recorded after the spring lands exactly on it.
+            let snapping = snap.is_some_and(|snap| {
+                snap.snapping_target()
+                    .is_some_and(|target| (target - offset_x).abs() > OFFSET_EPSILON_PX)
+            });
             let page = page_for_offset(snap, offset_x, viewport_main, extent).clamp(0.0, max_page);
             let rounded = page.round();
             let settled = (page - rounded).abs() <= PAGE_EPSILON
@@ -573,13 +738,31 @@ pub(crate) fn sync_tab_bar_view_system(
                 view.last_tabs_selected = state.selected_index;
             }
         }
-        view.last_offset_x = offset_x;
+        note_offset_x(&mut view, offset_x);
+    }
+
+    // Second phase of a runtime direction flip (#374): toggle each
+    // flipped pager's inner content row now that the root writes
+    // above are dropped (the foundation sync reaches the same flex
+    // through the config change; setting it here keeps the painted
+    // row and the axis in step within the frame).
+    if !flips.is_empty() {
+        let want_flex = if theme_rtl == Some(true) {
+            FlexDirection::RowReverse
+        } else {
+            FlexDirection::Row
+        };
+        for (child_of, mut node) in &mut contents {
+            if flips.contains(&child_of.parent()) && node.flex_direction != want_flex {
+                node.flex_direction = want_flex;
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{offset_for_page, page_extent_for, page_for_offset};
+    use super::{offset_for_page, page_extent_for, page_for_offset, painted_offset_x};
     use bevy::math::Vec2;
     use bevy_ui_foundation::{PageSnap, ScrollViewState};
 
@@ -620,6 +803,18 @@ mod tests {
         assert!((page_extent_for(None, Some(240.0), 1.0, 300.0) - 240.0).abs() < 1e-3);
         assert!((page_extent_for(None, None, 0.5, 300.0) - 150.0).abs() < 1e-3);
         assert!((page_extent_for(None, None, 1.0, 0.0)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn painted_offset_mirrors_at_the_boundary_only_in_rtl() {
+        // Logical page offsets (0/300/600 over a 600 max) paint
+        // mirrored in RTL and identical in LTR (#374); an
+        // unmeasured range paints at 0 rather than going negative.
+        assert!((painted_offset_x(600.0, 600.0, false) - 600.0).abs() < 1e-3);
+        assert!((painted_offset_x(600.0, 600.0, true)).abs() < 1e-3);
+        assert!((painted_offset_x(0.0, 600.0, true) - 600.0).abs() < 1e-3);
+        assert!((painted_offset_x(300.0, 600.0, true) - 300.0).abs() < 1e-3);
+        assert!(painted_offset_x(300.0, 0.0, true).abs() < 1e-3);
     }
 
     #[test]
