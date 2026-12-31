@@ -26,11 +26,12 @@ use bevy::ui::{AlignItems, FlexDirection, UiRect, Val};
 
 use bevy_ui_material::components::actions::Md3ButtonMarker;
 use bevy_ui_material::components::containment::{
-    Md3BottomSheet, Md3ContainmentPlugin, Md3DataTable, Md3DataTableCell, Md3Dialog,
-    Md3DialogAction, Md3ExpansionPanel, Md3ExpansionPanelList, Md3ExpansionTileState, Md3List,
-    Md3ListItem, Md3ListItemIndex, Md3ListItemKind, Md3ListItemLines, Md3ListItemStyle,
-    Md3SheetDetent, Md3SheetDragHandle, Md3SideSheet, Md3SimpleDialog, Md3SimpleDialogOption,
-    Md3Step, Md3StepContent, Md3StepControlButton, Md3StepState, Md3Stepper, Md3StepperAxis,
+    DATA_TABLE_SORT_ARROW_GAP_DP, Md3BottomSheet, Md3ContainmentPlugin, Md3DataTable,
+    Md3DataTableCell, Md3Dialog, Md3DialogAction, Md3ExpansionPanel, Md3ExpansionPanelList,
+    Md3ExpansionTileState, Md3List, Md3ListItem, Md3ListItemIndex, Md3ListItemKind,
+    Md3ListItemLines, Md3ListItemStyle, Md3SheetDetent, Md3SheetDragHandle, Md3SideSheet,
+    Md3SimpleDialog, Md3SimpleDialogOption, Md3Step, Md3StepContent, Md3StepControlButton,
+    Md3StepState, Md3Stepper, Md3StepperAxis,
 };
 use bevy_ui_material::core::a11y::Md3FocusRing;
 use bevy_ui_material::{Md3Plugin, Md3Theme, ModalDialog};
@@ -634,8 +635,12 @@ fn audit_shared_expansion_panel_initial_open_value_order_independent() {
 
 #[test]
 fn audit_shared_datatable_sort_arrow_has_spacing() {
-    // X12-2: heading label and sort arrow are spawned as adjacent texts
-    // with no gap ("Dessert▲", table.rs:1054-1140).
+    // X12-2 revisited against Flutter's `_buildHeadingCell`
+    // (data_table.dart:896-908): the label row is
+    // [label, _SortArrow, SizedBox(2)] — the arrow box sits directly
+    // beside the label and the `_sortArrowPadding` spacer goes on the
+    // arrow's far side, so the visible label-arrow spacing is the
+    // icon box plus that trailing 2 dp spacer.
     let mut app = test_app();
     spawn_widget(&mut app, |parent, theme| {
         Md3DataTable::new()
@@ -645,31 +650,38 @@ fn audit_shared_datatable_sort_arrow_has_spacing() {
             .sort(0, true)
             .spawn(parent, theme)
     });
-    let (gap_val,) = {
-        let world = app.world_mut();
-        let mut query = world.query::<(&Md3DataTableCell, &Node)>();
-        let world = &*world;
-        let heading = query
-            .iter(world)
-            .find(|(cell, _)| cell.row.is_none() && cell.column == 0)
-            .expect("Dessert heading cell");
-        (heading.1.column_gap,)
-    };
-    let gap = match gap_val {
-        Val::Px(px) => px,
-        other => panic!("heading column_gap should be a pixel gap, got {other:?}"),
-    };
-    assert!(
-        gap >= 4.0,
-        "sort arrow needs visible spacing from the heading label, column_gap={gap}"
+    let world = app.world_mut();
+    let mut query = world.query::<(&Md3DataTableCell, &Children)>();
+    let world = &*world;
+    let heading_cell = query
+        .iter(world)
+        .find(|(cell, _)| cell.row.is_none() && cell.column == 0)
+        .map(|(_, children)| children.iter().collect::<Vec<_>>())
+        .expect("Dessert heading cell");
+    assert_eq!(
+        heading_cell.len(),
+        3,
+        "heading cell is [label, arrow, spacer]"
     );
+    let spacer = heading_cell[2];
+    let spacer_node = world.get::<Node>(spacer).expect("spacer node");
+    assert_eq!(
+        spacer_node.width,
+        Val::Px(DATA_TABLE_SORT_ARROW_GAP_DP),
+        "the far-side spacer after the sort arrow is _sortArrowPadding"
+    );
+    assert_eq!(DATA_TABLE_SORT_ARROW_GAP_DP, 2.0);
 }
 
 #[test]
-fn audit_shared_vertical_stepper_body_is_start_aligned() {
-    // X13-1: vertical body uses AlignItems::Center (widgets.rs:463-467),
-    // centring short content in the full width instead of starting it
-    // under the title at STEPPER_CONTENT_START_DP.
+fn audit_shared_vertical_stepper_body_centres_its_text() {
+    // X13-1 revisited against recorded Flutter pixels (widget_parity
+    // stepper_vertical/rest): Flutter's body Column centres the
+    // content text in the padded content box (glyphs at x=143 in a
+    // 312 dp stepper against the kit's former start-aligned x=85),
+    // while the controls row fills the box width and start-aligns.
+    // The kit body therefore stretches its children and centres the
+    // content text with AlignSelf::Center.
     let mut app = test_app();
     spawn_widget(&mut app, |parent, theme| {
         Md3Stepper::new()
@@ -687,21 +699,29 @@ fn audit_shared_vertical_stepper_body_is_start_aligned() {
             )
             .spawn(parent, theme)
     });
-    let body_align = {
+    let (body_align, text_align) = {
         let world = app.world_mut();
-        let mut query = world.query::<(&Md3StepContent, &Node)>();
-        let world = &*world;
-        query
+        let mut query = world.query::<(&Md3StepContent, &Node, &Children)>();
+        let (_content, node, children) = query
             .iter(world)
-            .find(|(content, _)| content.0 == 0)
-            .expect("active step body")
-            .1
-            .align_items
+            .find(|(content, _, _)| content.0 == 0)
+            .expect("active step body");
+        let text = children
+            .iter()
+            .find(|entity| world.get::<Text>(*entity).is_some())
+            .expect("body content text");
+        let text_node = world.get::<Node>(text).expect("body text node");
+        (node.align_items, text_node.align_self)
     };
     assert_eq!(
         body_align,
-        AlignItems::FlexStart,
-        "vertical stepper body should start under the title, not centre in the full width"
+        AlignItems::Stretch,
+        "vertical stepper body stretches its children so the controls row fills the content box"
+    );
+    assert_eq!(
+        text_align,
+        AlignSelf::Center,
+        "vertical stepper body text centres in the padded content box like Flutter's"
     );
 }
 

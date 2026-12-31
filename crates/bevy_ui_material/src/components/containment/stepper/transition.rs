@@ -11,21 +11,30 @@
 //! module around the shared clock.
 
 use super::state::{
-    Md3StepContent, Md3StepControlButton, Md3StepControlKind, Md3StepHeader, Md3StepperState,
-    STEPPER_CONTENT_BOTTOM_DP, STEPPER_HEADER_PADDING_DP, step_control_disabled,
+    Md3StepContent, Md3StepControlButton, Md3StepControlKind, Md3StepHeader,
+    Md3StepperConfiguration, Md3StepperState, STEPPER_CONTENT_BOTTOM_DP, STEPPER_HEADER_PADDING_DP,
+    step_control_disabled,
 };
-use super::widgets::{Md3StepConnector, Md3StepDimmedLabel, Md3StepMarkerPaint};
+use super::widgets::{
+    Md3StepConnector, Md3StepDimmedLabel, Md3StepMarkerPaint, STEPPER_INACTIVE_CONNECTOR_COLOR,
+    marker_paint_for,
+};
 use crate::core::a11y::{Md3A11yMeta, Md3FocusRing};
 use crate::core::events::Activate;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
+use crate::foundations::color::SemanticToken;
 use crate::foundations::motion::DurationToken;
 use crate::foundations::state_layer::{
     DISABLED_CONTENT_OPACITY, disabled_color, disabled_color_for,
 };
-use crate::foundations::theme::{Md3Theme, ThemeColorAlpha};
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 use crate::foundations::typography::TypeScaleToken;
 use crate::usize_to_f32;
+use bevy::color::{Alpha, Color, Mix};
+use std::collections::HashMap;
+
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -36,7 +45,7 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::EntityEvent;
 use bevy::text::TextColor;
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, ComputedNode, InteractionDisabled, Node, UiRect, Val};
+use bevy::ui::{BackgroundColor, ComputedNode, InteractionDisabled, Node, Overflow, UiRect, Val};
 use bevy_ui_foundation::motion::ReducedMotionStyle;
 use bevy_ui_foundation::{EasingCurve, TickerGate, TimedCurve};
 
@@ -134,6 +143,15 @@ pub struct Md3StepperTransition {
     /// every step change (WP-25-4, NAV-12); horizontal steppers mount
     /// it once in the shared controls row and never move it.
     custom_controls: Option<Entity>,
+    /// Per-entity `(base alpha, base text colour)` captured at the
+    /// first subtree-alpha application, so the cross-fade scales each
+    /// descendant absolutely (no compounding) and settled alphas
+    /// restore exactly at completion. Bases persist across
+    /// transitions (a faded-out frame colour must never become the
+    /// next transition's base); theme changes and control repaints
+    /// invalidate them. Tinted (unbound) texts fade through their
+    /// `TextColor` directly.
+    subtree_alpha_bases: HashMap<Entity, (f32, Option<Color>)>,
 }
 
 impl Md3StepperTransition {
@@ -159,6 +177,7 @@ impl Md3StepperTransition {
             exiting_body: None,
             entering_body: None,
             progress_curve: Self::parked_curve(),
+            subtree_alpha_bases: HashMap::new(),
             from_height_dp: 0.0,
             to_height_dp: 0.0,
             fallback_from_height_dp: 0.0,
@@ -390,7 +409,9 @@ fn step_body_fallback_height_dp(
     let vertical_padding = if centered {
         STEPPER_CONTENT_BOTTOM_DP
     } else {
-        2.0 * STEPPER_HEADER_PADDING_DP
+        // Horizontal panels carry only the top `ListView` padding;
+        // the bottom padding sits below the shared controls row.
+        STEPPER_HEADER_PADDING_DP
     };
     lines.mul_add(line_height, vertical_padding + controls_height_dp)
 }
@@ -434,7 +455,64 @@ fn step_widget_fallback_height_dp(
 const fn collapse_step_body(node: &mut Node, alpha: &mut ThemeColorAlpha) {
     node.height = Val::Px(0.0);
     node.padding = UiRect::ZERO;
+    // A collapsed body clips its mounted content (Flutter's
+    // `ClipRect` around the cross-fade child); without the clip the
+    // content would overflow the zero height over the next header.
+    node.overflow = Overflow::clip();
     *alpha = ThemeColorAlpha::new(0.0);
+}
+
+/// Writes `alpha` onto every descendant of `body`, scaled over the
+/// base alpha/colour captured at the transition's first application
+/// (see [`Md3StepperTransition::subtree_alpha_bases`]): token-bound
+/// colours fade through their `ThemeColorAlpha` multiplier, tinted
+/// (unbound) text colours are scaled directly.
+fn set_body_subtree_alpha(
+    body: Entity,
+    alpha: f32,
+    bases: &mut HashMap<Entity, (f32, Option<Color>)>,
+    children: &Query<&Children>,
+    alphas: &mut Query<&mut ThemeColorAlpha, Without<Md3StepContent>>,
+    texts: &mut Query<&mut TextColor>,
+    commands: &mut Commands,
+) {
+    let mut stack: Vec<Entity> = children
+        .get(body)
+        .map_or_else(|_| Vec::new(), |kids| kids.iter().copied().collect());
+    while let Some(entity) = stack.pop() {
+        let (base_alpha, base_text) = *bases.entry(entity).or_insert_with(|| {
+            (
+                alphas.get(entity).map_or(1.0, |value| value.0),
+                texts.get(entity).ok().map(|color| color.0),
+            )
+        });
+        // A captured alpha of zero is the collapsed spawn state, not
+        // the entity's settled multiplier: treat it as opaque so the
+        // entering body fades in from its settled colours.
+        let base_alpha = if base_alpha > 0.0 { base_alpha } else { 1.0 };
+        let scaled = base_alpha * alpha;
+        if let Ok(mut value) = alphas.get_mut(entity) {
+            *value = ThemeColorAlpha::new(scaled);
+        } else {
+            commands.entity(entity).insert(ThemeColorAlpha::new(scaled));
+        }
+        if let Some(base_color) = base_text
+            && let Ok(mut color) = texts.get_mut(entity)
+        {
+            // A captured alpha of zero is a faded-out frame colour:
+            // the RGB channels still carry the ink, so write with
+            // the corrected base alpha instead of skipping.
+            let write_alpha = if base_color.alpha() > 0.0 {
+                base_color.alpha() * alpha
+            } else {
+                base_alpha * alpha
+            };
+            color.0 = base_color.with_alpha(write_alpha);
+        }
+        if let Ok(kids) = children.get(entity) {
+            stack.extend(kids.iter().copied());
+        }
+    }
 }
 
 /// Re-solves step marker, connector and dimmed-label paints on a
@@ -461,10 +539,7 @@ pub(crate) fn sync_stepper_disabled_paints_system(
     mut dimmed_labels: Query<&mut TextColor, With<Md3StepDimmedLabel>>,
     mut texts: Query<&mut TextColor, Without<Md3StepDimmedLabel>>,
 ) {
-    if !theme
-        .as_ref()
-        .is_some_and(bevy::ecs::change_detection::DetectChanges::is_changed)
-    {
+    if !theme.as_ref().is_some_and(DetectChanges::is_changed) {
         return;
     }
     let Some(scheme) = theme.as_deref().map(Md3Theme::color_scheme) else {
@@ -498,7 +573,11 @@ pub(crate) fn sync_stepper_disabled_paints_system(
         }
     }
     for (connector, mut background) in &mut connectors {
-        let expected = scheme.color(connector.token);
+        let expected = connector
+            .token
+            .map_or(STEPPER_INACTIVE_CONNECTOR_COLOR, |token| {
+                scheme.color(token)
+            });
         if background.0 != expected {
             background.0 = expected;
         }
@@ -506,6 +585,145 @@ pub(crate) fn sync_stepper_disabled_paints_system(
     for mut color in &mut dimmed_labels {
         if color.0 != tint {
             color.0 = tint;
+        }
+    }
+}
+
+/// Re-solves step marker and connector paints from the live
+/// `current_step`.
+///
+/// Flutter animates the marker circle colour over the theme duration
+/// (`AnimatedContainer`, `stepper.dart:521-537`) while the connector
+/// lines switch colour instantly (`ColoredBox` through
+/// `_connectorColor`, `stepper.dart:472-484`); both follow
+/// `Step.isActive`, which the host derives from `currentStep`. This
+/// system runs after the cross-fade system in the plugin chain, so
+/// its eased progress matches the bodies it paints alongside.
+/// Writes land only on difference.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "repaint system over the stepper roots plus marker/connector/text queries"
+)]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "registered by Md3ContainmentPlugin through the stepper module's pub(crate) re-export"
+)]
+pub(crate) fn repaint_md3_stepper_step_paints_system(
+    theme: Option<Res<Md3Theme>>,
+    ticker_gate: TickerGate,
+    children: Query<&Children>,
+    mut commands: Commands,
+    roots: Query<(Entity, &Md3StepperState, &Md3StepperTransition)>,
+    mut markers: Query<
+        (Entity, &mut Md3StepMarkerPaint, &mut BackgroundColor),
+        (
+            With<Md3StepMarkerPaint>,
+            Without<Md3StepConnector>,
+            Without<Md3StepControlButton>,
+        ),
+    >,
+    mut connectors: Query<
+        (Entity, &mut Md3StepConnector, &mut BackgroundColor),
+        (
+            With<Md3StepConnector>,
+            Without<Md3StepMarkerPaint>,
+            Without<Md3StepControlButton>,
+        ),
+    >,
+    mut texts: Query<&mut TextColor>,
+) {
+    let fallback_theme = Md3Theme::default();
+    let theme = theme.as_deref().unwrap_or(&fallback_theme);
+    let scheme = theme.color_scheme();
+    let tint = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
+
+    for (root, state, transition) in &roots {
+        if !ticker_gate.allows(root) {
+            continue;
+        }
+        let current = state.current_step;
+        let eased = EasingCurve::FastOutSlowIn.ease(transition.progress());
+        for (entity, mut paint, mut background) in &mut markers {
+            if paint.owner != root {
+                continue;
+            }
+            let settled = marker_paint_for(
+                paint.style_color,
+                paint.is_error,
+                paint.disabled_step,
+                paint.index == current,
+                paint.index_color,
+            );
+            let settled_bg = if settled.0 {
+                tint
+            } else {
+                scheme.color(settled.1)
+            };
+            let mut paint_bg = settled_bg;
+            if transition.entering_step.is_some() {
+                let from_active = transition.exiting_step == Some(paint.index);
+                let is_entering = transition.entering_step == Some(paint.index);
+                if from_active || is_entering {
+                    let from = marker_paint_for(
+                        paint.style_color,
+                        paint.is_error,
+                        paint.disabled_step,
+                        from_active,
+                        paint.index_color,
+                    );
+                    let from_bg = if from.0 { tint } else { scheme.color(from.1) };
+                    paint_bg = from_bg.mix(&settled_bg, eased);
+                }
+            }
+            if background.0 != paint_bg {
+                background.0 = paint_bg;
+            }
+            if paint.tint_background != settled.0 {
+                paint.tint_background = settled.0;
+            }
+            if paint.background_token != settled.1 {
+                paint.background_token = settled.1;
+            }
+            let content_changed = paint.content_token != settled.2;
+            if content_changed {
+                paint.content_token = settled.2;
+            }
+            paint.dimmed_text = paint.disabled_step;
+            if content_changed
+                && let Ok(kids) = children.get(entity)
+                && let Some(child) = kids.first().copied()
+            {
+                let ink = if paint.dimmed_text {
+                    disabled_color_for(&scheme, scheme.color(settled.2), DISABLED_CONTENT_OPACITY)
+                } else {
+                    scheme.color(settled.2)
+                };
+                if let Ok(mut color) = texts.get_mut(child) {
+                    color.0 = ink;
+                }
+                if paint.dimmed_text {
+                    commands.entity(child).remove::<ThemeTextColor>();
+                } else {
+                    commands
+                        .entity(child)
+                        .insert(ThemeTextColor::new(settled.2));
+                }
+            }
+        }
+        for (_entity, mut connector, mut background) in &mut connectors {
+            if connector.owner != root {
+                continue;
+            }
+            let resolved = connector.resolved_token(current);
+            if connector.token != resolved {
+                connector.token = resolved;
+            }
+            let expected = resolved.map_or(STEPPER_INACTIVE_CONNECTOR_COLOR, |token| {
+                scheme.color(token)
+            });
+            if background.0 != expected {
+                background.0 = expected;
+            }
         }
     }
 }
@@ -563,7 +781,12 @@ pub fn animate_md3_stepper_transitions_system(
     computed: Query<&ComputedNode>,
     widget_nodes: Query<&Node, Without<Md3StepContent>>,
     mut commands: Commands,
-    mut roots: Query<(Entity, &Md3StepperState, &mut Md3StepperTransition)>,
+    mut roots: Query<(
+        Entity,
+        &Md3StepperState,
+        &mut Md3StepperTransition,
+        Option<&Md3StepperConfiguration>,
+    )>,
     mut bodies: Query<
         (
             Entity,
@@ -582,18 +805,28 @@ pub fn animate_md3_stepper_transitions_system(
             &Md3StepControlButton,
             &mut Md3A11yMeta,
             &mut Md3InteractionState,
+            &mut BackgroundColor,
         ),
         Without<Md3StepHeader>,
     >,
+    mut texts: Query<&mut TextColor>,
 ) {
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let delta_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     // `kThemeAnimationDuration` (200 ms) is `DurationToken::Short4`.
     let duration_secs = DurationToken::Short4.as_secs_f32();
+    let theme_changed = theme.as_ref().is_some_and(DetectChanges::is_changed);
     let fallback_theme = Md3Theme::default();
     let theme = theme.as_deref().unwrap_or(&fallback_theme);
 
-    for (root, state, mut transition) in &mut roots {
+    for (root, state, mut transition, configuration) in &mut roots {
+        if theme_changed {
+            // Settled colours changed with the theme: recapture bases.
+            transition.subtree_alpha_bases.clear();
+        }
+        let settled_overflow = configuration.map_or(Overflow::visible(), |config| {
+            config.clip_behavior.overflow()
+        });
         for (header, owner, mut meta) in &mut header_metas {
             if owner.0 == root {
                 let selected = header.0 == state.current_step;
@@ -608,7 +841,8 @@ pub fn animate_md3_stepper_transitions_system(
         // path; their one row serves every step and must follow
         // `current_step` like Flutter's rebuild at `stepper.dart:967`.
         if !transition.centered {
-            for (entity, control, mut meta, mut interaction) in &mut controls {
+            let scheme = theme.color_scheme();
+            for (entity, control, mut meta, mut interaction, mut background) in &mut controls {
                 if control.owner != root {
                     continue;
                 }
@@ -622,10 +856,56 @@ pub fn animate_md3_stepper_transitions_system(
                 let mut entity_commands = commands.entity(entity);
                 if disabled {
                     entity_commands.insert((Md3Disabled, InteractionDisabled));
-                    entity_commands.remove::<(TabIndex, Md3FocusRing)>();
+                    entity_commands.remove::<(TabIndex, Md3FocusRing, ThemeBackgroundColor)>();
+                    background.0 = Color::NONE;
                 } else {
                     entity_commands.insert((TabIndex(0), Md3FocusRing::new()));
                     entity_commands.remove::<(Md3Disabled, InteractionDisabled)>();
+                    match control.kind {
+                        Md3StepControlKind::Continue if !scheme.is_dark => {
+                            background.0 = scheme.color(SemanticToken::Primary);
+                            entity_commands
+                                .insert(ThemeBackgroundColor::new(SemanticToken::Primary));
+                        }
+                        Md3StepControlKind::Continue | Md3StepControlKind::Cancel => {
+                            background.0 = Color::NONE;
+                        }
+                    }
+                }
+                // Repaint the label ink with its disabled state: the
+                // disabled tint, or the enabled token/tint per kind.
+                let label_child = children
+                    .get(entity)
+                    .ok()
+                    .and_then(|kids| kids.first().copied());
+                if let Some(child) = label_child {
+                    let ink = if disabled {
+                        disabled_color(&scheme, DISABLED_CONTENT_OPACITY)
+                    } else if control.kind == Md3StepControlKind::Continue {
+                        scheme.color(if scheme.is_dark {
+                            SemanticToken::OnSurface
+                        } else {
+                            SemanticToken::OnPrimary
+                        })
+                    } else if scheme.is_dark {
+                        disabled_color_for(&scheme, Color::WHITE, 0.70)
+                    } else {
+                        disabled_color_for(&scheme, Color::BLACK, 0.54)
+                    };
+                    if let Ok(mut color) = texts.get_mut(child) {
+                        color.0 = ink;
+                    }
+                    transition.subtree_alpha_bases.remove(&child);
+                    let mut child_commands = commands.entity(child);
+                    if disabled || control.kind != Md3StepControlKind::Continue {
+                        child_commands.remove::<ThemeTextColor>();
+                    } else {
+                        child_commands.insert(ThemeTextColor::new(if scheme.is_dark {
+                            SemanticToken::OnSurface
+                        } else {
+                            SemanticToken::OnPrimary
+                        }));
+                    }
                 }
             }
         }
@@ -658,24 +938,31 @@ pub fn animate_md3_stepper_transitions_system(
                 if let Ok((_, _, _, mut node, mut alpha)) = bodies.get_mut(exiting_body) {
                     collapse_step_body(&mut node, &mut alpha);
                 }
-                if let Ok(kids) = children.get(exiting_body)
-                    && let Some(text) = kids.iter().next().copied()
-                    && let Ok(mut alpha) = alphas.get_mut(text)
-                {
-                    *alpha = ThemeColorAlpha::new(0.0);
-                }
+                set_body_subtree_alpha(
+                    exiting_body,
+                    0.0,
+                    &mut transition.subtree_alpha_bases,
+                    &children,
+                    &mut alphas,
+                    &mut texts,
+                    &mut commands,
+                );
             }
             if let Some(entering_body) = transition.entering_body {
                 if let Ok((_, _, _, mut node, mut alpha)) = bodies.get_mut(entering_body) {
                     node.height = Val::Auto;
+                    node.overflow = settled_overflow;
                     *alpha = ThemeColorAlpha::new(1.0);
                 }
-                if let Ok(kids) = children.get(entering_body)
-                    && let Some(text) = kids.iter().next().copied()
-                    && let Ok(mut alpha) = alphas.get_mut(text)
-                {
-                    *alpha = ThemeColorAlpha::new(1.0);
-                }
+                set_body_subtree_alpha(
+                    entering_body,
+                    1.0,
+                    &mut transition.subtree_alpha_bases,
+                    &children,
+                    &mut alphas,
+                    &mut texts,
+                    &mut commands,
+                );
             }
             let settled_step = transition
                 .entering_step
@@ -788,6 +1075,18 @@ pub fn animate_md3_stepper_transitions_system(
                 && let Ok((_, _, _, mut node, _)) = bodies.get_mut(body)
             {
                 node.padding = content_padding;
+                // Clip both bodies for the cross-fade: their explicit
+                // heights are below the content height while fading.
+                node.overflow = Overflow::clip();
+            }
+            if let Some(body) = exiting_body
+                && let Ok((_, _, _, mut node, _)) = bodies.get_mut(body)
+            {
+                node.overflow = Overflow::clip();
+                // Zero the padding so the explicit animated height is
+                // not floored by the padding sum (a `24 dp` top padding
+                // would hold the exiting slot open invisibly).
+                node.padding = UiRect::ZERO;
             }
             transition.exiting_step = Some(exiting_step);
             transition.entering_step = Some(state.current_step);
@@ -817,47 +1116,88 @@ pub fn animate_md3_stepper_transitions_system(
         // otherwise advances the same linear 200 ms progress; the
         // completion branch below keys off `progress() >= 1.0` unchanged.
         let _ = transition.progress_curve.step(delta_secs, reduced_motion);
-        if transition.to_height_dp <= 0.0
-            && let Some(entering_body) = transition.entering_body
-            && let Ok(measured) = computed.get(entering_body)
-        {
-            let height = measured.size().y * measured.inverse_scale_factor();
-            if height > 0.0 {
-                transition.to_height_dp = height;
-            }
-        }
+        // No measured-height capture here: the entering body always
+        // spawns collapsed, so any measurement taken mid-lerp would
+        // capture a partial height as the target. The deterministic
+        // fallbacks computed at transition start carry both axes.
 
-        let outgoing = transition.outgoing_opacity();
-        let incoming = transition.incoming_opacity();
+        // Horizontal steppers swap panels instantly behind a
+        // `Visibility` while `AnimatedSize` grows the container
+        // (`stepper.dart:933-970`): no cross-fade, and the entering
+        // panel's height follows the size curve, not the fade
+        // interval. Vertical bodies cross-fade as computed above.
+        let horizontal = !transition.centered;
+        let outgoing = if horizontal {
+            0.0
+        } else {
+            transition.outgoing_opacity()
+        };
+        let incoming = if horizontal {
+            1.0
+        } else {
+            transition.incoming_opacity()
+        };
+        // Both axes size their cross-fade containers with the
+        // `sizeCurve` (`fastOutSlowIn` of the overall progress,
+        // `stepper.dart:832-841`); only the opacity intervals differ
+        // from the height factors. Horizontal bodies swap instantly,
+        // so the exiting panel contributes no height.
+        let eased_size = EasingCurve::FastOutSlowIn.ease(transition.progress());
+        let entering_height_factor = eased_size;
+        let exiting_height_factor = if horizontal { 0.0 } else { 1.0 - eased_size };
         let effective_from_height = transition.effective_from_height_dp();
         let effective_to_height = transition.effective_to_height_dp();
         if let Some(exiting_body) = transition.exiting_body {
             if let Ok((_, _, _, mut node, mut alpha)) = bodies.get_mut(exiting_body) {
                 if effective_from_height > 0.0 && transition.progress() < 1.0 {
-                    node.height = Val::Px(effective_from_height * outgoing);
+                    node.height = Val::Px(effective_from_height * exiting_height_factor);
                 }
                 *alpha = ThemeColorAlpha::new(outgoing);
             }
-            if let Ok(kids) = children.get(exiting_body)
-                && let Some(text) = kids.iter().next().copied()
-                && let Ok(mut alpha) = alphas.get_mut(text)
-            {
-                *alpha = ThemeColorAlpha::new(outgoing);
-            }
+            set_body_subtree_alpha(
+                exiting_body,
+                outgoing,
+                &mut transition.subtree_alpha_bases,
+                &children,
+                &mut alphas,
+                &mut texts,
+                &mut commands,
+            );
         }
         if let Some(entering_body) = transition.entering_body {
             if let Ok((_, _, _, mut node, mut alpha)) = bodies.get_mut(entering_body) {
                 if effective_to_height > 0.0 && transition.progress() < 1.0 {
-                    node.height = Val::Px(effective_to_height * incoming);
+                    // Horizontal panels animate only the content box
+                    // (`AnimatedSize` around the panel, with the
+                    // `ListView` padding outside it): the top padding
+                    // stays put and the factor applies below it, so
+                    // the entering text is never glyph-clipped.
+                    let height = if horizontal {
+                        let pad_top = match transition.content_padding.top {
+                            Val::Px(value) => value.max(0.0),
+                            _ => 0.0,
+                        };
+                        f32::mul_add(
+                            (effective_to_height - pad_top).max(0.0),
+                            entering_height_factor,
+                            pad_top,
+                        )
+                    } else {
+                        effective_to_height * entering_height_factor
+                    };
+                    node.height = Val::Px(height);
                 }
                 *alpha = ThemeColorAlpha::new(incoming);
             }
-            if let Ok(kids) = children.get(entering_body)
-                && let Some(text) = kids.iter().next().copied()
-                && let Ok(mut alpha) = alphas.get_mut(text)
-            {
-                *alpha = ThemeColorAlpha::new(incoming);
-            }
+            set_body_subtree_alpha(
+                entering_body,
+                incoming,
+                &mut transition.subtree_alpha_bases,
+                &children,
+                &mut alphas,
+                &mut texts,
+                &mut commands,
+            );
         }
 
         if transition.progress() >= 1.0 {
@@ -865,24 +1205,31 @@ pub fn animate_md3_stepper_transitions_system(
                 if let Ok((_, _, _, mut node, mut alpha)) = bodies.get_mut(exiting_body) {
                     collapse_step_body(&mut node, &mut alpha);
                 }
-                if let Ok(kids) = children.get(exiting_body)
-                    && let Some(text) = kids.iter().next().copied()
-                    && let Ok(mut alpha) = alphas.get_mut(text)
-                {
-                    *alpha = ThemeColorAlpha::new(0.0);
-                }
+                set_body_subtree_alpha(
+                    exiting_body,
+                    0.0,
+                    &mut transition.subtree_alpha_bases,
+                    &children,
+                    &mut alphas,
+                    &mut texts,
+                    &mut commands,
+                );
             }
             if let Some(entering_body) = transition.entering_body {
                 if let Ok((_, _, _, mut node, mut alpha)) = bodies.get_mut(entering_body) {
                     node.height = Val::Auto;
+                    node.overflow = settled_overflow;
                     *alpha = ThemeColorAlpha::new(1.0);
                 }
-                if let Ok(kids) = children.get(entering_body)
-                    && let Some(text) = kids.iter().next().copied()
-                    && let Ok(mut alpha) = alphas.get_mut(text)
-                {
-                    *alpha = ThemeColorAlpha::new(1.0);
-                }
+                set_body_subtree_alpha(
+                    entering_body,
+                    1.0,
+                    &mut transition.subtree_alpha_bases,
+                    &children,
+                    &mut alphas,
+                    &mut texts,
+                    &mut commands,
+                );
             }
             transition.displayed_step = entering_step;
             transition.exiting_step = None;

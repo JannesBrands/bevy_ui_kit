@@ -19,9 +19,9 @@ use super::state::{
 };
 use super::transition::Md3StepperTransition;
 use super::widgets::{
-    StepBodyContent, spawn_horizontal_connector, spawn_horizontal_step_label,
-    spawn_label_slot_spacer, spawn_step_body, spawn_step_header, spawn_step_label,
-    spawn_step_label_block, spawn_step_marker, spawn_vertical_connector,
+    Md3StepConnectorKind, StepBodyContent, StepBodyLine, spawn_horizontal_connector,
+    spawn_horizontal_step_label, spawn_label_slot_spacer, spawn_step_body, spawn_step_header,
+    spawn_step_label, spawn_step_label_block, spawn_step_marker, spawn_vertical_connector,
 };
 use crate::components::containment::{directional_padding, insets_to_rect};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
@@ -29,9 +29,10 @@ use crate::core::layout::{Md3Align, Md3Direction, Md3EdgeInsets, Md3LayoutSpec, 
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::ThemeElevation;
 use crate::foundations::state_property::Md3StateProperty;
-use crate::foundations::theme::Md3Theme;
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::picking::Pickable;
 use bevy::ui::{AlignItems, BackgroundColor, FlexDirection, Node, UiRect, Val};
 use bevy_ui_foundation::ScrollPhysics;
 use bevy_ui_foundation::numeric::positive_or;
@@ -489,9 +490,11 @@ impl Md3Stepper {
         let active_connector = configuration
             .connector_token(true)
             .unwrap_or(SemanticToken::Primary);
-        let inactive_connector = configuration
-            .connector_token(false)
-            .unwrap_or(SemanticToken::OutlineVariant);
+        // Without a `connectorColor` override the inactive segments
+        // paint Flutter's grey-400 fallback, not a scheme role
+        // (`stepper.dart:478`); `None` carries that fallback through
+        // the connector paint recipe.
+        let inactive_connector = configuration.connector_token(false);
 
         let mut a11y = Md3A11yMeta::new(Md3A11yRole::Region);
         if let Some(label) = &label {
@@ -534,6 +537,18 @@ impl Md3Stepper {
             content_insets.right,
             content_insets.bottom,
         );
+        // Horizontal panels sit in the content `ListView` whose padding
+        // wraps panels and controls together (`stepper.dart:956-970`):
+        // the panel itself has no bottom padding, so the controls row
+        // below it starts right after the panel's top padding.
+        let body_padding_rect = if axis.is_horizontal() {
+            UiRect {
+                bottom: Val::ZERO,
+                ..content_padding_rect
+            }
+        } else {
+            content_padding_rect
+        };
         let icon_margin = step_icon_margin.map_or_else(
             || UiRect::vertical(Val::Px(STEPPER_ICON_VERTICAL_PADDING_DP)),
             insets_to_rect,
@@ -586,7 +601,7 @@ impl Md3Stepper {
             step_content_widgets,
             !axis.is_horizontal(),
             controls_height_dp,
-            content_padding_rect,
+            body_padding_rect,
             current_step,
             custom_controls,
         );
@@ -628,7 +643,13 @@ impl Md3Stepper {
                 let header_elevation = elevation.unwrap_or_else(|| {
                     ThemeElevation::at_dp(STEPPER_DEFAULT_HORIZONTAL_ELEVATION_DP)
                 });
+                // Flutter's header `Material(elevation: 2)` paints the
+                // surface colour under its shadow (`stepper.dart:947`);
+                // without its own background the elevation shadow would
+                // show through the transparent row.
                 let mut headers = child.spawn((
+                    ThemeBackgroundColor::new(SemanticToken::Surface),
+                    BackgroundColor(theme.color_scheme().color(SemanticToken::Surface)),
                     Node {
                         width: Val::Percent(100.0),
                         height: Val::Px(stepper_horizontal_header_height(has_label)),
@@ -661,13 +682,19 @@ impl Md3Stepper {
                             // icon, 24 dp label box] in the header row when
                             // the step has a label, and just the icon
                             // otherwise (`stepper.dart:894-905`).
-                            let mut icon_column = step_row.spawn(Node {
-                                width: Val::Px(icon_width_dp),
-                                flex_direction: FlexDirection::Column,
-                                align_items: AlignItems::Center,
-                                flex_shrink: 0.0,
-                                ..Node::default()
-                            });
+                            let mut icon_column = step_row.spawn((
+                                Node {
+                                    width: Val::Px(icon_width_dp),
+                                    flex_direction: FlexDirection::Column,
+                                    align_items: AlignItems::Center,
+                                    flex_shrink: 0.0,
+                                    ..Node::default()
+                                },
+                                // Inside the tappable header: a blocking
+                                // layout node would keep the header out
+                                // of the picking hover map.
+                                Pickable::IGNORE,
+                            ));
                             icon_column.with_children(|column| {
                                 if step.has_label() {
                                     spawn_label_slot_spacer(column);
@@ -675,6 +702,7 @@ impl Md3Stepper {
                                 spawn_step_marker(
                                     column,
                                     theme,
+                                    stepper_entity,
                                     index,
                                     step,
                                     is_active,
@@ -698,11 +726,12 @@ impl Md3Stepper {
                             // `StepStyle.connectorColor`/`connectorThickness`
                             // (horizontal-only) win over the global
                             // property for the segment after this step.
-                            let line_token = step.style.connector_color.unwrap_or(if is_active {
-                                active_connector
-                            } else {
-                                inactive_connector
-                            });
+                            let (line_active, line_inactive) = step
+                                .style
+                                .connector_color
+                                .map_or((active_connector, inactive_connector), |token| {
+                                    (token, Some(token))
+                                });
                             let line_thickness = step
                                 .style
                                 .connector_thickness_dp
@@ -711,8 +740,12 @@ impl Md3Stepper {
                             spawn_horizontal_connector(
                                 row,
                                 theme,
+                                stepper_entity,
+                                index,
                                 line_thickness,
-                                line_token,
+                                line_active,
+                                line_inactive,
+                                is_active,
                                 horizontal_connector_margin,
                             );
                         }
@@ -733,9 +766,11 @@ impl Md3Stepper {
                                 stepper_entity,
                                 index,
                                 content,
-                                content_padding_rect,
+                                body_padding_rect,
                                 index != current_step,
                                 clip_behavior,
+                                None,
+                                false,
                             );
                         }
                     }
@@ -771,10 +806,11 @@ impl Md3Stepper {
                 child.commands().entity(list_id).with_children(|list| {
                     for (index, step) in steps.iter().enumerate() {
                         let is_active = index == current_step;
-                        let previous_active = index
-                            .checked_sub(1)
-                            .and_then(|previous| steps.get(previous))
-                            .is_some_and(|previous| previous.active);
+                        // The segment above this marker paints active
+                        // while the previous step is the current one
+                        // (`stepper.dart:771-778`), resolved against the
+                        // same current step as the markers.
+                        let previous_active = index > 0 && index - 1 == current_step;
                         let header = spawn_step_header(
                             list,
                             stepper_entity,
@@ -791,13 +827,16 @@ impl Md3Stepper {
                             on_step_tapped,
                         );
                         list.commands().entity(header).with_children(|row| {
-                            let mut marker_column = row.spawn(Node {
-                                flex_direction: FlexDirection::Column,
-                                align_items: AlignItems::Center,
-                                width: Val::Px(icon_width_dp),
-                                flex_shrink: 0.0,
-                                ..Node::default()
-                            });
+                            let mut marker_column = row.spawn((
+                                Node {
+                                    flex_direction: FlexDirection::Column,
+                                    align_items: AlignItems::Center,
+                                    width: Val::Px(icon_width_dp),
+                                    flex_shrink: 0.0,
+                                    ..Node::default()
+                                },
+                                Pickable::IGNORE,
+                            ));
                             marker_column.with_children(|markers| {
                                 // Flutter always lays out *both* 16 dp line
                                 // segments; the first and last ones are merely
@@ -807,17 +846,19 @@ impl Md3Stepper {
                                 spawn_vertical_connector(
                                     markers,
                                     theme,
+                                    stepper_entity,
+                                    index,
+                                    Md3StepConnectorKind::Above,
                                     thickness,
-                                    if previous_active {
-                                        active_connector
-                                    } else {
-                                        inactive_connector
-                                    },
+                                    active_connector,
+                                    inactive_connector,
+                                    previous_active,
                                     show_connector && index > 0,
                                 );
                                 spawn_step_marker(
                                     markers,
                                     theme,
+                                    stepper_entity,
                                     index,
                                     step,
                                     is_active,
@@ -828,27 +869,31 @@ impl Md3Stepper {
                                 spawn_vertical_connector(
                                     markers,
                                     theme,
+                                    stepper_entity,
+                                    index,
+                                    Md3StepConnectorKind::Below,
                                     thickness,
-                                    if is_active {
-                                        active_connector
-                                    } else {
-                                        inactive_connector
-                                    },
+                                    active_connector,
+                                    inactive_connector,
+                                    is_active,
                                     show_connector && index + 1 < step_count,
                                 );
                             });
-                            let mut label_block = row.spawn(Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_grow: 1.0,
-                                row_gap: Val::Px(2.0),
-                                padding: UiRect::new(
-                                    Val::Px(STEPPER_TITLE_GAP_DP),
-                                    Val::ZERO,
-                                    Val::ZERO,
-                                    Val::ZERO,
-                                ),
-                                ..Node::default()
-                            });
+                            let mut label_block = row.spawn((
+                                Node {
+                                    flex_direction: FlexDirection::Column,
+                                    flex_grow: 1.0,
+                                    row_gap: Val::Px(2.0),
+                                    padding: UiRect::new(
+                                        Val::Px(STEPPER_TITLE_GAP_DP),
+                                        Val::ZERO,
+                                        Val::ZERO,
+                                        Val::ZERO,
+                                    ),
+                                    ..Node::default()
+                                },
+                                Pickable::IGNORE,
+                            ));
                             label_block.with_children(|labels| {
                                 spawn_step_label_block(labels, theme, step, is_active);
                             });
@@ -858,15 +903,38 @@ impl Md3Stepper {
                         // slot (`stepper.dart:791-871`); inactive bodies stay
                         // mounted at zero height right after their header.
                         if let Some(content) = step_body_content(step) {
+                            // The connector line through the body sits
+                            // at the marker column's centre: the header
+                            // start padding plus half the icon box
+                            // (`stepper.dart:796-806`).
+                            let body_line = StepBodyLine {
+                                x_dp: (if theme.direction.is_rtl() {
+                                    header_insets.right
+                                } else {
+                                    header_insets.left
+                                } + icon_width_dp / 2.0)
+                                    .max(0.0),
+                                from_right: theme.direction.is_rtl(),
+                                thickness_dp: if show_connector && index + 1 < step_count {
+                                    thickness
+                                } else {
+                                    0.0
+                                },
+                                active_token: active_connector,
+                                inactive_token: inactive_connector,
+                                active_now: is_active,
+                            };
                             let body_id = spawn_step_body(
                                 list,
                                 theme,
                                 stepper_entity,
                                 index,
                                 content,
-                                content_padding_rect,
+                                body_padding_rect,
                                 !is_active,
                                 clip_behavior,
+                                Some(body_line),
+                                true,
                             );
                             // Flutter puts the controls inside the cross-fade
                             // second child, below the content

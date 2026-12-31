@@ -268,8 +268,8 @@ fn expansion_panel_highlight_color_tints_header_pressed_channels() {
 #[test]
 fn expansion_panel_list_expanded_header_padding_is_configurable() {
     // SURF-01: `ExpansionPanelList.expandedHeaderPadding`
-    // (`expansion_panel.dart:193,264,428`) replaces the default 8 dp
-    // top/bottom, at spawn and on every toggle retarget.
+    // (`expansion_panel.dart:193,264,428`) replaces the default
+    // 16 dp top/bottom, at spawn and on every toggle retarget.
     let custom = Md3EdgeInsets::new(20.0, 4.0, 12.0, 6.0);
     let mut app = test_app_containment(Duration::from_millis(16));
     let list = spawn_ui_frame(&mut app, |parent, theme| {
@@ -299,7 +299,11 @@ fn expansion_panel_list_expanded_header_padding_is_configurable() {
         .get::<AnimatedPaddingState>(wrappers[0])
         .expect("open wrapper padding");
     assert_eq!(open.padding_value().top, Val::Px(20.0));
-    assert_eq!(open.padding_value().bottom, Val::Px(12.0));
+    // The margin's bottom component sits between header and body:
+    // the wrapper bottom stays zero and the tile body carries it as
+    // top padding (Flutter's AnimatedContainer margin wraps the
+    // header only, expansion_panel.dart:425-428).
+    assert_eq!(open.padding_value().bottom, Val::ZERO);
     assert_eq!(open.padding_value().left, Val::Px(6.0));
     assert_eq!(open.padding_value().right, Val::Px(4.0));
     assert_eq!(
@@ -307,7 +311,22 @@ fn expansion_panel_list_expanded_header_padding_is_configurable() {
             .get::<Node>(wrappers[0])
             .expect("open wrapper node")
             .padding,
-        UiRect::new(Val::Px(6.0), Val::Px(4.0), Val::Px(20.0), Val::Px(12.0))
+        UiRect::new(Val::Px(6.0), Val::Px(4.0), Val::Px(20.0), Val::ZERO)
+    );
+    let open_tile = children_of(&app, wrappers[0])[0];
+    let open_body = app
+        .world()
+        .get::<Md3ExpansionTileParts>(open_tile)
+        .expect("open tile parts")
+        .content;
+    assert_eq!(
+        app.world()
+            .get::<Node>(open_body)
+            .expect("open body node")
+            .padding
+            .top,
+        Val::Px(12.0),
+        "the configured bottom margin becomes the body top padding"
     );
 
     // Expanding the shut panel retargets to the configured padding,
@@ -325,15 +344,15 @@ fn expansion_panel_list_expanded_header_padding_is_configurable() {
         .get::<AnimatedPaddingState>(wrappers[1])
         .expect("shut wrapper padding");
     assert_eq!(retargeted.top_timed.expect("timed top").to, 20.0);
-    assert_eq!(retargeted.bottom_timed.expect("timed bottom").to, 12.0);
+    assert_eq!(retargeted.bottom_timed.expect("timed bottom").to, 0.0);
     assert_eq!(retargeted.left_timed.expect("timed left").to, 6.0);
     assert_eq!(retargeted.right_timed.expect("timed right").to, 4.0);
 }
 
 #[test]
 fn expansion_panel_list_expanded_header_padding_dp_splits_vertical_total() {
-    // The dp convenience splits the total evenly top/bottom, like
-    // Flutter's default 16 dp vertical total (`expansion_panel.dart:20-22`).
+    // The dp convenience splits the total evenly top/bottom (Flutter's
+    // default is 16 dp per side, expansion_panel.dart:20-22).
     let mut app = test_app_containment(Duration::from_millis(16));
     let list = spawn_ui_frame(&mut app, |parent, theme| {
         Md3ExpansionPanelList::new()
@@ -347,7 +366,7 @@ fn expansion_panel_list_expanded_header_padding_dp_splits_vertical_total() {
         .get::<AnimatedPaddingState>(wrapper)
         .expect("wrapper padding");
     assert_eq!(padding.padding_value().top, Val::Px(16.0));
-    assert_eq!(padding.padding_value().bottom, Val::Px(16.0));
+    assert_eq!(padding.padding_value().bottom, Val::ZERO);
     assert_eq!(padding.padding_value().left, Val::Px(0.0));
 }
 

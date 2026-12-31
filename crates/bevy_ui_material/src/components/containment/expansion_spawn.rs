@@ -173,12 +173,20 @@ pub(super) fn spawn_expansion_header(
             );
         }
 
-        let mut label = row.spawn(Node {
-            flex_direction: FlexDirection::Column,
-            flex_grow: 1.0,
-            row_gap: Val::Px(2.0),
-            ..Node::default()
-        });
+        // The label column must not block the header's picking: a
+        // blocking layout node over the tap target keeps the header
+        // out of the hover map, so its `PickingInteraction` (and the
+        // mirrored hover/press state) never fires and only the
+        // bubbled pointer events reach the header button.
+        let mut label = row.spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                flex_grow: 1.0,
+                row_gap: Val::Px(2.0),
+                ..Node::default()
+            },
+            Pickable::IGNORE,
+        ));
         header_label = label.id();
         label.with_children(|column| {
             // WP-21-4/E2: a header builder replaces the text pair and is
@@ -401,7 +409,9 @@ pub(super) fn spawn_expansion_body_rows(
 
 /// Spawns the rotating chevron (or a host trailing glyph) of an expansion
 /// tile. When `interactive`, the glyph itself is the toggle button used
-/// under `can_tap_on_header: false` (F55).
+/// under `can_tap_on_header: false` (F55): a `48 dp` icon button with
+/// `12 dp` padding and a circular state layer, like Flutter's
+/// `ExpandIcon` (`expand_icon.dart:150-210`).
 fn spawn_expansion_icon(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
@@ -422,8 +432,22 @@ fn spawn_expansion_icon(
         TextColor(theme.color_scheme().color(SemanticToken::OnSurfaceVariant)),
         UiTransform::default(),
         Node {
-            width: Val::Px(EXPANSION_TILE_ICON_SIZE_DP),
-            height: Val::Px(EXPANSION_TILE_ICON_SIZE_DP),
+            width: Val::Px(if interactive {
+                48.0
+            } else {
+                EXPANSION_TILE_ICON_SIZE_DP
+            }),
+            height: Val::Px(if interactive {
+                48.0
+            } else {
+                EXPANSION_TILE_ICON_SIZE_DP
+            }),
+            padding: if interactive {
+                UiRect::all(Val::Px(12.0))
+            } else {
+                UiRect::ZERO
+            },
+            border_radius: BorderRadius::all(Val::Px(if interactive { 24.0 } else { 0.0 })),
             flex_shrink: 0.0,
             align_self: AlignSelf::Center,
             margin: if leading {
@@ -445,6 +469,15 @@ fn spawn_expansion_icon(
             PickingInteraction::default(),
             TabIndex(0),
             Md3FocusRing::new(),
+            Md3InteractionState::default(),
+            Md3StateLayerFade::default(),
+            Md3StackedHighlights::default(),
+            Md3MaxSplashes::DEFAULT,
+            Md3RippleState {
+                base_alpha: 0.0,
+                ..Md3RippleState::new(SemanticToken::Surface)
+            }
+            .with_corner_radii_array([24.0; 4]),
         ));
         commands.observe(on_md3_expansion_icon_activated);
     } else {

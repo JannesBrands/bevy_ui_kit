@@ -1,6 +1,6 @@
 use super::common::{
-    activate, children_of, color_close, spawn_ui, spawn_ui_frame, test_app, test_app_containment,
-    tick,
+    activate, children_of, color_close, current_theme, spawn_ui, spawn_ui_frame, test_app,
+    test_app_containment, test_app_with_ui, tick,
 };
 
 use super::subtree;
@@ -16,10 +16,9 @@ use bevy::prelude::Node;
 use bevy::ui::{BackgroundColor, BorderColor, JustifyContent, UiRect, Val};
 
 use bevy_ui_material::components::containment::{
-    DATA_TABLE_COLUMN_SPACING_DP, DATA_TABLE_HORIZONTAL_MARGIN_DP, DATA_TABLE_ROW_HEIGHT_DP,
-    DATA_TABLE_SELECTED_LAYER_ALPHA, Md3DataRow, Md3DataTable, Md3DataTableCell,
-    Md3DataTableHeading, Md3DataTableRow, Md3DataTableSortArrow, Md3DataTableSortArrowTransition,
-    Md3DataTableState,
+    DATA_TABLE_ROW_HEIGHT_DP, DATA_TABLE_SELECTED_LAYER_ALPHA, Md3DataRow, Md3DataTable,
+    Md3DataTableCell, Md3DataTableHeading, Md3DataTableRow, Md3DataTableSortArrow,
+    Md3DataTableSortArrowTransition, Md3DataTableState,
 };
 
 use bevy_ui_material::{Md3Theme, SemanticToken};
@@ -97,17 +96,15 @@ fn data_table_matches_flutter_metrics() {
     let heading_node = app.world().get::<Node>(heading).expect("heading node");
     assert_eq!(heading_node.height, Val::Px(56.0));
     assert_eq!(heading_node.min_height, Val::Px(56.0));
-    assert_eq!(
-        heading_node.column_gap,
-        Val::Px(DATA_TABLE_COLUMN_SPACING_DP)
-    );
-    assert_eq!(
-        heading_node.padding,
-        UiRect::axes(Val::Px(DATA_TABLE_HORIZONTAL_MARGIN_DP), Val::ZERO)
-    );
-    // The heading divider is the row's bottom border, inside the 56 dp
-    // border-box height, so the table totals 56 + 48 * rows like Flutter.
-    assert_eq!(heading_node.border.bottom, Val::Px(1.0));
+    // Spacing lives in the per-cell paddings (Flutter's
+    // EdgeInsetsDirectional construction), not in row gap/padding.
+    assert_eq!(heading_node.column_gap, Val::ZERO);
+    assert_eq!(heading_node.padding, UiRect::ZERO);
+    // Flutter's default (`showBottomBorder: false`) paints no border
+    // on the heading row; the divider under it is the first data
+    // row's top border, inside that row's 48 dp border-box height,
+    // so the table totals 56 + 48 * rows like Flutter.
+    assert_eq!(heading_node.border, UiRect::ZERO);
     assert_eq!(
         app.world()
             .get::<BorderColor>(heading)
@@ -129,14 +126,26 @@ fn data_table_matches_flutter_metrics() {
     );
     assert_eq!(row_node.min_height, Val::Px(DATA_TABLE_ROW_HEIGHT_DP));
     assert_eq!(row_node.max_height, Val::Px(DATA_TABLE_ROW_HEIGHT_DP));
+    assert_eq!(row_node.padding, UiRect::ZERO);
+    // Flutter's table-row border is paint-only (the cell centres over
+    // the full row height), so the kit divider is an absolute overlay
+    // child and the row node itself carries no border at all.
+    assert_eq!(row_node.border, UiRect::ZERO);
+    let overlay = children_of(&app, first_row)[0];
+    let overlay_node = app.world().get::<Node>(overlay).expect("divider overlay");
+    assert_eq!(overlay_node.position_type, bevy::ui::PositionType::Absolute);
+    assert_eq!(overlay_node.top, Val::Px(0.0));
+    assert_eq!(overlay_node.height, Val::Px(1.0));
     assert_eq!(
-        row_node.padding,
-        UiRect::axes(Val::Px(DATA_TABLE_HORIZONTAL_MARGIN_DP), Val::ZERO)
+        app.world()
+            .get::<BackgroundColor>(overlay)
+            .expect("divider overlay colour")
+            .0,
+        scheme.color(SemanticToken::OutlineVariant)
     );
     assert_eq!(
-        row_node.border.bottom,
-        Val::Px(1.0),
-        "the row divider lives inside the 48 dp row bounds"
+        app.world().get::<bevy::picking::Pickable>(overlay),
+        Some(&bevy::picking::Pickable::IGNORE)
     );
     assert_eq!(
         app.world()
@@ -174,7 +183,7 @@ fn data_table_matches_flutter_metrics() {
         "the selected layer is resolved to an opaque sRGB blend"
     );
     let primary = scheme.color(SemanticToken::Primary).to_srgba();
-    let section = scheme.color(SemanticToken::SurfaceContainerLow).to_srgba();
+    let section = scheme.color(SemanticToken::Surface).to_srgba();
     let expected = Color::srgba(
         primary.red * DATA_TABLE_SELECTED_LAYER_ALPHA
             + section.red * (1.0 - DATA_TABLE_SELECTED_LAYER_ALPHA),
@@ -726,6 +735,390 @@ fn table_heading_keyboard_focusable_and_announces_sort() {
         .expect("table state");
     assert_eq!(state.sort_column, Some(1));
     assert!(state.sort_ascending);
+}
+
+/// Flutter heading/data ink, last-row divider, and numeric-heading
+/// sort-arrow placement (`data_table.dart:896-1010, 1427-1446`):
+/// headings and data cells (selected rows included) paint
+/// `onSurface`; dividers appear only between rows; a numeric
+/// heading's arrow is the `arrow_upward` icon on the label's leading
+/// side; heading cells carry the plain `InkWell` state-layer paint.
+#[test]
+fn data_table_heading_and_selected_ink_and_arrow_side_match_flutter() {
+    use bevy::text::TextColor;
+    use bevy::ui::widget::Text;
+    use bevy_ui_material::core::assets::Md3ButtonIcon;
+    use bevy_ui_material::effects::state_layer::Md3StateLayerFade;
+
+    // The width assertions below need shaped text, so this test runs
+    // on the real-layout harness (`UiPlugin` + `TextPlugin`).
+    let mut app = test_app_with_ui();
+    let theme = Md3Theme::default();
+    let scheme = theme.color_scheme();
+    let table = spawn_ui_frame(&mut app, |parent, _theme| {
+        Md3DataTable::new()
+            .column("Dessert")
+            .numeric_column("Calories")
+            .row_spec(Md3DataRow::new(["Ice cream", "237"]))
+            .row_spec(Md3DataRow::new(["Frozen yoghurt", "159"]).selected(true))
+            .row_spec(Md3DataRow::new(["Eclair", "262"]))
+            .spawn(parent, &theme)
+    });
+    let rows: Vec<Entity> = children_of(&app, table)
+        .into_iter()
+        .filter(|entity| app.world().get::<Md3DataTableRow>(*entity).is_some())
+        .collect();
+    assert_eq!(rows.len(), 3);
+
+    // The heading ink is onSurface before any sort happens.
+    let heading = children_of(&app, table)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3DataTableHeading>(*entity).is_some())
+        .expect("heading row");
+    let heading_text_color = |app: &App, cell: Entity| {
+        let label = children_of(app, cell)
+            .into_iter()
+            .find(|entity| app.world().get::<Text>(*entity).is_some())
+            .expect("cell label");
+        app.world().get::<TextColor>(label).expect("label ink").0
+    };
+    let heading_cells = children_of(&app, heading);
+    assert!(color_close(
+        heading_text_color(&app, heading_cells[0]),
+        scheme.color(SemanticToken::OnSurface)
+    ));
+    assert!(
+        app.world()
+            .get::<Md3StateLayerFade>(heading_cells[0])
+            .is_some()
+    );
+
+    // The numeric heading's arrow sits before its label and paints
+    // the arrow_upward icon glyph.
+    let numeric_children = children_of(&app, heading_cells[1]);
+    let arrow_pos = numeric_children
+        .iter()
+        .position(|entity| app.world().get::<Md3DataTableSortArrow>(*entity).is_some())
+        .expect("numeric heading arrow");
+    let label_pos = numeric_children
+        .iter()
+        .position(|entity| {
+            app.world()
+                .get::<Text>(*entity)
+                .is_some_and(|text| text.0 == "Calories")
+        })
+        .expect("numeric heading label");
+    assert!(
+        arrow_pos < label_pos,
+        "a numeric heading paints its sort arrow on the leading side"
+    );
+    let arrow = numeric_children[arrow_pos];
+    let icon = app
+        .world()
+        .get::<Md3ButtonIcon>(arrow)
+        .expect("arrow icon")
+        .icon
+        .name();
+    assert_eq!(icon, "arrow_upward");
+
+    // Selected rows keep the plain onSurface data ink; only the row
+    // background carries the selected layer.
+    let selected_cell = cell_at(&app, rows[1], 0);
+    assert!(color_close(
+        heading_text_color(&app, selected_cell),
+        scheme.color(SemanticToken::OnSurface)
+    ));
+
+    // Every data row carries its divider as an absolute overlay at
+    // its top edge (including the last row, so there is no line
+    // below it), and no row node paints any border (which would
+    // inset the centred cell content).
+    for (index, row) in rows.iter().enumerate() {
+        let node = app.world().get::<Node>(*row).expect("row node");
+        assert_eq!(node.border, UiRect::ZERO, "row {index} paints no border");
+        let overlay = children_of(&app, *row)[0];
+        let overlay_node = app.world().get::<Node>(overlay).expect("divider overlay");
+        assert_eq!(
+            overlay_node.height,
+            Val::Px(1.0),
+            "row {index} divider height"
+        );
+        assert_eq!(overlay_node.top, Val::Px(0.0), "row {index} divider at top");
+    }
+
+    // Column widths solve intrinsically (RenderTable): the Dessert
+    // column's widest cell ('Frozen yoghurt') makes it wider than the
+    // numeric Calories column, and heading/data cells of a column
+    // share the solved width.
+    for _ in 0..4 {
+        app.update();
+    }
+    let width_of =
+        |app: &App, cell: Entity| match app.world().get::<Node>(cell).expect("cell node").width {
+            Val::Px(width) => width,
+            other => panic!("cell width should be solved to pixels, got {other:?}"),
+        };
+    let dessert_width = width_of(&app, heading_cells[0]);
+    let calories_width = width_of(&app, heading_cells[1]);
+    assert!(
+        dessert_width > calories_width,
+        "intrinsic widths: Dessert {dessert_width} should exceed Calories {calories_width}"
+    );
+    assert_eq!(dessert_width, width_of(&app, cell_at(&app, rows[0], 0)));
+
+    // Sorting twice (ascending, then descending) moves the borderless
+    // last position with the display order: dividers sit between
+    // rows, they do not travel with their row entity.
+    activate(&mut app, heading_cells[1]);
+    activate(&mut app, heading_cells[1]);
+    let row_at = |index: usize| {
+        subtree(&app, table)
+            .into_iter()
+            .find(|entity| {
+                app.world()
+                    .get::<Md3DataTableRow>(*entity)
+                    .is_some_and(|row| row.0 == index)
+            })
+            .expect("sorted row")
+    };
+    // Divider overlays travel with their row entity: after the
+    // re-sort every display row still paints its top-edge divider
+    // and no layout border (there is no borderless slot to move).
+    for index in 0..3 {
+        let row = row_at(index);
+        let node = app.world().get::<Node>(row).expect("sorted row node");
+        assert_eq!(node.border, UiRect::ZERO, "row {index} paints no border");
+        let overlay = children_of(&app, row)[0];
+        let overlay_node = app.world().get::<Node>(overlay).expect("divider overlay");
+        assert_eq!(
+            overlay_node.height,
+            Val::Px(1.0),
+            "row {index} divider height"
+        );
+        assert_eq!(overlay_node.top, Val::Px(0.0), "row {index} divider at top");
+    }
+}
+
+/// The heading sort arrow (and its far-side spacer) contribute to the
+/// heading cell's intrinsic width only while they exist: removing
+/// them shrinks the solved column by exactly their combined width
+/// (Flutter builds the arrow only when `onSort != null`,
+/// `data_table.dart:900-909`).
+#[test]
+fn data_table_heading_width_tracks_sort_arrow_presence() {
+    let mut app = test_app_with_ui();
+    let theme = Md3Theme::default();
+    let table = spawn_ui_frame(&mut app, |parent, _theme| {
+        Md3DataTable::new()
+            .column("Dessert")
+            .numeric_column("Calories")
+            .row(["Ice", "1"])
+            .spawn(parent, &theme)
+    });
+    for _ in 0..4 {
+        app.update();
+    }
+    let heading = children_of(&app, table)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3DataTableHeading>(*entity).is_some())
+        .expect("heading row");
+    let calorie_cell = children_of(&app, heading)[1];
+    let width_of = |app: &App| match app
+        .world()
+        .get::<Node>(calorie_cell)
+        .expect("calorie cell node")
+        .width
+    {
+        Val::Px(width) => width,
+        other => panic!("cell width should be solved to pixels, got {other:?}"),
+    };
+    let before = width_of(&app);
+    // Numeric heading children are [spacer, arrow, label]: remove the
+    // first two (the arrow apparatus) from the cell.
+    let extras: Vec<Entity> = children_of(&app, calorie_cell)[..2].to_vec();
+    for entity in extras {
+        app.world_mut().despawn(entity);
+    }
+    for _ in 0..4 {
+        app.update();
+    }
+    let after = width_of(&app);
+    assert!(
+        (before - after - 18.0).abs() < 0.01,
+        "removing the arrow+spacer should shrink the column by 18 dp: {before} -> {after}"
+    );
+}
+
+/// Rows added after the widths settled still receive the solved
+/// column widths (the sync must not skip unchanged solves forever).
+#[test]
+fn data_table_late_row_gets_solved_widths() {
+    use bevy::ui::widget::Text;
+    use bevy_ui_material::foundations::typography::TypeScaleToken;
+
+    let mut app = test_app_with_ui();
+    let theme = Md3Theme::default();
+    let table = spawn_ui_frame(&mut app, |parent, _theme| {
+        Md3DataTable::new()
+            .column("Dessert")
+            .numeric_column("Calories")
+            .row(["Ice cream", "237"])
+            .spawn(parent, &theme)
+    });
+    for _ in 0..4 {
+        app.update();
+    }
+    let heading = children_of(&app, table)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3DataTableHeading>(*entity).is_some())
+        .expect("heading row");
+    let heading_widths: Vec<f32> = children_of(&app, heading)
+        .iter()
+        .map(
+            |cell| match app.world().get::<Node>(*cell).expect("cell node").width {
+                Val::Px(width) => width,
+                other => panic!("heading width solved to pixels, got {other:?}"),
+            },
+        )
+        .collect();
+
+    // Append a row after settling, mirroring spawn_cell's shape.
+    let row_template = app
+        .world()
+        .get::<Node>(children_of(&app, table)[1])
+        .expect("template row node")
+        .clone();
+    let new_row = app
+        .world_mut()
+        .spawn((
+            Md3DataTableRow(1),
+            row_template,
+            BorderColor::all(Color::NONE),
+            BackgroundColor(Color::NONE),
+            bevy::prelude::ChildOf(table),
+        ))
+        .id();
+    let mut cell_entities = Vec::new();
+    app.world_mut().entity_mut(new_row).with_children(|row| {
+        for (column, label) in [(0, "Sorbet"), (1, "42")] {
+            let mut cell = row.spawn((
+                Md3DataTableCell {
+                    row: Some(1),
+                    column,
+                },
+                Node {
+                    flex_direction: bevy::ui::FlexDirection::Row,
+                    align_items: bevy::ui::AlignItems::Center,
+                    justify_content: if column == 1 {
+                        JustifyContent::FlexEnd
+                    } else {
+                        JustifyContent::FlexStart
+                    },
+                    height: Val::Auto,
+                    column_gap: Val::ZERO,
+                    flex_grow: 1.0,
+                    width: Val::Auto,
+                    flex_shrink: 0.0,
+                    ..Node::default()
+                },
+                bevy::picking::Pickable::IGNORE,
+            ));
+            cell_entities.push(cell.id());
+            cell.with_children(|cell_parent| {
+                cell_parent.spawn((
+                    Text::new(label),
+                    bevy::text::TextFont {
+                        font_size: bevy::text::FontSize::Px(14.0),
+                        ..bevy::text::TextFont::default()
+                    },
+                    bevy::text::TextColor(Color::BLACK),
+                    bevy_ui_material::foundations::typography::ThemeTypography::new(
+                        TypeScaleToken::BodyMedium,
+                    ),
+                    bevy::picking::Pickable::IGNORE,
+                ));
+            });
+        }
+    });
+    for _ in 0..4 {
+        app.update();
+    }
+    for (column, cell) in cell_entities.iter().enumerate() {
+        let width = match app.world().get::<Node>(*cell).expect("cell node").width {
+            Val::Px(width) => width,
+            other => panic!("late cell should get the solved width, got {other:?}"),
+        };
+        assert_eq!(
+            width, heading_widths[column],
+            "late row cell {column} shares the settled column width"
+        );
+    }
+}
+
+/// In a container narrower than the table's ideals, `RenderTable`
+/// shrinks the flex column to its min intrinsic width first and
+/// never below any column's min — and the solved widths stay put
+/// over many frames instead of feeding the wrapped measurements
+/// back in as new (smaller) ideals.
+#[test]
+fn data_table_narrow_widths_stay_stable_above_min_intrinsics() {
+    use bevy::ui::{FlexDirection, Node as UiNode};
+
+    let mut app = test_app_with_ui();
+    let theme = current_theme(&app);
+    let mut table = Entity::PLACEHOLDER;
+    {
+        let mut commands = app.world_mut().commands();
+        let narrow = commands
+            .spawn(UiNode {
+                width: Val::Px(200.0),
+                flex_direction: FlexDirection::Column,
+                ..UiNode::default()
+            })
+            .id();
+        commands.entity(narrow).with_children(|children| {
+            table = Md3DataTable::new()
+                .column("Dessert")
+                .numeric_column("Calories")
+                .row(["Frozen yoghurt sandwich", "159"])
+                .spawn(children, &theme);
+        });
+    }
+    app.world_mut().flush();
+    let widths_now = |app: &App| -> Vec<f32> {
+        let heading = children_of(app, table)
+            .into_iter()
+            .find(|entity| app.world().get::<Md3DataTableHeading>(*entity).is_some())
+            .expect("heading row");
+        children_of(app, heading)
+            .iter()
+            .map(
+                |cell| match app.world().get::<Node>(*cell).expect("cell node").width {
+                    Val::Px(width) => width,
+                    other => panic!("cell width should be solved to pixels, got {other:?}"),
+                },
+            )
+            .collect()
+    };
+    for _ in 0..6 {
+        app.update();
+    }
+    let settled = widths_now(&app);
+    // The numeric column's min intrinsic is its heading (label +
+    // padding + arrow box): proportional shrinking would push it
+    // far below that, the flex-first/min-floored solve keeps it.
+    assert!(
+        settled[1] > 120.0,
+        "Calories column must not shrink below its min intrinsic: {settled:?}"
+    );
+    for _ in 0..10 {
+        app.update();
+    }
+    assert_eq!(
+        widths_now(&app),
+        settled,
+        "solved widths must be stable once settled (no wrapped-width feedback)"
+    );
 }
 
 /// Smoke: `md_data_table` spawns the table root state.

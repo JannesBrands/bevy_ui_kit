@@ -20,8 +20,9 @@ use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, disabled_color};
 use crate::foundations::theme::Md3Theme;
 
 use super::expansion::{
-    Md3ExpansionTileBody, Md3ExpansionTileConfig, Md3ExpansionTileIcon, Md3ExpansionTileParts,
-    Md3ExpansionTileState, Md3ExpansionTileStyle, Md3ExpansionTileText, expansion_hint,
+    Md3ExpansionTileBody, Md3ExpansionTileConfig, Md3ExpansionTileContent, Md3ExpansionTileIcon,
+    Md3ExpansionTileParts, Md3ExpansionTileState, Md3ExpansionTileStyle, Md3ExpansionTileText,
+    expansion_hint,
 };
 use super::expansion_spawn::{
     expansion_border_radius, lerp_expansion_radii, rebuild_expansion_header,
@@ -64,9 +65,21 @@ pub fn step_md3_expansion_tiles_system(
         Option<&Md3ExpansionTileConfig>,
     )>,
     mut bodies: Query<&mut Node, (With<Md3ExpansionTileBody>, Without<Md3ExpansionTileParts>)>,
+    mut content_transforms: Query<
+        &mut UiTransform,
+        (With<Md3ExpansionTileContent>, Without<Md3ExpansionTileIcon>),
+    >,
+    mut content_opacities: Query<
+        &mut bevy_ui_foundation::display::UiOpacity,
+        (With<Md3ExpansionTileContent>, Without<Md3ExpansionTileIcon>),
+    >,
     mut icons: Query<
         (&mut UiTransform, &mut TextColor),
-        (With<Md3ExpansionTileIcon>, Without<Md3ExpansionTileText>),
+        (
+            With<Md3ExpansionTileIcon>,
+            Without<Md3ExpansionTileText>,
+            Without<Md3ExpansionTileContent>,
+        ),
     >,
     mut texts: Query<&mut TextColor, (With<Md3ExpansionTileText>, Without<Md3ExpansionTileIcon>)>,
     mut a11y: Query<&mut Md3A11yMeta>,
@@ -109,7 +122,10 @@ pub fn step_md3_expansion_tiles_system(
         // (`expansion_tile.dart:703-717`); pure geometry, so it
         // runs even disabled or without a theme resource.
         if let Some(config) = config {
-            let eased_out = EasingCurve::EaseOut.ease(factor);
+            // Border/background tweens ease the raw controller value
+            // (`CurvedAnimation` easeOut on the controller), not the
+            // already-eased height factor.
+            let eased_out = EasingCurve::EaseOut.ease(state.raw_factor());
             let next_radius = expansion_border_radius(lerp_expansion_radii(
                 config.collapsed_shape_radii,
                 config.shape_radii,
@@ -139,6 +155,47 @@ pub fn step_md3_expansion_tiles_system(
                 };
                 if body.height != next {
                     body.height = next;
+                }
+            }
+        }
+
+        // Flutter clips the body with `ClipRect` + `Align(heightFactor:)`
+        // (`expansible.dart:474-475`) under an inner `Align` at the
+        // tile's `expandedAlignment` (default centre): mid-flight the
+        // visible slice is the aligned window of the full content,
+        // not its top. Offset the content that way; the offset is
+        // derived from the measured full height and reaches zero at
+        // both settled ends (fully expanded shows everything, fully
+        // collapsed shows nothing).
+        {
+            let alignment_y = config
+                .and_then(|config| config.expanded_alignment)
+                .map_or(0.0, |(_, y)| y.clamp(-1.0, 1.0));
+            let offset = -(1.0 - factor) * state.content_height_dp * (alignment_y + 1.0) / 2.0;
+            if let Ok(mut transform) = content_transforms.get_mut(parts.content)
+                && transform.translation.y != Val::Px(offset)
+            {
+                transform.translation.y = Val::Px(offset);
+            }
+        }
+
+        // Panel bodies crossfade (`AnimatedCrossFade` second child:
+        // opacity on `Interval(0.4, 1.0, fastOutSlowIn)` of the
+        // controller, `expansion_panel.dart:460-470`); standalone
+        // tiles stay opaque throughout.
+        if config.is_some_and(|config| config.panel_crossfade) {
+            let local = ((state.raw_factor() - 0.4) / 0.6).clamp(0.0, 1.0);
+            let opacity = EasingCurve::FastOutSlowIn.ease(local);
+            match content_opacities.get_mut(parts.content) {
+                Ok(mut current) => {
+                    if (current.0 - opacity).abs() > 1e-4 {
+                        current.0 = opacity;
+                    }
+                }
+                Err(_) => {
+                    commands
+                        .entity(parts.content)
+                        .insert(bevy_ui_foundation::display::UiOpacity(opacity));
                 }
             }
         }
@@ -204,7 +261,7 @@ pub fn step_md3_expansion_tiles_system(
 
             // Flutter tweens the background and the top/bottom border with
             // `Curves.easeOut` (`expansion_tile.dart:696-717`).
-            let eased_out = EasingCurve::EaseOut.ease(factor);
+            let eased_out = EasingCurve::EaseOut.ease(state.raw_factor());
             let from = style
                 .collapsed_background
                 .map_or(Color::NONE, |token| scheme.color(token));
@@ -215,12 +272,16 @@ pub fn step_md3_expansion_tiles_system(
             if background.0 != next_background {
                 background.0 = next_background;
             }
-            let next_border = Color::NONE.mix(&scheme.color(style.border_color), eased_out);
-            if border.top != next_border || border.bottom != next_border {
-                border.top = next_border;
-                border.bottom = next_border;
-                border.left = Color::NONE;
-                border.right = Color::NONE;
+            // Panel tiles carry no tile borders (the panel list draws
+            // the inter-panel divider instead).
+            if config.is_none_or(|config| config.show_borders) {
+                let next_border = Color::NONE.mix(&scheme.color(style.border_color), eased_out);
+                if border.top != next_border || border.bottom != next_border {
+                    border.top = next_border;
+                    border.bottom = next_border;
+                    border.left = Color::NONE;
+                    border.right = Color::NONE;
+                }
             }
         }
 

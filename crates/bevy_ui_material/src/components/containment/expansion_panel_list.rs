@@ -28,8 +28,9 @@ use bevy::ui::{AlignItems, BackgroundColor, FlexDirection, Node, UiRect, Val};
 use bevy_ui_foundation::numeric::positive_or;
 
 use super::expansion::{
-    EXPANSION_TILE_DURATION_MS, Md3ExpansionChanged, Md3ExpansionContentBuilder,
-    Md3ExpansionHeaderBuilder, Md3ExpansionTile, Md3ExpansionTileState, Md3ExpansionTileStyle,
+    EXPANSION_TILE_DURATION_MS, EXPANSION_TILE_PADDING_DP, Md3ExpansionChanged,
+    Md3ExpansionContentBuilder, Md3ExpansionHeaderBuilder, Md3ExpansionTile, Md3ExpansionTileState,
+    Md3ExpansionTileStyle,
 };
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::layout::Md3EdgeInsets;
@@ -59,21 +60,21 @@ pub const EXPANSION_PANEL_HEADER_MIN_HEIGHT_DP: f32 = 48.0;
 /// Source: Flutter `_kPanelHeaderExpandedDefaultPadding =
 /// EdgeInsets.symmetric(vertical: 64.0 - _kPanelHeaderCollapsedHeight)`
 /// (`expansion_panel.dart:20-22`), applied as the animated header margin
-/// while expanded (`expansion_panel.dart:428`): `64.0 - 48.0 = 16.0` of
-/// vertical space in total.
-pub const EXPANSION_PANEL_EXPANDED_HEADER_PADDING_DP: f32 = 16.0;
+/// while expanded (`expansion_panel.dart:428`): `vertical: 16.0` means
+/// `16 dp` on each side, `32 dp` in total.
+pub const EXPANSION_PANEL_EXPANDED_HEADER_PADDING_DP: f32 = 32.0;
 
 /// Per-side expanded panel header padding in density-independent
 /// pixels: half of [`EXPANSION_PANEL_EXPANDED_HEADER_PADDING_DP`].
 ///
 /// Applied above and below the header while expanded. Source:
-/// `64.0 - _kPanelHeaderCollapsedHeight` split evenly over the top and
-/// bottom edges (`expansion_panel.dart:20-22, 428`).
+/// `EdgeInsets.symmetric(vertical: 64.0 - _kPanelHeaderCollapsedHeight)`
+/// (`expansion_panel.dart:20-22, 428`).
 pub const EXPANSION_PANEL_EXPANDED_HEADER_PADDING_SIDE_DP: f32 =
     EXPANSION_PANEL_EXPANDED_HEADER_PADDING_DP / 2.0;
 
 /// Returns the per-side expanded panel header padding for `expanded`
-/// (`8 dp` above and below the header while expanded, `0` while
+/// (`16 dp` above and below the header while expanded, `0` while
 /// collapsed).
 ///
 /// Source: Flutter's default `expandedHeaderPadding`
@@ -89,7 +90,7 @@ pub const fn expansion_panel_header_padding_dp(expanded: bool) -> f32 {
 
 /// Default expanded-header padding of a panel list (SURF-01): the
 /// Flutter default (`_kPanelHeaderExpandedDefaultPadding`,
-/// `expansion_panel.dart:20-22`) as `8 dp` top/bottom insets.
+/// `expansion_panel.dart:20-22`) as `16 dp` top/bottom insets.
 pub const EXPANSION_PANEL_EXPANDED_HEADER_PADDING: Md3EdgeInsets = Md3EdgeInsets::new(
     EXPANSION_PANEL_EXPANDED_HEADER_PADDING_SIDE_DP,
     0.0,
@@ -110,15 +111,18 @@ pub(crate) const fn sanitize_expanded_header_padding(padding: Md3EdgeInsets) -> 
 
 /// Builds the wrapper padding rect for a panel header state: the
 /// configured expanded padding applies while expanded, zero while
-/// collapsed (historically top/bottom only; the horizontal edges of a
-/// custom [`Md3EdgeInsets`] now pass through too).
+/// collapsed. The bottom component is deliberately not applied here:
+/// Flutter's `AnimatedContainer` margin wraps the header widget, so
+/// its bottom edge sits between header and body
+/// (`expansion_panel.dart:425-428`); the panel tile builder carries
+/// that component as the body content's top padding instead.
 const fn panel_header_padding_rect(expanded: bool, padding: Md3EdgeInsets) -> UiRect {
     if expanded {
         UiRect {
             left: Val::Px(padding.left),
             top: Val::Px(padding.top),
             right: Val::Px(padding.right),
-            bottom: Val::Px(padding.bottom),
+            bottom: Val::ZERO,
         }
     } else {
         UiRect {
@@ -360,7 +364,7 @@ pub struct Md3ExpansionPanelGroup {
 /// The wrapper carries the panel header metrics Flutter applies around
 /// the header itself: a `48 dp` minimum height
 /// (`_kPanelHeaderCollapsedHeight`, `expansion_panel.dart:19`) and the
-/// animated expanded-header padding (top/bottom `8 dp` while expanded,
+/// animated expanded-header padding (top/bottom `16 dp` while expanded,
 /// `0` while collapsed, `expansion_panel.dart:20-22, 425-428`). The
 /// padding is driven through an [`AnimatedPaddingState`] on the same node.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -654,14 +658,21 @@ impl Md3ExpansionPanelList {
                     .is_some_and(|previous| previous.expanded);
                 // F54: gap nodes always spawn (height 0 while neither
                 // neighbour is expanded); the gap sync system tracks the
-                // neighbouring tiles' states on every toggle.
+                // neighbouring tiles' states on every toggle. While the
+                // gap is closed its divider child paints the
+                // `MergeableMaterial` divider between the two slices
+                // (`expansion_panel.dart:486-490`); the sync system
+                // collapses it while the gap opens.
                 if index > 0 {
                     let initial_height = if previous_expanded || panel.expanded {
                         gap_dp
                     } else {
-                        0.0
+                        1.0
                     };
-                    child.spawn((
+                    let divider_color = theme
+                        .color_scheme()
+                        .color(divider_color.unwrap_or(SemanticToken::OutlineVariant));
+                    let mut gap_node = child.spawn((
                         Md3ExpansionPanelGap { gap_dp },
                         BackgroundColor(Color::NONE),
                         Node {
@@ -672,8 +683,25 @@ impl Md3ExpansionPanelList {
                         },
                         Pickable::IGNORE,
                     ));
+                    gap_node.with_children(|divider_parent| {
+                        divider_parent.spawn((
+                            BackgroundColor(divider_color),
+                            Node {
+                                width: Val::Percent(100.0),
+                                height: Val::Px(if initial_height > 1.0 { 0.0 } else { 1.0 }),
+                                flex_shrink: 0.0,
+                                ..Node::default()
+                            },
+                            Pickable::IGNORE,
+                        ));
+                    });
                 }
-                let tile_builder = panel_tile_builder(panel, tile_style, animation_duration_ms);
+                let tile_builder = panel_tile_builder(
+                    panel,
+                    tile_style,
+                    animation_duration_ms,
+                    expanded_header_padding,
+                );
                 // The panel wrapper mirrors Flutter's header
                 // `ConstrainedBox(minHeight: 48)` inside an
                 // `AnimatedContainer` whose margin animates to the
@@ -739,6 +767,7 @@ fn panel_tile_builder(
     panel: &Md3ExpansionPanel,
     mut panel_style: Md3ExpansionTileStyle,
     animation_duration_ms: Option<u32>,
+    expanded_header_padding: Md3EdgeInsets,
 ) -> Md3ExpansionTile {
     if let Some(token) = panel.expand_icon_color {
         panel_style.icon_color = token;
@@ -751,13 +780,29 @@ fn panel_tile_builder(
         panel_style.background = Some(token);
         panel_style.collapsed_background = Some(token);
     }
+    // Panels draw no tile borders (the list's divider takes that
+    // role) and no right tile padding: Flutter's panel header row
+    // ends at the `ExpandIcon`'s own end padding
+    // (`expansion_panel.dart:401-425`), while the `16 dp` header
+    // inset comes from the header widget itself.
     let mut tile_builder = Md3ExpansionTile::new(panel.header.clone())
         .children(panel.body.clone())
         .initially_expanded(panel.expanded)
         .can_tap_on_header(panel.can_tap_on_header)
+        .tile_padding(Md3EdgeInsets::new(0.0, 0.0, 0.0, EXPANSION_TILE_PADDING_DP))
+        // The expanded-header margin's bottom component sits between
+        // header and body (see `panel_header_padding_rect`).
+        .children_padding(Md3EdgeInsets::new(
+            expanded_header_padding.bottom,
+            0.0,
+            0.0,
+            0.0,
+        ))
         .curve(EasingCurve::FastOutSlowIn)
         .reverse_curve(EasingCurve::FastOutSlowIn)
         .style(panel_style);
+    tile_builder.show_borders = false;
+    tile_builder.panel_crossfade = true;
     if let Some(duration_ms) = animation_duration_ms {
         tile_builder = tile_builder.duration_ms(duration_ms);
     }
@@ -902,6 +947,7 @@ pub fn sync_expansion_panel_gaps_system(
     mut gaps: Query<(Entity, &Md3ExpansionPanelGap, &mut Node, &ChildOf)>,
     groups: Query<&Children>,
     tiles: Query<&Md3ExpansionTileState>,
+    mut dividers: Query<&mut Node, bevy::ecs::query::Without<Md3ExpansionPanelGap>>,
 ) {
     for (gap_entity, gap, mut node, child_of) in &mut gaps {
         let group = child_of.parent();
@@ -941,14 +987,26 @@ pub fn sync_expansion_panel_gaps_system(
             }
             previous_expanded = child_expanded;
         }
+        // Closed, the gap node is just the 1 dp divider's layout
+        // height; open, it is the full material gap.
         let height = if previous_expanded || next_expanded {
             gap.gap_dp
         } else {
-            0.0
+            1.0
         };
         let next_height = Val::Px(height.max(0.0));
         if node.height != next_height {
             node.height = next_height;
+        }
+        // The inter-panel divider shows only while the gap is closed.
+        if let Ok(gap_children) = groups.get(gap_entity)
+            && let Some(divider) = gap_children.first().copied()
+            && let Ok(mut divider_node) = dividers.get_mut(divider)
+        {
+            let divider_height = Val::Px(if height > 1.0 { 0.0 } else { 1.0 });
+            if divider_node.height != divider_height {
+                divider_node.height = divider_height;
+            }
         }
     }
 }

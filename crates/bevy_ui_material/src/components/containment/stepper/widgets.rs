@@ -13,14 +13,15 @@ use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::assets::{Md3ButtonIcon, Md3IconId};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
-use crate::effects::Md3RippleState;
-use crate::effects::state_layer::Md3StateLayerFade;
+use crate::effects::state_layer::{INK_WELL_FOCUS_ALPHA, INK_WELL_HOVER_ALPHA, Md3StateLayerFade};
+use crate::effects::{Md3RippleState, Md3StackedHighlights};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::state_layer::{
     DISABLED_CONTENT_OPACITY, disabled_color, disabled_color_for,
 };
 use crate::foundations::theme::{Md3Theme, ThemeColorAlpha};
 use crate::foundations::typography::TypeScaleToken;
+use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
@@ -30,8 +31,8 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::text::{FontSize, TextColor, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, FlexDirection, InteractionDisabled, JustifyContent,
-    Node, Overflow, UiRect, Val,
+    AlignItems, AlignSelf, BackgroundColor, BorderRadius, FlexDirection, InteractionDisabled,
+    JustifyContent, Node, Overflow, PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::Button;
 
@@ -75,11 +76,19 @@ pub(super) fn spawn_step_header(
         node,
     ));
     if tappable {
+        // Flutter's step header is a plain `InkWell` (`stepper.dart`
+        // header build passes no splash/highlight colours): theme
+        // hover/focus/highlight ink on the shared plain runtime,
+        // not the M3 button state-layer fade.
         header.insert((
             Button,
             PickingInteraction::default(),
             Md3InteractionState::default(),
-            Md3StateLayerFade::default(),
+            Md3StateLayerFade::default()
+                .with_hover_alpha(INK_WELL_HOVER_ALPHA)
+                .with_focus_alpha(INK_WELL_FOCUS_ALPHA)
+                .with_plain_ink_well(true),
+            Md3StackedHighlights::plain(),
             Md3RippleState {
                 base_alpha: 0.0,
                 ..Md3RippleState::new(SemanticToken::Surface)
@@ -98,11 +107,17 @@ pub(super) fn spawn_step_header(
 
 /// Repaint recipe of a step marker circle, stamped at spawn so the
 /// transition system can re-solve its concrete fill (and its dimmed
-/// ink) for a new scheme on a theme change.
+/// ink) for a new scheme on a theme change and for the active/inactive
+/// flip on a step change (Flutter's `AnimatedContainer` circle,
+/// `stepper.dart:521-548`).
 #[derive(Component, Debug, Clone, Copy)]
 #[allow(
     clippy::redundant_pub_crate,
     reason = "the module is private to the stepper module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
+)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "marker paint recipe: tint/dimmed/error/disabled are independent Flutter step states"
 )]
 pub(crate) struct Md3StepMarkerPaint {
     /// Fill source: the solved disabled tint, or an opaque role.
@@ -113,6 +128,78 @@ pub(crate) struct Md3StepMarkerPaint {
     pub(super) content_token: SemanticToken,
     /// Whether the ink paints the solved disabled tint.
     pub(super) dimmed_text: bool,
+    /// Owning stepper root.
+    pub(super) owner: Entity,
+    /// Step index of this marker.
+    pub(super) index: usize,
+    /// `StepStyle.color` override fill, when set.
+    pub(super) style_color: Option<SemanticToken>,
+    /// Whether this marker paints the error state (circle path).
+    pub(super) is_error: bool,
+    /// Whether the step is disabled (dimmed ink, never active fill).
+    pub(super) disabled_step: bool,
+    /// `StepStyle.index_color` override ink, when set.
+    pub(super) index_color: Option<SemanticToken>,
+}
+
+/// Resolves the settled marker paint `(tint_background, background,
+/// content)` for one step state, shared by spawn and by the
+/// transition's active/inactive repaint (`stepper.dart:501-548`).
+pub(super) const fn marker_paint_for(
+    style_color: Option<SemanticToken>,
+    is_error: bool,
+    disabled_step: bool,
+    active: bool,
+    index_color: Option<SemanticToken>,
+) -> (bool, SemanticToken, SemanticToken) {
+    match style_color {
+        Some(token) => (
+            false,
+            token,
+            match index_color {
+                Some(token) => token,
+                None => {
+                    if is_error {
+                        SemanticToken::OnError
+                    } else {
+                        SemanticToken::OnSurface
+                    }
+                }
+            },
+        ),
+        None => {
+            if is_error {
+                (
+                    false,
+                    SemanticToken::Error,
+                    match index_color {
+                        Some(token) => token,
+                        None => SemanticToken::OnError,
+                    },
+                )
+            } else if active && !disabled_step {
+                (
+                    false,
+                    SemanticToken::Primary,
+                    match index_color {
+                        Some(token) => token,
+                        None => SemanticToken::OnPrimary,
+                    },
+                )
+            } else {
+                // Inactive indexed markers keep the white `_kStepStyle`
+                // ink on the 38 % tint fill (`stepper.dart:118, 501`).
+                (
+                    true,
+                    SemanticToken::OnSurface,
+                    match index_color {
+                        Some(token) => token,
+                        None => SemanticToken::OnPrimary,
+                    },
+                )
+            }
+        }
+    }
 }
 
 /// Marks a step label line painted with the solved disabled tint, so
@@ -124,15 +211,70 @@ pub(crate) struct Md3StepMarkerPaint {
 )]
 pub(crate) struct Md3StepDimmedLabel;
 
-/// Connector line role, stamped at spawn for the same repaint.
+/// Which segment of a step a connector line belongs to; the active
+/// state of each segment derives from it and the step index
+/// (`stepper.dart:472-484, 771-778, 796-806`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Md3StepConnectorKind {
+    /// The `16 dp` segment above a vertical marker.
+    Above,
+    /// The `16 dp` segment below a vertical marker.
+    Below,
+    /// The line through a vertical step body.
+    Body,
+    /// The segment between two horizontal headers.
+    Horizontal,
+}
+
+/// Inactive connector colour without a `connectorColor` override:
+/// Flutter's `Colors.grey.shade400` in both brightnesses
+/// (`stepper.dart:478`), unlike the active `primary` role.
+pub(super) const STEPPER_INACTIVE_CONNECTOR_COLOR: Color = Color::srgba_u8(189, 189, 189, 255);
+
+/// Connector line repaint recipe, stamped at spawn for the same
+/// repaint as the markers: the resolved active/inactive roles plus
+/// the currently painted role (`None` paints the grey-400 fallback).
 #[derive(Component, Debug, Clone, Copy)]
 #[allow(
     clippy::redundant_pub_crate,
     reason = "the module is private to the stepper module; pub(crate) documents crate-internal reachability while the parent re-exports the system"
 )]
 pub(crate) struct Md3StepConnector {
-    /// Connector colour role for the current scheme.
-    pub(super) token: SemanticToken,
+    /// Owning stepper root.
+    pub(super) owner: Entity,
+    /// Step index this segment belongs to.
+    pub(super) index: usize,
+    /// Segment position relative to its step.
+    pub(super) kind: Md3StepConnectorKind,
+    /// Fill role while the segment is active.
+    pub(super) active_token: SemanticToken,
+    /// Fill role while inactive; `None` paints
+    /// [`STEPPER_INACTIVE_CONNECTOR_COLOR`].
+    pub(super) inactive_token: Option<SemanticToken>,
+    /// Currently painted role; `None` paints the grey-400 fallback.
+    pub(super) token: Option<SemanticToken>,
+}
+
+impl Md3StepConnector {
+    /// Whether this segment is active while `current_step` is active.
+    pub(super) const fn is_active(self, current_step: usize) -> bool {
+        match self.kind {
+            Md3StepConnectorKind::Above => self.index > 0 && self.index - 1 == current_step,
+            Md3StepConnectorKind::Below
+            | Md3StepConnectorKind::Body
+            | Md3StepConnectorKind::Horizontal => self.index == current_step,
+        }
+    }
+
+    /// The role this segment paints while `current_step` is active:
+    /// `Some(active_token)` when active, else the inactive role.
+    pub(super) const fn resolved_token(self, current_step: usize) -> Option<SemanticToken> {
+        if self.is_active(current_step) {
+            Some(self.active_token)
+        } else {
+            self.inactive_token
+        }
+    }
 }
 
 /// Spawns the error-step marker: Flutter draws a filled triangle
@@ -184,21 +326,6 @@ fn spawn_error_triangle_marker(
     });
 }
 
-/// Fill source of a step marker: the solved disabled tint, or the
-/// opaque role the spawn paint resolved (explicit style colour,
-/// error role, or the active primary).
-const fn step_marker_background_kind(
-    step: &Md3Step,
-    active_enabled: bool,
-) -> (bool, SemanticToken) {
-    match (step.style.color, step.state.is_error(), active_enabled) {
-        (Some(token), _, _) => (false, token),
-        (None, true, _) => (false, SemanticToken::Error),
-        (None, false, true) => (false, SemanticToken::Primary),
-        (None, _, _) => (true, SemanticToken::OnSurface),
-    }
-}
-
 /// Spawns the marker for one step.
 ///
 /// Error steps without a `marker_text` override render a triangle; other steps
@@ -206,6 +333,7 @@ const fn step_marker_background_kind(
 pub(super) fn spawn_step_marker(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
+    owner: Entity,
     index: usize,
     step: &Md3Step,
     active: bool,
@@ -236,36 +364,22 @@ pub(super) fn spawn_step_marker(
     // (`containment.dart:2012-2023`), and Flutter's default error marker is
     // likewise a `Text('!')` in `_kStepStyle` (`stepper.dart:501`).
     // `StepStyle.color` wins over every state-derived fill
-    // (`stepper.dart:530`).
-    let (background, content_token) = step.style.color.map_or_else(
-        || {
-            if step.state.is_error() {
-                (scheme.color(SemanticToken::Error), SemanticToken::OnError)
-            } else if active && !disabled_step {
-                (
-                    scheme.color(SemanticToken::Primary),
-                    SemanticToken::OnPrimary,
-                )
-            } else {
-                (
-                    disabled_color(&scheme, DISABLED_CONTENT_OPACITY),
-                    SemanticToken::OnSurface,
-                )
-            }
-        },
-        |token| {
-            let content = if step.state.is_error() && step.style.index_color.is_none() {
-                SemanticToken::OnError
-            } else {
-                SemanticToken::OnSurface
-            };
-            (scheme.color(token), content)
-        },
+    // (`stepper.dart:530`); see [`marker_paint_for`].
+    let (tint_background, background_token, content_token) = marker_paint_for(
+        step.style.color,
+        step.state.is_error(),
+        disabled_step,
+        active,
+        step.style.index_color,
     );
-    let content_token = step.style.index_color.unwrap_or(content_token);
-    let (tint_background, background_token) =
-        step_marker_background_kind(step, active && !disabled_step);
-    let content_style = step.style.index_style.unwrap_or(TypeScaleToken::BodyMedium);
+    let background = if tint_background {
+        disabled_color(&scheme, DISABLED_CONTENT_OPACITY)
+    } else {
+        scheme.color(background_token)
+    };
+    // Flutter's default marker ink is `_kStepStyle` at 12 dp
+    // (`stepper.dart:118`), i.e. the `bodySmall` metrics here.
+    let content_style = step.style.index_style.unwrap_or(TypeScaleToken::BodySmall);
     let label = step
         .marker_text
         .clone()
@@ -289,6 +403,12 @@ pub(super) fn spawn_step_marker(
             background_token,
             content_token,
             dimmed_text: disabled_step,
+            owner,
+            index,
+            style_color: step.style.color,
+            is_error: step.state.is_error(),
+            disabled_step,
+            index_color: step.style.index_color,
         },
         BackgroundColor(background),
         Node {
@@ -371,14 +491,14 @@ pub(super) fn spawn_step_label_block(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
     step: &Md3Step,
-    active: bool,
+    _active: bool,
 ) {
     let dimmed = step.state.is_disabled();
+    // Flutter's title ink depends only on the step state, never on
+    // being active (`stepper.dart:685-699`).
     let title_token = step.style.title_color.unwrap_or_else(|| {
         if step.state.is_error() {
             SemanticToken::Error
-        } else if active {
-            SemanticToken::Primary
         } else {
             SemanticToken::OnSurface
         }
@@ -443,7 +563,7 @@ pub(super) fn spawn_step_label(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
     step: &Md3Step,
-    active: bool,
+    _active: bool,
     title_margin: UiRect,
 ) {
     if let Some(custom) = step.title_widget {
@@ -461,8 +581,6 @@ pub(super) fn spawn_step_label(
     let token = step.style.title_color.unwrap_or_else(|| {
         if step.state.is_error() {
             SemanticToken::Error
-        } else if active {
-            SemanticToken::Primary
         } else {
             SemanticToken::OnSurface
         }
@@ -470,12 +588,14 @@ pub(super) fn spawn_step_label(
     // Disabled steps dim to 38 % ink like the vertical label path
     // (`spawn_step_label_text`); the tinted spawn carries no theme-text
     // mirror, so the alpha survives theme syncs (audit X13-3).
+    // The horizontal header title uses `_titleStyle` (`bodyLarge`),
+    // like the vertical header (`stepper.dart:685-699, 894-905`).
     let entity = spawn_step_label_text(
         parent,
         theme,
         step.title.clone(),
         token,
-        TypeScaleToken::BodyMedium,
+        TypeScaleToken::BodyLarge,
         step.state.is_disabled(),
     );
     parent.commands().entity(entity).insert(Node {
@@ -506,29 +626,83 @@ pub(super) fn spawn_horizontal_step_label(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
     step: &Md3Step,
-    active: bool,
+    _active: bool,
 ) {
     let token = step.style.label_color.unwrap_or_else(|| {
         if step.state.is_error() {
             SemanticToken::Error
-        } else if active {
-            SemanticToken::Primary
         } else {
             SemanticToken::OnSurface
         }
     });
     let label = step.label.clone().unwrap_or_default();
-    let mut slot = parent.spawn(Node {
-        width: Val::Px(STEPPER_MARKER_SIZE_DP),
-        height: Val::Px(STEPPER_LABEL_SLOT_HEIGHT_DP),
-        flex_shrink: 0.0,
-        justify_content: JustifyContent::Center,
-        align_items: AlignItems::Center,
-        ..Node::default()
-    });
+    let mut slot = parent.spawn((
+        Node {
+            width: Val::Px(STEPPER_MARKER_SIZE_DP),
+            height: Val::Px(STEPPER_LABEL_SLOT_HEIGHT_DP),
+            flex_shrink: 0.0,
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..Node::default()
+        },
+        // Layout slot inside the tappable header: must not block
+        // the header's picking (see `spawn_step_header` callers).
+        Pickable::IGNORE,
+    ));
     slot.with_children(|content| {
         spawn_text(content, theme, label, token, TypeScaleToken::BodyLarge);
     });
+}
+
+/// Spawns the connector line through one vertical step body: an
+/// absolutely positioned line at the marker column's centre spanning
+/// the body's (possibly animated) height (`stepper.dart:796-806`).
+fn spawn_step_body_line(
+    parent: &mut ChildSpawnerCommands<'_>,
+    theme: &Md3Theme,
+    owner: Entity,
+    index: usize,
+    line: StepBodyLine,
+) {
+    let scheme = theme.color_scheme();
+    let token = if line.active_now {
+        Some(line.active_token)
+    } else {
+        line.inactive_token
+    };
+    let color = token.map_or(STEPPER_INACTIVE_CONNECTOR_COLOR, |token| {
+        scheme.color(token)
+    });
+    parent.spawn((
+        Md3StepConnector {
+            owner,
+            index,
+            kind: Md3StepConnectorKind::Body,
+            active_token: line.active_token,
+            inactive_token: line.inactive_token,
+            token,
+        },
+        BackgroundColor(color),
+        Node {
+            position_type: PositionType::Absolute,
+            left: if line.from_right {
+                Val::ZERO
+            } else {
+                Val::Px(line.x_dp)
+            },
+            right: if line.from_right {
+                Val::Px(line.x_dp)
+            } else {
+                Val::ZERO
+            },
+            top: Val::ZERO,
+            width: Val::Px(line.thickness_dp.max(0.0)),
+            height: Val::Percent(100.0),
+            flex_shrink: 0.0,
+            ..Node::default()
+        },
+        Pickable::IGNORE,
+    ));
 }
 
 /// Spawns the content area of one step, mounted for every step like
@@ -547,6 +721,29 @@ pub(super) fn spawn_horizontal_step_label(
 /// WP-29-1 (NAV-05): the body payload is either plain text (spawned with
 /// the faded `ThemeColorAlpha` ink) or a pre-spawned host entity reparented
 /// under the body slot with its own `Node` untouched.
+/// Paint recipe of the vertical connector line drawn through a step
+/// body (`stepper.dart:796-806`): an absolutely positioned `1 dp` line
+/// at the marker column's centre, spanning the body's height.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct StepBodyLine {
+    /// Centre inset of the marker column from the body's start edge.
+    pub(super) x_dp: f32,
+    /// Whether `x_dp` measures from the right edge (RTL themes).
+    pub(super) from_right: bool,
+    /// Line thickness in density-independent pixels.
+    pub(super) thickness_dp: f32,
+    /// Fill role while this step is active.
+    pub(super) active_token: SemanticToken,
+    /// Fill role while inactive; `None` paints the grey-400 fallback.
+    pub(super) inactive_token: Option<SemanticToken>,
+    /// Whether this step is active at spawn.
+    pub(super) active_now: bool,
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "body spawn mirrors the builder's resolved body geometry"
+)]
 pub(super) fn spawn_step_body(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
@@ -556,6 +753,8 @@ pub(super) fn spawn_step_body(
     padding: UiRect,
     collapsed: bool,
     clip_behavior: Md3StepperClipBehavior,
+    line: Option<StepBodyLine>,
+    center_cross_axis: bool,
 ) -> Entity {
     let alpha = if collapsed { 0.0 } else { 1.0 };
     let mut body = parent.spawn((
@@ -566,14 +765,18 @@ pub(super) fn spawn_step_body(
             width: Val::Percent(100.0),
             height: if collapsed { Val::Px(0.0) } else { Val::Auto },
             flex_direction: FlexDirection::Column,
-            // Both axes start-align their body content: the vertical
-            // body's 60 dp start padding (`STEPPER_CONTENT_START_DP`)
-            // already insets the content under the title, so centring it
-            // in the full width would contradict that inset (audit
-            // X13-1 adjudicated this over the former Flutter
-            // `AnimatedCrossFade` centring reading; the horizontal body
-            // was always start-aligned, `stepper.dart:944-968`).
-            align_items: AlignItems::FlexStart,
+            // Horizontal bodies start-align their content in the
+            // `ListView` padding (`stepper.dart:956-970`). Vertical
+            // bodies stretch their children so the content text can
+            // centre in the padded content box while the controls
+            // row fills the box width and start-aligns its buttons
+            // (`stepper.dart:823-839`, pixel-verified against the
+            // recorded reference).
+            align_items: if center_cross_axis {
+                AlignItems::Stretch
+            } else {
+                AlignItems::FlexStart
+            },
             // A collapsed body always clips (its zero height must hide
             // the mounted content); an expanded body follows the
             // stepper's `clipBehavior` (`stepper.dart:382-389`).
@@ -587,24 +790,49 @@ pub(super) fn spawn_step_body(
         },
     ));
     let body_id = body.id();
-    body.with_children(|column| match content {
-        StepBodyContent::Text(content) => {
-            let text = spawn_text(
-                column,
-                theme,
-                content.to_owned(),
-                SemanticToken::OnSurface,
-                TypeScaleToken::BodyMedium,
-            );
-            // The cross-fade drives the body text alpha alongside the container.
-            column
-                .commands()
-                .entity(text)
-                .insert(ThemeColorAlpha::new(alpha));
+    body.with_children(|column| {
+        // The body connector line paints behind the content, spanning
+        // the (possibly animated) body height at the marker centre.
+        if let Some(line) = line {
+            spawn_step_body_line(column, theme, owner, index, line);
         }
-        StepBodyContent::Entity(entity) => {
-            let host = column.target_entity();
-            column.commands().entity(entity).insert(ChildOf(host));
+        match content {
+            StepBodyContent::Text(content) => {
+                let text = spawn_text(
+                    column,
+                    theme,
+                    content.to_owned(),
+                    SemanticToken::OnSurface,
+                    TypeScaleToken::BodyMedium,
+                );
+                // The cross-fade drives the body text alpha alongside the container.
+                column
+                    .commands()
+                    .entity(text)
+                    .insert(ThemeColorAlpha::new(alpha));
+                if center_cross_axis {
+                    column
+                        .commands()
+                        .queue(move |world: &mut bevy::ecs::world::World| {
+                            if let Some(mut node) = world.get_mut::<Node>(text) {
+                                node.align_self = AlignSelf::Center;
+                            }
+                        });
+                }
+            }
+            StepBodyContent::Entity(entity) => {
+                let host = column.target_entity();
+                column.commands().entity(entity).insert(ChildOf(host));
+                if center_cross_axis {
+                    column
+                        .commands()
+                        .queue(move |world: &mut bevy::ecs::world::World| {
+                            if let Some(mut node) = world.get_mut::<Node>(entity) {
+                                node.align_self = AlignSelf::Center;
+                            }
+                        });
+                }
+            }
         }
     });
     body_id
@@ -615,17 +843,42 @@ pub(super) fn spawn_step_body(
 /// Flutter always reserves a `16 dp`-high line, even when it is invisible: the
 /// width becomes zero but the height keeps the marker column at `56 dp`
 /// (`stepper.dart:480-484, 771-778`).
+#[allow(
+    clippy::too_many_arguments,
+    reason = "connector spawn mirrors the builder's resolved segment recipe"
+)]
 pub(super) fn spawn_vertical_connector(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
+    owner: Entity,
+    index: usize,
+    kind: Md3StepConnectorKind,
     thickness_dp: f32,
-    token: SemanticToken,
+    active_token: SemanticToken,
+    inactive_token: Option<SemanticToken>,
+    active_now: bool,
     visible: bool,
 ) {
+    let scheme = theme.color_scheme();
+    let token = if active_now {
+        Some(active_token)
+    } else {
+        inactive_token
+    };
+    let color = token.map_or(STEPPER_INACTIVE_CONNECTOR_COLOR, |token| {
+        scheme.color(token)
+    });
     let width = if visible { thickness_dp.max(0.0) } else { 0.0 };
     parent.spawn((
-        Md3StepConnector { token },
-        BackgroundColor(theme.color_scheme().color(token)),
+        Md3StepConnector {
+            owner,
+            index,
+            kind,
+            active_token,
+            inactive_token,
+            token,
+        },
+        BackgroundColor(color),
         Node {
             width: Val::Px(width),
             height: Val::Px(STEPPER_CONNECTOR_LENGTH_DP),
@@ -637,18 +890,42 @@ pub(super) fn spawn_vertical_connector(
 }
 
 /// Spawns a horizontal connector segment between two horizontal headers.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "connector spawn mirrors the builder's resolved segment recipe"
+)]
 pub(super) fn spawn_horizontal_connector(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
+    owner: Entity,
+    index: usize,
     thickness_dp: f32,
-    token: SemanticToken,
+    active_token: SemanticToken,
+    inactive_token: Option<SemanticToken>,
+    active_now: bool,
     margin: UiRect,
 ) {
     // Flutter expands the line between the two step rows and pads it by
     // `stepIconMargin` (default 8 dp horizontally, `stepper.dart:913-929`).
+    let scheme = theme.color_scheme();
+    let token = if active_now {
+        Some(active_token)
+    } else {
+        inactive_token
+    };
+    let color = token.map_or(STEPPER_INACTIVE_CONNECTOR_COLOR, |token| {
+        scheme.color(token)
+    });
     parent.spawn((
-        Md3StepConnector { token },
-        BackgroundColor(theme.color_scheme().color(token)),
+        Md3StepConnector {
+            owner,
+            index,
+            kind: Md3StepConnectorKind::Horizontal,
+            active_token,
+            inactive_token,
+            token,
+        },
+        BackgroundColor(color),
         Node {
             height: Val::Px(thickness_dp.max(1.0)),
             flex_grow: 1.0,

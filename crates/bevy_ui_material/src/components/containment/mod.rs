@@ -142,13 +142,14 @@ pub use stepper::{
     Md3StepTapped, Md3Stepper, Md3StepperAxis, Md3StepperClipBehavior, Md3StepperConfiguration,
     Md3StepperScrollView, Md3StepperState, Md3StepperTransition, STEPPER_CONNECTOR_LENGTH_DP,
     STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP, STEPPER_CONTENT_END_DP,
-    STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP,
-    STEPPER_CONTROLS_HEIGHT_DP, STEPPER_CONTROLS_RADIUS_DP, STEPPER_CONTROLS_TOP_PADDING_DP,
-    STEPPER_CONTROLS_TOTAL_HEIGHT_DP, STEPPER_HEADER_PADDING_DP,
-    STEPPER_HORIZONTAL_HEADER_HEIGHT_DP, STEPPER_HORIZONTAL_HEADER_HEIGHT_WITH_LABEL_DP,
-    STEPPER_ICON_VERTICAL_PADDING_DP, STEPPER_LABEL_SLOT_HEIGHT_DP, STEPPER_MARKER_SIZE_DP,
-    STEPPER_MAX_ICON_SIZE_DP, STEPPER_MIN_ICON_SIZE_DP, STEPPER_TITLE_GAP_DP,
-    STEPPER_VERTICAL_HEADER_HEIGHT_DP, md_stepper, stepper_horizontal_header_height,
+    STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_BUTTON_HEIGHT_DP,
+    STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP, STEPPER_CONTROLS_HEIGHT_DP,
+    STEPPER_CONTROLS_RADIUS_DP, STEPPER_CONTROLS_TOP_PADDING_DP, STEPPER_CONTROLS_TOTAL_HEIGHT_DP,
+    STEPPER_HEADER_PADDING_DP, STEPPER_HORIZONTAL_HEADER_HEIGHT_DP,
+    STEPPER_HORIZONTAL_HEADER_HEIGHT_WITH_LABEL_DP, STEPPER_ICON_VERTICAL_PADDING_DP,
+    STEPPER_LABEL_SLOT_HEIGHT_DP, STEPPER_MARKER_SIZE_DP, STEPPER_MAX_ICON_SIZE_DP,
+    STEPPER_MIN_ICON_SIZE_DP, STEPPER_TITLE_GAP_DP, STEPPER_VERTICAL_HEADER_HEIGHT_DP, md_stepper,
+    stepper_horizontal_header_height,
 };
 pub use surfaces::{
     CARD_CORNER_RADIUS_DP, DIALOG_BARRIER_ALPHA, DIALOG_BASIC_MAX_WIDTH_DP,
@@ -170,9 +171,9 @@ pub use surfaces::{
 pub use table::{
     DATA_TABLE_COLUMN_SPACING_DP, DATA_TABLE_DIVIDER_THICKNESS_DP, DATA_TABLE_HEADING_HEIGHT_DP,
     DATA_TABLE_HORIZONTAL_MARGIN_DP, DATA_TABLE_ROW_HEIGHT_DP, DATA_TABLE_SELECTED_LAYER_ALPHA,
-    Md3DataColumn, Md3DataRow, Md3DataTable, Md3DataTableCell, Md3DataTableHeading,
-    Md3DataTableRow, Md3DataTableSortArrow, Md3DataTableSortArrowTransition, Md3DataTableState,
-    md_data_table,
+    DATA_TABLE_SORT_ARROW_GAP_DP, Md3DataColumn, Md3DataRow, Md3DataTable, Md3DataTableCell,
+    Md3DataTableHeading, Md3DataTableRow, Md3DataTableSortArrow, Md3DataTableSortArrowTransition,
+    Md3DataTableState, md_data_table,
 };
 
 /// Flutter's `TraversalEdgeBehavior` (`focus_manager.dart:1365`), re-exported
@@ -479,9 +480,13 @@ impl Plugin for Md3ContainmentPlugin {
                 (
                     stepper::animate_md3_stepper_transitions_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
+                    stepper::repaint_md3_stepper_step_paints_system
+                        .after(crate::foundations::theme::sync_theme_colors_system),
                     stepper::sync_stepper_disabled_paints_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
                     table::animate_md3_data_table_sort_arrows_system
+                        .after(crate::foundations::theme::sync_theme_colors_system),
+                    table::sync_md3_data_table_column_widths_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
                     lists::animate_md3_list_item_text_colors_system
                         .after(crate::foundations::theme::sync_theme_colors_system),

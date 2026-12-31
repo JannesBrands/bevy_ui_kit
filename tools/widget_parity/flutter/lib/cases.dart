@@ -230,7 +230,11 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       child: Column(
         children: <Widget>[
           const TabBar(
-            tabs: <Widget>[Tab(text: 'One'), Tab(text: 'Two'), Tab(text: 'Three')],
+            tabs: <Widget>[
+              Tab(text: 'One'),
+              Tab(text: 'Two'),
+              Tab(text: 'Three'),
+            ],
           ),
           Expanded(
             child: TabBarView(
@@ -593,6 +597,19 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       TextButton(onPressed: () {}, child: const Text('Update')),
     ],
   ),
+  'expansion_tile': (_) => const ExpansionTile(
+    title: Text('Item one'),
+    children: <Widget>[Text('Child one'), Text('Child two')],
+  ),
+  'expansion_tile_expanded': (_) => const ExpansionTile(
+    title: Text('Item one'),
+    initiallyExpanded: true,
+    children: <Widget>[Text('Child one'), Text('Child two')],
+  ),
+  'expansion_panel_list': (_) => const _ExpansionPanelListCase(),
+  'stepper_vertical': (_) => const _StepperCase(vertical: true),
+  'stepper_horizontal': (_) => const _StepperCase(vertical: false),
+  'data_table': (_) => const _DataTableCase(),
 };
 
 /// A [NavigationBar] whose selection follows the taps, like an app would
@@ -706,6 +723,143 @@ class _NavigationRailCaseState extends State<_NavigationRailCase> {
         selectedIcon: Icon(Icons.favorite),
         label: Text('Favorites'),
       ),
+    ],
+  );
+}
+
+/// An [ExpansionPanelList] whose panels follow their expansion callbacks,
+/// like an app would wire it.
+class _ExpansionPanelListCase extends StatefulWidget {
+  const _ExpansionPanelListCase();
+
+  @override
+  State<_ExpansionPanelListCase> createState() =>
+      _ExpansionPanelListCaseState();
+}
+
+class _ExpansionPanelListCaseState extends State<_ExpansionPanelListCase> {
+  final List<bool> _expanded = <bool>[false, false];
+
+  // ExpansionPanelList needs unbounded height, so an app mounts it in a
+  // scroll view.
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    child: ExpansionPanelList(
+      expansionCallback: (int index, bool isExpanded) =>
+          setState(() => _expanded[index] = isExpanded),
+      children: <ExpansionPanel>[
+        ExpansionPanel(
+          headerBuilder: (BuildContext context, bool isExpanded) =>
+              const ListTile(title: Text('Shipping')),
+          body: const Text('Main Street 1'),
+          isExpanded: _expanded[0],
+        ),
+        ExpansionPanel(
+          headerBuilder: (BuildContext context, bool isExpanded) =>
+              const ListTile(title: Text('Payment')),
+          body: const Text('Card 1234'),
+          isExpanded: _expanded[1],
+        ),
+      ],
+    ),
+  );
+}
+
+/// A [Stepper] with two steps whose Continue/Cancel follow the taps.
+class _StepperCase extends StatefulWidget {
+  const _StepperCase({required this.vertical});
+
+  final bool vertical;
+
+  @override
+  State<_StepperCase> createState() => _StepperCaseState();
+}
+
+class _StepperCaseState extends State<_StepperCase> {
+  int _currentStep = 0;
+
+  static const List<Step> _steps = <Step>[
+    Step(title: Text('Account'), content: Text('Enter your name')),
+    Step(title: Text('Address'), content: Text('Enter your address')),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Stepper(
+    type: widget.vertical ? StepperType.vertical : StepperType.horizontal,
+    steps: <Step>[
+      for (int i = 0; i < _steps.length; i += 1)
+        Step(
+          title: _steps[i].title,
+          content: _steps[i].content,
+          isActive: i == _currentStep,
+        ),
+    ],
+    currentStep: _currentStep,
+    onStepTapped: (int step) => setState(() => _currentStep = step),
+    onStepContinue: _currentStep < _steps.length - 1
+        ? () => setState(() => _currentStep += 1)
+        : null,
+    onStepCancel: _currentStep > 0
+        ? () => setState(() => _currentStep -= 1)
+        : null,
+  );
+}
+
+/// A [DataTable] whose rows sort on heading taps, like the gallery wires it.
+class _DataTableCase extends StatefulWidget {
+  const _DataTableCase();
+
+  @override
+  State<_DataTableCase> createState() => _DataTableCaseState();
+}
+
+class _DataTableCaseState extends State<_DataTableCase> {
+  int? _sortColumn;
+  bool _sortAscending = true;
+
+  final List<(String, String, bool)> _rows = <(String, String, bool)>[
+    ('Ice cream', '237', false),
+    ('Frozen yoghurt', '159', true),
+    ('Eclair', '262', false),
+  ];
+
+  void _sort(int column, bool ascending) {
+    setState(() {
+      _sortColumn = column;
+      _sortAscending = ascending;
+      _rows.sort((a, b) {
+        final int ordering;
+        if (column == 1) {
+          ordering = double.parse(a.$2).compareTo(double.parse(b.$2));
+        } else {
+          ordering = a.$1.toLowerCase().compareTo(b.$1.toLowerCase());
+        }
+        return ascending ? ordering : -ordering;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => DataTable(
+    sortColumnIndex: _sortColumn,
+    sortAscending: _sortAscending,
+    columns: <DataColumn>[
+      DataColumn(
+        label: const Text('Dessert'),
+        onSort: (int column, bool ascending) => _sort(column, ascending),
+      ),
+      DataColumn(
+        label: const Text('Calories'),
+        numeric: true,
+        onSort: (int column, bool ascending) => _sort(column, ascending),
+      ),
+    ],
+    rows: <DataRow>[
+      for (final (String dessert, String calories, bool selected) in _rows)
+        DataRow(
+          selected: selected,
+          cells: <DataCell>[DataCell(Text(dessert)), DataCell(Text(calories))],
+        ),
     ],
   );
 }
