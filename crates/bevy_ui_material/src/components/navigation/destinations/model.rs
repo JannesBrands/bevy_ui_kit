@@ -306,10 +306,15 @@ pub struct Md3NavigationDestination {
     pub selected_icon: Option<Md3IconId>,
     /// Optional badge text, truncated to [`MD3_BADGE_MAX_CHARS`].
     pub badge: Option<String>,
-    /// Optional tooltip surfaced as the destination's accessibility
-    /// description (md-nav WP-2, F-12). Flutter's
-    /// `NavigationDestination.tooltip` defaults to the label; when this is
-    /// `None` the label itself is the fallback description source.
+    /// Optional tooltip text (md-nav WP-2, F-12).
+    ///
+    /// For a navigation bar this is the text of the MD3 tooltip shown on
+    /// hover and long press, defaulting to [`Self::label`] when `None` and
+    /// disabled when `Some("")` (Flutter's `NavigationDestination.tooltip`,
+    /// `navigation_bar.dart:432-438,619-620`); the navigation rail and
+    /// drawer keep Flutter's tooltip-free destinations. Independently of
+    /// the painted tooltip, a set value is also the destination's
+    /// accessibility description at spawn.
     pub tooltip: Option<String>,
     /// Whether the destination ignores activation and renders dimmed.
     ///
@@ -390,7 +395,9 @@ impl Md3NavigationDestination {
         self
     }
 
-    /// Sets the tooltip shown as the accessibility description.
+    /// Sets the tooltip text shown on hover/long press (bar destinations)
+    /// and carried as the accessibility description. An empty string
+    /// disables the painted tooltip.
     #[must_use]
     pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
         self.tooltip = Some(tooltip.into());

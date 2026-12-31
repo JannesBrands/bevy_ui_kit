@@ -13,6 +13,7 @@ use super::model::{
     NAVIGATION_RAIL_DESTINATION_HEIGHT_DP, tab_position_description,
 };
 use super::systems::on_navigation_item_dismissed;
+use super::tooltip::{Md3NavigationBarTooltip, on_navigation_bar_tooltip_pointer_press};
 use super::visuals::{
     on_drawer_edge_strip_pointer_drag, on_drawer_edge_strip_pointer_drag_end,
     on_drawer_pointer_drag_end, on_navigation_item_activated, on_navigation_scrim_activated,
@@ -511,6 +512,20 @@ pub(super) fn spawn_destination_item(
         },
         overlay_color: options.overlay_color,
     });
+    // Flutter wraps bar destinations (only) in a tooltip whose message is
+    // `tooltip ?? label` (`navigation_bar.dart:619-620`); an empty message
+    // installs nothing. The runtime spawns the shared surface lazily, so
+    // no tooltip entity exists while none is shown.
+    if layout == Md3DestinationLayout::Bar {
+        let text = destination
+            .tooltip
+            .clone()
+            .unwrap_or_else(|| destination.label.clone());
+        if !text.is_empty() {
+            item.insert(Md3NavigationBarTooltip::new(text));
+            item.observe(on_navigation_bar_tooltip_pointer_press);
+        }
+    }
     if disabled {
         item.insert((InteractionDisabled, Md3Disabled));
     }
