@@ -109,6 +109,13 @@ impl Plugin for Md3SelectionPlugin {
                 pickers::sync_time_picker_visuals_system,
             ),
         );
+        // Registered separately: the tuple above is at the 16-system
+        // limit. Keyboard activations must not raise the chip press
+        // elevation (Flutter `_isTapping` is pointer-only).
+        app.add_systems(
+            PostUpdate,
+            toggles::sync_chip_keyboard_elevation_system.after(toggles::sync_chip_state_system),
+        );
         // WP-A01/WP-21-3: outside-press close for every popup kind
         // (Flutter `TapRegion.onTapOutside`, `menu_anchor.dart:3867`);
         // the native `MenuPlugin` focus-loss close stays as the

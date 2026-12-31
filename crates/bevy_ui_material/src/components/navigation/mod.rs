@@ -179,10 +179,6 @@ impl Plugin for Md3NavigationPlugin {
                 // the indicator advance read layout this frame (#368).
                 destinations::sync_tabs_direction_system
                     .before(destinations::advance_tab_indicator_animations_system),
-                // Keyboard pressed-highlight timers (#372 review):
-                // only slots with a live timer are visited.
-                destinations::tick_tab_keyboard_press_system
-                    .before(destinations::advance_tab_indicator_animations_system),
                 // TabBarView ↔ tabs sync (md-nav WP-14): fractional
                 // writes land before the indicator advance paints them;
                 // the foundation scroll sync may run either side (one

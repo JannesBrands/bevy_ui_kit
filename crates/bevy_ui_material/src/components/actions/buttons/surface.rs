@@ -54,7 +54,6 @@ use crate::foundations::theme::{
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 
 use super::footprint::painted_min_extent;
-use super::palette::on_action_keyboard_activated;
 use super::systems::ensure_action_sync_runtime;
 use super::types::{Md3ActionShape, Md3HoverElevation, Md3IconAlignment};
 
@@ -695,10 +694,8 @@ pub(crate) fn spawn_action_parts(
     // the threshold is crossed.
     commands.entity(root).observe(track_md3_pointer_press);
     commands.entity(root).observe(track_md3_pointer_move);
-    // `Enter`/`Space` reach the button through
-    // `handle_md3_keyboard_traversal_system`; paint the same centered ripple
-    // the pointer path starts so keyboard activation has visual feedback.
-    commands.entity(root).observe(on_action_keyboard_activated);
+    // Keyboard activation (`Enter`/`Space`) paints its centred splash
+    // and pressed highlight through the shared a11y observer.
     // Feedback request (WP-24-6): one `FeedbackRequested` per
     // `Activate` (pointer and keyboard paths both funnel through
     // `Activate`) unless the style/spec gate disables it. A long

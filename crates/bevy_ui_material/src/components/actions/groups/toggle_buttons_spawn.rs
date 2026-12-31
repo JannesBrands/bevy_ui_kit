@@ -50,9 +50,9 @@ use crate::foundations::typography::TypeScaleToken;
 use crate::foundations::visual_density::Md3VisualDensity;
 
 use crate::components::actions::buttons::{
-    ActionColors, MIN_ACTION_TARGET_DP, on_action_keyboard_activated,
-    on_action_long_press_feedback_requested, resolve_tap_target_size, spawn_action_icon,
-    spawn_action_label, sync_disabled_markers, tap_target_material,
+    ActionColors, MIN_ACTION_TARGET_DP, on_action_long_press_feedback_requested,
+    resolve_tap_target_size, spawn_action_icon, spawn_action_label, sync_disabled_markers,
+    tap_target_material,
 };
 
 use super::toggle_buttons::{
@@ -360,7 +360,6 @@ pub(super) fn spawn_toggle_cell(
     }
     commands.entity(cell).observe(track_md3_pointer_press);
     commands.entity(cell).observe(track_md3_pointer_move);
-    commands.entity(cell).observe(on_action_keyboard_activated);
     // Long-press feedback (WP-25-5/B16): Flutter hard-codes
     // `enableFeedback: true` for toggle cells
     // (`toggle_buttons.dart:817`), so no gate component is stamped —

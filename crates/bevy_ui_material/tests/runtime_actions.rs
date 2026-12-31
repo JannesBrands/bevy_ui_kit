@@ -162,6 +162,8 @@ mod helpers;
 mod hover_and_ripple;
 #[path = "runtime_actions/icon_buttons.rs"]
 mod icon_buttons;
+#[path = "runtime_actions/keyboard_press.rs"]
+mod keyboard_press;
 #[path = "runtime_actions/segmented_and_groups.rs"]
 mod segmented_and_groups;
 #[path = "runtime_actions/segmented_density_rtl.rs"]

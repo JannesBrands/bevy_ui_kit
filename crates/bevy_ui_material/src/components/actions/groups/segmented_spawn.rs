@@ -51,8 +51,8 @@ use crate::foundations::theme::{
 use crate::foundations::typography::ThemeTypography;
 
 use crate::components::actions::buttons::{
-    ActionColors, Md3EnableFeedback, md3_icon_glyph, on_action_keyboard_activated,
-    on_action_long_press_feedback_requested, sync_disabled_markers,
+    ActionColors, Md3EnableFeedback, md3_icon_glyph, on_action_long_press_feedback_requested,
+    sync_disabled_markers,
 };
 
 use super::segmented::{
@@ -322,7 +322,6 @@ pub(super) fn spawn_segment(
     ));
     commands.entity(root).observe(track_md3_pointer_press);
     commands.entity(root).observe(track_md3_pointer_move);
-    commands.entity(root).observe(on_action_keyboard_activated);
     // Long-press feedback (WP-25-5/B16): the shared observer reads the
     // segment's stamped `Md3EnableFeedback` gate (below) and skips
     // disabled segments, mirroring `Feedback.forLongPress`

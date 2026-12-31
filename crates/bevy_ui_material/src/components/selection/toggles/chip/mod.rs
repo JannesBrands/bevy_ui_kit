@@ -19,10 +19,11 @@ use tokens::{
 
 use super::common::{CHECK_GLYPH, disabled_content_color, sync_toggle_disabled_marker};
 use super::transition::{CHIP_ENABLE_SECS, CHIP_SELECT_SECS, Md3SelectionTransition};
-use crate::core::a11y::{Md3A11yMeta, sync_tab_stop};
+use crate::core::a11y::{Md3A11yMeta, Md3KeyboardPress, sync_tab_stop};
 use crate::core::events::{Activate, Md3Toggled};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Selected;
+use crate::effects::state_layer::Md3BaseElevation;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes::Md3ChipThemeData;
 use crate::foundations::elevation::{ElevationLevel, ThemeShadowColor};
@@ -36,13 +37,14 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
-use bevy::ecs::query::{Has, With, Without};
+use bevy::ecs::query::{Has, Or, With, Without};
 use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::EntityEvent;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont};
-use bevy::ui::{BackgroundColor, BorderColor, Display, Node, Val};
+use bevy::ui::{BackgroundColor, BorderColor, Display, Node, Pressed, Val};
 use bevy::ui_widgets::Button as UiWidgetButton;
 
 /// The Material Design 3 chip kinds.
@@ -1393,6 +1395,64 @@ pub(crate) fn sync_chip_state_system(
             reduced_motion,
             &mut commands,
         );
+    }
+}
+
+/// Pressed-elevation level held back while a keyboard activation owns
+/// the chip's pressed flag (see
+/// [`sync_chip_keyboard_elevation_system`]).
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(in crate::components::selection) struct Md3ChipKeyboardElevationHold(
+    pub(in crate::components::selection) ElevationLevel,
+);
+
+/// Keeps a chip's press elevation pointer-driven, like Flutter's
+/// `RawChip._isTapping` (`chip.dart:1022,1099-1125,1405`): the elevation
+/// rises only while a pointer is down, never for the 100 ms keyboard
+/// pressed highlight (whose `WidgetState.pressed` the `InkWell` sets
+/// without any tap-down). While a [`Md3KeyboardPress`] timer runs with
+/// no pointer down, the pressed-elevation level is held at the resting
+/// level and restored when the timer ends or a pointer press lands.
+/// Visits only chips carrying the timer or the hold.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "registered by selection/runtime.rs through the pub(in crate::components::selection) re-export, like sync_chip_state_system"
+)]
+pub(crate) fn sync_chip_keyboard_elevation_system(
+    mut commands: Commands,
+    mut chips: Query<
+        (
+            Entity,
+            &mut Md3BaseElevation,
+            Option<&Md3ChipKeyboardElevationHold>,
+            Has<Md3KeyboardPress>,
+            Has<Pressed>,
+            Option<&PickingInteraction>,
+        ),
+        Or<(With<Md3KeyboardPress>, With<Md3ChipKeyboardElevationHold>)>,
+    >,
+) {
+    for (entity, mut base, hold, keyboard_timer, pointer_marker, picking) in &mut chips {
+        let pointer_down = pointer_marker
+            || picking.is_some_and(|picking| *picking == PickingInteraction::Pressed);
+        if let Some(hold) = hold {
+            if !keyboard_timer || pointer_down {
+                if base.pressed != Some(hold.0) {
+                    base.pressed = Some(hold.0);
+                }
+                commands
+                    .entity(entity)
+                    .remove::<Md3ChipKeyboardElevationHold>();
+            }
+        } else if keyboard_timer
+            && !pointer_down
+            && let Some(level) = base.pressed
+        {
+            commands
+                .entity(entity)
+                .insert(Md3ChipKeyboardElevationHold(level));
+            base.pressed = None;
+        }
     }
 }
 

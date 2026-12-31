@@ -5,6 +5,7 @@ use super::focus::{
     handle_md3_keyboard_traversal_system, on_md3_pointer_press_clears_focus_ring,
     sync_focus_interaction_state_system, sync_focus_ring_system, sync_focus_ring_visual_system,
 };
+use super::keyboard_press::{on_md3_keyboard_activated_press, tick_md3_keyboard_press_system};
 use super::meta::{Md3A11yMeta, Md3A11yProjected, enforce_min_touch_target_with_density};
 use super::touch::Md3TouchThresholds;
 use crate::core::interaction::Md3InteractionState;
@@ -230,6 +231,11 @@ impl Plugin for Md3A11yPlugin {
             // `kScrollOffsetMultiplier` — whenever the host left it at the default.
             .init_resource::<bevy::input::mouse::MouseScrollPixelsPerLine>()
             .add_observer(on_md3_pointer_press_clears_focus_ring)
+            // The shared keyboard pressed highlight (`activateOnIntent`,
+            // `ink_well.dart:882-899`): one observer/timer for every ink
+            // surface, registered here beside the traversal that raises
+            // `Md3KeyboardActivated`.
+            .add_observer(on_md3_keyboard_activated_press)
             .add_systems(
                 Update,
                 (
@@ -248,6 +254,9 @@ impl Plugin for Md3A11yPlugin {
                         // explicit order) deciding first.
                         .before(bevy_ui_foundation::handle_focus_directional_system),
                     sync_focus_interaction_state_system,
+                    // Keyboard pressed-highlight timers: only entities
+                    // with a live timer are visited.
+                    tick_md3_keyboard_press_system,
                     sync_focus_ring_system,
                     sync_focus_ring_visual_system,
                     enforce_min_touch_target_system,
