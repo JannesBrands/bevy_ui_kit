@@ -641,6 +641,7 @@ pub(super) fn spawn_text_field_clear_button(
 ) {
     let mut clear = content.spawn((
         Md3TextFieldClearButton { owner },
+        bevy_ui_foundation::TapSlopGuard,
         bevy::ui_widgets::Button,
         Pickable::default(),
         bevy::input_focus::tab_navigation::TabIndex(0),

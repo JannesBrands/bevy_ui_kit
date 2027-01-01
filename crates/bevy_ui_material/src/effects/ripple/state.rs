@@ -380,7 +380,11 @@ pub const DRAGGED_STATE_ALPHA: f32 = DRAGGED_OPACITY;
 pub const SPARKLE_CONSTANT_SEED: f32 = 1337.0;
 
 /// Ambient ripple state attached to an MD3 interactive surface.
+///
+/// An ink surface is a Flutter `InkWell`, so its tap is cancelled past the
+/// touch slop: [`TapSlopGuard`](bevy_ui_foundation::TapSlopGuard) comes with it.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[require(bevy_ui_foundation::TapSlopGuard)]
 pub struct Md3RippleState {
     /// Semantic role used for the base colour.
     pub base_token: SemanticToken,

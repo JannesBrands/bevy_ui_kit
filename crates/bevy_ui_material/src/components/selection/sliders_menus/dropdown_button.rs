@@ -658,6 +658,7 @@ impl Md3DropdownButton {
 
         let trigger = commands
             .spawn((
+                bevy_ui_foundation::TapSlopGuard,
                 UiWidgetButton,
                 PickingInteraction::default(),
                 Md3InteractionState {

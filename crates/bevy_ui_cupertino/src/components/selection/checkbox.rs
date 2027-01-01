@@ -917,6 +917,7 @@ impl CupertinoCheckbox {
             .spawn((
                 state,
                 sync,
+                bevy_ui_foundation::TapSlopGuard,
                 Checkbox,
                 a11y_node,
                 PickingInteraction::default(),

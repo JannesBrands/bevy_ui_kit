@@ -463,6 +463,7 @@ impl CupertinoExpansionTile {
         let header = commands
             .spawn((
                 CupertinoExpansionTileHeader { tile: root },
+                bevy_ui_foundation::TapSlopGuard,
                 Button,
                 TabIndex(0),
                 button_semantics(Some(&self.title), false).expanded(self.initially_expanded),

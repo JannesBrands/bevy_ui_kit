@@ -444,6 +444,7 @@ fn spawn_search_view_header(
     header.with_children(|row| {
         let mut back = row.spawn((
             Md3SearchViewBackButton { owner },
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             PickingInteraction::default(),
             TabIndex(0),
@@ -479,6 +480,7 @@ fn spawn_search_view_header(
         });
         let mut clear = row.spawn((
             Md3SearchClearButton { owner },
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             PickingInteraction::default(),
             TabIndex(0),

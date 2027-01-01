@@ -1041,6 +1041,7 @@ pub(super) fn spawn_picker_action(
     };
     let root = commands
         .spawn((
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             PickingInteraction::default(),
             (TabIndex(0), Md3FocusRing::new()),

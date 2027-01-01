@@ -330,6 +330,7 @@ impl Md3TextSelectionToolbar {
                 let (start, end) = toolbar_button_padding(index, count);
                 let mut button = row.spawn((
                     Md3TextSelectionToolbarButton { toolbar, action },
+                    bevy_ui_foundation::TapSlopGuard,
                     UiWidgetButton,
                     PickingInteraction::default(),
                     Md3FocusRing::new(),

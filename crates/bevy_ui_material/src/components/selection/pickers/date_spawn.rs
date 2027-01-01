@@ -123,6 +123,7 @@ pub(super) fn spawn_date_day(
     }
 
     let mut day = commands.spawn((
+        bevy_ui_foundation::TapSlopGuard,
         UiWidgetButton,
         Md3DateDayCell { picker, date },
         PickingInteraction::default(),
@@ -298,6 +299,7 @@ pub(super) fn spawn_date_month_button(
     };
     let button = commands
         .spawn((
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             Md3DateMonthStep { picker, forward },
             PickingInteraction::default(),
@@ -358,6 +360,7 @@ fn spawn_date_mode_toggle(
     };
     let button = commands
         .spawn((
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             Md3DateModeToggle { picker },
             PickingInteraction::default(),
@@ -597,6 +600,7 @@ pub(super) fn spawn_date_header(
 
     let title_row = commands
         .spawn((
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             Md3DateYearToggle { picker },
             PickingInteraction::default(),

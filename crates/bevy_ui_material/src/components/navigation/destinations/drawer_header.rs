@@ -545,6 +545,7 @@ impl<A: Bundle> Md3NavigationDrawerHeader<A> {
                         });
                         if details {
                             let mut button = row.spawn((
+                                bevy_ui_foundation::TapSlopGuard,
                                 UiButton,
                                 PickingInteraction::default(),
                                 Md3NavigationDetailsButton { header: owner },
