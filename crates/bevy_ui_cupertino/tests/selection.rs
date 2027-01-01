@@ -78,6 +78,10 @@ mod switch_arena;
 #[path = "selection/switch_wp31.rs"]
 mod switch_wp31;
 #[path = "selection/tap_slop.rs"]
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "helpers shared with tap_slop_button"
+)]
 mod tap_slop;
 #[path = "selection/tap_slop_button.rs"]
 mod tap_slop_button;
