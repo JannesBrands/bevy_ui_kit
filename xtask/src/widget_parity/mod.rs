@@ -14,11 +14,14 @@ use known::KnownDifferences;
 use picture::Picture;
 use serde::Deserialize;
 use std::fs;
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::{Mutex, PoisonError};
+use std::{panic, thread};
 
-const USAGE: &str =
-    "Usage: cargo run --quiet -p xtask -- widget-parity <kit-dir> [--report <file.html>]";
+const USAGE: &str = "Usage: cargo run --quiet -p xtask -- widget-parity <kit-dir> \
+     [--report <file.html>] [--case <id>]...";
 /// Cases that draw plain shapes. They prove that the comparison itself
 /// works, so they must not differ at all.
 const CONTROL_PREFIX: &str = "control_";
@@ -69,6 +72,40 @@ enum Outcome {
     Known(String),
 }
 
+/// The command line of `widget-parity`.
+#[derive(Debug, PartialEq, Eq)]
+struct Options {
+    kit: PathBuf,
+    report: Option<PathBuf>,
+    /// The cases to compare; all if empty.
+    cases: Vec<String>,
+}
+
+impl Options {
+    fn parse(args: &[String]) -> Option<Self> {
+        let (kit, rest) = args.split_first()?;
+        let mut options = Self {
+            kit: PathBuf::from(kit),
+            report: None,
+            cases: Vec::new(),
+        };
+        let mut rest = rest.iter();
+        while let Some(flag) = rest.next() {
+            let value = rest.next()?;
+            match flag.as_str() {
+                "--report" => options.report = Some(PathBuf::from(value)),
+                "--case" => options.cases.push(value.clone()),
+                _ => return None,
+            }
+        }
+        Some(options)
+    }
+
+    fn selects(&self, case: &str) -> bool {
+        self.cases.is_empty() || self.cases.iter().any(|selected| selected == case)
+    }
+}
+
 /// Runs the `widget-parity` command.
 #[allow(
     clippy::print_stdout,
@@ -77,15 +114,11 @@ enum Outcome {
     reason = "CLI tool: the result is its output; only `main` calls it"
 )]
 pub(super) fn run(args: &[String]) -> ExitCode {
-    let (kit, report) = match args {
-        [kit] => (Path::new(kit), None),
-        [kit, flag, report] if flag == "--report" => (Path::new(kit), Some(Path::new(report))),
-        _ => {
-            eprintln!("{USAGE}");
-            return ExitCode::from(2);
-        }
+    let Some(options) = Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
     };
-    match check(&data_dir(), kit, report) {
+    match check(&data_dir(), &options) {
         Ok(problems) if problems.is_empty() => {
             println!("widget-parity: ok");
             ExitCode::SUCCESS
@@ -111,23 +144,40 @@ fn data_dir() -> PathBuf {
 }
 
 /// Compares all shots and returns everything that has to be fixed or listed.
-fn check(data: &Path, kit: &Path, report: Option<&Path>) -> Result<Vec<String>, String> {
-    let known = KnownDifferences::load(&data.join("known.toml"))?;
+fn check(data: &Path, options: &Options) -> Result<Vec<String>, String> {
+    let mut known = KnownDifferences::load(&data.join("known.toml"))?;
     let reference = data.join("reference");
-    let mut shots = Vec::new();
-    for ShotName {
-        case, name, ratio, ..
-    } in shot_names(&data.join("cases.json"))?
+    let kit = options.kit.as_path();
+    let mut names = shot_names(&data.join("cases.json"))?;
+    if let Some(unknown) = options
+        .cases
+        .iter()
+        .find(|case| !names.iter().any(|shot| shot.case == **case))
     {
-        let file = format!("{case}/{name}.png");
+        return Err(format!("unknown case {unknown}"));
+    }
+    names.retain(|shot| options.selects(&shot.case));
+    known
+        .difference
+        .retain(|entry| options.selects(&entry.case));
+    let shots = in_parallel(&names, |shot| {
+        let file = format!("{}/{}.png", shot.case, shot.name);
         let findings = compare(
             &Picture::load(&reference.join(&file))?,
             &Picture::load(&kit.join(&file))?,
         )
         .map_err(|error| format!("{file}: {error}"))?;
-        shots.push(judge(case, name, ratio, findings, &known));
-    }
-    if let Some(report) = report {
+        Ok(judge(
+            shot.case.clone(),
+            shot.name.clone(),
+            shot.ratio,
+            findings,
+            &known,
+        ))
+    })
+    .into_iter()
+    .collect::<Result<Vec<_>, String>>()?;
+    if let Some(report) = &options.report {
         let absolute = |path: &Path| fs::canonicalize(path).map_err(|error| format!("{error}"));
         fs::write(
             report,
@@ -136,6 +186,45 @@ fn check(data: &Path, kit: &Path, report: Option<&Path>) -> Result<Vec<String>, 
         .map_err(|error| format!("{}: {error}", report.display()))?;
     }
     Ok(problems(&shots, &known))
+}
+
+/// `work` on every item, spread over all cores; the results keep their order.
+fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let threads = thread::available_parallelism().map_or(1, NonZero::get);
+    // Small batches: pictures differ a lot in size.
+    let size = items.len().div_ceil(threads * 8).max(1);
+    let batches = Mutex::new(items.chunks(size).enumerate());
+    let mut done: Vec<(usize, Vec<R>)> = thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        // Taken in its own statement so the lock is free
+                        // while the batch is worked on.
+                        let batch = batches
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .next();
+                        let Some((index, batch)) = batch else {
+                            break done;
+                        };
+                        done.push((index, batch.iter().map(&work).collect()));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| {
+                worker
+                    .join()
+                    .unwrap_or_else(|payload| panic::resume_unwind(payload))
+            })
+            .collect()
+    });
+    done.sort_by_key(|(index, _)| *index);
+    done.into_iter().flat_map(|(_, results)| results).collect()
 }
 
 /// One shot of `cases.json`.
@@ -252,7 +341,7 @@ mod tests {
     use super::compare::{Finding, compare};
     use super::known::{KnownDifference, KnownDifferences};
     use super::picture::Picture;
-    use super::{ShotName, data_dir, judge, problems, shot_names};
+    use super::{Options, ShotName, data_dir, in_parallel, judge, problems, shot_names};
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -269,39 +358,59 @@ mod tests {
     #[test]
     fn every_deliberate_mistake_is_found() {
         let data = data_dir();
-        let mut count = 0;
+        let mut faults = Vec::new();
         for case in children(&data.join("faults")) {
             for shot in children(&case) {
                 let reference = data
                     .join("reference")
                     .join(shot.strip_prefix(data.join("faults")).unwrap())
                     .with_extension("png");
-                let reference = Picture::load(&reference).unwrap();
                 for fault in children(&shot) {
-                    let findings = compare(&reference, &Picture::load(&fault).unwrap()).unwrap();
-                    assert!(
-                        findings.iter().any(|finding| !finding.marginal),
-                        "missed {}",
-                        fault.display()
-                    );
-                    count += 1;
+                    faults.push((reference.clone(), fault));
                 }
             }
         }
+        in_parallel(&faults, |(reference, fault)| {
+            let reference = Picture::load(reference).unwrap();
+            let findings = compare(&reference, &Picture::load(fault).unwrap()).unwrap();
+            assert!(
+                findings.iter().any(|finding| !finding.marginal),
+                "missed {}",
+                fault.display()
+            );
+        });
+        let count = faults.len();
         assert!(count >= 21, "only {count} deliberate mistakes");
     }
 
     #[test]
     fn equal_pictures_have_no_findings() {
         let data = data_dir();
-        for ShotName {
-            case, name: shot, ..
-        } in shot_names(&data.join("cases.json")).unwrap()
-        {
-            let path = data.join(format!("reference/{case}/{shot}.png"));
+        let shots = shot_names(&data.join("cases.json")).unwrap();
+        in_parallel(&shots, |ShotName { case, name, .. }| {
+            let path = data.join(format!("reference/{case}/{name}.png"));
             let picture = Picture::load(&path).unwrap();
             assert_eq!(compare(&picture, &picture).unwrap(), []);
-        }
+        });
+    }
+
+    #[test]
+    fn results_keep_the_order_of_the_items() {
+        let items: Vec<usize> = (0..1000).collect();
+        assert_eq!(in_parallel(&items, |item| *item), items);
+        assert_eq!(in_parallel(&[] as &[usize], |item| *item), [] as [usize; 0]);
+    }
+
+    #[test]
+    fn cases_can_be_selected() {
+        let parse = |args: &[&str]| {
+            Options::parse(&args.iter().map(ToString::to_string).collect::<Vec<_>>())
+        };
+        let options = parse(&["out", "--case", "a", "--case", "b"]).unwrap();
+        assert!(options.selects("a") && options.selects("b") && !options.selects("c"));
+        assert!(parse(&["out"]).unwrap().selects("c"));
+        assert_eq!(parse(&["out", "--case"]), None);
+        assert_eq!(parse(&[]), None);
     }
 
     /// CI compares committed pictures and never compiles the Dart side, so
