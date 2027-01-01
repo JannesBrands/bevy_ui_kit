@@ -3,12 +3,16 @@ name: CI
 on:
   # Required checks run on every pull request targeting main and on every
   # merge-queue group (the queue validates the rebased batch before it
-  # lands). Pushes to main do not re-run them: linear PR merges land the
-  # already-validated tree.
+  # lands).
   pull_request:
     branches: [main]
   merge_group:
   workflow_dispatch:
+  # Fills the build caches. A pull request can only read its own caches and
+  # those of main, so without this run every new pull request builds cold.
+  # The tree is already validated: the jobs only build.
+  push:
+    branches: [main]
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
@@ -16,6 +20,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Appended to `cargo test`: the push run on main only builds.
+  NO_RUN: ${{ github.event_name == 'push' && '--no-run' || '' }}
 
 permissions:
   contents: read
@@ -27,6 +33,7 @@ permissions:
 
 jobs:
   fmt:
+    if: github.event_name != 'push'
     name: fmt
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -74,6 +81,8 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
@@ -117,25 +126,27 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run tests
-        run: cargo test --workspace
+        run: cargo test --workspace $NO_RUN
 
       # `--workspace` above only builds default features, so the
       # `default-assets` assets and the serde derives behind them would
       # never be exercised; this run covers the all-features surface
       # (including the bevy_ui_material serde/WGSL tests).
       - name: Run bevy_ui_material tests with all features
-        run: cargo test -p bevy_ui_material --all-features
+        run: cargo test -p bevy_ui_material --all-features $NO_RUN
 
       - name: Run bevy_ui_foundation tests without default features
-        run: cargo test -p bevy_ui_foundation --no-default-features
+        run: cargo test -p bevy_ui_foundation --no-default-features $NO_RUN
 
       # Example targets are not built by `cargo test --workspace`, so
       # without this step the gallery/driver unit tests would never
       # run in CI.
       - name: Run example tests (gallery + drivers)
-        run: cargo test -p material-design-3-examples --examples
+        run: cargo test -p material-design-3-examples --examples $NO_RUN
 
   # Reports coverage into the job log only (no artifact upload action).
   # Non-blocking for now (`continue-on-error`): once a baseline is
@@ -172,6 +183,8 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked --version 0.9.4
@@ -215,11 +228,14 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build documentation
         run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 
   deny:
+    if: github.event_name != 'push'
     name: deny
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -230,6 +246,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
 
   audit:
+    if: github.event_name != 'push'
     name: audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -255,6 +272,7 @@ jobs:
         run: cargo audit
 
   typos:
+    if: github.event_name != 'push'
     name: typos
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -265,6 +283,7 @@ jobs:
         uses: crate-ci/typos@b41eb62e9a8096c9ba6636e2365d3f56018a203c # master
 
   loc:
+    if: github.event_name != 'push'
     name: loc (1,000 non-test LOC)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -313,17 +332,25 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test the comparison
-        run: cargo test --quiet -p xtask widget_parity
+        run: cargo test --quiet -p xtask widget_parity $NO_RUN
+
+      - name: Build the renderer
+        if: github.event_name == 'push'
+        run: cargo build --quiet -p material-design-3-examples --example widget_parity
 
       - name: Render the kit widgets
+        if: github.event_name != 'push'
         run: |
           xvfb-run -a --server-args="-screen 0 1280x1024x24" \
             cargo run --quiet -p material-design-3-examples \
               --example widget_parity -- --out "$RUNNER_TEMP/kit"
 
       - name: Compare with Flutter
+        if: github.event_name != 'push'
         run: cargo run --quiet -p xtask -- widget-parity "$RUNNER_TEMP/kit"
 
       - name: Keep the pictures of a failed run
@@ -364,6 +391,8 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check workspace compiles on the MSRV
         run: cargo check --workspace
@@ -408,6 +437,8 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Clippy with all features
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
@@ -422,6 +453,7 @@ jobs:
         run: cargo check -p bevy_ui_material --no-default-features --features bevy_ui_backend
 
   package:
+    if: github.event_name != 'push'
     name: package (published contents)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -455,6 +487,7 @@ jobs:
           echo "$list" | grep -qx "assets/fonts/Apache-2.0.txt"
 
   toml:
+    if: github.event_name != 'push'
     name: toml (taplo)
     runs-on: ubuntu-latest
     timeout-minutes: 10
