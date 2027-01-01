@@ -689,15 +689,6 @@ reason = "Home glyph: filled home with the same darkest colour (74,68,88) on bot
 
 [[difference]]
 case = "navigation_bar_tooltip"
-shot = "before_long_press"
-area = [149, 39, 211, 69]
-shape = 5
-tone = 5.0
-hue = 2.0
-reason = "Pressed Search splash disc at 400 ms: the base under the pill is identical (242,236,244) on both sides and both splash fade-ins are complete (75 ms), yet the disc plateau samples (228,224,229) in Flutter against (232,227,234) in the kit - the difference sits in the disc's own colour/alpha paint in the ripple material (the destination splash runtime), not in pill geometry or the tooltip."
-
-[[difference]]
-case = "navigation_bar_tooltip"
 shot = "long_press"
 area = [66, 53, 86, 63]
 shape = 160
@@ -743,15 +734,6 @@ reason = "Home glyph: filled home with the same darkest colour (74,68,88) on bot
 
 [[difference]]
 case = "navigation_bar_tap_slop"
-shot = "pressed"
-area = [147, 37, 213, 71]
-shape = 20
-tone = 18.3
-hue = 4.0
-reason = "Splash disc at 150 ms: Flutter's InkRipple disc is still expanding (sampled (180,64) (235,232,237) against the untouched base (242,236,244) at (160,55)), while the kit disc already covers the whole pill at about (225,222,226) - disc expansion timing in the ripple runtime, not the tap-slop cancellation."
-
-[[difference]]
-case = "navigation_bar_tap_slop"
 shot = "moved"
 area = [66, 53, 86, 63]
 shape = 160
@@ -761,30 +743,12 @@ reason = "Home glyph: filled home with the same darkest colour (74,68,88) on bot
 
 [[difference]]
 case = "navigation_bar_tap_slop"
-shot = "moved"
-area = [148, 39, 212, 62]
-shape = 9
-tone = 6.6
-hue = 2.1
-reason = "Fading splash disc 100 ms after the slop cancellation: centres match (sampled (180,64) about (225,222,226) on both sides) but at the pill edges Flutter reads (232,227,233) at (150,50) where the kit still paints (225,222,226) - the kit disc had already expanded over the whole pill before the cancel (see the pressed shot), the same disc expansion timing."
-
-[[difference]]
-case = "navigation_bar_tap_slop"
 shot = "released"
 area = [66, 53, 86, 63]
 shape = 160
 tone = 29.8
 hue = 2.4
 reason = "Home glyph: filled home with the same darkest colour (74,68,88) on both sides and matching centres; Flutter ink measures x66.5..85, y45.5..61.5 (708 dark px) against the kit Material Symbols home at x68..83.5, y45.5..62.5 (829 px) - font design only (measured identical in every shot of this case, Home stays selected)."
-
-[[difference]]
-case = "navigation_bar_tap_slop"
-shot = "released"
-area = [149, 39, 211, 69]
-shape = 5
-tone = 5.0
-hue = 2.0
-reason = "Fading splash disc plateau after release: sampled (180,64) and (160,55) read (225,222,227) in Flutter against (230,225,231) in the kit, at most 5/255 per channel over the identical base (242,236,244) - the disc's own colour/alpha paint in the ripple material, as in the navigation_bar_tooltip pressed-pill entry."
 
 [[difference]]
 case = "navigation_rail"
