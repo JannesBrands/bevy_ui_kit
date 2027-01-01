@@ -384,7 +384,7 @@ pub const SPARKLE_CONSTANT_SEED: f32 = 1337.0;
 /// An ink surface is a Flutter `InkWell`, so its tap is cancelled past the
 /// touch slop: [`TapSlopGuard`](bevy_ui_foundation::TapSlopGuard) comes with it.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
-#[require(bevy_ui_foundation::TapSlopGuard)]
+#[require(bevy_ui_foundation::TapSlopGuard, super::Md3PressDeadline)]
 pub struct Md3RippleState {
     /// Semantic role used for the base colour.
     pub base_token: SemanticToken,

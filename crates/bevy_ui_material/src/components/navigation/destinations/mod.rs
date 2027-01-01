@@ -116,5 +116,5 @@ pub(crate) use systems::{
 pub(crate) use tab_custom::reveal_focused_tab_in_scrollable_strip_system;
 pub(crate) use tab_indicator::advance_tab_indicator_animations_system;
 pub(crate) use tab_view::sync_tab_bar_view_system;
-pub(crate) use tooltip::sync_navigation_bar_tooltips_system;
+pub(crate) use tooltip::{Md3NavigationBarTooltip, sync_navigation_bar_tooltips_system};
 pub(crate) use visuals::sync_navigation_disabled_system;

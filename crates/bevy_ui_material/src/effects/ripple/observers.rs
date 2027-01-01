@@ -6,6 +6,7 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
+use super::deadline::{Md3PressDeadline, PressCompetitors};
 use super::state::{
     FOCUS_STATE_ALPHA, HOVER_STATE_ALPHA, Md3RipplePaintTarget, Md3RipplePhase,
     Md3RipplePressPoint, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState,
@@ -22,15 +23,17 @@ use crate::foundations::motion::reduced_secs;
 use crate::foundations::theme::Md3Theme;
 use crate::foundations::theme_scope::{ThemeScope, effective_theme_for_entity_opt};
 use crate::foundations::theme_transition::Md3TransitionalTheme;
+use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::lifecycle::{Add, Remove};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Has, Without};
-use bevy::ecs::system::{Commands, Local, Query, Res};
+use bevy::ecs::system::{Commands, Local, ParamSet, Query, Res, SystemParam};
 use bevy::picking::Pickable;
 use bevy::picking::events::PointerPress;
+use bevy::picking::pointer::PointerId;
 use bevy::ui::{ComputedNode, Node, PositionType, Pressed, UiGlobalTransform, Val};
-use bevy_ui_foundation::PointerSpace;
+use bevy_ui_foundation::{PointerSpace, TapSlopTracker};
 
 /// Observer: a pointer press stamps the contact point as the splash
 /// origin of the pressed surface.
@@ -69,6 +72,8 @@ pub fn on_md3_ripple_pointer_press(
         Option<&Md3InteractionState>,
     )>,
     rects: Query<(&UiGlobalTransform, &ComputedNode)>,
+    competitors: PressCompetitors,
+    mut deadlines: Query<&mut Md3PressDeadline>,
 ) {
     let Ok((mut state, paint_target, disabled, interaction)) = ripples.get_mut(press.entity) else {
         return;
@@ -85,6 +90,13 @@ pub fn on_md3_ripple_pointer_press(
     ) && state.press_elapsed_secs > 0.0
     {
         return;
+    }
+    if let Ok(mut deadline) = deadlines.get_mut(press.entity) {
+        let armed =
+            matches!(press.pointer.id, PointerId::Touch(_)) && competitors.any(press.entity);
+        if deadline.armed != armed {
+            deadline.armed = armed;
+        }
     }
     let paint_entity = paint_target.map_or(press.entity, |target| target.0);
     let Ok((transform, computed)) = rects.get(paint_entity) else {
@@ -130,6 +142,151 @@ fn pressed_splash_alpha(
     .0
 }
 
+/// Starts the splash and the pressed layer of one press.
+#[derive(SystemParam)]
+pub struct SplashStarter<'w, 's> {
+    theme: Option<Res<'w, Md3Theme>>,
+    transitional: Option<Res<'w, Md3TransitionalTheme>>,
+    scopes: Query<'w, 's, &'static ThemeScope>,
+    parents: Query<'w, 's, &'static ChildOf>,
+    commands: Commands<'w, 's>,
+    press_counter: Local<'s, u32>,
+    children_of: Query<'w, 's, &'static Children>,
+    splash_children: Query<'w, 's, &'static Md3SplashChild>,
+    ripples: Query<
+        'w,
+        's,
+        (
+            &'static mut Md3RippleState,
+            Option<&'static Md3InteractionState>,
+            Has<Md3Disabled>,
+            Option<&'static mut Md3StateLayerFade>,
+            Option<&'static Md3MaxSplashes>,
+            Option<&'static Md3StackedHighlights>,
+            Option<&'static Md3SplashFactory>,
+        ),
+        Without<Md3SplashChild>,
+    >,
+}
+
+impl SplashStarter<'_, '_> {
+    pub(super) fn start(&mut self, entity: Entity) {
+        let Self {
+            theme,
+            transitional,
+            scopes,
+            parents,
+            commands,
+            press_counter,
+            children_of,
+            splash_children,
+            ripples,
+        } = self;
+        let press_counter: &mut u32 = press_counter;
+        let Ok((mut state, interaction, disabled, fade, max_splashes, stacked, factory)) =
+            ripples.get_mut(entity)
+        else {
+            return;
+        };
+        if disabled || interaction.is_some_and(|interaction| interaction.disabled) {
+            return;
+        }
+        // WP-26-11/MAT-02+MAT-03: the press snapshots the *effective*
+        // theme (nearest scope, then the transitional blend, then the
+        // global resource), so a press landing mid-`AnimatedTheme`
+        // captures the blended ink strength instead of snapping to the
+        // target theme.
+        let effective_theme = effective_theme_for_entity_opt(
+            entity,
+            scopes,
+            parents,
+            transitional.as_deref(),
+            theme.as_deref(),
+        );
+        let origin = state.ripple_origin;
+        let current = fade.as_ref().map_or(state.state_alpha, |fade| fade.alpha());
+        let pressed_target =
+            pressed_splash_alpha(stacked, fade.as_deref(), effective_theme.as_ref());
+        let fade_duration = if effective_theme
+            .as_ref()
+            .is_some_and(|theme| theme.reduced_motion)
+        {
+            reduced_secs(PRESSED_STATE_FADE_SECS)
+        } else {
+            PRESSED_STATE_FADE_SECS
+        };
+
+        // Overlapping press (Flutter's `_splashes` set, ink_well.dart:847):
+        // while an earlier splash is still on screen, spawn a splash-only
+        // child entity for this press instead of restarting the surface
+        // splash, capped by Md3MaxSplashes. The surface's own splash keeps
+        // its timeline; the child confirms together with it on release.
+        let main_active = state.phase != Md3RipplePhase::Idle;
+        let existing_children = children_of.get(entity).map_or(0, |children| {
+            u32::try_from(
+                children
+                    .iter()
+                    .filter(|child| splash_children.get(**child).is_ok())
+                    .count(),
+            )
+            .unwrap_or(u32::MAX)
+        });
+        if let Some(cap) = max_splashes
+            && cap.cap() > 0
+            && (main_active || existing_children > 0)
+            && existing_children + u32::from(main_active) < cap.cap()
+        {
+            let counter = *press_counter;
+            *press_counter = press_counter.wrapping_add(1);
+            let child_state = splash_child_state(&state, origin);
+            let seed = sparkle_seed_for(entity, counter);
+            let factory = factory.copied().or_else(|| {
+                effective_theme
+                    .as_ref()
+                    .and_then(|theme| theme.splash_factory)
+            });
+            commands.entity(entity).with_children(|parent| {
+                let mut child = parent.spawn((
+                    Md3SplashChild,
+                    Node {
+                        position_type: PositionType::Absolute,
+                        width: Val::Percent(100.0),
+                        height: Val::Percent(100.0),
+                        ..Node::default()
+                    },
+                    Pickable::IGNORE,
+                    child_state,
+                    Md3RippleSplashAlpha(pressed_target),
+                    Md3RippleSparkleSeed(seed),
+                ));
+                if let Some(factory) = factory {
+                    child.insert(factory);
+                }
+            });
+            // The pressed highlight still fades through the single-layer fade
+            // (stacked channels are driven per frame); only the splash moves
+            // to the child.
+            if let Some(mut fade) = fade {
+                fade.retarget(current, pressed_target, true, fade_duration);
+                state.state_alpha = pressed_target;
+            }
+            return;
+        }
+
+        state.press(origin);
+        let counter = *press_counter;
+        *press_counter = press_counter.wrapping_add(1);
+        commands.entity(entity).insert((
+            Md3RippleSplashAlpha(pressed_target),
+            Md3RippleSparkleSeed(sparkle_seed_for(entity, counter)),
+        ));
+        if let Some(mut fade) = fade {
+            fade.retarget(current, pressed_target, true, fade_duration);
+            state.state_alpha = pressed_target;
+        }
+    }
+}
+
 /// Observer: adding [`Pressed`] starts a ripple and raises the state layer.
 ///
 /// Disabled widgets are ignored through either [`Md3Disabled`] or
@@ -154,127 +311,19 @@ fn pressed_splash_alpha(
 /// from `ThemeData.splashColor` instead of the pressed overlay alpha.
 pub fn on_md3_ripple_pressed(
     pressed: On<Add<Pressed>>,
-    theme: Option<Res<Md3Theme>>,
-    transitional: Option<Res<Md3TransitionalTheme>>,
-    scopes: Query<&ThemeScope>,
-    parents: Query<&ChildOf>,
-    mut commands: Commands,
-    mut press_counter: Local<u32>,
-    children_of: Query<&Children>,
-    splash_children: Query<&Md3SplashChild>,
-    mut ripples: Query<
-        (
-            &mut Md3RippleState,
-            Option<&Md3InteractionState>,
-            Has<Md3Disabled>,
-            Option<&mut Md3StateLayerFade>,
-            Option<&Md3MaxSplashes>,
-            Option<&Md3StackedHighlights>,
-            Option<&Md3SplashFactory>,
-        ),
-        Without<Md3SplashChild>,
-    >,
+    mut deadlines: Query<&mut Md3PressDeadline>,
+    mut starter: SplashStarter,
 ) {
-    let Ok((mut state, interaction, disabled, fade, max_splashes, stacked, factory)) =
-        ripples.get_mut(pressed.entity)
-    else {
-        return;
-    };
-    if disabled || interaction.is_some_and(|interaction| interaction.disabled) {
-        return;
-    }
-    // WP-26-11/MAT-02+MAT-03: the press snapshots the *effective*
-    // theme (nearest scope, then the transitional blend, then the
-    // global resource), so a press landing mid-`AnimatedTheme`
-    // captures the blended ink strength instead of snapping to the
-    // target theme.
-    let effective_theme = effective_theme_for_entity_opt(
-        pressed.entity,
-        &scopes,
-        &parents,
-        transitional.as_deref(),
-        theme.as_deref(),
-    );
-    let origin = state.ripple_origin;
-    let current = fade.as_ref().map_or(state.state_alpha, |fade| fade.alpha());
-    let pressed_target = pressed_splash_alpha(stacked, fade.as_deref(), effective_theme.as_ref());
-    let fade_duration = if effective_theme
-        .as_ref()
-        .is_some_and(|theme| theme.reduced_motion)
+    // A contested press waits for its deadline (see `deadline`).
+    if let Ok(mut deadline) = deadlines.get_mut(pressed.entity)
+        && deadline.armed
     {
-        reduced_secs(PRESSED_STATE_FADE_SECS)
-    } else {
-        PRESSED_STATE_FADE_SECS
-    };
-
-    // Overlapping press (Flutter's `_splashes` set, ink_well.dart:847):
-    // while an earlier splash is still on screen, spawn a splash-only
-    // child entity for this press instead of restarting the surface
-    // splash, capped by Md3MaxSplashes. The surface's own splash keeps
-    // its timeline; the child confirms together with it on release.
-    let main_active = state.phase != Md3RipplePhase::Idle;
-    let existing_children = children_of.get(pressed.entity).map_or(0, |children| {
-        u32::try_from(
-            children
-                .iter()
-                .filter(|child| splash_children.get(**child).is_ok())
-                .count(),
-        )
-        .unwrap_or(u32::MAX)
-    });
-    if let Some(cap) = max_splashes
-        && cap.cap() > 0
-        && (main_active || existing_children > 0)
-        && existing_children + u32::from(main_active) < cap.cap()
-    {
-        let counter = *press_counter;
-        *press_counter = press_counter.wrapping_add(1);
-        let child_state = splash_child_state(&state, origin);
-        let seed = sparkle_seed_for(pressed.entity, counter);
-        let factory = factory.copied().or_else(|| {
-            effective_theme
-                .as_ref()
-                .and_then(|theme| theme.splash_factory)
-        });
-        commands.entity(pressed.entity).with_children(|parent| {
-            let mut child = parent.spawn((
-                Md3SplashChild,
-                Node {
-                    position_type: PositionType::Absolute,
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
-                    ..Node::default()
-                },
-                Pickable::IGNORE,
-                child_state,
-                Md3RippleSplashAlpha(pressed_target),
-                Md3RippleSparkleSeed(seed),
-            ));
-            if let Some(factory) = factory {
-                child.insert(factory);
-            }
-        });
-        // The pressed highlight still fades through the single-layer fade
-        // (stacked channels are driven per frame); only the splash moves
-        // to the child.
-        if let Some(mut fade) = fade {
-            fade.retarget(current, pressed_target, true, fade_duration);
-            state.state_alpha = pressed_target;
-        }
+        deadline.armed = false;
+        deadline.waiting = true;
+        deadline.elapsed_secs = 0.0;
         return;
     }
-
-    state.press(origin);
-    let counter = *press_counter;
-    *press_counter = press_counter.wrapping_add(1);
-    commands.entity(pressed.entity).insert((
-        Md3RippleSplashAlpha(pressed_target),
-        Md3RippleSparkleSeed(sparkle_seed_for(pressed.entity, counter)),
-    ));
-    if let Some(mut fade) = fade {
-        fade.retarget(current, pressed_target, true, fade_duration);
-        state.state_alpha = pressed_target;
-    }
+    starter.start(pressed.entity);
 }
 
 /// Observer: removing [`Pressed`] settles the state layer to hover, focus, or none.
@@ -289,16 +338,32 @@ pub fn on_md3_ripple_released(
     scopes: Query<&ThemeScope>,
     parents: Query<&ChildOf>,
     children_of: Query<&Children>,
-    mut splash_children: Query<(&Md3SplashChild, &mut Md3RippleState)>,
-    mut ripples: Query<
+    mut deadlines: Query<(&mut Md3PressDeadline, Option<&TapSlopTracker>)>,
+    mut params: ParamSet<(
+        SplashStarter,
         (
-            &mut Md3RippleState,
-            Option<&Md3InteractionState>,
-            Option<&mut Md3StateLayerFade>,
+            Query<(&Md3SplashChild, &mut Md3RippleState)>,
+            Query<
+                (
+                    &mut Md3RippleState,
+                    Option<&Md3InteractionState>,
+                    Option<&mut Md3StateLayerFade>,
+                ),
+                Without<Md3SplashChild>,
+            >,
         ),
-        Without<Md3SplashChild>,
-    >,
+    )>,
 ) {
+    if let Ok((mut deadline, slop)) = deadlines.get_mut(released.entity)
+        && deadline.waiting
+    {
+        deadline.waiting = false;
+        if slop.is_some_and(|slop| slop.exceeded) {
+            return;
+        }
+        params.p0().start(released.entity);
+    }
+    let (mut splash_children, mut ripples) = params.p1();
     // Overlapping splash children confirm together with the surface
     // splash (Flutter confirms every feature in `_splashes` on release).
     if let Ok(children) = children_of.get(released.entity) {
