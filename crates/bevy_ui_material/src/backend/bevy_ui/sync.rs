@@ -26,6 +26,7 @@ use crate::core::interaction::{
 };
 use crate::core::layout::{Md3LayoutSpec, Md3MeasuredSize, Md3ScrollViewport};
 use crate::core::states::Md3Disabled;
+use crate::effects::ripple::Md3PressDeadline;
 use crate::foundations::theme::MAX_THEME_CONTEXT_DEPTH;
 
 /// Query filter matching every component that can change the interaction flags.
@@ -41,6 +42,7 @@ type InteractionChanged = Or<(
     Changed<Md3MouseCursor>,
     Changed<Md3Disabled>,
     Changed<TapSlopTracker>,
+    Changed<Md3PressDeadline>,
 )>;
 
 /// Mirrors [`ComputedNode`] dimensions into [`Md3MeasuredSize`].
@@ -272,13 +274,14 @@ pub fn sync_bevy_ui_interaction_system(
             Option<&Md3InteractionState>,
             Option<&TapSlopTracker>,
             Has<Md3ReactionHeldByDrag>,
+            Option<&Md3PressDeadline>,
         ),
         InteractionChanged,
     >,
     windows: Query<(Entity, Option<&CursorIcon>), With<Window>>,
     lookups: CursorLookups,
 ) {
-    for (entity, picking, disabled_marker, md3_disabled, state, tap_slop, held_by_drag) in
+    for (entity, picking, disabled_marker, md3_disabled, state, tap_slop, held_by_drag, deadline) in
         &interactions
     {
         let Some((pointer_over, pressed)) = interaction_flags(picking) else {
@@ -301,7 +304,9 @@ pub fn sync_bevy_ui_interaction_system(
         // at the crossing moment, like Flutter's `onTapCancel`, unless a
         // switch drag takes the reaction over.
         let slop_exceeded = tap_slop.is_some_and(|tracker| tracker.exceeded) && !held_by_drag;
-        let pressed = pressed && !blocked && !slop_exceeded;
+        // A contested press shows nothing before its deadline.
+        let waiting = deadline.is_some_and(|deadline| deadline.waiting);
+        let pressed = pressed && !blocked && !slop_exceeded && !waiting;
 
         commands
             .entity(entity)

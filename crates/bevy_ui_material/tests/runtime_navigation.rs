@@ -220,6 +220,8 @@ mod navigation_drawer;
 mod navigation_rail;
 #[path = "runtime_navigation/pill_idle.rs"]
 mod pill_idle;
+#[path = "runtime_navigation/press_deadline.rs"]
+mod press_deadline;
 #[path = "runtime_navigation/safe_area.rs"]
 mod safe_area;
 #[path = "runtime_navigation/tab_bar_view.rs"]
