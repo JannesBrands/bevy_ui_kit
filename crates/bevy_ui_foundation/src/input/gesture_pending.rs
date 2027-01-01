@@ -30,8 +30,14 @@ use super::gesture_types::{
     GestureTertiaryTapDown, GestureTertiaryTapUp, K_DOUBLE_TAP_MIN_TIME_MS, K_DOUBLE_TAP_SLOP,
     K_LONG_PRESS_TIMEOUT_MS, LongPressMoveDetails, LongPressUpDetails, TapHandler,
 };
+use crate::core::MAX_ANCESTOR_WALK;
+use crate::scroll::ScrollViewState;
+use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
+use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::query::With;
+use bevy::ecs::system::SystemParam;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::math::Vec2;
 use bevy::picking::pointer::{PointerButton, PointerId};
@@ -702,6 +708,45 @@ pub(super) fn apply_gesture_travel(
         }
     }
     state.tap_cancelled
+}
+
+/// Opt-in marker: the surface's tap has no travel limit of its own.
+///
+/// Flutter's `postAcceptSlopTolerance: null` (`cupertino/button.dart:565`):
+/// a tap recognizer that is alone in the arena is accepted at pointer-down
+/// and then follows the finger anywhere. Inside a scroll view the scroll
+/// drag competes, so the touch slop still applies there. Insert it only on
+/// surfaces without a long-press handler, which would compete too.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct TapKeepsPastSlop;
+
+/// Finds the surfaces whose tap ignores the touch slop.
+#[derive(SystemParam)]
+pub(super) struct UnlimitedTaps<'w, 's> {
+    markers: Query<'w, 's, (), With<TapKeepsPastSlop>>,
+    scrolls: Query<'w, 's, (), With<ScrollViewState>>,
+    parents: Query<'w, 's, &'static ChildOf>,
+}
+
+impl UnlimitedTaps<'_, '_> {
+    /// The tap slop of `entity`: `configured`, or infinite for a marked
+    /// surface with nothing competing above it.
+    pub(super) fn tap_slop(&self, entity: Entity, configured: f32) -> f32 {
+        if !self.markers.contains(entity) {
+            return configured;
+        }
+        let mut current = entity;
+        for _ in 0..MAX_ANCESTOR_WALK {
+            let Ok(parent) = self.parents.get(current) else {
+                return f32::INFINITY;
+            };
+            current = parent.parent();
+            if self.scrolls.contains(current) {
+                break;
+            }
+        }
+        configured
+    }
 }
 
 /// Resolves the touch and long-press slop thresholds for one surface.

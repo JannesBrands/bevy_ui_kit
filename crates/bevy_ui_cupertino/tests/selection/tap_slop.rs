@@ -28,7 +28,7 @@ use bevy_ui_cupertino::components::selection::{
 };
 use bevy_ui_cupertino::foundations::icons::CupertinoIcon;
 
-fn picking_app() -> (App, Entity) {
+pub(super) fn picking_app() -> (App, Entity) {
     let mut app = test_app_with_ui();
     app.add_message::<WindowEvent>();
     app.add_message::<bevy::window::CursorMoved>();
@@ -60,7 +60,7 @@ fn rect_of(app: &App, entity: Entity) -> (Vec2, Vec2) {
     (centre, size)
 }
 
-fn settle_rect(app: &mut App, entity: Entity) -> (Vec2, Vec2) {
+pub(super) fn settle_rect(app: &mut App, entity: Entity) -> (Vec2, Vec2) {
     let (mut centre, mut size) = rect_of(app, entity);
     let mut stable = 0;
     for _ in 0..40 {
@@ -79,7 +79,7 @@ fn settle_rect(app: &mut App, entity: Entity) -> (Vec2, Vec2) {
     (centre, size)
 }
 
-fn touch(app: &mut App, window: Entity, phase: TouchPhase, position: Vec2) {
+pub(super) fn touch(app: &mut App, window: Entity, phase: TouchPhase, position: Vec2) {
     let input = TouchInput {
         phase,
         position,

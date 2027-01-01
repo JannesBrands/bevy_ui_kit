@@ -79,6 +79,8 @@ mod switch_arena;
 mod switch_wp31;
 #[path = "selection/tap_slop.rs"]
 mod tap_slop;
+#[path = "selection/tap_slop_button.rs"]
+mod tap_slop_button;
 #[path = "selection/touch_hover.rs"]
 mod touch_hover;
 #[path = "selection/wp28_1_directional.rs"]
