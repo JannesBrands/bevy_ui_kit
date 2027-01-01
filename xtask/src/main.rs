@@ -6,7 +6,7 @@
 //! cargo run --quiet -p xtask -- loc-check [--summary]
 //! cargo run --quiet -p xtask -- samples-check [--list-missing]
 //! cargo run --quiet -p xtask -- samples-build (--family <foundation|material|cupertino> [--public-url <url>] [--release] [--dist <dir>] | --all)
-//! cargo run --quiet -p xtask -- widget-parity <kit-dir> [--report <file.html>]
+//! cargo run --quiet -p xtask -- widget-parity <kit-dir> [--report <file.html>] [--case <id>]... [--case <id>]...
 //! ```
 //!
 //! - `widget-parity` (see `widget_parity`) compares pictures of kit widgets
@@ -65,7 +65,7 @@ const USAGE: &str = "Usage: cargo run --quiet -p xtask -- loc-check [--summary]\
                      (--family <foundation|material|cupertino> [--public-url <url>] \
                      [--release] [--dist <dir>] | --all)\n\
                      cargo run --quiet -p xtask -- widget-parity <kit-dir> \
-                     [--report <file.html>]";
+                     [--report <file.html>] [--case <id>]...";
 
 #[cfg(test)]
 static TEMP_DIR_COUNTER: AtomicU64 = AtomicU64::new(0);

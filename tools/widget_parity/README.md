@@ -86,7 +86,8 @@ cargo run -p xtask -- widget-parity /tmp/kit --report /tmp/report.html
 The kit side runs one app per design system (the two plugins share the
 foundation layer, so they never run in one app): a run whose selection
 mixes systems re-invokes the same binary once per system behind the
-same command line. `--case` filters work as before.
+same command line. Both commands take `--case <id>`, repeated as needed, to
+check only those cases.
 
 The report shows both pictures of every shot with the differences marked.
 
