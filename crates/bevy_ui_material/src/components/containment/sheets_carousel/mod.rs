@@ -11,6 +11,7 @@ mod bottom_sheet;
 mod carousel;
 mod carousel_controller;
 mod carousel_drag;
+mod carousel_extent;
 mod carousel_sizing;
 mod carousel_window;
 mod sheet_drag;

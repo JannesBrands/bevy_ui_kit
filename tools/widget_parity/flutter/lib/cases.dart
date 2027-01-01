@@ -362,6 +362,15 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
     selected: <String>{'day'},
     onSelectionChanged: null,
   ),
+  'carousel': (BuildContext context) => SizedBox(
+    width: 312,
+    height: 160,
+    child: CarouselView(
+      itemExtent: 200,
+      backgroundColor: Theme.of(context).colorScheme.primary,
+      children: List<Widget>.filled(5, const SizedBox.shrink()),
+    ),
+  ),
   'navigation_bar': (_) => const _NavigationBarCase(),
   'navigation_rail': (_) => const _NavigationRailCase(),
   'list_tile': (_) => ListTile(

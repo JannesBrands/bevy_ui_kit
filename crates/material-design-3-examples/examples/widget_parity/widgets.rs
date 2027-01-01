@@ -22,6 +22,7 @@ use bevy_ui_material::{
     Md3Slider, Md3Snackbar, Md3Stepper, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip,
     SemanticToken, ThemeTextColor, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
+    components::containment::{Md3Carousel, Md3CarouselLayout},
     components::containment::{Md3DataRow, Md3ExpansionPanel, Md3Step, Md3StepperAxis},
     components::navigation::destinations::Md3TabSpec,
     components::navigation::{
@@ -718,6 +719,26 @@ pub(crate) fn spawn_widget(
         // title: Text('Ada Lovelace'), subtitle:
         // Text('ada@example.com'), trailing:
         // Icon(Icons.chevron_right), onTap: () {}).
+        "carousel" => {
+            commands.entity(root).with_children(|parent| {
+                parent
+                    .spawn(Node {
+                        width: Val::Px(312.0),
+                        height: Val::Px(160.0),
+                        ..Node::default()
+                    })
+                    .with_children(|frame| {
+                        let _ = Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+                            .items(5)
+                            .item_extent(200.0)
+                            .gap(0.0)
+                            .padding_dp(4.0)
+                            .item_color(SemanticToken::Primary)
+                            .height(160.0)
+                            .spawn(frame, theme);
+                    });
+            });
+        }
         "list_tile" => {
             commands.entity(root).with_children(|parent| {
                 let _ = Md3ListItem::<()>::new()
