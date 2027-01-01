@@ -21,6 +21,14 @@ use crate::foundations::state_layer::{
 use crate::foundations::state_property::Md3StateProperty;
 use crate::foundations::state_resolver::Md3StateResolver;
 
+/// A drag along the control's own axis holds the pressed reaction.
+///
+/// Flutter's drag recognizer then takes the reaction over from the tap it
+/// rejects (`material/switch.dart`, `_handleDragStart`), so the pressed
+/// look outlives the tap slop.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Md3ReactionHeldByDrag;
+
 /// Generic clickable-cursor marker for custom hosts and non-widget
 /// surfaces.
 ///
