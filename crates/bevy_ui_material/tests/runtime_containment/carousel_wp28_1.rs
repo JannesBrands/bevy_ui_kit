@@ -52,6 +52,12 @@ fn px_of(value: Val) -> f32 {
     }
 }
 
+/// The main-axis room a node takes in the row: a squeezed edge item
+/// keeps its slot, with margins where it no longer paints.
+fn footprint_of(node: &Node) -> f32 {
+    px_of(node.width) + px_of(node.margin.left) + px_of(node.margin.right)
+}
+
 #[test]
 fn carousel_default_padding_stays_inside_the_extent_footprint() {
     // Flutter: fixed `itemExtent` 100 dp with `Gap` 8 dp and the
@@ -69,20 +75,20 @@ fn carousel_default_padding_stays_inside_the_extent_footprint() {
 
     let slots = slots_of(&app, carousel);
     assert_eq!(slots.len(), 10);
+    assert_eq!(
+        px_of(node_of(&app, slots[3]).width),
+        60.0,
+        "the last visible item takes the viewport's remainder"
+    );
     let mut width_sum = 0.0;
     for slot in &slots {
         let slot_node = node_of(&app, *slot);
         assert_eq!(
-            px_of(slot_node.width),
+            footprint_of(slot_node),
             100.0,
-            "slot width is the bare extent"
+            "the slot keeps the bare extent in the row"
         );
-        assert_eq!(
-            slot_node.margin,
-            UiRect::all(Val::Px(0.0)),
-            "F38: no margin outside the footprint"
-        );
-        width_sum += px_of(slot_node.width);
+        width_sum += footprint_of(slot_node);
 
         let surface = carousel_surface(&app, *slot);
         let surface_node = node_of(&app, surface);
@@ -267,7 +273,7 @@ fn carousel_lazy_spacers_keep_the_full_extent_footprint() {
     );
     let footprint: f32 = children
         .iter()
-        .map(|child| px_of(node_of(&app, *child).width))
+        .map(|child| footprint_of(node_of(&app, *child)))
         .sum::<f32>()
         + 6.0 * 8.0;
     let state = *app
@@ -305,7 +311,7 @@ fn carousel_lazy_spacers_keep_the_full_extent_footprint() {
     );
     let footprint: f32 = children
         .iter()
-        .map(|child| px_of(node_of(&app, *child).width))
+        .map(|child| footprint_of(node_of(&app, *child)))
         .sum::<f32>()
         + 5.0 * 8.0;
     assert!(close_enough(footprint, 1_072.0, 1e-3));

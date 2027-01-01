@@ -36,6 +36,8 @@
 use super::carousel::{Md3Carousel, Md3CarouselItemIndex, Md3CarouselState};
 use super::carousel_drag::carousel_viewport_extent;
 use super::carousel_drag::install_carousel_item_observers;
+use super::carousel_extent::{Md3CarouselSlot, fixed_extent_slot};
+use super::carousel_sizing::Md3CarouselSizing;
 use super::carousel_sizing::resolve_item_extents;
 use crate::components::containment::{insets_to_rect, sanitize_radii};
 use crate::core::interaction::Md3InteractionState;
@@ -48,6 +50,7 @@ use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::shape::ShapeSpec;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
 use bevy::color::Color;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildSpawnerCommands, Children};
@@ -908,8 +911,25 @@ pub(crate) fn sync_carousel_item_widths_system(
         if resolved.is_empty() && !shrink_active && !flex_morphing {
             continue;
         }
+        // Flutter squeezes the edge items of `itemExtent` sizing.
+        let fixed = match state.effective_sizing() {
+            Md3CarouselSizing::ItemExtent(_) if !state.infinite => resolved.first().copied(),
+            _ => None,
+        };
         for child in children.iter().copied() {
             if let Ok((index, mut node)) = items.get_mut(child) {
+                if let Some(extent) = fixed {
+                    let slot = fixed_extent_slot(
+                        state.scroll_offset,
+                        index.0,
+                        width,
+                        extent,
+                        state.gap_dp,
+                        state.shrink_extent_dp,
+                    );
+                    apply_slot(&mut node, state, slot);
+                    continue;
+                }
                 let extent = if flex_morphing {
                     // Weighted morphing supersedes the static
                     // proportions and the fixed shrink path; its
@@ -934,6 +954,35 @@ pub(crate) fn sync_carousel_item_widths_system(
         }
     }
     last_keys.retain(|entity, _| seen.contains(entity));
+}
+
+/// Writes a squeezed slot onto its node, along the scroll axis.
+fn apply_slot(node: &mut Mut<'_, Node>, state: &Md3CarouselState, slot: Md3CarouselSlot) {
+    let (before, extent, after) = (
+        Val::Px(slot.before),
+        Val::Px(slot.extent),
+        Val::Px(slot.after),
+    );
+    let (leading, trailing) = if state.reverse {
+        (after, before)
+    } else {
+        (before, after)
+    };
+    let mut margin = node.margin;
+    if state.is_vertical() {
+        (margin.top, margin.bottom) = (leading, trailing);
+        if node.height != extent {
+            node.height = extent;
+        }
+    } else {
+        (margin.left, margin.right) = (leading, trailing);
+        if node.width != extent {
+            node.width = extent;
+        }
+    }
+    if node.margin != margin {
+        node.margin = margin;
+    }
 }
 
 /// Keeps the materialized item entities of a lazy carousel equal to
