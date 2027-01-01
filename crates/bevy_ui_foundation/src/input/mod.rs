@@ -293,7 +293,7 @@ pub use gesture_core::{
     compute_slops, update_gesture_state_system,
 };
 pub use gesture_drag::{DragFamilyLifecycle, DragGestureState};
-pub use gesture_pending::ButtonPressState;
+pub use gesture_pending::{ButtonPressState, TapKeepsPastSlop};
 pub use layer_link::{
     FollowerLink, LeaderLink, layer_link_position, layer_link_position_flipped,
     sync_layer_links_system,

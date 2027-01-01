@@ -14,8 +14,8 @@ use super::{
     CupertinoTextColor, CupertinoThemeData, Entity, EntityEvent, FontSize, FontWeight,
     GestureActivated, GestureDetector, GestureLongPressed, GestureTapCancelled, GestureTapDown,
     GestureTapUp, InteractionDisabled, IntoUiElement, JustifyContent, Node, On, Pickable,
-    PointerDragEnd, PointerMove, PointerOut, PointerPress, Query, Role, Styled, TabIndex, Text,
-    TextColor, TextFont, UiGlobalTransform, UiOpacity, UiRect, Val,
+    PointerDrag, PointerDragEnd, PointerMove, PointerOut, PointerPress, Query, Role, Styled,
+    TabIndex, Text, TextColor, TextFont, UiGlobalTransform, UiOpacity, UiRect, Val,
 };
 use crate::components::content::CupertinoWidgetContent;
 use crate::components::shared::apply_text_style_decorations;
@@ -28,6 +28,7 @@ use bevy::picking::cursor::EntityCursor;
 use bevy::picking::pointer::PointerButton;
 use bevy::text::LetterSpacing;
 use bevy::ui::UiScale;
+use bevy_ui_foundation::{GestureState, TapKeepsPastSlop};
 use bevy_ui_foundation::{MouseCursor, SemanticsProperties};
 
 // ── Shared geometry ─────────────────────────────────────────────────────
@@ -812,6 +813,11 @@ impl CupertinoButton {
             button_semantics(semantics_label, self.disabled),
         ));
         stamp_button_focus_and_cursor(self, &mut entity, theme);
+        // Without a long press the tap recognizer is alone in the arena
+        // and only the release position counts.
+        if !self.on_long_press {
+            entity.insert(TapKeepsPastSlop);
+        }
         if let Some(background) = self.resolved_background(theme) {
             entity.insert((
                 CupertinoBgColor(background),
@@ -906,6 +912,7 @@ impl CupertinoButton {
         commands.entity(root).observe(on_button_tap_cancelled);
         commands.entity(root).observe(on_button_pointer_out);
         commands.entity(root).observe(on_button_pointer_move);
+        commands.entity(root).observe(on_button_pointer_drag);
         commands.entity(root).observe(on_button_activated);
         commands.entity(root).observe(on_button_long_press);
         commands.entity(root).observe(on_button_focus_gained);
@@ -1179,31 +1186,82 @@ fn on_button_tap_up(
     let _ = state.release();
 }
 
+/// Follows a held pointer outside the button, where no `PointerMove`
+/// reaches it any more: drags stay with the entity the press started on.
+fn on_button_pointer_drag(
+    drag: On<PointerDrag>,
+    buttons: Query<&CupertinoButton>,
+    mut states: Query<&mut CupertinoButtonState>,
+    nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
+    ui_scale: Option<Res<UiScale>>,
+) {
+    let Ok(mut state) = states.get_mut(drag.entity) else {
+        return;
+    };
+    if !state.pressed && !state.held {
+        return;
+    }
+    let (Ok(button), Ok((node, transform))) = (buttons.get(drag.entity), nodes.get(drag.entity))
+    else {
+        return;
+    };
+    let slop = button.press_slop.max(0.0);
+    let inside = point_inside_inflated(
+        node,
+        transform,
+        drag.pointer.position,
+        slop,
+        ui_scale.as_deref(),
+    );
+    state.set_inside_with_slop(inside, button.pressed_opacity_or_full(), slop);
+}
+
 /// Ends a still-held press at drag end and retires the long-press
 /// token (F-14).
 ///
 /// Bevy targets `PointerDragEnd` at the press entity wherever the
-/// pointer was released, so this covers releases outside the button
-/// (where no `GestureTapUp` reaches the root) and guarantees the
-/// long-press suppression token cannot outlive the press.
+/// pointer was released. A release beside the button but inside the
+/// inflated bounds gets no click from the backend, while Flutter still
+/// taps (`button.dart`, `_handleTapUp`), so it activates here.
 ///
 /// In backend dispatch order (`PointerClick` -> `PointerRelease` ->
-/// `PointerDragEnd`) any follow-up click activation has already been
-/// consumed by [`on_button_activated`] by the time this runs, and an
-/// outside release has no follow-up at all.
-///
-/// Either way a later keyboard/semantic activation must not be
-/// swallowed.
+/// `PointerDragEnd`) a release over the button has already been consumed
+/// by [`on_button_activated`] and left nothing held.
 fn on_button_pointer_drag_end(
     end: On<PointerDragEnd>,
+    buttons: Query<&CupertinoButton>,
     mut states: Query<&mut CupertinoButtonState>,
+    gestures: Query<&GestureState>,
+    nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
+    ui_scale: Option<Res<UiScale>>,
+    mut commands: Commands,
 ) {
     let Ok(mut state) = states.get_mut(end.entity) else {
         return;
     };
-    state.long_press_emitted = false;
-    if state.pressed || state.held {
-        state.cancel();
+    let long_pressed = std::mem::take(&mut state.long_press_emitted);
+    if !(state.pressed || state.held) {
+        return;
+    }
+    let beside = end.button == PointerButton::Primary
+        && state.pressed
+        && !long_pressed
+        && buttons.get(end.entity).is_ok_and(|button| !button.disabled)
+        && gestures
+            .get(end.entity)
+            .is_ok_and(|gesture| !gesture.tap_cancelled)
+        && nodes.get(end.entity).is_ok_and(|(node, transform)| {
+            !point_inside_inflated(
+                node,
+                transform,
+                end.pointer.position,
+                0.0,
+                ui_scale.as_deref(),
+            )
+        });
+    state.cancel();
+    if beside {
+        commands.trigger(CupertinoActivated { entity: end.entity });
     }
 }
 

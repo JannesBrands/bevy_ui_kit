@@ -5,12 +5,12 @@ use super::gesture_arena::{
     join_tap_family,
 };
 use super::gesture_pending::{
-    ButtonPressState, apply_gesture_travel, confirm_button_tap_sweep, confirm_double_tap,
-    emit_double_tap, emit_long_press_move, emit_long_press_up, emit_secondary_cancel_if_down_sent,
-    emit_tertiary_cancel_if_down_sent, fire_long_press, flush_pending_tap, flush_primary_down,
-    flush_secondary_down, flush_tertiary_down, gesture_slops, long_press_suppresses_tap,
-    pending_tap_active, pending_tap_expired, release_button_substate, sample_pointer,
-    second_tap_qualifies,
+    ButtonPressState, UnlimitedTaps, apply_gesture_travel, confirm_button_tap_sweep,
+    confirm_double_tap, emit_double_tap, emit_long_press_move, emit_long_press_up,
+    emit_secondary_cancel_if_down_sent, emit_tertiary_cancel_if_down_sent, fire_long_press,
+    flush_pending_tap, flush_primary_down, flush_secondary_down, flush_tertiary_down,
+    gesture_slops, long_press_suppresses_tap, pending_tap_active, pending_tap_expired,
+    release_button_substate, sample_pointer, second_tap_qualifies,
 };
 use super::gesture_velocity::GestureVelocityHistory;
 use super::widgets::InkWellInteraction;
@@ -548,6 +548,7 @@ pub(super) fn on_gesture_pointer_move(
     callbacks: Query<&GestureCallbacks>,
     config: Option<Res<GestureConfig>>,
     mut arena: Option<ResMut<GestureArenaState>>,
+    unlimited: UnlimitedTaps,
     mut commands: Commands,
 ) {
     let entity = move_event.entity;
@@ -562,6 +563,7 @@ pub(super) fn on_gesture_pointer_move(
         .get(entity)
         .is_ok_and(|callbacks| callbacks.on_long_press.is_some());
     let (touch_slop, long_press_slop) = gesture_slops(config.as_deref());
+    let tap_slop = unlimited.tap_slop(entity, touch_slop);
     let mut cancelled = false;
     let mut buttons_pressed = false;
     if let Ok(mut state) = states.get_mut(entity) {
@@ -622,7 +624,7 @@ pub(super) fn on_gesture_pointer_move(
                 on_tap_cancel,
                 entity,
                 travel,
-                touch_slop,
+                tap_slop,
                 long_press_slop,
                 has_long_press_callback,
                 &mut commands,
@@ -666,6 +668,7 @@ pub(super) fn on_gesture_pointer_drag(
     callbacks: Query<&GestureCallbacks>,
     config: Option<Res<GestureConfig>>,
     mut arena: Option<ResMut<GestureArenaState>>,
+    unlimited: UnlimitedTaps,
     mut commands: Commands,
 ) {
     let entity = drag.entity;
@@ -676,6 +679,7 @@ pub(super) fn on_gesture_pointer_drag(
         return;
     };
     let (touch_slop, long_press_slop) = gesture_slops(config.as_deref());
+    let tap_slop = unlimited.tap_slop(entity, touch_slop);
     let mut cancelled = false;
     match drag.button {
         PointerButton::Primary => {
@@ -720,7 +724,7 @@ pub(super) fn on_gesture_pointer_drag(
                 on_tap_cancel,
                 entity,
                 travel,
-                touch_slop,
+                tap_slop,
                 long_press_slop,
                 has_long_press_callback,
                 &mut commands,
@@ -797,6 +801,7 @@ pub(super) fn on_gesture_pointer_release(
     mut ink_wells: Query<&mut InkWellInteraction>,
     callbacks: Query<&GestureCallbacks>,
     mut arena: Option<ResMut<GestureArenaState>>,
+    unlimited: UnlimitedTaps,
     mut commands: Commands,
 ) {
     let entity = release.entity;
@@ -804,6 +809,7 @@ pub(super) fn on_gesture_pointer_release(
     let position = release.pointer.position;
     let now_secs = time.as_ref().map_or(0.0, |time| time.elapsed_secs_f64());
     let (touch_slop, long_press_slop) = gesture_slops(config.as_deref());
+    let tap_slop = unlimited.tap_slop(entity, touch_slop);
     let long_press_timeout_secs = config.as_ref().map_or(K_LONG_PRESS_TIMEOUT_MS, |config| {
         config.long_press_timeout_ms
     }) / 1_000.0;
@@ -864,14 +870,14 @@ pub(super) fn on_gesture_pointer_release(
             }
             let travel_at_release = position.distance(state.press_position).max(state.travel);
             let suppress_tap = state.tap_cancelled
-                || travel_at_release > touch_slop
+                || travel_at_release > tap_slop
                 || callbacks
                     .get(entity)
                     .is_ok_and(|callbacks| long_press_suppresses_tap(&state, callbacks));
             // Arena-lite win: flush the deferred tap-down before tap-up,
             // unless the long press took the press over.
             if !suppress_tap
-                && travel_at_release <= touch_slop
+                && travel_at_release <= tap_slop
                 && let Ok(callbacks) = callbacks.get(entity)
             {
                 flush_primary_down(
@@ -908,7 +914,7 @@ pub(super) fn on_gesture_pointer_release(
                 state.pending_tap_deadline = Some(now_secs + double_tap_timeout_secs);
             }
             if suppress_tap {
-                if (state.tap_cancelled || travel_at_release > touch_slop)
+                if (state.tap_cancelled || travel_at_release > tap_slop)
                     && let Some(arena) = arena.as_deref_mut()
                 {
                     arena.reject(pointer_id, entity, GestureArenaKind::Tap);
