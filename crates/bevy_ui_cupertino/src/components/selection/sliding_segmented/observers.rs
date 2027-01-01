@@ -861,7 +861,6 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
         Option<&CupertinoSegmentLabels>,
         &Children,
         Has<InteractionDisabled>,
-        Option<&ComputedNode>,
     )>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
@@ -890,9 +889,7 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
     // the bound base size whenever a scale input changed (idle
     // frames write nothing); the factor resolves per segment.
     let scale_dirty = scale_inputs.dirty(theme_changed, effective_theme_factor(theme.as_deref()));
-    for (root, mut state, labels, children, has_interaction_disabled, root_computed) in
-        &mut controls
-    {
+    for (root, mut state, labels, children, has_interaction_disabled) in &mut controls {
         // Momentary dedup token lifetime (F-16): `PointerDragEnd` and
         // cancel clear it at the press end; this idle pass bounds
         // the still-tap case (no movement, hence no drag end and no
@@ -935,16 +932,6 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
                 &mut parts,
                 &mut content,
                 &clip_children,
-            );
-        }
-        // Occluder radii are physical pixels: rescale once the
-        // layout's inverse scale factor is known (read-only at rest).
-        if let Some(computed) = root_computed {
-            super::super::segmented_shared::scale_corner_occluders(
-                &mut occluders,
-                children,
-                super::SLIDING_SEGMENTED_RADIUS_DP,
-                computed.inverse_scale_factor,
             );
         }
         if let Some(color) = theme_content_color

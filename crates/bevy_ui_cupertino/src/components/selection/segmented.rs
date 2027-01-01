@@ -1087,16 +1087,6 @@ pub(super) fn step_cupertino_classic_segment_system(
                 );
             }
         }
-        // Occluder radii are physical pixels: rescale once the
-        // layout's inverse scale factor is known (read-only at rest).
-        if let Some(computed) = root_computed {
-            super::segmented_shared::scale_corner_occluders(
-                &mut occluders,
-                children,
-                SEGMENTED_CONTROL_RADIUS_DP,
-                computed.inverse_scale_factor,
-            );
-        }
         if let Some((dt, _global_reduced_motion)) = step {
             // WP-26-5/CUP-F02: the step honours the nearest scope
             // snapshot's `reduced_motion` for this control.

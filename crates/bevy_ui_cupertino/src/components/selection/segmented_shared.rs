@@ -186,47 +186,6 @@ pub(super) fn blended_against_backdrop_dynamic(
     })
 }
 
-/// Scales corner occluders under `children` to physical pixels for
-/// the current inverse scale factor.
-///
-/// `spawn_shape_clip_occluders` stores radii/centres in logical
-/// pixels, but the occluder shader measures in physical pixels:
-/// at a window scale above 1 the arc would come out at half the
-/// intended radius. Re-deriving the physical values from the
-/// logical radius each frame is a read-only comparison at rest
-/// (writes only when the scale actually differs).
-pub(super) fn scale_corner_occluders(
-    occluders: &mut Query<&mut bevy_ui_foundation::ClipCornerOccluder>,
-    children: &Children,
-    radius_dp: f32,
-    inverse_scale_factor: f32,
-) {
-    if inverse_scale_factor.total_cmp(&0.0) != std::cmp::Ordering::Greater
-        || (inverse_scale_factor - 1.0).abs() < f32::EPSILON
-    {
-        return;
-    }
-    let target_radius = radius_dp / inverse_scale_factor;
-    for child in children.iter().copied() {
-        if let Ok(mut occluder) = occluders.get_mut(child)
-            && (occluder.radius_px - target_radius).abs() > 0.01
-        {
-            let center_x = if occluder.corner_center.x > 0.0 {
-                target_radius
-            } else {
-                0.0
-            };
-            let center_y = if occluder.corner_center.y > 0.0 {
-                target_radius
-            } else {
-                0.0
-            };
-            occluder.radius_px = target_radius;
-            occluder.corner_center = bevy::math::Vec2::new(center_x, center_y);
-        }
-    }
-}
-
 /// Application values of `items` plus the index selected by
 /// `group_value`. A `None` group value (or one not among the items)
 /// selects nothing — Flutter's null `groupValue` paints no selection

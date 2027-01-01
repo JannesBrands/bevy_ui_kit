@@ -41,9 +41,12 @@ var<uniform> material: ClipCornerMaterial;
 
 @fragment
 fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
+    // `size` is in physical pixels, the uniforms are logical: the quad is
+    // one radius wide, which gives the scale between the two.
+    let scale = in.size.x / material.radius_px;
     let pos = in.uv * in.size;
-    let distance = length(pos - material.corner_center);
-    let radius = material.radius_px;
+    let distance = length(pos - material.corner_center * scale);
+    let radius = in.size.x;
     // Outside the arc: paint the backdrop. Inside: fully transparent so the
     // clipped children beneath show (the rounded-rect interior).
     let alpha = smoothstep(radius - 0.75, radius + 0.75, distance);
