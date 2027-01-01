@@ -111,6 +111,7 @@ pub(super) fn spawn_selection_list_tile_row(
 
     let row = commands
         .spawn((
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             PickingInteraction::default(),
             Md3TouchGestureState::default(),

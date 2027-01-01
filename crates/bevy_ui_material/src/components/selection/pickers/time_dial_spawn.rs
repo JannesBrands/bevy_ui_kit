@@ -439,6 +439,7 @@ pub(super) fn spawn_dial_time_field(
         Color::NONE
     };
     let mut button = commands.spawn((
+        bevy_ui_foundation::TapSlopGuard,
         UiWidgetButton,
         Md3TimeFieldButton { picker, field },
         PickingInteraction::default(),
@@ -760,6 +761,7 @@ pub(super) fn spawn_time_mode_toggle(
     let glyph = material_symbol_glyph(&icon);
     let button = commands
         .spawn((
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             Md3TimeModeToggle { picker },
             PickingInteraction::default(),

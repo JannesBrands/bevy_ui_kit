@@ -31,11 +31,15 @@ pub(super) const SWITCH_DRAG_TRAVEL_DP: f32 = 20.0;
 /// `suppress_next_click` eats the native click that follows a drag
 /// release so the commit is not toggled back.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub(super) struct Md3SwitchDragState {
+pub(crate) struct Md3SwitchDragState {
     pub(super) start_checked: bool,
     pub(super) last_progress: f32,
     pub(super) active: bool,
     pub(super) suppress_next_click: bool,
+    /// The drag runs along the thumb's axis. Flutter's horizontal drag
+    /// recognizer then takes over the reaction (`switch.dart`,
+    /// `_handleDragStart`), so the pressed look outlives the tap slop.
+    pub(crate) horizontal: bool,
 }
 
 impl Default for Md3SwitchDragState {
@@ -45,6 +49,7 @@ impl Default for Md3SwitchDragState {
             last_progress: 0.0,
             active: false,
             suppress_next_click: false,
+            horizontal: false,
         }
     }
 }
@@ -114,6 +119,7 @@ pub(super) fn on_switch_pointer_drag(
             drag_state.last_progress = f32::from(u8::from(state.checked));
         }
         let distance = space.to_dp(drag.distance);
+        drag_state.horizontal = distance.x.abs() >= distance.y.abs();
         let (progress, _) = switch_drag_progress(drag_state.start_checked, distance.x, sign);
         drag_state.last_progress = progress;
         progress

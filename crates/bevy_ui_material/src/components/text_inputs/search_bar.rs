@@ -776,6 +776,7 @@ impl Md3Search {
                     };
                     let mut clear = bar_child.spawn((
                         Md3SearchClearButton { owner },
+                        bevy_ui_foundation::TapSlopGuard,
                         UiWidgetButton,
                         PickingInteraction::default(),
                         TabIndex(0),

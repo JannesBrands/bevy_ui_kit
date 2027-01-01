@@ -761,6 +761,7 @@ impl Md3DropdownMenu {
                 Md3ButtonIcon {
                     icon: Md3IconId::ArrowDropDown,
                 },
+                bevy_ui_foundation::TapSlopGuard,
                 UiWidgetButton,
                 PickingInteraction::default(),
                 // WP-8/T24: the caret advertises expanded/collapsed

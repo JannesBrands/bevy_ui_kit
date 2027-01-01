@@ -47,6 +47,7 @@ pub(super) fn spawn_date_year_button(
     }
     let button = commands
         .spawn((
+            bevy_ui_foundation::TapSlopGuard,
             UiWidgetButton,
             Md3DateYearCell { picker, year },
             PickingInteraction::default(),

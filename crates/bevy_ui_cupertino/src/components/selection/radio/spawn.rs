@@ -192,6 +192,7 @@ impl CupertinoRadio {
             .spawn((
                 state,
                 CupertinoRadioGroup(owner),
+                bevy_ui_foundation::TapSlopGuard,
                 UiRadioButton,
                 a11y_node,
                 PickingInteraction::default(),

@@ -16,6 +16,7 @@ use bevy::window::{CursorIcon, SystemCursorIcon, Window};
 use bevy_ui_foundation::{MouseCursor, TapSlopTracker, self_and_ancestors};
 
 use crate::components::actions::Md3ButtonIcon;
+use crate::components::selection::toggles::switch_drag::Md3SwitchDragState;
 use crate::components::selection::{
     Md3CheckboxState, Md3RadioButtonState, Md3SliderState, Md3SwitchState,
 };
@@ -269,13 +270,16 @@ pub fn sync_bevy_ui_interaction_system(
             Option<&Md3Disabled>,
             Option<&Md3InteractionState>,
             Option<&TapSlopTracker>,
+            Option<&Md3SwitchDragState>,
         ),
         InteractionChanged,
     >,
     windows: Query<(Entity, Option<&CursorIcon>), With<Window>>,
     lookups: CursorLookups,
 ) {
-    for (entity, picking, disabled_marker, md3_disabled, state, tap_slop) in &interactions {
+    for (entity, picking, disabled_marker, md3_disabled, state, tap_slop, switch_drag) in
+        &interactions
+    {
         let Some((pointer_over, pressed)) = interaction_flags(picking) else {
             if *hovered_entity == Some(entity) {
                 *hovered_entity = None;
@@ -293,8 +297,10 @@ pub fn sync_bevy_ui_interaction_system(
             .is_some_and(|map| bevy_ui_foundation::is_touch_only_hover(map, entity));
         let hovered = pointer_over && !touch_only && !blocked;
         // A tap cancelled past the slop (#386) drops the pressed look
-        // at the crossing moment, like Flutter's `onTapCancel`.
-        let slop_exceeded = tap_slop.is_some_and(|tracker| tracker.exceeded);
+        // at the crossing moment, like Flutter's `onTapCancel`, unless a
+        // switch drag takes the reaction over.
+        let slop_exceeded = tap_slop.is_some_and(|tracker| tracker.exceeded)
+            && !switch_drag.is_some_and(|drag| drag.horizontal);
         let pressed = pressed && !blocked && !slop_exceeded;
 
         commands

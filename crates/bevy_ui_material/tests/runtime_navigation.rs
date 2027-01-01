@@ -244,8 +244,12 @@ mod tabs_touch;
     reason = "helpers shared with tap_slop_scroll"
 )]
 mod tap_slop;
+#[path = "runtime_navigation/tap_slop_coverage.rs"]
+mod tap_slop_coverage;
 #[path = "runtime_navigation/tap_slop_scroll.rs"]
 mod tap_slop_scroll;
+#[path = "runtime_navigation/tap_slop_switch.rs"]
+mod tap_slop_switch;
 #[path = "runtime_navigation/toolbar.rs"]
 mod toolbar;
 #[path = "runtime_navigation/tooltips.rs"]

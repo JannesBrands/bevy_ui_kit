@@ -250,6 +250,7 @@ fn spawn_period_segment(
         a11y = a11y.with_disabled();
     }
     let mut segment = commands.spawn((
+        bevy_ui_foundation::TapSlopGuard,
         UiWidgetButton,
         Md3PeriodButton { picker },
         Md3PeriodSegment { picker, pm },

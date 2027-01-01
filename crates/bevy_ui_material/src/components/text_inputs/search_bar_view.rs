@@ -262,6 +262,7 @@ pub(super) fn spawn_search_view_row(
             value: item.value.clone(),
             position,
         },
+        bevy_ui_foundation::TapSlopGuard,
         UiWidgetButton,
         PickingInteraction::default(),
         TabIndex(0),
