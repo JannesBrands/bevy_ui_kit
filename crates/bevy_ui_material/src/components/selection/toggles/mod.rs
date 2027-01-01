@@ -22,7 +22,7 @@ mod list_tiles;
 mod radio;
 mod reaction;
 mod switch;
-pub(crate) mod switch_drag;
+mod switch_drag;
 mod transition;
 
 pub use checkbox::{Md3Checkbox, Md3CheckboxState, md_checkbox, sync_checkbox_value};

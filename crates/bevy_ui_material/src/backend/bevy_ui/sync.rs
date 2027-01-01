@@ -2,7 +2,7 @@
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::query::{Changed, Or, With};
+use bevy::ecs::query::{Changed, Has, Or, With};
 use bevy::ecs::system::{Commands, Local, Query, Res};
 use bevy::math::Vec2;
 use bevy::picking::cursor::EntityCursor;
@@ -16,13 +16,14 @@ use bevy::window::{CursorIcon, SystemCursorIcon, Window};
 use bevy_ui_foundation::{MouseCursor, TapSlopTracker, self_and_ancestors};
 
 use crate::components::actions::Md3ButtonIcon;
-use crate::components::selection::toggles::switch_drag::Md3SwitchDragState;
 use crate::components::selection::{
     Md3CheckboxState, Md3RadioButtonState, Md3SliderState, Md3SwitchState,
 };
 use crate::components::text_inputs::Md3TextFieldState;
 use crate::core::assets::Md3ButtonIcon as Md3CoreButtonIcon;
-use crate::core::interaction::{Md3InteractionState, Md3MouseCursor, Md3PointerCursor};
+use crate::core::interaction::{
+    Md3InteractionState, Md3MouseCursor, Md3PointerCursor, Md3ReactionHeldByDrag,
+};
 use crate::core::layout::{Md3LayoutSpec, Md3MeasuredSize, Md3ScrollViewport};
 use crate::core::states::Md3Disabled;
 use crate::foundations::theme::MAX_THEME_CONTEXT_DEPTH;
@@ -270,14 +271,14 @@ pub fn sync_bevy_ui_interaction_system(
             Option<&Md3Disabled>,
             Option<&Md3InteractionState>,
             Option<&TapSlopTracker>,
-            Option<&Md3SwitchDragState>,
+            Has<Md3ReactionHeldByDrag>,
         ),
         InteractionChanged,
     >,
     windows: Query<(Entity, Option<&CursorIcon>), With<Window>>,
     lookups: CursorLookups,
 ) {
-    for (entity, picking, disabled_marker, md3_disabled, state, tap_slop, switch_drag) in
+    for (entity, picking, disabled_marker, md3_disabled, state, tap_slop, held_by_drag) in
         &interactions
     {
         let Some((pointer_over, pressed)) = interaction_flags(picking) else {
@@ -299,8 +300,7 @@ pub fn sync_bevy_ui_interaction_system(
         // A tap cancelled past the slop (#386) drops the pressed look
         // at the crossing moment, like Flutter's `onTapCancel`, unless a
         // switch drag takes the reaction over.
-        let slop_exceeded = tap_slop.is_some_and(|tracker| tracker.exceeded)
-            && !switch_drag.is_some_and(|drag| drag.horizontal);
+        let slop_exceeded = tap_slop.is_some_and(|tracker| tracker.exceeded) && !held_by_drag;
         let pressed = pressed && !blocked && !slop_exceeded;
 
         commands
