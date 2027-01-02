@@ -320,8 +320,8 @@ pub use core::assets::{
     populate_foundation_icon_registry, sync_md3_icon_glyphs_system,
 };
 pub use core::interaction::{
-    Md3InteractionState, Md3LongPress, Md3MouseCursor, Md3ScrolledUnder, Md3TouchGestureState,
-    sync_md3_scrolled_under_system,
+    Md3InteractionState, Md3LongPress, Md3LongPressable, Md3MouseCursor, Md3ScrolledUnder,
+    Md3TouchGestureState, sync_md3_scrolled_under_system,
 };
 pub use core::layout::{Md3LayoutSpec, Md3MeasuredSize, Md3ScrollViewport, Md3VirtualListState};
 pub use core::states::{Md3Disabled, Md3Focused, Md3Pressed, Md3Selected};

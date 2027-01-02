@@ -5,13 +5,17 @@ use std::time::Duration;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::world::World;
 use bevy::input::touch::TouchPhase;
 use bevy::math::Vec2;
 use bevy::time::TimeUpdateStrategy;
 
+use bevy_ui_foundation::{DismissibleState, ScrollViewState};
+use bevy_ui_material::components::actions::buttons::Md3CommonButton;
+use bevy_ui_material::components::communication::Md3Tooltip;
 use bevy_ui_material::components::navigation::{Md3NavigationBar, Md3NavigationDestination};
 use bevy_ui_material::core::assets::Md3IconId;
-use bevy_ui_material::core::interaction::Md3InteractionState;
+use bevy_ui_material::core::interaction::{Md3InteractionState, Md3LongPressable};
 use bevy_ui_material::effects::ripple::{Md3RipplePhase, Md3RippleState};
 use bevy_ui_material::foundations::theme::Md3Theme;
 
@@ -95,4 +99,60 @@ fn a_swipe_before_the_deadline_shows_nothing() {
         app.update();
     }
     assert_eq!(looks(&app, item), (false, false));
+}
+
+/// A common button under `wrap`, which adds what competes with it.
+fn button_in(wrap: impl FnOnce(&mut World, Entity, Entity)) -> (App, Entity, Entity, Vec2) {
+    let (mut app, window) = picking_app();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let (root, button) = {
+        let mut commands = app.world_mut().commands();
+        let root = commands.spawn(bevy::ui::Node::default()).id();
+        let button = Md3CommonButton::new("Press").spawn(&mut commands, root, &theme);
+        (root, button)
+    };
+    app.world_mut().flush();
+    wrap(app.world_mut(), root, button);
+    app.update();
+    let (centre, _) = settle_rect(&mut app, button);
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        20,
+    )));
+    (app, window, button, centre)
+}
+
+/// Whether the press shows 40 ms after the finger went down.
+fn shows_at_once(wrap: impl FnOnce(&mut World, Entity, Entity)) -> bool {
+    let (mut app, window, button, centre) = button_in(wrap);
+    touch(&mut app, window, TouchPhase::Started, centre);
+    app.update();
+    app.update();
+    let early = looks(&app, button);
+    for _ in 0..6 {
+        app.update();
+    }
+    assert_eq!(looks(&app, button), (true, true), "shows after 100 ms");
+    early == (true, true)
+}
+
+/// #411: each competitor Flutter measures holds the press back.
+#[test]
+fn competitors_of_a_button_hold_its_press_back() {
+    assert!(shows_at_once(|_, _, _| {}), "nothing competes");
+    assert!(!shows_at_once(|world, _, button| {
+        world.entity_mut(button).insert(Md3LongPressable);
+    }));
+    assert!(!shows_at_once(|world, root, _| {
+        world.entity_mut(root).insert(DismissibleState::default());
+    }));
+    assert!(!shows_at_once(|world, _, button| {
+        let theme = world.resource::<Md3Theme>().clone();
+        let _ = Md3Tooltip::plain("Tip").spawn(&mut world.commands(), button, &theme);
+        world.flush();
+    }));
+    assert!(!shows_at_once(|world, root, _| {
+        let mut scroll = ScrollViewState::default();
+        scroll.always_scrollable = true;
+        world.entity_mut(root).insert(scroll);
+    }));
 }

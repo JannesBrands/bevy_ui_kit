@@ -431,6 +431,15 @@ impl Md3TouchGestureState {
     }
 }
 
+/// Says that a pressable surface listens to [`Md3LongPress`], like an
+/// `InkWell` with `onLongPress`.
+///
+/// Such a surface shows a finger press only after Flutter's `kPressTimeout`,
+/// because the long press competes with the tap. An observer alone cannot
+/// be detected, so add this next to it.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Md3LongPressable;
+
 /// Emitted once when a held pointer crosses the Material long-press threshold.
 ///
 /// The threshold comes from [`Md3TouchThresholds`](crate::core::a11y::Md3TouchThresholds)
