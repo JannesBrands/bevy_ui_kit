@@ -14,6 +14,7 @@ mod carousel_drag;
 mod carousel_extent;
 mod carousel_sizing;
 mod carousel_window;
+mod carousel_wrap;
 mod sheet_drag;
 mod sheet_interaction;
 mod sheet_route;
