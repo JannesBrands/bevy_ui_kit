@@ -101,6 +101,35 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ],
     ),
   ),
+  'carousel_drag': (BuildContext context) => SizedBox(
+    width: 312,
+    height: 160,
+    child: CarouselView(
+      itemExtent: 200,
+      children: <Widget>[
+        for (int i = 0; i < 5; i++)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: Container(
+              color: <Color>[
+                const Color(0xFFD0BCFF),
+                const Color(0xFFFFD8E4),
+                const Color(0xFFB9F6CA),
+                const Color(0xFFFFE8A3),
+                const Color(0xFFA3D8FF),
+              ][i],
+              child: Center(
+                child: Text(
+                  'Item $i',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  ),
   'textfield_filled': (_) => const TextField(
     decoration: InputDecoration(labelText: 'Name', filled: true),
   ),

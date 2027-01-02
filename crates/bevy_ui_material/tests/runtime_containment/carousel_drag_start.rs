@@ -203,3 +203,67 @@ fn carousel_drag_in_item_gap_applies_full_travel() {
     });
     app.update();
 }
+
+#[test]
+fn carousel_contested_release_without_snap_settles_at_applied_travel() {
+    // #396 follow-up: with snapping off (Flutter's `itemSnapping`
+    // default), a contested drag settles where it was applied (56),
+    // not at the raw press-relative distance (80) the release event
+    // carries. The release recomputation must subtract the
+    // acceptance distance like the drag itself.
+    let mut app = test_app_with_step(Duration::from_millis(10));
+    let carousel = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .items(5)
+            .snap(false)
+            .spawn(parent, theme)
+    });
+    let slot = children_of(&app, carousel)
+        .into_iter()
+        .next()
+        .expect("carousel item");
+    let surface = carousel_surface(&app, slot);
+    let pointer = bevy::picking::events::Pointer::new(
+        bevy::picking::pointer::PointerId::Touch(6),
+        bevy::picking::pointer::Location {
+            target: bevy::camera::NormalizedRenderTarget::None {
+                width: 800,
+                height: 600,
+            },
+            position: Vec2::new(200.0, 100.0),
+        },
+    );
+    app.world_mut().trigger(PointerDragStart {
+        entity: surface,
+        pointer: pointer.clone(),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+    });
+    let mut travelled = 0.0;
+    for _ in 0..10 {
+        travelled -= 8.0;
+        app.world_mut().trigger(PointerDrag {
+            entity: surface,
+            pointer: pointer.clone(),
+            button: PointerButton::Primary,
+            distance: Vec2::new(travelled, 0.0),
+            delta: Vec2::new(-8.0, 0.0),
+        });
+        app.update();
+    }
+    app.world_mut().trigger(PointerDragEnd {
+        entity: surface,
+        pointer,
+        button: PointerButton::Primary,
+        distance: Vec2::new(-80.0, 0.0),
+    });
+    app.update();
+    assert_eq!(
+        app.world()
+            .get::<Md3CarouselState>(carousel)
+            .expect("carousel state")
+            .scroll_offset,
+        56.0,
+        "release settles at the contested-applied travel, not the raw distance"
+    );
+}

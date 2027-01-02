@@ -347,11 +347,19 @@ pub(super) fn finish_carousel_drag(
     // back onto the page it started the gesture from.
     let (primary_dp, cross_dp) = project_drag(space.to_dp(end.distance), vertical, state.reverse);
     let dominant = axis_dominant(primary_dp, cross_dp);
-    let released = if dominant {
-        normalized_offset_for(&state, tracker.start_offset - primary_dp, width)
+    // Release from the travel the drag actually applied (#390):
+    // contested drags discarded everything up to acceptance, so the
+    // settled position is `primary_dp` minus the acceptance distance
+    // (and a drag that never accepted settles at its start), not the
+    // raw press-relative distance.
+    let effective_primary = if !dominant || (!tracker.uncontested && !tracker.accepted) {
+        0.0
+    } else if tracker.uncontested {
+        primary_dp
     } else {
-        normalized_offset_for(&state, tracker.start_offset, width)
+        primary_dp - tracker.accept_distance
     };
+    let released = normalized_offset_for(&state, tracker.start_offset - effective_primary, width);
     let velocity = if dominant {
         tracker.velocity.velocity_dp_s
     } else {
