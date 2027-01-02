@@ -13,8 +13,9 @@
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
+use bevy::ecs::observer::On;
 use bevy::ecs::query::{Or, With};
-use bevy::ecs::system::{Query, Res, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::time::Time;
 use bevy::ui::Pressed;
 use bevy_ui_foundation::{DismissDirection, DismissibleState, MAX_ANCESTOR_WALK, ScrollViewState};
@@ -22,12 +23,16 @@ use bevy_ui_foundation::{DismissDirection, DismissibleState, MAX_ANCESTOR_WALK, 
 use super::observers::SplashStarter;
 use crate::components::communication::Md3TooltipState;
 use crate::components::navigation::destinations::Md3NavigationBarTooltip;
-use crate::core::interaction::Md3LongPressable;
+use crate::core::interaction::{Md3LongPress, Md3LongPressable};
 
 /// Flutter's `kPressTimeout`.
 const PRESS_TIMEOUT_SECS: f32 = 0.1;
 
 /// The held-back press of an ink surface.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent facts about one pointer press, each read on its own"
+)]
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub struct Md3PressDeadline {
     /// The current pointer press has a competitor.
@@ -36,6 +41,10 @@ pub struct Md3PressDeadline {
     pub waiting: bool,
     /// Seconds the press has waited.
     pub(crate) elapsed_secs: f32,
+    /// A long press competes: once it wins, the press ends without a tap.
+    pub(crate) long_press: bool,
+    /// The long press won: the finger is still down, the press is over.
+    pub lost: bool,
 }
 
 /// Finds what competes with a surface for a finger.
@@ -50,27 +59,35 @@ pub struct PressCompetitors<'w, 's> {
 }
 
 impl PressCompetitors<'_, '_> {
+    /// Whether a long press competes for this pointer: the surface's own,
+    /// or for a finger that of a tooltip around it.
+    pub(super) fn long_press(&self, entity: Entity, touch: bool) -> bool {
+        self.long_presses.contains(entity)
+            || (touch
+                && self
+                    .lineage(entity)
+                    .any(|current| self.has_tooltip(current)))
+    }
+
+    fn lineage(&self, entity: Entity) -> impl Iterator<Item = Entity> {
+        std::iter::successors(Some(entity), |current| {
+            self.parents.get(*current).ok().map(ChildOf::parent)
+        })
+        .take(MAX_ANCESTOR_WALK)
+    }
+
     pub(super) fn any(&self, entity: Entity) -> bool {
         if self.long_presses.contains(entity) {
             return true;
         }
-        let mut current = entity;
-        for _ in 0..MAX_ANCESTOR_WALK {
-            if self.has_tooltip(current)
+        self.lineage(entity).any(|current| {
+            self.has_tooltip(current)
                 || self
                     .dismissibles
                     .get(current)
                     .is_ok_and(|row| row.direction != DismissDirection::None)
                 || (current != entity && self.drags(current))
-            {
-                return true;
-            }
-            let Ok(parent) = self.parents.get(current) else {
-                break;
-            };
-            current = parent.parent();
-        }
-        false
+        })
     }
 
     /// `Md3Tooltip::spawn` puts the tooltip's state on a child of its
@@ -89,6 +106,21 @@ impl PressCompetitors<'_, '_> {
         self.scrolls
             .get(entity)
             .is_ok_and(|scroll| scroll.always_scrollable || scroll.max_offset().max_element() > 0.0)
+    }
+}
+
+/// Ends a press whose competing long press won, as Flutter's arena does:
+/// the highlight fades and the release is no tap.
+pub fn on_md3_press_lost_to_long_press(
+    press: On<Md3LongPress>,
+    mut deadlines: Query<&mut Md3PressDeadline>,
+    mut commands: Commands,
+) {
+    if let Ok(mut deadline) = deadlines.get_mut(press.entity)
+        && deadline.long_press
+    {
+        deadline.lost = true;
+        commands.entity(press.entity).try_remove::<Pressed>();
     }
 }
 

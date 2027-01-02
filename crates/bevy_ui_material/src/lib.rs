@@ -84,8 +84,9 @@ use crate::effects::{
     Md3RippleMaterialSelfWrites, advance_md3_press_deadlines_system,
     attach_md3_circular_arc_materials_system, attach_md3_filled_polygon_materials_system,
     attach_md3_ripple_materials_system, attach_md3_shape_morph_materials_system,
-    cleanup_md3_splash_children_system, on_md3_ripple_pointer_press, on_md3_ripple_pressed,
-    on_md3_ripple_released, register_md3_circular_arc_shader, register_md3_filled_polygon_shader,
+    cleanup_md3_splash_children_system, on_md3_press_lost_to_long_press,
+    on_md3_ripple_pointer_press, on_md3_ripple_pressed, on_md3_ripple_released,
+    register_md3_circular_arc_shader, register_md3_filled_polygon_shader,
     register_md3_ripple_shader, register_md3_shape_morph_shader,
     update_md3_circular_arc_materials_system, update_md3_filled_polygon_materials_system,
     update_md3_ripple_materials_system, update_md3_shape_morph_materials_system,
@@ -522,6 +523,7 @@ fn register_md3_core_update_chain(app: &mut App) {
     app.add_observer(on_md3_ripple_pointer_press)
         .add_observer(on_md3_ripple_pressed)
         .add_observer(on_md3_ripple_released)
+        .add_observer(on_md3_press_lost_to_long_press)
         .add_systems(
             Update,
             advance_md3_press_deadlines_system.before(sync_bevy_ui_interaction_system),

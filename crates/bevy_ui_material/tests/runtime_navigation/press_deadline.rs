@@ -1,10 +1,13 @@
 //! The press deadline (#397): a finger on a contested ink surface shows
 //! nothing for `kPressTimeout`, then splash and pressed look together.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::observer::On;
 use bevy::ecs::world::World;
 use bevy::input::touch::TouchPhase;
 use bevy::math::Vec2;
@@ -15,6 +18,7 @@ use bevy_ui_material::components::actions::buttons::Md3CommonButton;
 use bevy_ui_material::components::communication::Md3Tooltip;
 use bevy_ui_material::components::navigation::{Md3NavigationBar, Md3NavigationDestination};
 use bevy_ui_material::core::assets::Md3IconId;
+use bevy_ui_material::core::events::Activate;
 use bevy_ui_material::core::interaction::{Md3InteractionState, Md3LongPressable};
 use bevy_ui_material::effects::ripple::{Md3RipplePhase, Md3RippleState};
 use bevy_ui_material::foundations::theme::Md3Theme;
@@ -155,4 +159,39 @@ fn competitors_of_a_button_hold_its_press_back() {
         scroll.always_scrollable = true;
         world.entity_mut(root).insert(scroll);
     }));
+}
+
+/// Holds a finger on the button past the long press and lifts it; returns
+/// whether it still looked pressed and how often it activated.
+fn long_hold(wrap: impl FnOnce(&mut World, Entity, Entity)) -> (bool, usize) {
+    let (mut app, window, button, centre) = button_in(wrap);
+    let taps = Arc::new(AtomicUsize::new(0));
+    let sink = Arc::clone(&taps);
+    app.world_mut()
+        .entity_mut(button)
+        .observe(move |_: On<Activate>| {
+            sink.fetch_add(1, Ordering::Relaxed);
+        });
+    touch(&mut app, window, TouchPhase::Started, centre);
+    for _ in 0..40 {
+        app.update();
+    }
+    let pressed = looks(&app, button).0;
+    touch(&mut app, window, TouchPhase::Ended, centre);
+    app.update();
+    app.update();
+    (pressed, taps.load(Ordering::Relaxed))
+}
+
+/// #411: a competing long press wins after 500 ms; without one the held
+/// button stays pressed and taps at the release.
+#[test]
+fn a_winning_long_press_ends_the_press_without_a_tap() {
+    assert_eq!(long_hold(|_, _, _| {}), (true, 1));
+    assert_eq!(
+        long_hold(|world, _, button| {
+            world.entity_mut(button).insert(Md3LongPressable);
+        }),
+        (false, 0)
+    );
 }

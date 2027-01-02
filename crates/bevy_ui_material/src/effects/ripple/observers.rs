@@ -92,10 +92,11 @@ pub fn on_md3_ripple_pointer_press(
         return;
     }
     if let Ok(mut deadline) = deadlines.get_mut(press.entity) {
-        let armed =
-            matches!(press.pointer.id, PointerId::Touch(_)) && competitors.any(press.entity);
-        if deadline.armed != armed {
-            deadline.armed = armed;
+        let touch = matches!(press.pointer.id, PointerId::Touch(_));
+        let armed = touch && competitors.any(press.entity);
+        let long_press = competitors.long_press(press.entity, touch);
+        if (deadline.armed, deadline.long_press, deadline.lost) != (armed, long_press, false) {
+            (deadline.armed, deadline.long_press, deadline.lost) = (armed, long_press, false);
         }
     }
     let paint_entity = paint_target.map_or(press.entity, |target| target.0);

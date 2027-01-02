@@ -9,6 +9,7 @@ use super::attach::{
     backdrop_of, border_side_uniforms, resolve_backdrop_rect, sanitized_sparkle_seed,
     sanitized_splash_alpha,
 };
+use super::deadline::Md3PressDeadline;
 use super::elevation::{HOVER_ELEVATION_TRANSITION_SECS, Md3ElevationTransition};
 use super::idle::{RippleUpdateLocals, ripple_idle_settled};
 use super::material::Md3RippleMaterial;
@@ -276,7 +277,7 @@ pub fn update_md3_ripple_materials_system(
             Entity,
             &mut Md3RippleState,
             Option<&Md3InteractionState>,
-            Has<Pressed>,
+            (Has<Pressed>, Option<&Md3PressDeadline>),
             Has<Md3Disabled>,
             Option<&Md3RipplePaintTarget>,
             Option<&Md3SplashFactory>,
@@ -326,7 +327,7 @@ pub fn update_md3_ripple_materials_system(
         entity,
         mut ripple_guard,
         interaction,
-        has_pressed,
+        (has_pressed, deadline),
         disabled,
         paint_target,
         factory,
@@ -413,7 +414,11 @@ pub fn update_md3_ripple_materials_system(
             .as_deref()
             .is_some_and(|policy| policy.pointer_focus);
         let is_disabled = disabled || interaction.is_some_and(|state| state.disabled);
-        let is_pressed = has_pressed || interaction.is_some_and(|state| state.pressed);
+        // `Pressed` is there from the pointer-down; a contested press
+        // must not show it before its deadline.
+        let waiting = deadline.is_some_and(|deadline| deadline.waiting);
+        let is_pressed =
+            (has_pressed && !waiting) || interaction.is_some_and(|state| state.pressed);
         let factory = resolve_splash_factory(factory.copied(), effective_theme.as_deref());
         // The material quad (and therefore the ripple-origin UV space)
         // lives on the paint target when this owner redirects it.
@@ -531,7 +536,8 @@ pub fn update_md3_ripple_materials_system(
         if let Some(gesture_ref) = gesture_state.as_mut()
             && advance_md3_touch_long_press(
                 gesture_ref,
-                is_pressed,
+                // The hold counts from the pointer-down.
+                has_pressed || is_pressed,
                 is_disabled,
                 delta,
                 long_press_secs,
