@@ -1,7 +1,10 @@
 //! WP-25-4 (NAV-12) stepper controls live-repaint tests, split from
 //! `steppers.rs` for the 1,000-line limit.
 
-use super::common::{children_of, spawn_ui, spawn_ui_frame, test_app, test_app_containment, tick};
+use super::common::{
+    children_of, press_key_chord, spawn_ui, spawn_ui_frame, test_app, test_app_containment,
+    test_app_with_keyboard, tick,
+};
 use super::helpers::{control_buttons, observe_controls, scroll_view_of};
 use super::{click_pointer, subtree};
 
@@ -10,7 +13,9 @@ use std::time::Duration;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::input::keyboard::KeyCode;
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::Node;
 use bevy::ui::InteractionDisabled;
 
@@ -121,6 +126,47 @@ fn stepper_controls_follow_the_enabled_component() {
         click_pointer(&mut app, *cancels.last().expect("cancel"));
         assert_eq!(cancel_log.lock().expect("cancel log").as_slice(), &[1]);
     }
+}
+
+/// #413: the controls of collapsed steps are not reachable with the
+/// keyboard, and focus leaves a body that collapses.
+#[test]
+fn stepper_collapsed_bodies_are_out_of_the_tab_order() {
+    let mut app = test_app_with_keyboard();
+    let stepper = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3Stepper::new()
+            .step(Md3Step::new("One").content("First"))
+            .step(Md3Step::new("Two").content("Second"))
+            .step(Md3Step::new("Three").content("Third"))
+            .spawn(parent, theme)
+    });
+    let continues = control_buttons(&app, stepper, Md3StepControlKind::Continue);
+    let cancels = control_buttons(&app, stepper, Md3StepControlKind::Cancel);
+    app.update();
+    let mut reached = Vec::new();
+    for _ in 0..8 {
+        press_key_chord(&mut app, KeyCode::Tab, false);
+        reached.extend(app.world().resource::<InputFocus>().get());
+    }
+    assert!(reached.contains(&continues[0]) && reached.contains(&cancels[0]));
+    for hidden in continues[1..].iter().chain(&cancels[1..]) {
+        assert!(!reached.contains(hidden), "focus reached a collapsed body");
+    }
+
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(continues[0], FocusCause::Navigated);
+    press_key_chord(&mut app, KeyCode::Enter, false);
+    for _ in 0..3 {
+        app.update();
+    }
+    let state = app.world().get::<Md3StepperState>(stepper).expect("state");
+    assert_eq!(state.current_step, 1);
+    assert_eq!(
+        app.world().resource::<InputFocus>().get(),
+        None,
+        "focus leaves the collapsed body"
+    );
 }
 
 /// WP-25-4 (NAV-12): a vertical stepper's custom-controls entity
