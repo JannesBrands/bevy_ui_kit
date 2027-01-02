@@ -870,7 +870,7 @@ impl IntoUiElement for VirtualListView {
         // `always_scrollable` keeps its config meaning at this spawn
         // (the resolve below passes `false`), so it never blocks
         // inheritance, and there is no policy builder on this view.
-        let behavior_spawn = ScrollBehaviorSpawnFlags::for_builder(
+        let mut behavior_spawn = ScrollBehaviorSpawnFlags::for_builder(
             config.is_some(),
             physics.is_some(),
             deceleration_rate.is_some(),
@@ -883,7 +883,7 @@ impl IntoUiElement for VirtualListView {
         );
         // Builder physics/deceleration win over the config's (WP-8/S-23);
         // `always_scrollable` keeps its config meaning here.
-        let config = resolve_spawn_config(
+        let mut config = resolve_spawn_config(
             config,
             physics.unwrap_or(ScrollPhysics::Clamping),
             physics.is_some(),
@@ -892,6 +892,7 @@ impl IntoUiElement for VirtualListView {
             scrollbar.always_scrollable,
             false,
         );
+        behavior_spawn.flutter_scroll_view_default(&mut config, axis == ScrollAxis::Vertical, true);
         let safe_area = config.safe_area;
         let horizontal = axis == ScrollAxis::Horizontal;
 

@@ -1064,7 +1064,7 @@ impl IntoUiElement for CustomScrollView {
             paint_order,
             shrink_wrap,
         } = self;
-        let (config, behavior_spawn) = resolve_sliver_spawn_config(
+        let (mut config, mut behavior_spawn) = resolve_sliver_spawn_config(
             config,
             physics,
             axis_direction,
@@ -1075,6 +1075,11 @@ impl IntoUiElement for CustomScrollView {
         let safe_area = config.safe_area;
         let axis = axis_direction.axis();
         let horizontal = axis == ScrollAxis::Horizontal;
+        behavior_spawn.flutter_scroll_view_default(
+            &mut config,
+            !horizontal,
+            primary || controller.is_none(),
+        );
         prepare_root_style(&mut style, axis, horizontal);
         // Shrink-wrapping (WP-26-8/SCROLL-31): the builder flag or
         // a shrink-wrapping config sizes the root main axis `Auto`;

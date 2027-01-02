@@ -185,6 +185,23 @@ pub(super) struct ScrollBehaviorSpawnFlags {
 }
 
 impl ScrollBehaviorSpawnFlags {
+    /// Gives a list, grid or sliver view the physics Flutter's
+    /// `ScrollView` picks when none are set (`scroll_view.dart`): a
+    /// vertical primary one, or one without a controller, accepts a drag
+    /// even when its content fits. Ambient behaviour composes under it,
+    /// so it is not inherited away.
+    pub(super) const fn flutter_scroll_view_default(
+        &mut self,
+        config: &mut ScrollConfig,
+        vertical: bool,
+        primary_or_uncontrolled: bool,
+    ) {
+        if vertical && primary_or_uncontrolled && !self.config_explicit && !self.physics_explicit {
+            config.always_scrollable = true;
+            self.always_scrollable_explicit = true;
+        }
+    }
+
     /// Spawn markers for a builder root (WP-2): `inheritable` set, not
     /// yet applied, with the per-field explicit markers recorded from
     /// the builder calls. A passed `ScrollConfig` counts explicit for

@@ -20,10 +20,13 @@
     clippy::assert_is_empty
 )]
 
+use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ui::{Node, PositionType, ScrollPosition, Val};
 use bevy_ui_foundation::prelude::*;
-use bevy_ui_foundation::{ScrollViewState, VirtualListItemPosition, VirtualListState};
+use bevy_ui_foundation::{
+    ScrollPhysics, ScrollViewState, VirtualListItemPosition, VirtualListState,
+};
 
 use super::common::scroll_test_app;
 use super::send_wheel;
@@ -260,4 +263,34 @@ fn virtual_list_keeps_a_bounded_window_for_10k_rows() {
     );
     assert!(state.materialized.contains_key(&5_000));
     assert!(!state.materialized.contains_key(&0));
+}
+
+/// #423: like Flutter's `ScrollView`, a vertical list without physics of
+/// its own takes a drag even when its content fits.
+#[test]
+fn a_fitting_vertical_list_is_draggable_unless_physics_are_set() {
+    let mut app = scroll_test_app();
+    let always = |app: &mut App, list: VirtualListView| {
+        let entity = {
+            let mut commands = app.world_mut().commands();
+            list.spawn_into(&mut commands, None)
+        };
+        app.world_mut().flush();
+        app.update();
+        app.world()
+            .get::<ScrollViewState>(entity)
+            .expect("scroll state")
+            .always_scrollable
+    };
+    let list = || {
+        VirtualListView::new(1, 50.0, 200.0, |_, commands, parent| {
+            UiText::new("row").spawn_into(commands, Some(parent))
+        })
+    };
+    assert!(always(&mut app, list()));
+    assert!(!always(&mut app, list().physics(ScrollPhysics::Clamping)));
+    let sideways = VirtualListView::horizontal(1, 50.0, 200.0, |_, commands, parent| {
+        UiText::new("row").spawn_into(commands, Some(parent))
+    });
+    assert!(!always(&mut app, sideways));
 }

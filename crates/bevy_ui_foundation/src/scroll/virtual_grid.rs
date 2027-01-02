@@ -702,7 +702,7 @@ impl IntoUiElement for VirtualGridView {
         // WP-2 inheritance markers (see `ScrollBehaviorSpawnFlags::for_builder`):
         // this view has no always-scrollable/policy builder, so those
         // never block inheritance.
-        let behavior_spawn = ScrollBehaviorSpawnFlags::for_builder(
+        let mut behavior_spawn = ScrollBehaviorSpawnFlags::for_builder(
             config.is_some(),
             physics.is_some(),
             deceleration_rate.is_some(),
@@ -713,7 +713,7 @@ impl IntoUiElement for VirtualGridView {
             false,
             false,
         );
-        let config = resolve_spawn_config(
+        let mut config = resolve_spawn_config(
             config,
             physics.unwrap_or(ScrollPhysics::Clamping),
             physics.is_some(),
@@ -722,6 +722,7 @@ impl IntoUiElement for VirtualGridView {
             scrollbar.always_scrollable,
             false,
         );
+        behavior_spawn.flutter_scroll_view_default(&mut config, true, true);
         let safe_area = config.safe_area;
 
         match clip_behavior {
