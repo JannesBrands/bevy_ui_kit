@@ -39,6 +39,7 @@ use super::carousel_drag::install_carousel_item_observers;
 use super::carousel_extent::{Md3CarouselSlot, fixed_extent_slot};
 use super::carousel_sizing::Md3CarouselSizing;
 use super::carousel_sizing::resolve_item_extents;
+use super::carousel_wrap::{wrap_copies, wrapped_start};
 use crate::components::containment::{insets_to_rect, sanitize_radii};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::layout::{Md3EdgeInsets, Md3ScrollViewport};
@@ -54,15 +55,18 @@ use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildSpawnerCommands, Children};
+use bevy::ecs::query::Has;
 use bevy::ecs::system::{Commands, EntityCommands, Local, Query, Res};
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::math::BVec2;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
-use bevy::ui::{AlignItems, BorderRadius, Node, Overflow, Val, Val2};
+use bevy::ui::{AlignItems, BorderRadius, IgnoreScroll, Node, Overflow, PositionType, Val, Val2};
 use bevy::ui_widgets::Button;
+use bevy_ui_foundation::ScrollViewState;
 use bevy_ui_foundation::numeric::finite_or;
 use bevy_ui_foundation::{AnimatedTransformState, SpringScalar};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 /// Host item-content builder shared by the eager spawn and lazy
@@ -879,12 +883,19 @@ pub(super) fn spawn_carousel_spacer(
     reason = "registered by containment/mod.rs through the pub(crate) re-export in the private sheets_carousel module; pub(crate) keeps the registration crate-internal, pub would expose the system in the public API"
 )]
 pub(crate) fn sync_carousel_item_widths_system(
-    mut carousels: Query<(Entity, &Md3CarouselState, &Md3ScrollViewport, &Children)>,
-    mut items: Query<(&Md3CarouselItemIndex, &mut Node)>,
+    mut commands: Commands,
+    mut carousels: Query<(
+        Entity,
+        &Md3CarouselState,
+        &Md3ScrollViewport,
+        Option<&ScrollViewState>,
+        &Children,
+    )>,
+    mut items: Query<(&Md3CarouselItemIndex, &mut Node, Has<IgnoreScroll>)>,
     mut last_keys: Local<HashMap<Entity, (f32, f32, bool, f32)>>,
 ) {
     let mut seen = HashSet::new();
-    for (entity, state, viewport, children) in &mut carousels {
+    for (entity, state, viewport, scroll, children) in &mut carousels {
         seen.insert(entity);
         let width = carousel_viewport_extent(viewport, state.is_vertical());
         if width <= 0.0 {
@@ -896,7 +907,9 @@ pub(crate) fn sync_carousel_item_widths_system(
             state.consume_max_weight,
             state.shrink_extent_dp,
         );
-        if last_keys.get(&entity) == Some(&key) {
+        // A looping row is placed by hand: it follows the rendered
+        // offset and its slots can change under an unchanged key.
+        if !state.infinite && last_keys.get(&entity) == Some(&key) {
             continue;
         }
         last_keys.insert(entity, key);
@@ -908,20 +921,40 @@ pub(crate) fn sync_carousel_item_widths_system(
             state.item_count,
         );
         let flex_morphing = state.has_flex_weights();
-        if resolved.is_empty() && !shrink_active && !flex_morphing {
+        if resolved.is_empty() && !shrink_active && !flex_morphing && !state.infinite {
             continue;
         }
         // Flutter squeezes the edge items of `itemExtent` sizing.
         let fixed = match state.effective_sizing() {
-            Md3CarouselSizing::ItemExtent(_) if !state.infinite => resolved.first().copied(),
+            Md3CarouselSizing::ItemExtent(_) => resolved.first().copied(),
             _ => None,
         };
+        let offset = scroll.map_or(state.scroll_offset, |scroll| {
+            state.main_extent_of(scroll.offset)
+        });
+        let mut copies: HashMap<usize, usize> = HashMap::new();
         for child in children.iter().copied() {
-            if let Ok((index, mut node)) = items.get_mut(child) {
+            if let Ok((index, mut node, ignores_scroll)) = items.get_mut(child) {
+                let start = state.infinite.then(|| {
+                    let copy = copies.entry(index.0).or_default();
+                    let start = wrapped_start(state, index.0, *copy, offset, width);
+                    *copy += 1;
+                    place_slot(&mut node, state, start);
+                    if !ignores_scroll {
+                        commands.entity(child).insert(IgnoreScroll(BVec2::TRUE));
+                    }
+                    start
+                });
                 if let Some(extent) = fixed {
+                    // The looping row counts its slots from the offset.
+                    let (offset, position) =
+                        start.map_or((state.scroll_offset, index.0), |start| {
+                            let pitch = extent + state.gap_dp.max(0.0);
+                            (offset, f32_to_usize(((offset + start) / pitch).round()))
+                        });
                     let slot = fixed_extent_slot(
-                        state.scroll_offset,
-                        index.0,
+                        offset,
+                        position,
                         width,
                         extent,
                         state.gap_dp,
@@ -956,6 +989,23 @@ pub(crate) fn sync_carousel_item_widths_system(
     last_keys.retain(|entity, _| seen.contains(entity));
 }
 
+/// Places a slot of a looping row `start` dp from the leading edge.
+fn place_slot(node: &mut Mut<'_, Node>, state: &Md3CarouselState, start: f32) {
+    let main = Val::Px(start);
+    let (left, right, top, bottom) = match (state.is_vertical(), state.reverse) {
+        (false, false) => (main, Val::Auto, Val::ZERO, Val::Auto),
+        (false, true) => (Val::Auto, main, Val::ZERO, Val::Auto),
+        (true, false) => (Val::ZERO, Val::Auto, main, Val::Auto),
+        (true, true) => (Val::ZERO, Val::Auto, Val::Auto, main),
+    };
+    if node.position_type != PositionType::Absolute {
+        node.position_type = PositionType::Absolute;
+    }
+    if (node.left, node.right, node.top, node.bottom) != (left, right, top, bottom) {
+        (node.left, node.right, node.top, node.bottom) = (left, right, top, bottom);
+    }
+}
+
 /// Writes a squeezed slot onto its node, along the scroll axis.
 fn apply_slot(node: &mut Mut<'_, Node>, state: &Md3CarouselState, slot: Md3CarouselSlot) {
     let (before, extent, after) = (
@@ -985,10 +1035,11 @@ fn apply_slot(node: &mut Mut<'_, Node>, state: &Md3CarouselState, slot: Md3Carou
     }
 }
 
-/// Keeps the materialized item entities of a lazy carousel equal to
-/// the configured window around the active index.
+/// Keeps the materialized item entities of a lazy or looping carousel
+/// equal to the configured window around the active index, repeated as
+/// often as a looping row needs to fill its viewport.
 ///
-/// Runs every frame over lazy carousels (registered by
+/// Runs every frame over those carousels (registered by
 /// [`super::super::Md3ContainmentPlugin`]) but only touches a
 /// carousel whose window actually changed: rows still inside the
 /// window keep their entity, entering indices spawn through
@@ -1023,12 +1074,9 @@ pub(crate) fn sync_carousel_lazy_window_system(
     let mut seen = HashSet::new();
     for (entity, state, recipe, viewport, children) in &mut carousels {
         seen.insert(entity);
-        let desired = carousel_lazy_window_with_radius(
-            state.item_count,
-            state.active_index,
-            state.infinite,
-            recipe.cache_extent_items,
-        );
+        let viewport_main = carousel_viewport_extent(viewport, state.is_vertical());
+        let window = carousel_indices(state, recipe.cache_extent_items);
+        let desired = window.repeat(wrap_copies(state, viewport_main));
         let current_children: Vec<Entity> =
             children.map_or_else(Vec::new, |children| children.iter().copied().collect());
         let current_rows: Vec<usize> = current_children
@@ -1042,7 +1090,6 @@ pub(crate) fn sync_carousel_lazy_window_system(
             continue;
         };
         let background = theme.color_scheme().color(recipe.item_token);
-        let viewport_main = carousel_viewport_extent(viewport, state.is_vertical());
         let first = desired.first().copied().unwrap_or(0);
         let end = desired.last().map_or(first, |last| last + 1);
         let leading = if state.infinite {
@@ -1058,28 +1105,28 @@ pub(crate) fn sync_carousel_lazy_window_system(
 
         // Retained rows keep their entity; everything else (rows
         // leaving the window and the old spacers) despawns.
-        let mut rows: HashMap<usize, Entity> = HashMap::new();
+        let mut retained: HashMap<usize, VecDeque<Entity>> = HashMap::new();
         let mut despawns: Vec<Entity> = Vec::new();
         for child in &current_children {
-            match indices
-                .get(*child)
-                .ok()
-                .filter(|index| desired.contains(&index.0))
-            {
-                Some(index) => {
-                    rows.insert(index.0, *child);
-                }
-                None => despawns.push(*child),
+            match indices.get(*child) {
+                Ok(index) => retained.entry(index.0).or_default().push_back(*child),
+                Err(_) => despawns.push(*child),
             }
         }
+        let mut rows: Vec<Option<Entity>> = desired
+            .iter()
+            .map(|index| retained.get_mut(index).and_then(VecDeque::pop_front))
+            .collect();
+        despawns.extend(retained.into_values().flatten());
         for child in &despawns {
             commands.entity(*child).despawn();
         }
 
-        let entering: Vec<usize> = desired
+        let entering: Vec<(usize, usize)> = desired
             .iter()
             .copied()
-            .filter(|index| !rows.contains_key(index))
+            .enumerate()
+            .filter(|(position, _)| rows[*position].is_none())
             .collect();
         let active_index = state.active_index;
         let vertical = state.is_vertical();
@@ -1091,7 +1138,7 @@ pub(crate) fn sync_carousel_lazy_window_system(
                 if leading > 0.0 {
                     spawned_leading = Some(spawn_carousel_spacer(child, leading, vertical));
                 }
-                for index in &entering {
+                for (position, index) in &entering {
                     let fraction = if recipe.supports_parallax && recipe.parallax > 0.0 {
                         let extent = state.item_extent_at(*index, viewport_main);
                         if extent > 0.0 {
@@ -1108,18 +1155,20 @@ pub(crate) fn sync_carousel_lazy_window_system(
                         *index,
                         recipe,
                         background,
-                        *index == active_index,
+                        // The first copy holds the tab stop.
+                        *index == active_index
+                            && desired.iter().position(|row| row == index) == Some(*position),
                         fraction,
                     );
-                    spawned_rows.push((*index, row));
+                    spawned_rows.push((*position, row));
                 }
                 if trailing > 0.0 {
                     spawned_trailing = Some(spawn_carousel_spacer(child, trailing, vertical));
                 }
             });
         }
-        for (index, row) in spawned_rows.iter().copied() {
-            rows.insert(index, row);
+        for (position, row) in spawned_rows.iter().copied() {
+            rows[position] = Some(row);
         }
 
         let mut desired_children: Vec<Entity> = Vec::with_capacity(desired.len() + 2);
@@ -1128,11 +1177,7 @@ pub(crate) fn sync_carousel_lazy_window_system(
         {
             desired_children.push(spacer);
         }
-        for index in &desired {
-            if let Some(row) = rows.get(index) {
-                desired_children.push(*row);
-            }
-        }
+        desired_children.extend(rows.into_iter().flatten());
         if trailing > 0.0
             && let Some(spacer) = spawned_trailing
         {

@@ -400,6 +400,17 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       children: List<Widget>.filled(5, const SizedBox.shrink()),
     ),
   ),
+  'carousel_infinite': (BuildContext context) => SizedBox(
+    width: 312,
+    height: 160,
+    child: CarouselView(
+      controller: CarouselController(initialItem: 2),
+      infinite: true,
+      itemExtent: 120,
+      backgroundColor: Theme.of(context).colorScheme.primary,
+      children: List<Widget>.filled(3, const SizedBox.shrink()),
+    ),
+  ),
   'navigation_bar': (_) => const _NavigationBarCase(),
   'navigation_rail': (_) => const _NavigationRailCase(),
   'list_tile': (_) => ListTile(

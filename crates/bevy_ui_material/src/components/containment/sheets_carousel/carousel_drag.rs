@@ -6,6 +6,7 @@ use super::carousel::{
     Md3CarouselItemIndex, Md3CarouselState,
 };
 use super::carousel_window::normalized_offset_for;
+use super::carousel_wrap::nearest_in_cycle;
 use crate::components::containment::axis_dominant;
 use crate::core::events::{
     Activate, Md3CarouselAnimateToItem, Md3CarouselIndexChanged, Md3CarouselItemTapped,
@@ -288,6 +289,8 @@ pub(super) fn sync_carousel_roving_tabindex(
     let Ok(items) = children.get(carousel) else {
         return;
     };
+    // A looping row can hold copies of an item: one takes the tab stop.
+    let mut taken = false;
     for &slot in items {
         let Ok(index) = indices.get(slot) else {
             continue;
@@ -299,7 +302,8 @@ pub(super) fn sync_carousel_roving_tabindex(
         else {
             continue;
         };
-        if index.0 == active_index {
+        if index.0 == active_index && !taken {
+            taken = true;
             commands.entity(surface).insert(TabIndex(0));
         } else {
             commands.entity(surface).remove::<TabIndex>();
@@ -434,8 +438,13 @@ pub(super) fn finish_carousel_drag(
     } else {
         CAROUSEL_ANIMATE_TO_ITEM_SECS
     };
+    let rendered_target = if state.infinite {
+        nearest_in_cycle(released, target_offset, state.cycle_extent(width))
+    } else {
+        target_offset
+    };
     scroll.animate_to(
-        state.main_vec(target_offset),
+        state.main_vec(rendered_target),
         duration_secs,
         EasingCurve::Cubic(CAROUSEL_ANIMATE_TO_ITEM_CURVE_POINTS),
     );
@@ -555,7 +564,12 @@ pub(super) fn activate_carousel_page_timed(
         }
     } else {
         state.set_active(index, width);
-        state.scroll_offset
+        if state.infinite {
+            let current = state.main_extent_of(scroll.offset);
+            nearest_in_cycle(current, state.scroll_offset, state.cycle_extent(width))
+        } else {
+            state.scroll_offset
+        }
     };
     let active_index = state.active_index;
     sync_carousel_scroll_extents(&state, width, &mut scroll);

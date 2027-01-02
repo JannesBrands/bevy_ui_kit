@@ -679,6 +679,28 @@ pub(crate) fn spawn_widget(
                     });
             });
         }
+        "carousel_infinite" => {
+            commands.entity(root).with_children(|parent| {
+                parent
+                    .spawn(Node {
+                        width: Val::Px(312.0),
+                        height: Val::Px(160.0),
+                        ..Node::default()
+                    })
+                    .with_children(|frame| {
+                        let _ = Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+                            .items(3)
+                            .initial_item(2)
+                            .infinite(true)
+                            .item_extent(120.0)
+                            .gap(0.0)
+                            .padding_dp(4.0)
+                            .item_color(SemanticToken::Primary)
+                            .height(160.0)
+                            .spawn(frame, theme);
+                    });
+            });
+        }
         "list_tile" => {
             commands.entity(root).with_children(|parent| {
                 let _ = Md3ListItem::<()>::new()

@@ -1442,7 +1442,8 @@ impl Md3Carousel {
         };
         let background = scheme.color(item_token);
         let spawn_indices = carousel_indices(&state, self.cache_extent_items);
-        if self.lazy {
+        // Looping rows need the recipe for their copies.
+        if self.lazy || self.infinite {
             entity.insert(recipe.clone());
         }
         let leading_spacer = if self.lazy && !self.infinite {
