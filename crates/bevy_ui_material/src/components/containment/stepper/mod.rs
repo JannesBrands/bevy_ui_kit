@@ -41,11 +41,13 @@
 
 mod builder;
 mod controls;
+mod focus;
 mod state;
 mod transition;
 mod widgets;
 
 pub use builder::{Md3Stepper, md_stepper};
+pub(crate) use focus::sync_md3_stepper_body_focus_system;
 pub use state::{
     Md3Step, Md3StepContent, Md3StepContentSource, Md3StepControlButton, Md3StepControlKind,
     Md3StepHeader, Md3StepState, Md3StepStyle, Md3StepperAxis, Md3StepperClipBehavior,

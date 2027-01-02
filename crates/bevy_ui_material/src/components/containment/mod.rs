@@ -484,6 +484,7 @@ impl Plugin for Md3ContainmentPlugin {
                         .after(crate::foundations::theme::sync_theme_colors_system),
                     stepper::sync_stepper_disabled_paints_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
+                    stepper::sync_md3_stepper_body_focus_system,
                     table::animate_md3_data_table_sort_arrows_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
                     table::sync_md3_data_table_column_widths_system
