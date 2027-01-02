@@ -13,17 +13,18 @@ use bevy::ui::{
     UiRect, Val,
 };
 
+use crate::stepper_case::spawn_stepper;
 use bevy_ui_material::{
     Md3AppBar, Md3Badge, Md3Banner, Md3BottomAppBar, Md3BottomSheet, Md3ButtonIcon, Md3Card,
     Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3DataTable, Md3Dialog, Md3DialogAction,
     Md3DropdownMenu, Md3ExpansionPanelList, Md3ExpansionTile, Md3ExtendedFab, Md3Fab, Md3IconId,
     Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3PopupMenuButton, Md3ProgressIndicator,
     Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton,
-    Md3Slider, Md3Snackbar, Md3Stepper, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip,
-    SemanticToken, ThemeTextColor, TypeScaleToken,
+    Md3Slider, Md3Snackbar, Md3Switch, Md3TextField, Md3Theme, Md3Tooltip, SemanticToken,
+    ThemeTextColor, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::containment::{Md3Carousel, Md3CarouselLayout},
-    components::containment::{Md3DataRow, Md3ExpansionPanel, Md3Step, Md3StepperAxis},
+    components::containment::{Md3DataRow, Md3ExpansionPanel, Md3StepperAxis},
     components::navigation::destinations::Md3TabSpec,
     components::navigation::{
         Md3AppBarVariant, Md3NavigationDestination, Md3NavigationDrawer,
@@ -1020,23 +1021,8 @@ pub(crate) fn spawn_widget(
         // content), currentStep held by a StatefulWidget; Continue and
         // Cancel follow the taps. The kit stepper moves itself through
         // its default controls and tappable headers.
-        "stepper_vertical" => {
-            commands.entity(root).with_children(|parent| {
-                let _ = Md3Stepper::new()
-                    .step(Md3Step::new("Account").content("Enter your name"))
-                    .step(Md3Step::new("Address").content("Enter your address"))
-                    .spawn(parent, theme);
-            });
-        }
-        "stepper_horizontal" => {
-            commands.entity(root).with_children(|parent| {
-                let _ = Md3Stepper::new()
-                    .axis(Md3StepperAxis::Horizontal)
-                    .step(Md3Step::new("Account").content("Enter your name"))
-                    .step(Md3Step::new("Address").content("Enter your address"))
-                    .spawn(parent, theme);
-            });
-        }
+        "stepper_vertical" => spawn_stepper(commands, root, theme, Md3StepperAxis::Vertical),
+        "stepper_horizontal" => spawn_stepper(commands, root, theme, Md3StepperAxis::Horizontal),
         // Flutter: DataTable with Dessert/Calories (numeric) columns
         // and onSort on both headings; rows Ice cream 237, Frozen
         // yoghurt 159 (selected) and Eclair 262. The kit table sorts

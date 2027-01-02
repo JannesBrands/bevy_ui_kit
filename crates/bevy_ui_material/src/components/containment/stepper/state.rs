@@ -858,23 +858,37 @@ pub struct Md3StepControlButton {
     pub kind: Md3StepControlKind,
 }
 
-/// Whether the default control `kind` is disabled on step `index`.
+/// Which default controls of a stepper are enabled.
 ///
-/// With `step_count` steps, Continue is disabled on (or past) the last
-/// step and Cancel on the first. This mirrors Flutter leaving the
-/// corresponding `onStepContinue`/`onStepCancel` callback `null`
-/// (`stepper.dart:600-678`).
-///
-/// Spawn derives every controls row from it, and the transition system
-/// re-derives the horizontal shared row from it live whenever
-/// `current_step` moves (WP-25-4, NAV-12).
-pub(super) const fn step_control_disabled(
-    kind: Md3StepControlKind,
-    index: usize,
-    step_count: usize,
-) -> bool {
-    match kind {
-        Md3StepControlKind::Continue => index + 1 >= step_count,
-        Md3StepControlKind::Cancel => index == 0,
+/// The counterpart of Flutter leaving `onStepContinue`/`onStepCancel`
+/// `null`, which disables the button on every step (`stepper.dart`,
+/// `_buildVerticalControls`). Both are enabled by default; an app changes
+/// the component on the stepper root at any time, for example to disable
+/// Cancel on the first step.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Md3StepperControls {
+    /// Whether the Continue button can be activated.
+    pub continue_enabled: bool,
+    /// Whether the Cancel button can be activated.
+    pub cancel_enabled: bool,
+}
+
+impl Default for Md3StepperControls {
+    fn default() -> Self {
+        Self {
+            continue_enabled: true,
+            cancel_enabled: true,
+        }
+    }
+}
+
+impl Md3StepperControls {
+    /// Whether the control `kind` is disabled.
+    #[must_use]
+    pub const fn disables(self, kind: Md3StepControlKind) -> bool {
+        match kind {
+            Md3StepControlKind::Continue => !self.continue_enabled,
+            Md3StepControlKind::Cancel => !self.cancel_enabled,
+        }
     }
 }
