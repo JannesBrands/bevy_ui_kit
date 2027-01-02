@@ -561,7 +561,7 @@ pub struct Md3Step {
     pub label: Option<String>,
     /// Visual state of the marker.
     pub state: Md3StepState,
-    /// Whether this step is the active one.
+    /// Whether the step starts painted active (`Step.isActive`).
     pub active: bool,
     /// Explicit marker text overriding the state-derived marker content.
     ///
@@ -685,7 +685,7 @@ impl Md3Step {
         self
     }
 
-    /// Marks the step as active.
+    /// Paints the step active (`Step.isActive`); see [`Md3StepStatus`].
     #[must_use]
     pub const fn active(mut self, active: bool) -> Self {
         self.active = active;
@@ -739,6 +739,29 @@ impl Md3Step {
     pub fn marker_text(mut self, text: impl Into<String>) -> Self {
         self.marker_text = Some(text.into());
         self
+    }
+}
+
+/// The part of one step an app changes while the stepper lives.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Md3StepStatus {
+    /// Marker content and interactivity (`Step.state`).
+    pub state: Md3StepState,
+    /// Paints the marker and connector active (`Step.isActive`). It does
+    /// not select the step; [`Md3StepperState::current_step`] does.
+    pub active: bool,
+}
+
+/// [`Md3StepStatus`] of every step, on the stepper root. Filled from the
+/// steps at spawn; write to it to change a step later.
+#[derive(Component, Debug, Default, Clone, PartialEq, Eq, Hash)]
+pub struct Md3StepperSteps(pub Vec<Md3StepStatus>);
+
+impl Md3StepperSteps {
+    /// Whether the step at `index` is painted active.
+    #[must_use]
+    pub fn is_active(&self, index: usize) -> bool {
+        self.0.get(index).is_some_and(|step| step.active)
     }
 }
 

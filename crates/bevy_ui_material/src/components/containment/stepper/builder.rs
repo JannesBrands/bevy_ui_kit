@@ -11,12 +11,12 @@ use super::controls::{
     mount_custom_controls, spawn_default_step_controls, spawn_stepper_scroll_view,
 };
 use super::state::{
-    Md3Step, Md3StepperAxis, Md3StepperClipBehavior, Md3StepperConfiguration, Md3StepperControls,
-    Md3StepperState, STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP,
-    STEPPER_CONTENT_END_DP, STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_TOP_PADDING_DP,
-    STEPPER_CONTROLS_TOTAL_HEIGHT_DP, STEPPER_HEADER_PADDING_DP, STEPPER_ICON_VERTICAL_PADDING_DP,
-    STEPPER_MAX_ICON_SIZE_DP, STEPPER_MIN_ICON_SIZE_DP, STEPPER_TITLE_GAP_DP,
-    stepper_horizontal_header_height,
+    Md3Step, Md3StepStatus, Md3StepperAxis, Md3StepperClipBehavior, Md3StepperConfiguration,
+    Md3StepperControls, Md3StepperState, Md3StepperSteps, STEPPER_CONNECTOR_THICKNESS_DP,
+    STEPPER_CONTENT_BOTTOM_DP, STEPPER_CONTENT_END_DP, STEPPER_CONTENT_START_DP,
+    STEPPER_CONTROLS_TOP_PADDING_DP, STEPPER_CONTROLS_TOTAL_HEIGHT_DP, STEPPER_HEADER_PADDING_DP,
+    STEPPER_ICON_VERTICAL_PADDING_DP, STEPPER_MAX_ICON_SIZE_DP, STEPPER_MIN_ICON_SIZE_DP,
+    STEPPER_TITLE_GAP_DP, stepper_horizontal_header_height,
 };
 use super::transition::Md3StepperTransition;
 use super::widgets::{
@@ -95,6 +95,13 @@ const fn sanitize_insets(insets: Md3EdgeInsets) -> Md3EdgeInsets {
 ///
 /// The resolved configuration lands on the root as
 /// [`Md3StepperConfiguration`] for hosts/tests to inspect.
+///
+/// Like Flutter's `Stepper` it never moves by itself: header taps,
+/// Continue and Cancel only report ([`Md3StepTapped`](super::Md3StepTapped),
+/// [`Md3StepContinue`](super::Md3StepContinue),
+/// [`Md3StepCancelled`](super::Md3StepCancelled)). The app writes
+/// [`Md3StepperState::current_step`], and [`Md3StepperSteps`] to change a
+/// step's state or active paint.
 ///
 /// ```ignore
 /// Md3Stepper::new()
@@ -479,15 +486,16 @@ impl Md3Stepper {
         } = self;
 
         let step_count = steps.len();
-        // `Md3Step::active(true)` takes precedence over the builder index, so a
-        // step list can be described declaratively like Flutter's `Step.isActive`.
-        let current_step = if step_count == 0 {
-            0
-        } else if let Some(index) = steps.iter().position(|step| step.active) {
-            index
-        } else {
-            current_step.min(step_count - 1)
-        };
+        let current_step = current_step.min(step_count.saturating_sub(1));
+        let statuses = Md3StepperSteps(
+            steps
+                .iter()
+                .map(|step| Md3StepStatus {
+                    state: step.state,
+                    active: step.active,
+                })
+                .collect(),
+        );
         let thickness = connector_thickness_dp.max(0.0);
         // WP-31 (NAV-02): resolve the Flutter configuration surface
         // once — the icon box drives every marker node below, the two
@@ -628,6 +636,7 @@ impl Md3Stepper {
             },
             configuration,
             controls_enabled,
+            statuses,
             transition,
             BackgroundColor(bevy::color::Color::NONE),
             Node {
@@ -721,20 +730,27 @@ impl Md3Stepper {
                                     stepper_entity,
                                     index,
                                     step,
-                                    is_active,
+                                    step.active,
                                     icon_margin,
                                     icon_width_dp,
                                     icon_height_dp,
                                 );
                                 if step.has_label() {
-                                    spawn_horizontal_step_label(column, theme, step, is_active);
+                                    spawn_horizontal_step_label(
+                                        column,
+                                        theme,
+                                        stepper_entity,
+                                        index,
+                                        step,
+                                    );
                                 }
                             });
                             spawn_step_label(
                                 step_row,
                                 theme,
+                                stepper_entity,
+                                index,
                                 step,
-                                is_active,
                                 horizontal_title_margin,
                             );
                         });
@@ -761,7 +777,7 @@ impl Md3Stepper {
                                 line_thickness,
                                 line_active,
                                 line_inactive,
-                                is_active,
+                                step.active,
                                 horizontal_connector_margin,
                             );
                         }
@@ -822,10 +838,8 @@ impl Md3Stepper {
                     for (index, step) in steps.iter().enumerate() {
                         let is_active = index == current_step;
                         // The segment above this marker paints active
-                        // while the previous step is the current one
-                        // (`stepper.dart:771-778`), resolved against the
-                        // same current step as the markers.
-                        let previous_active = index > 0 && index - 1 == current_step;
+                        // with the previous step (`stepper.dart:771-778`).
+                        let previous_active = index > 0 && steps[index - 1].active;
                         let header = spawn_step_header(
                             list,
                             stepper_entity,
@@ -876,7 +890,7 @@ impl Md3Stepper {
                                     stepper_entity,
                                     index,
                                     step,
-                                    is_active,
+                                    step.active,
                                     icon_margin,
                                     icon_width_dp,
                                     icon_height_dp,
@@ -890,7 +904,7 @@ impl Md3Stepper {
                                     thickness,
                                     active_connector,
                                     inactive_connector,
-                                    is_active,
+                                    step.active,
                                     show_connector && index + 1 < step_count,
                                 );
                             });
@@ -910,7 +924,7 @@ impl Md3Stepper {
                                 Pickable::IGNORE,
                             ));
                             label_block.with_children(|labels| {
-                                spawn_step_label_block(labels, theme, step, is_active);
+                                spawn_step_label_block(labels, theme, stepper_entity, index, step);
                             });
                         });
 
@@ -937,7 +951,7 @@ impl Md3Stepper {
                                 },
                                 active_token: active_connector,
                                 inactive_token: inactive_connector,
-                                active_now: is_active,
+                                active_now: step.active,
                             };
                             let body_id = spawn_step_body(
                                 list,

@@ -5,7 +5,7 @@ use super::common::{
     children_of, press_key_chord, spawn_ui, spawn_ui_frame, test_app, test_app_containment,
     test_app_with_keyboard, tick,
 };
-use super::helpers::{control_buttons, observe_controls, scroll_view_of};
+use super::helpers::{control_buttons, follow_events, observe_controls, scroll_view_of};
 use super::{click_pointer, subtree};
 
 use std::time::Duration;
@@ -13,15 +13,21 @@ use std::time::Duration;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::lifecycle::Add;
+use bevy::ecs::observer::On;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::ResMut;
 use bevy::input::keyboard::KeyCode;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::Node;
 use bevy::ui::InteractionDisabled;
+use bevy::ui::widget::Text;
 
+use bevy_ui_foundation::EnsureVisible;
 use bevy_ui_material::components::containment::{
-    Md3Step, Md3StepContent, Md3StepControlKind, Md3Stepper, Md3StepperAxis, Md3StepperControls,
-    Md3StepperState,
+    Md3Step, Md3StepContent, Md3StepControlKind, Md3StepHeader, Md3StepState, Md3Stepper,
+    Md3StepperAxis, Md3StepperControls, Md3StepperState, Md3StepperSteps,
 };
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3FocusRing};
 use bevy_ui_material::core::interaction::Md3InteractionState;
@@ -142,6 +148,7 @@ fn stepper_collapsed_bodies_are_out_of_the_tab_order() {
     });
     let continues = control_buttons(&app, stepper, Md3StepControlKind::Continue);
     let cancels = control_buttons(&app, stepper, Md3StepControlKind::Cancel);
+    follow_events(&mut app, stepper);
     app.update();
     let mut reached = Vec::new();
     for _ in 0..8 {
@@ -265,4 +272,103 @@ fn stepper_vertical_custom_controls_follow_active_step_body() {
         panels,
         "horizontal custom controls stay in the shared row"
     );
+}
+
+/// #415/#416: `active` only paints, and a state the app writes later
+/// rebuilds the step.
+#[test]
+fn stepper_follows_runtime_status() {
+    let mut app = test_app_containment(Duration::ZERO);
+    let stepper = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3Stepper::new()
+            .current_step(1)
+            .step(Md3Step::new("One").content("First").active(true))
+            .step(Md3Step::new("Two").content("Second"))
+            .spawn(parent, theme)
+    });
+    assert_eq!(
+        app.world()
+            .get::<Md3StepperState>(stepper)
+            .expect("state")
+            .current_step,
+        1,
+        "active does not select the step"
+    );
+    let header = |app: &App, index: usize| {
+        subtree(app, stepper)
+            .into_iter()
+            .find(|entity| {
+                app.world()
+                    .get::<Md3StepHeader>(*entity)
+                    .is_some_and(|header| header.0 == index)
+            })
+            .expect("header")
+    };
+    let texts = |app: &App, index: usize| -> Vec<String> {
+        subtree(app, header(app, index))
+            .into_iter()
+            .filter_map(|entity| app.world().get::<Text>(entity).map(|text| text.0.clone()))
+            .collect()
+    };
+    let spawned = texts(&app, 0);
+    assert_eq!(spawned, ["One", "1"]);
+
+    let set_state = |app: &mut App, state: Md3StepState| {
+        app.world_mut()
+            .get_mut::<Md3StepperSteps>(stepper)
+            .expect("steps")
+            .0[0]
+            .state = state;
+        app.update();
+        app.update();
+    };
+    set_state(&mut app, Md3StepState::Disabled);
+    assert_eq!(texts(&app, 0), spawned, "one marker, in the same place");
+    assert!(app.world().get::<Md3Disabled>(header(&app, 0)).is_some());
+    assert!(app.world().get::<TabIndex>(header(&app, 0)).is_none());
+
+    set_state(&mut app, Md3StepState::Error);
+    assert_eq!(texts(&app, 0).len(), 2, "the warning glyph replaces 1");
+    assert!(!texts(&app, 0).contains(&"1".to_owned()));
+    assert!(app.world().get::<Md3Disabled>(header(&app, 0)).is_none());
+    assert!(app.world().get::<TabIndex>(header(&app, 0)).is_some());
+}
+
+/// Headers that asked to be scrolled into view.
+#[derive(Resource, Default)]
+struct ScrollRequests(Vec<Entity>);
+
+/// #416: tapping a vertical header scrolls it into view
+/// (`Scrollable.ensureVisible`); a horizontal one does not.
+#[test]
+fn stepper_vertical_header_tap_scrolls_into_view() {
+    for (axis, scrolls) in [
+        (Md3StepperAxis::Vertical, true),
+        (Md3StepperAxis::Horizontal, false),
+    ] {
+        let mut app = test_app_containment(Duration::ZERO);
+        app.init_resource::<ScrollRequests>().add_observer(
+            |added: On<Add<EnsureVisible>>, mut requests: ResMut<ScrollRequests>| {
+                requests.0.push(added.entity);
+            },
+        );
+        let stepper = spawn_ui_frame(&mut app, |parent, theme| {
+            Md3Stepper::new()
+                .axis(axis)
+                .step(Md3Step::new("One").content("First"))
+                .step(Md3Step::new("Two").content("Second"))
+                .spawn(parent, theme)
+        });
+        let header = subtree(&app, stepper)
+            .into_iter()
+            .find(|entity| {
+                app.world()
+                    .get::<Md3StepHeader>(*entity)
+                    .is_some_and(|header| header.0 == 1)
+            })
+            .expect("second header");
+        click_pointer(&mut app, header);
+        let expected = if scrolls { vec![header] } else { Vec::new() };
+        assert_eq!(app.world().resource::<ScrollRequests>().0, expected);
+    }
 }

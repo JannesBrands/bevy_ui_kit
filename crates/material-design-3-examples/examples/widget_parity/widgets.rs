@@ -1018,9 +1018,8 @@ pub(crate) fn spawn_widget(
             });
         }
         // Flutter: Stepper with Account/Address steps (Text title and
-        // content), currentStep held by a StatefulWidget; Continue and
-        // Cancel follow the taps. The kit stepper moves itself through
-        // its default controls and tappable headers.
+        // content), currentStep held by a StatefulWidget that header
+        // taps, Continue and Cancel write to; `stepper_case` does the same.
         "stepper_vertical" => spawn_stepper(commands, root, theme, Md3StepperAxis::Vertical),
         "stepper_horizontal" => spawn_stepper(commands, root, theme, Md3StepperAxis::Horizontal),
         // Flutter: DataTable with Dessert/Calories (numeric) columns

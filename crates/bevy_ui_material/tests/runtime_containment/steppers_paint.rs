@@ -20,7 +20,7 @@ use bevy::ui::{BackgroundColor, Val};
 
 use bevy_ui_material::components::containment::{
     Md3Step, Md3StepContent, Md3StepControlKind, Md3StepHeader, Md3Stepper, Md3StepperAxis,
-    Md3StepperState,
+    Md3StepperState, Md3StepperSteps,
 };
 
 use bevy_ui_material::{Md3Theme, SemanticToken};
@@ -41,7 +41,7 @@ fn stepper_step_change_repaints_markers_and_connectors() {
     let scheme = theme.color_scheme();
     let stepper = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Stepper::new()
-            .step(Md3Step::new("One").content("First"))
+            .step(Md3Step::new("One").content("First").active(true))
             .step(Md3Step::new("Two").content("Second"))
             .spawn(parent, theme)
     });
@@ -78,6 +78,12 @@ fn stepper_step_change_repaints_markers_and_connectors() {
         scheme.color(SemanticToken::Primary)
     ));
 
+    let mut steps = app
+        .world_mut()
+        .get_mut::<Md3StepperSteps>(stepper)
+        .expect("stepper steps");
+    steps.0[0].active = false;
+    steps.0[1].active = true;
     app.world_mut()
         .get_mut::<Md3StepperState>(stepper)
         .expect("stepper state")

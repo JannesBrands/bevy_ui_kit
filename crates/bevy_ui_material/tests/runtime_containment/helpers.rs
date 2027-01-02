@@ -7,16 +7,49 @@ use super::subtree;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
+use bevy::ecs::system::Commands;
+use bevy::ecs::world::World;
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::picking::pointer::PointerButton;
 use bevy::ui::{UiRect, Val};
 use bevy_ui_material::components::containment::{
     Md3StepCancelled, Md3StepContinue, Md3StepControlButton, Md3StepControlKind, Md3StepTapped,
-    Md3StepperScrollView,
+    Md3StepperScrollView, Md3StepperState, Md3StepperSteps,
 };
 use bevy_ui_material::{DisplayFeature, DisplayFeatureState, DisplayFeatureType, DisplayRect};
 use std::sync::{Arc, Mutex};
+
+/// The app's side of a stepper, which only reports: selects the step each
+/// event asks for and paints that step alone active.
+pub(crate) fn follow_events(app: &mut App, stepper: Entity) {
+    fn select(world: &mut World, stepper: Entity, target: usize) {
+        let Some(mut state) = world.get_mut::<Md3StepperState>(stepper) else {
+            return;
+        };
+        state.go_to(target);
+        let current = state.current_step;
+        if let Some(mut steps) = world.get_mut::<Md3StepperSteps>(stepper) {
+            for (index, step) in steps.0.iter_mut().enumerate() {
+                step.active = index == current;
+            }
+        }
+    }
+    app.world_mut()
+        .entity_mut(stepper)
+        .observe(|event: On<Md3StepTapped>, mut commands: Commands| {
+            let (stepper, target) = (event.entity, event.index);
+            commands.queue(move |world: &mut World| select(world, stepper, target));
+        })
+        .observe(|event: On<Md3StepContinue>, mut commands: Commands| {
+            let (stepper, target) = (event.entity, event.index + 1);
+            commands.queue(move |world: &mut World| select(world, stepper, target));
+        })
+        .observe(|event: On<Md3StepCancelled>, mut commands: Commands| {
+            let (stepper, target) = (event.entity, event.index.saturating_sub(1));
+            commands.queue(move |world: &mut World| select(world, stepper, target));
+        });
+}
 
 /// Drives one sheet drag of `total` dp on `target`.
 ///

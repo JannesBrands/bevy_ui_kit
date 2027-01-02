@@ -1,7 +1,9 @@
 use super::common::{
     children_of, color_close, spawn_ui, spawn_ui_frame, test_app, test_app_containment, tick,
 };
-use super::helpers::{control_buttons, observe_controls, observe_step_tapped, scroll_view_of};
+use super::helpers::{
+    control_buttons, follow_events, observe_controls, observe_step_tapped, scroll_view_of,
+};
 
 use super::{click_pointer, subtree};
 
@@ -58,7 +60,8 @@ fn stepper_headers_activate_and_report_the_tapped_step() {
             .get::<Md3StepperState>(stepper)
             .expect("stepper state")
             .current_step,
-        1
+        0,
+        "the app selects the step, not the tap"
     );
     assert_eq!(tapped.lock().expect("step tap log").as_slice(), &[1]);
 
@@ -105,7 +108,7 @@ fn stepper_headers_activate_and_report_the_tapped_step() {
             .get::<Md3StepperState>(horizontal)
             .expect("stepper state")
             .current_step,
-        1
+        0
     );
     assert_eq!(
         horizontal_taps.lock().expect("step tap log").as_slice(),
@@ -561,8 +564,9 @@ fn stepper_mounts_every_step_body_collapsed_while_inactive() {
     let mut app = test_app_containment(Duration::ZERO);
     let vertical = spawn_ui(&mut app, |parent, theme| {
         Md3Stepper::new()
+            .current_step(1)
             .step(Md3Step::new("One").content("First"))
-            .step(Md3Step::new("Two").content("Second").active(true))
+            .step(Md3Step::new("Two").content("Second"))
             .step(Md3Step::new("Three").content("Third"))
             .spawn(parent, theme)
     });
@@ -743,6 +747,7 @@ fn stepper_default_controls_continue_and_cancel_move_and_report() {
             .spawn(parent, theme)
     });
     let (continue_log, cancel_log) = observe_controls(&mut app, stepper);
+    follow_events(&mut app, stepper);
 
     let continues = control_buttons(&app, stepper, Md3StepControlKind::Continue);
     assert_eq!(continues.len(), 2, "one default controls row per body");
@@ -812,9 +817,10 @@ fn stepper_custom_controls_mount_and_hidden_controls_drop_row() {
     let custom = app.world_mut().spawn(Node::default()).id();
     let stepper = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Stepper::new()
+            .current_step(1)
             .custom_controls(custom)
             .step(Md3Step::new("One").content("First"))
-            .step(Md3Step::new("Two").content("Second").active(true))
+            .step(Md3Step::new("Two").content("Second"))
             .spawn(parent, theme)
     });
     assert!(
@@ -927,6 +933,7 @@ fn stepper_horizontal_label_grows_header_to_104() {
     let continues = control_buttons(&app, stepper, Md3StepControlKind::Continue);
     assert_eq!(continues.len(), 1);
     let (continue_log, _) = observe_controls(&mut app, stepper);
+    follow_events(&mut app, stepper);
     click_pointer(&mut app, continues[0]);
     assert_eq!(
         app.world()

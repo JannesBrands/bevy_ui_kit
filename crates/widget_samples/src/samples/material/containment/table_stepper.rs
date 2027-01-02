@@ -5,7 +5,8 @@ use bevy::ecs::system::Query;
 use bevy::prelude::*;
 use bevy_ui_material::components::containment::{
     Md3DataRow, Md3DataTable, Md3DataTableCell, Md3Step, Md3StepCancelled, Md3StepContinue,
-    Md3StepState, Md3StepTapped, Md3Stepper, Md3StepperAxis,
+    Md3StepState, Md3StepTapped, Md3Stepper, Md3StepperAxis, Md3StepperControls, Md3StepperState,
+    Md3StepperSteps,
 };
 use bevy_ui_material::core::events::Activate;
 
@@ -101,6 +102,60 @@ fn observe_stepper(
     );
 }
 
+/// Moves `stepper` to `target`, which the stepper only reports: steps up to
+/// it are painted active, and Cancel is enabled after the first step.
+fn select_step(
+    stepper: Entity,
+    target: usize,
+    steppers: &mut Query<(
+        &mut Md3StepperState,
+        &mut Md3StepperSteps,
+        &mut Md3StepperControls,
+    )>,
+) {
+    let Ok((mut state, mut steps, mut controls)) = steppers.get_mut(stepper) else {
+        return;
+    };
+    state.go_to(target);
+    let current = state.current_step;
+    for (index, step) in steps.0.iter_mut().enumerate() {
+        step.active = index <= current;
+    }
+    controls.cancel_enabled = current > 0;
+}
+
+/// The app's side of the stepper: selects the step each event asks for.
+fn drive_stepper(cx: &mut SampleContext<'_, '_, '_>, stepper: Entity) {
+    cx.commands
+        .entity(stepper)
+        .observe(
+            |event: On<Md3StepTapped>,
+             mut steppers: Query<(
+                &mut Md3StepperState,
+                &mut Md3StepperSteps,
+                &mut Md3StepperControls,
+            )>| select_step(event.entity, event.index, &mut steppers),
+        )
+        .observe(
+            |event: On<Md3StepContinue>,
+             mut steppers: Query<(
+                &mut Md3StepperState,
+                &mut Md3StepperSteps,
+                &mut Md3StepperControls,
+            )>| select_step(event.entity, event.index + 1, &mut steppers),
+        )
+        .observe(
+            |event: On<Md3StepCancelled>,
+             mut steppers: Query<(
+                &mut Md3StepperState,
+                &mut Md3StepperSteps,
+                &mut Md3StepperControls,
+            )>| {
+                select_step(event.entity, event.index.saturating_sub(1), &mut steppers);
+            },
+        );
+}
+
 /// MD3-X13: vertical and horizontal steppers across indexed, editing,
 /// complete, error, and disabled states with live step controls.
 pub(super) fn spawn_stepper(cx: &mut SampleContext<'_, '_, '_>) {
@@ -130,6 +185,10 @@ pub(super) fn spawn_stepper(cx: &mut SampleContext<'_, '_, '_>) {
             vertical = Md3Stepper::new()
                 .label("Checkout steps")
                 .current_step(0)
+                .controls_enabled(Md3StepperControls {
+                    continue_enabled: true,
+                    cancel_enabled: false,
+                })
                 .step(
                     Md3Step::new("Address")
                         .subtitle("Active step")
@@ -156,6 +215,7 @@ pub(super) fn spawn_stepper(cx: &mut SampleContext<'_, '_, '_>) {
                 .spawn(spawner, theme);
         });
     observe_stepper(cx, vertical, status, "Vertical");
+    drive_stepper(cx, vertical);
 
     let horizontal_section = helpers::section(cx, page, "Horizontal stepper");
     helpers::caption(
@@ -170,6 +230,10 @@ pub(super) fn spawn_stepper(cx: &mut SampleContext<'_, '_, '_>) {
             .label("Setup steps")
             .axis(Md3StepperAxis::Horizontal)
             .current_step(0)
+            .controls_enabled(Md3StepperControls {
+                continue_enabled: true,
+                cancel_enabled: false,
+            })
             .step(
                 Md3Step::new("Profile")
                     .content("Profile details.")
@@ -194,4 +258,5 @@ pub(super) fn spawn_stepper(cx: &mut SampleContext<'_, '_, '_>) {
             .spawn(spawner, theme);
     });
     observe_stepper(cx, horizontal, status, "Horizontal");
+    drive_stepper(cx, horizontal);
 }

@@ -7,7 +7,7 @@ use bevy::ui::Overflow;
 use bevy_ui_material::components::containment::{
     Md3DataRow, Md3DataTable, Md3DividerInset, Md3ExpansionTile, Md3ListItemIndex, Md3ListItemKind,
     Md3ListItemLines, Md3ListItemStyle, Md3ListItemTextColorTransition, Md3ListState, Md3Step,
-    Md3StepState, Md3Stepper, Md3StepperAxis,
+    Md3StepState, Md3StepTapped, Md3Stepper, Md3StepperAxis, Md3StepperState,
 };
 use bevy_ui_material::core::events::Md3SelectionChanged;
 use bevy_ui_material::core::interaction::Md3InteractionState;
@@ -380,6 +380,7 @@ pub(super) fn spawn_steppers(commands: &mut Commands, body: Entity, theme: &Md3T
             // `controlsBuilder` (`containment.dart:2141-2142`), so the
             // Rust side hides its default row to keep the matched pair.
             .show_controls(false)
+            .current_step(1)
             .step(
                 Md3Step::new("Indexed")
                     .subtitle("Step number only")
@@ -440,6 +441,7 @@ pub(super) fn spawn_steppers(commands: &mut Commands, body: Entity, theme: &Md3T
         Md3Stepper::new()
             .show_controls(false)
             .axis(Md3StepperAxis::Horizontal)
+            .current_step(1)
             .step(Md3Step::new("Indexed").content("Indexed step content"))
             .step(
                 Md3Step::new("Editing")
@@ -807,6 +809,14 @@ fn spawn_stepper(
     commands.entity(parent).with_children(|child| {
         entity = stepper.spawn(child, theme);
     });
+    // The stepper only reports a header tap; the app selects the step.
+    commands.entity(entity).observe(
+        |tapped: On<Md3StepTapped>, mut steppers: Query<&mut Md3StepperState>| {
+            if let Ok(mut state) = steppers.get_mut(tapped.entity) {
+                state.go_to(tapped.index);
+            }
+        },
+    );
     entity
 }
 
