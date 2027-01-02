@@ -125,6 +125,7 @@ fn carousel_set_active_clamps_to_item_bounds_and_snaps_offsets() {
     let mut app = test_app();
     let carousel = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .gap(8.0)
             .items(5)
             .active_index(9)
             .spawn(parent, theme)
@@ -171,6 +172,7 @@ fn carousel_set_active_clamps_to_item_bounds_and_snaps_offsets() {
     // out-of-range index.
     let empty = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .gap(8.0)
             .items(0)
             .spawn(parent, theme)
     });
@@ -200,6 +202,7 @@ fn carousel_snapping_clamping_and_centered_layout_follow_the_state_machine() {
     let mut app = test_app();
     let carousel = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::FullScreen)
+            .gap(8.0)
             .items(5)
             .spawn(parent, theme)
     });
@@ -218,7 +221,7 @@ fn carousel_snapping_clamping_and_centered_layout_follow_the_state_machine() {
     assert_eq!(state.scroll_offset, 1_456.0);
 
     let multi = spawn_ui_frame(&mut app, |parent, theme| {
-        Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+        Md3Carousel::new(Md3CarouselLayout::MultiBrowse).gap(8.0)
             .items(5)
             // Snap-path assertions below opt in (Flutter default off).
             .snap(true)
@@ -257,6 +260,7 @@ fn carousel_snapping_clamping_and_centered_layout_follow_the_state_machine() {
 
     let centered = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::CenterAlignedHero)
+            .gap(8.0)
             .items(3)
             .spawn(parent, theme)
     });
@@ -291,7 +295,7 @@ fn carousel_drags_move_state_and_scroll_viewport_together() {
     // in the fling-bias range used below.
     let mut app = test_app_with_step(Duration::from_millis(100));
     let carousel = spawn_ui_frame(&mut app, |parent, theme| {
-        Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+        Md3Carousel::new(Md3CarouselLayout::MultiBrowse).gap(8.0)
             .items(5)
             // The release below asserts the Flutter snap settle, so
             // this spawn opts into snapping (default is off).
@@ -469,6 +473,7 @@ fn drag_settles_to(distance_x: f32) -> Md3CarouselState {
     let mut app = test_app_with_step(Duration::from_millis(100));
     let carousel = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .gap(8.0)
             .items(5)
             .snap(true)
             .spawn(parent, theme)
@@ -970,6 +975,7 @@ fn carousel_infinite_drag_wraps_offset_modulo_cycle() {
     let mut app = test_app_with_step(Duration::from_millis(100));
     let carousel = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .gap(8.0)
             .items(3)
             .infinite(true)
             .active_index(2)
@@ -1155,6 +1161,7 @@ fn carousel_shrink_extent_compresses_leading_item_at_runtime() {
     let mut app = test_app();
     let carousel = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .gap(8.0)
             .items(5)
             .shrink_extent(100.0)
             .spawn(parent, theme)

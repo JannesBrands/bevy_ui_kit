@@ -48,7 +48,6 @@ pub(crate) fn spawn_carousel_drag(
                 )
                 .items(5)
                 .height(160.0)
-                .gap(0.0)
                 .snap(false)
                 .sizing(Md3CarouselSizing::ItemExtent(200.0))
                 .spawn_with_item_builder(host, theme, move |child, index| {
