@@ -129,6 +129,7 @@ fn carousel_custom_padding_and_preset_slots_keep_the_footprint() {
     let mut app = test_app();
     let padded = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .gap(8.0)
             .items(3)
             .item_extent(120.0)
             .padding_dp(10.0)
@@ -144,6 +145,7 @@ fn carousel_custom_padding_and_preset_slots_keep_the_footprint() {
 
     let preset = spawn_ui_frame(&mut app, |parent, theme| {
         Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
+            .gap(8.0)
             .items(5)
             .spawn(parent, theme)
     });

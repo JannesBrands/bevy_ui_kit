@@ -922,7 +922,7 @@ impl Md3Carousel {
             // (`carousel.dart:142,207`).
             snap: false,
             parallax: layout.parallax_amount(),
-            gap_dp: 8.0,
+            gap_dp: 0.0,
             height_dp: 240.0,
             item_radius_dp: CAROUSEL_ITEM_RADIUS_DP,
             item_radius_explicit: false,
@@ -1027,7 +1027,9 @@ impl Md3Carousel {
         self
     }
 
-    /// Sets the gap between items in density-independent pixels.
+    /// Sets the gap between items in density-independent pixels, on top
+    /// of the item padding. Defaults to `0`: Flutter's `CarouselView` has
+    /// no such setting, its items are spaced by their padding alone.
     #[must_use]
     pub const fn gap(mut self, gap_dp: f32) -> Self {
         self.gap_dp = gap_dp;
