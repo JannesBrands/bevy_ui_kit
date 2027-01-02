@@ -6280,6 +6280,63 @@
       ]
     },
     {
+      "id": "carousel_drag",
+      "size": [
+        360,
+        208
+      ],
+      "steps": [
+        {
+          "shot": "rest"
+        },
+        {
+          "touch_down": [
+            180,
+            104
+          ]
+        },
+        {
+          "touch_move": [
+            160,
+            104
+          ]
+        },
+        {
+          "touch_move": [
+            140,
+            104
+          ]
+        },
+        {
+          "touch_move": [
+            120,
+            104
+          ]
+        },
+        {
+          "touch_move": [
+            100,
+            104
+          ]
+        },
+        {
+          "shot": "mid_drag"
+        },
+        {
+          "touch_up": [
+            100,
+            104
+          ]
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "settled"
+        }
+      ]
+    },
+    {
       "id": "menu_popup",
       "size": [
         360,

@@ -19,6 +19,7 @@
 mod capture;
 mod cases;
 mod cupertino_widgets;
+mod drag_widgets;
 mod driver;
 mod input;
 mod picker_widgets;
