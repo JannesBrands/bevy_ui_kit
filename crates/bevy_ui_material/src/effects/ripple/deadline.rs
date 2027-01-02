@@ -4,22 +4,25 @@
 //! the splash and the pressed look, only after `kPressTimeout`
 //! (`gestures/tap.dart`, `deadline`) or at the release, whichever comes
 //! first. Alone in the arena it wins at pointer-down. For a finger or a pen
-//! the kit's competitors are a tooltip's long press and the drag of a scroll
-//! view with something to scroll; neither listens to the mouse
-//! (`raw_tooltip.dart` `_handlePointerDown`, `ScrollBehavior.dragDevices`).
+//! the kit's competitors are the long press of a tooltip or of the surface
+//! itself ([`Md3LongPressable`]), a dismissible row, and the drag of a
+//! scroll view that accepts one. Tooltips and scroll views do not listen to
+//! the mouse (`raw_tooltip.dart` `_handlePointerDown`,
+//! `ScrollBehavior.dragDevices`).
 
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{Or, With};
 use bevy::ecs::system::{Query, Res, SystemParam};
 use bevy::time::Time;
 use bevy::ui::Pressed;
-use bevy_ui_foundation::{MAX_ANCESTOR_WALK, ScrollViewState};
+use bevy_ui_foundation::{DismissDirection, DismissibleState, MAX_ANCESTOR_WALK, ScrollViewState};
 
 use super::observers::SplashStarter;
 use crate::components::communication::Md3TooltipState;
 use crate::components::navigation::destinations::Md3NavigationBarTooltip;
+use crate::core::interaction::Md3LongPressable;
 
 /// Flutter's `kPressTimeout`.
 const PRESS_TIMEOUT_SECS: f32 = 0.1;
@@ -39,20 +42,26 @@ pub struct Md3PressDeadline {
 #[derive(SystemParam)]
 pub struct PressCompetitors<'w, 's> {
     tooltips: Query<'w, 's, (), Or<(With<Md3TooltipState>, With<Md3NavigationBarTooltip>)>>,
+    long_presses: Query<'w, 's, (), With<Md3LongPressable>>,
+    dismissibles: Query<'w, 's, &'static DismissibleState>,
     scrolls: Query<'w, 's, &'static ScrollViewState>,
+    children: Query<'w, 's, &'static Children>,
     parents: Query<'w, 's, &'static ChildOf>,
 }
 
 impl PressCompetitors<'_, '_> {
     pub(super) fn any(&self, entity: Entity) -> bool {
+        if self.long_presses.contains(entity) {
+            return true;
+        }
         let mut current = entity;
         for _ in 0..MAX_ANCESTOR_WALK {
-            if self.tooltips.contains(current)
-                || (current != entity
-                    && self
-                        .scrolls
-                        .get(current)
-                        .is_ok_and(|scroll| scroll.max_offset().max_element() > 0.0))
+            if self.has_tooltip(current)
+                || self
+                    .dismissibles
+                    .get(current)
+                    .is_ok_and(|row| row.direction != DismissDirection::None)
+                || (current != entity && self.drags(current))
             {
                 return true;
             }
@@ -62,6 +71,24 @@ impl PressCompetitors<'_, '_> {
             current = parent.parent();
         }
         false
+    }
+
+    /// `Md3Tooltip::spawn` puts the tooltip's state on a child of its
+    /// trigger; the navigation bar keeps it on the destination itself.
+    fn has_tooltip(&self, entity: Entity) -> bool {
+        self.tooltips.contains(entity)
+            || self
+                .children
+                .get(entity)
+                .is_ok_and(|children| children.iter().any(|child| self.tooltips.contains(*child)))
+    }
+
+    /// Whether the scroll view at `entity` takes a drag
+    /// (`ScrollPhysics.shouldAcceptUserOffset`).
+    fn drags(&self, entity: Entity) -> bool {
+        self.scrolls
+            .get(entity)
+            .is_ok_and(|scroll| scroll.always_scrollable || scroll.max_offset().max_element() > 0.0)
     }
 }
 
