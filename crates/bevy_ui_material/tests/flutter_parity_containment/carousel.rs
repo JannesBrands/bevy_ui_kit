@@ -187,7 +187,7 @@ fn carousel_defaults_match_flutter() {
 
 /// WP-7 flex sizing: `flexWeights` (Flutter `carousel.dart:216,448-457`)
 /// resolves spawn-time item widths proportionally at the nominal
-/// 360 dp viewport. With the default 8 dp gap one visible cycle of
+/// 360 dp viewport. With an 8 dp gap one visible cycle of
 /// [1, 6, 1] shares 360 - 2*8 = 344 dp as 43 / 258 / 43 in the static
 /// proportions. WP-21-2 applies the dynamic morphing on top: with
 /// `consumeMaxWeight` (default) item 0 starts in the maximum slot
@@ -202,6 +202,7 @@ fn carousel_flex_weights_resolve_spawn_widths() {
     let _root = spawn_tree(&mut app, |parent| {
         carousel = Md3Carousel::new(Md3CarouselLayout::MultiBrowse)
             .items(3)
+            .gap(8.0)
             .flex_weights(&[1, 6, 1])
             .spawn(parent, &theme);
     });
