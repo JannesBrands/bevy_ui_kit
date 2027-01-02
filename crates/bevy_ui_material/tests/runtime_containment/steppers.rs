@@ -768,10 +768,10 @@ fn stepper_default_controls_continue_and_cancel_move_and_report() {
         .collect();
     assert_eq!(texts, vec!["Continue".to_owned()]);
 
-    // Cancel on the first step is disabled (index 0 at spawn), like a
-    // null `onStepCancel` in Flutter.
+    // Cancel on the first step is enabled and reports, like Flutter's
+    // `onStepCancel`; there is no step to move back to (#414).
     let cancels = control_buttons(&app, stepper, Md3StepControlKind::Cancel);
-    assert!(app.world().get::<Md3Disabled>(cancels[0]).is_some());
+    assert!(app.world().get::<Md3Disabled>(cancels[0]).is_none());
     click_pointer(&mut app, cancels[0]);
     assert_eq!(
         app.world()
@@ -800,7 +800,7 @@ fn stepper_default_controls_continue_and_cancel_move_and_report() {
             .current_step,
         0
     );
-    assert_eq!(cancel_log.lock().expect("cancel log").as_slice(), &[1]);
+    assert_eq!(cancel_log.lock().expect("cancel log").as_slice(), &[0, 1]);
 }
 
 /// NAV-04: a custom controls entity replaces the default row

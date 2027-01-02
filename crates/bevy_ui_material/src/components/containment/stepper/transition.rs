@@ -12,8 +12,8 @@
 
 use super::state::{
     Md3StepContent, Md3StepControlButton, Md3StepControlKind, Md3StepHeader,
-    Md3StepperConfiguration, Md3StepperState, STEPPER_CONTENT_BOTTOM_DP, STEPPER_HEADER_PADDING_DP,
-    step_control_disabled,
+    Md3StepperConfiguration, Md3StepperControls, Md3StepperState, STEPPER_CONTENT_BOTTOM_DP,
+    STEPPER_HEADER_PADDING_DP,
 };
 use super::widgets::{
     Md3StepConnector, Md3StepDimmedLabel, Md3StepMarkerPaint, STEPPER_INACTIVE_CONNECTOR_COLOR,
@@ -756,18 +756,13 @@ pub(crate) fn repaint_md3_stepper_step_paints_system(
 /// Header accessibility selection is re-synced from `current_step` here
 /// so runtime step changes move `Md3A11yMeta::selected` with the visuals.
 ///
-/// The system also repaints the controls live (WP-25-4, NAV-12). The
-/// horizontal stepper's single shared row below the panels
-/// (`stepper.dart:967`) re-derives its Continue/Cancel disabled state
-/// from `current_step` via `step_control_disabled`, toggling
-/// `Md3Disabled`/`InteractionDisabled` against `TabIndex`/`Md3FocusRing`
-/// exactly as spawn stamps them.
+/// The system also repaints the controls whose enabled state changed in
+/// [`Md3StepperControls`], toggling `Md3Disabled`/`InteractionDisabled`
+/// against `TabIndex`/`Md3FocusRing` exactly as spawn stamps them.
 ///
 /// A vertical stepper's custom-controls entity is re-parented into the
 /// active step's body (Flutter rebuilds `controlsBuilder` per step,
-/// `stepper.dart:600-611, 830`). Vertical default rows live inside their
-/// own body and are spawned with that body's index, so they never need a
-/// repaint.
+/// `stepper.dart:600-611, 830`).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive widget visual synchronisation step"
@@ -786,6 +781,7 @@ pub fn animate_md3_stepper_transitions_system(
         &Md3StepperState,
         &mut Md3StepperTransition,
         Option<&Md3StepperConfiguration>,
+        Option<&Md3StepperControls>,
     )>,
     mut bodies: Query<
         (
@@ -819,7 +815,7 @@ pub fn animate_md3_stepper_transitions_system(
     let fallback_theme = Md3Theme::default();
     let theme = theme.as_deref().unwrap_or(&fallback_theme);
 
-    for (root, state, mut transition, configuration) in &mut roots {
+    for (root, state, mut transition, configuration, enabled) in &mut roots {
         if theme_changed {
             // Settled colours changed with the theme: recapture bases.
             transition.subtree_alpha_bases.clear();
@@ -835,19 +831,14 @@ pub fn animate_md3_stepper_transitions_system(
                 }
             }
         }
-        // WP-25-4 (NAV-12): repaint the horizontal shared controls row
-        // from the live step index. `centered` is the vertical layout
-        // flag, so only horizontal steppers (`!centered`) take this
-        // path; their one row serves every step and must follow
-        // `current_step` like Flutter's rebuild at `stepper.dart:967`.
-        if !transition.centered {
+        // Repaint the controls whose enabled state the app changed.
+        {
             let scheme = theme.color_scheme();
             for (entity, control, mut meta, mut interaction, mut background) in &mut controls {
                 if control.owner != root {
                     continue;
                 }
-                let disabled =
-                    step_control_disabled(control.kind, state.current_step, state.step_count);
+                let disabled = enabled.copied().unwrap_or_default().disables(control.kind);
                 if meta.disabled == disabled {
                     continue;
                 }

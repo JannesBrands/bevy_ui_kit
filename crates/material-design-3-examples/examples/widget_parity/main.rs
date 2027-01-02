@@ -22,6 +22,7 @@ mod cupertino_widgets;
 mod driver;
 mod input;
 mod picker_widgets;
+mod stepper_case;
 mod widgets;
 
 use std::path::PathBuf;

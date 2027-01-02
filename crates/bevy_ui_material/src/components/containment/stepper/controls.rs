@@ -18,9 +18,9 @@
 //! observer in `transition.rs`.
 
 use super::state::{
-    Md3StepControlButton, Md3StepControlKind, Md3StepperScrollView,
+    Md3StepControlButton, Md3StepControlKind, Md3StepperControls, Md3StepperScrollView,
     STEPPER_CONTROLS_BUTTON_HEIGHT_DP, STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP,
-    STEPPER_CONTROLS_HEIGHT_DP, STEPPER_CONTROLS_RADIUS_DP, step_control_disabled,
+    STEPPER_CONTROLS_HEIGHT_DP, STEPPER_CONTROLS_RADIUS_DP,
 };
 use super::transition::on_md3_step_control_activated;
 use crate::components::containment::{spawn_text, spawn_text_tinted};
@@ -120,21 +120,13 @@ pub(super) fn mount_custom_controls(
 
 /// Spawns the default Continue/Cancel controls row (`stepper.dart:627-677`).
 ///
-/// Continue is disabled on the last step and Cancel on the first, the
-/// mirror of Flutter leaving the corresponding callback `null` (a
-/// disabled `TextButton`), derived by [`step_control_disabled`].
-///
-/// The transition system re-derives the horizontal stepper's single
-/// shared row live on step changes (WP-25-4, NAV-12; `stepper.dart:967`
-/// rebuilds it with `widget.currentStep`); the vertical per-body rows
-/// are spawned with their own body's index, which never changes, so
-/// they stay correct without a repaint.
+/// `enabled` says which buttons start enabled; the transition system
+/// follows later changes of the stepper's [`Md3StepperControls`].
 pub(super) fn spawn_default_step_controls(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
     owner: Entity,
-    index: usize,
-    step_count: usize,
+    enabled: Md3StepperControls,
     wrapper_padding: UiRect,
 ) {
     let scheme = theme.color_scheme();
@@ -182,7 +174,7 @@ pub(super) fn spawn_default_step_controls(
                 owner,
                 Md3StepControlKind::Continue,
                 &continue_label,
-                step_control_disabled(Md3StepControlKind::Continue, index, step_count),
+                enabled.disables(Md3StepControlKind::Continue),
                 continue_background,
                 ControlForeground::Token(continue_foreground),
                 Val::ZERO,
@@ -193,7 +185,7 @@ pub(super) fn spawn_default_step_controls(
                 owner,
                 Md3StepControlKind::Cancel,
                 &cancel_label,
-                step_control_disabled(Md3StepControlKind::Cancel, index, step_count),
+                enabled.disables(Md3StepControlKind::Cancel),
                 Color::NONE,
                 ControlForeground::Tinted(cancel_color),
                 Val::Px(STEPPER_CONTROLS_GAP_DP),

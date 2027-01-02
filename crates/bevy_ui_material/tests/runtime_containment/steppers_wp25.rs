@@ -15,7 +15,8 @@ use bevy::prelude::Node;
 use bevy::ui::InteractionDisabled;
 
 use bevy_ui_material::components::containment::{
-    Md3Step, Md3StepContent, Md3StepControlKind, Md3Stepper, Md3StepperAxis, Md3StepperState,
+    Md3Step, Md3StepContent, Md3StepControlKind, Md3Stepper, Md3StepperAxis, Md3StepperControls,
+    Md3StepperState,
 };
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3FocusRing};
 use bevy_ui_material::core::interaction::Md3InteractionState;
@@ -64,86 +65,62 @@ fn assert_control_disabled(app: &App, entity: Entity, disabled: bool, context: &
     );
 }
 
-/// WP-25-4 (NAV-12): the horizontal stepper's single shared controls
-/// row (`stepper.dart:967`, built with `widget.currentStep` on every
-/// rebuild) re-derives its disabled state from the live step index —
-/// Continue disabled on the last step (3 of 3), Cancel on the first
-/// (step 0) — in both directions, whether the step moved by a host
-/// write or by activating a control.
+/// #414: both default controls are enabled on every step, so an app can
+/// finish with Continue on the last step; it disables them through
+/// `Md3StepperControls`, at spawn or later, in both layouts.
 #[test]
-fn stepper_horizontal_controls_repaint_disabled_live_on_step_change() {
-    let mut app = test_app();
-    let stepper = spawn_ui_frame(&mut app, |parent, theme| {
-        Md3Stepper::new()
-            .axis(Md3StepperAxis::Horizontal)
-            .step(Md3Step::new("One").content("First").active(true))
-            .step(Md3Step::new("Two").content("Second"))
-            .step(Md3Step::new("Three").content("Third"))
-            .spawn(parent, theme)
-    });
-    let continues = control_buttons(&app, stepper, Md3StepControlKind::Continue);
-    let cancels = control_buttons(&app, stepper, Md3StepControlKind::Cancel);
-    assert_eq!(continues.len(), 1, "one shared horizontal controls row");
-    assert_eq!(cancels.len(), 1, "one shared horizontal controls row");
-    let (continue_log, cancel_log) = observe_controls(&mut app, stepper);
-    let set_step = |app: &mut App, step: usize| {
+fn stepper_controls_follow_the_enabled_component() {
+    for axis in [Md3StepperAxis::Vertical, Md3StepperAxis::Horizontal] {
+        let mut app = test_app();
+        let stepper = spawn_ui_frame(&mut app, |parent, theme| {
+            Md3Stepper::new()
+                .axis(axis)
+                .controls_enabled(Md3StepperControls {
+                    continue_enabled: true,
+                    cancel_enabled: false,
+                })
+                .step(Md3Step::new("One").content("First"))
+                .step(Md3Step::new("Two").content("Second"))
+                .spawn(parent, theme)
+        });
+        let continues = control_buttons(&app, stepper, Md3StepControlKind::Continue);
+        let cancels = control_buttons(&app, stepper, Md3StepControlKind::Cancel);
+        let (continue_log, cancel_log) = observe_controls(&mut app, stepper);
+        for entity in &cancels {
+            assert_control_disabled(&app, *entity, true, "spawned disabled");
+        }
+
+        // Continue on the last step reports.
         app.world_mut()
             .get_mut::<Md3StepperState>(stepper)
             .expect("stepper state")
-            .current_step = step;
+            .current_step = 1;
         app.update();
-        app.update();
-    };
+        let last = *continues.last().expect("continue");
+        assert_control_disabled(&app, last, false, "last step continue");
+        click_pointer(&mut app, last);
+        assert_eq!(continue_log.lock().expect("continue log").as_slice(), &[1]);
 
-    // Step 0 of 3: Continue enabled, Cancel disabled (spawn state).
-    assert_control_disabled(&app, continues[0], false, "step 0 continue");
-    assert_control_disabled(&app, cancels[0], true, "step 0 cancel");
-
-    // Step 1 of 3: both enabled — Cancel must have been repainted live.
-    set_step(&mut app, 1);
-    assert_control_disabled(&app, continues[0], false, "step 1 continue");
-    assert_control_disabled(&app, cancels[0], false, "step 1 cancel");
-
-    // Step 2 of 3 (last): Continue repainted disabled, Cancel enabled.
-    set_step(&mut app, 2);
-    assert_control_disabled(&app, continues[0], true, "step 2 continue");
-    assert_control_disabled(&app, cancels[0], false, "step 2 cancel");
-
-    // The repainted-disabled Continue is inert, like a null
-    // `onStepContinue` in Flutter (`stepper.dart:637`).
-    click_pointer(&mut app, continues[0]);
-    assert_eq!(
-        app.world()
-            .get::<Md3StepperState>(stepper)
-            .expect("state")
-            .current_step,
-        2,
-        "disabled Continue does not move the stepper"
-    );
-    assert!(
-        continue_log.lock().expect("continue log").is_empty(),
-        "disabled Continue reports nothing"
-    );
-
-    // The repainted-enabled Cancel moves back and reports the index
-    // current at activation (step 2), then the row repaints again.
-    click_pointer(&mut app, cancels[0]);
-    assert_eq!(
-        app.world()
-            .get::<Md3StepperState>(stepper)
-            .expect("state")
-            .current_step,
-        1
-    );
-    assert_eq!(cancel_log.lock().expect("cancel log").as_slice(), &[2]);
-    app.update();
-    assert_control_disabled(&app, continues[0], false, "back at step 1 continue");
-    assert_control_disabled(&app, cancels[0], false, "back at step 1 cancel");
-
-    // Returning to step 0 disables Cancel again.
-    set_step(&mut app, 0);
-    assert_control_disabled(&app, continues[0], false, "step 0 continue again");
-    assert_control_disabled(&app, cancels[0], true, "step 0 cancel again");
+        let set = |app: &mut App, continue_enabled: bool, cancel_enabled: bool| {
+            *app.world_mut()
+                .get_mut::<Md3StepperControls>(stepper)
+                .expect("controls") = Md3StepperControls {
+                continue_enabled,
+                cancel_enabled,
+            };
+            app.update();
+            app.update();
+        };
+        set(&mut app, false, true);
+        assert_control_disabled(&app, last, true, "disabled later");
+        click_pointer(&mut app, last);
+        assert_eq!(continue_log.lock().expect("continue log").as_slice(), &[1]);
+        for entity in &cancels {
+            assert_control_disabled(&app, *entity, false, "enabled later");
+        }
+        click_pointer(&mut app, *cancels.last().expect("cancel"));
+        assert_eq!(cancel_log.lock().expect("cancel log").as_slice(), &[1]);
+    }
 }
 
 /// WP-25-4 (NAV-12): a vertical stepper's custom-controls entity

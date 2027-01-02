@@ -32,9 +32,9 @@
 //! panels; activating them moves the state and emits
 //! [`Md3StepContinue`] / [`Md3StepCancelled`].
 //!
-//! The horizontal shared row re-derives its disabled state from the live
-//! step index (and a vertical custom-controls entity follows the active
-//! body), both in the transition system (WP-25-4, NAV-12).
+//! Both buttons are enabled on every step; an app disables them through
+//! [`Md3StepperControls`] on the stepper root. A vertical custom-controls
+//! entity follows the active body (WP-25-4, NAV-12).
 //!
 //! A host-built subtree can replace them through the `controlsBuilder`
 //! analogue `custom_controls(...)`, and `show_controls(false)` hides them.
@@ -49,9 +49,9 @@ pub use builder::{Md3Stepper, md_stepper};
 pub use state::{
     Md3Step, Md3StepContent, Md3StepContentSource, Md3StepControlButton, Md3StepControlKind,
     Md3StepHeader, Md3StepState, Md3StepStyle, Md3StepperAxis, Md3StepperClipBehavior,
-    Md3StepperConfiguration, Md3StepperScrollView, Md3StepperState, STEPPER_CONNECTOR_LENGTH_DP,
-    STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP, STEPPER_CONTENT_END_DP,
-    STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_BUTTON_HEIGHT_DP,
+    Md3StepperConfiguration, Md3StepperControls, Md3StepperScrollView, Md3StepperState,
+    STEPPER_CONNECTOR_LENGTH_DP, STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP,
+    STEPPER_CONTENT_END_DP, STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_BUTTON_HEIGHT_DP,
     STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP, STEPPER_CONTROLS_HEIGHT_DP,
     STEPPER_CONTROLS_RADIUS_DP, STEPPER_CONTROLS_TOP_PADDING_DP, STEPPER_CONTROLS_TOTAL_HEIGHT_DP,
     STEPPER_HEADER_PADDING_DP, STEPPER_HORIZONTAL_HEADER_HEIGHT_DP,

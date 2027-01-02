@@ -11,11 +11,12 @@ use super::controls::{
     mount_custom_controls, spawn_default_step_controls, spawn_stepper_scroll_view,
 };
 use super::state::{
-    Md3Step, Md3StepperAxis, Md3StepperClipBehavior, Md3StepperConfiguration, Md3StepperState,
-    STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP, STEPPER_CONTENT_END_DP,
-    STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_TOP_PADDING_DP, STEPPER_CONTROLS_TOTAL_HEIGHT_DP,
-    STEPPER_HEADER_PADDING_DP, STEPPER_ICON_VERTICAL_PADDING_DP, STEPPER_MAX_ICON_SIZE_DP,
-    STEPPER_MIN_ICON_SIZE_DP, STEPPER_TITLE_GAP_DP, stepper_horizontal_header_height,
+    Md3Step, Md3StepperAxis, Md3StepperClipBehavior, Md3StepperConfiguration, Md3StepperControls,
+    Md3StepperState, STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP,
+    STEPPER_CONTENT_END_DP, STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_TOP_PADDING_DP,
+    STEPPER_CONTROLS_TOTAL_HEIGHT_DP, STEPPER_HEADER_PADDING_DP, STEPPER_ICON_VERTICAL_PADDING_DP,
+    STEPPER_MAX_ICON_SIZE_DP, STEPPER_MIN_ICON_SIZE_DP, STEPPER_TITLE_GAP_DP,
+    stepper_horizontal_header_height,
 };
 use super::transition::Md3StepperTransition;
 use super::widgets::{
@@ -111,6 +112,7 @@ pub struct Md3Stepper {
     label: Option<String>,
     physics: ScrollPhysics,
     show_controls: bool,
+    controls_enabled: Md3StepperControls,
     custom_controls: Option<Entity>,
     margin: Option<Md3EdgeInsets>,
     step_icon_margin: Option<Md3EdgeInsets>,
@@ -137,6 +139,10 @@ impl Md3Stepper {
             label: None,
             physics: ScrollPhysics::Clamping,
             show_controls: true,
+            controls_enabled: Md3StepperControls {
+                continue_enabled: true,
+                cancel_enabled: true,
+            },
             custom_controls: None,
             margin: None,
             step_icon_margin: None,
@@ -221,6 +227,14 @@ impl Md3Stepper {
     #[must_use]
     pub const fn show_controls(mut self, show_controls: bool) -> Self {
         self.show_controls = show_controls;
+        self
+    }
+
+    /// Sets which default controls start enabled
+    /// ([`Md3StepperControls`]).
+    #[must_use]
+    pub const fn controls_enabled(mut self, enabled: Md3StepperControls) -> Self {
+        self.controls_enabled = enabled;
         self
     }
 
@@ -450,6 +464,7 @@ impl Md3Stepper {
             label,
             physics,
             show_controls,
+            controls_enabled,
             custom_controls,
             margin,
             step_icon_margin,
@@ -612,6 +627,7 @@ impl Md3Stepper {
                 step_count,
             },
             configuration,
+            controls_enabled,
             transition,
             BackgroundColor(bevy::color::Color::NONE),
             Node {
@@ -792,8 +808,7 @@ impl Md3Stepper {
                             panels,
                             theme,
                             stepper_entity,
-                            current_step,
-                            step_count,
+                            controls_enabled,
                             controls_padding,
                         );
                     }
@@ -962,8 +977,7 @@ impl Md3Stepper {
                                         body,
                                         theme,
                                         stepper_entity,
-                                        index,
-                                        step_count,
+                                        controls_enabled,
                                         controls_padding,
                                     );
                                 });

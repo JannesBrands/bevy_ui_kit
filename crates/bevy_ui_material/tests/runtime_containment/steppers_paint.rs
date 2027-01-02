@@ -196,8 +196,6 @@ fn stepper_cancel_label_keeps_tint_after_back_transition() {
             .expect("cancel label ink")
             .0
     };
-    let expected_disabled =
-        disabled_color_for(&scheme, scheme.color(SemanticToken::OnSurface), 0.38);
     let expected_enabled = disabled_color_for(&scheme, Color::BLACK, 0.54);
     assert!(
         app.world()
@@ -205,8 +203,8 @@ fn stepper_cancel_label_keeps_tint_after_back_transition() {
             .is_some()
     );
     assert!(
-        color_close(label_color(&app, cancels[0]), expected_disabled),
-        "spawn cancel tint {:?} vs {expected_disabled:?}",
+        color_close(label_color(&app, cancels[0]), expected_enabled),
+        "spawn cancel tint {:?} vs {expected_enabled:?}",
         label_color(&app, cancels[0])
     );
     app.world_mut()
@@ -220,8 +218,8 @@ fn stepper_cancel_label_keeps_tint_after_back_transition() {
         .current_step = 0;
     tick_n(&mut app, Duration::from_millis(16), 40);
     assert!(
-        color_close(label_color(&app, cancels[0]), expected_disabled),
-        "after back cancel tint {:?} vs {expected_disabled:?}",
+        color_close(label_color(&app, cancels[0]), expected_enabled),
+        "after back cancel tint {:?} vs {expected_enabled:?}",
         label_color(&app, cancels[0])
     );
     // The second body's Cancel ends faded out with its body: RGB
