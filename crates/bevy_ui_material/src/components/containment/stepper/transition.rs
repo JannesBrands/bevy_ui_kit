@@ -12,8 +12,8 @@
 
 use super::state::{
     Md3StepContent, Md3StepControlButton, Md3StepControlKind, Md3StepHeader,
-    Md3StepperConfiguration, Md3StepperControls, Md3StepperState, STEPPER_CONTENT_BOTTOM_DP,
-    STEPPER_HEADER_PADDING_DP,
+    Md3StepperConfiguration, Md3StepperControls, Md3StepperState, Md3StepperSteps,
+    STEPPER_CONTENT_BOTTOM_DP, STEPPER_HEADER_PADDING_DP,
 };
 use super::widgets::{
     Md3StepConnector, Md3StepDimmedLabel, Md3StepMarkerPaint, STEPPER_INACTIVE_CONNECTOR_COLOR,
@@ -32,6 +32,7 @@ use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha,
 use crate::foundations::typography::TypeScaleToken;
 use crate::usize_to_f32;
 use bevy::color::{Alpha, Color, Mix};
+use bevy_ui_foundation::{EnsureVisible, EnsureVisibleAlignmentPolicy};
 use std::collections::HashMap;
 
 use bevy::ecs::change_detection::DetectChanges;
@@ -264,8 +265,9 @@ impl Md3StepperTransition {
 
 /// Emitted when a step header is activated.
 ///
-/// This is the crate's equivalent of Flutter's `Stepper.onStepTapped`: the
-/// stepper state has already moved to `index` when the event fires.
+/// This is the crate's equivalent of Flutter's `Stepper.onStepTapped`. The
+/// stepper does not move by itself: to select the step, write `index` to
+/// [`Md3StepperState::current_step`].
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3StepTapped {
     /// The stepper root entity.
@@ -282,12 +284,13 @@ pub struct Md3StepTapped {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3StepOwner(pub Entity);
 
-/// Observer that moves the stepper to the activated header and reports it.
+/// Observer that reports the activated header and, in a vertical stepper,
+/// scrolls it to the top (`Scrollable.ensureVisible`).
 pub(super) fn on_md3_step_header_activated(
     activate: On<Activate>,
     headers: Query<(&Md3StepHeader, &Md3StepOwner)>,
     disabled: Query<(), With<Md3Disabled>>,
-    mut steppers: Query<&mut Md3StepperState>,
+    steppers: Query<&Md3StepperTransition>,
     mut commands: Commands,
 ) {
     let header = activate.entity;
@@ -298,11 +301,19 @@ pub(super) fn on_md3_step_header_activated(
         return;
     }
     let stepper = owner.0;
-    let Ok(mut state) = steppers.get_mut(stepper) else {
+    let Ok(transition) = steppers.get(stepper) else {
         return;
     };
     let index = marker.0;
-    state.go_to(index);
+    if transition.centered {
+        commands.entity(header).insert(EnsureVisible {
+            alignment_y: Some(0.0),
+            alignment_policy: EnsureVisibleAlignmentPolicy::Explicit,
+            duration_secs: DurationToken::Short4.as_secs_f32(),
+            curve: EasingCurve::FastOutSlowIn,
+            ..EnsureVisible::flutter_default()
+        });
+    }
     commands.trigger(Md3StepTapped {
         entity: stepper,
         index,
@@ -312,10 +323,9 @@ pub(super) fn on_md3_step_header_activated(
 /// Emitted when the default Continue control is activated.
 ///
 /// This is the crate's equivalent of Flutter's `controlsBuilder` +
-/// `onStepContinue` (`stepper.dart:600-610, 636-657`): the stepper state
-/// has already advanced by one step when the event fires, and [`Self::index`]
-/// is the step that was current at activation (Flutter's
-/// `ControlsDetails.currentStep`).
+/// `onStepContinue` (`stepper.dart:600-610, 636-657`). The stepper does not
+/// move by itself: check the step, then write the next index to
+/// [`Md3StepperState::current_step`].
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3StepContinue {
     /// The stepper root entity.
@@ -326,9 +336,8 @@ pub struct Md3StepContinue {
 
 /// Emitted when the default Cancel control is activated.
 ///
-/// Equivalent of `onStepCancel` (`stepper.dart:600-610, 660-673`): the
-/// stepper state has already moved back by one step when the event
-/// fires, and [`Self::index`] is the step current at activation.
+/// Equivalent of `onStepCancel` (`stepper.dart:600-610, 660-673`). Like
+/// [`Md3StepContinue`] it only reports the current step.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3StepCancelled {
     /// The stepper root entity.
@@ -350,7 +359,7 @@ pub(super) fn on_md3_step_control_activated(
     activate: On<Activate>,
     controls: Query<&Md3StepControlButton>,
     disabled: Query<(), With<Md3Disabled>>,
-    mut steppers: Query<&mut Md3StepperState>,
+    steppers: Query<&Md3StepperState>,
     mut commands: Commands,
 ) {
     let button = activate.entity;
@@ -362,25 +371,19 @@ pub(super) fn on_md3_step_control_activated(
     }
     let stepper = control.owner;
     let kind = control.kind;
-    let Ok(mut state) = steppers.get_mut(stepper) else {
+    let Ok(state) = steppers.get(stepper) else {
         return;
     };
     let index = state.current_step;
     match kind {
-        Md3StepControlKind::Continue => {
-            state.next();
-            commands.trigger(Md3StepContinue {
-                entity: stepper,
-                index,
-            });
-        }
-        Md3StepControlKind::Cancel => {
-            state.back();
-            commands.trigger(Md3StepCancelled {
-                entity: stepper,
-                index,
-            });
-        }
+        Md3StepControlKind::Continue => commands.trigger(Md3StepContinue {
+            entity: stepper,
+            index,
+        }),
+        Md3StepControlKind::Cancel => commands.trigger(Md3StepCancelled {
+            entity: stepper,
+            index,
+        }),
     }
 }
 
@@ -589,17 +592,13 @@ pub(crate) fn sync_stepper_disabled_paints_system(
     }
 }
 
-/// Re-solves step marker and connector paints from the live
-/// `current_step`.
+/// Re-solves step marker and connector paints from [`Md3StepperSteps`].
 ///
 /// Flutter animates the marker circle colour over the theme duration
 /// (`AnimatedContainer`, `stepper.dart:521-537`) while the connector
 /// lines switch colour instantly (`ColoredBox` through
 /// `_connectorColor`, `stepper.dart:472-484`); both follow
-/// `Step.isActive`, which the host derives from `currentStep`. This
-/// system runs after the cross-fade system in the plugin chain, so
-/// its eased progress matches the bodies it paints alongside.
-/// Writes land only on difference.
+/// `Step.isActive`. Writes land only on difference.
 #[allow(
     clippy::too_many_arguments,
     reason = "repaint system over the stepper roots plus marker/connector/text queries"
@@ -613,7 +612,8 @@ pub(crate) fn repaint_md3_stepper_step_paints_system(
     ticker_gate: TickerGate,
     children: Query<&Children>,
     mut commands: Commands,
-    roots: Query<(Entity, &Md3StepperState, &Md3StepperTransition)>,
+    time: Option<Res<Time>>,
+    roots: Query<(Entity, &Md3StepperSteps)>,
     mut markers: Query<
         (Entity, &mut Md3StepMarkerPaint, &mut BackgroundColor),
         (
@@ -637,12 +637,14 @@ pub(crate) fn repaint_md3_stepper_step_paints_system(
     let scheme = theme.color_scheme();
     let tint = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
 
-    for (root, state, transition) in &roots {
+    let snap = theme.reduced_motion;
+    // `kThemeAnimationDuration` (200 ms) is `DurationToken::Short4`.
+    let step = time.map_or(0.0, |time| time.delta_secs()) / DurationToken::Short4.as_secs_f32();
+
+    for (root, steps) in &roots {
         if !ticker_gate.allows(root) {
             continue;
         }
-        let current = state.current_step;
-        let eased = EasingCurve::FastOutSlowIn.ease(transition.progress());
         for (entity, mut paint, mut background) in &mut markers {
             if paint.owner != root {
                 continue;
@@ -651,7 +653,7 @@ pub(crate) fn repaint_md3_stepper_step_paints_system(
                 paint.style_color,
                 paint.is_error,
                 paint.disabled_step,
-                paint.index == current,
+                steps.is_active(paint.index),
                 paint.index_color,
             );
             let settled_bg = if settled.0 {
@@ -659,22 +661,22 @@ pub(crate) fn repaint_md3_stepper_step_paints_system(
             } else {
                 scheme.color(settled.1)
             };
-            let mut paint_bg = settled_bg;
-            if transition.entering_step.is_some() {
-                let from_active = transition.exiting_step == Some(paint.index);
-                let is_entering = transition.entering_step == Some(paint.index);
-                if from_active || is_entering {
-                    let from = marker_paint_for(
-                        paint.style_color,
-                        paint.is_error,
-                        paint.disabled_step,
-                        from_active,
-                        paint.index_color,
-                    );
-                    let from_bg = if from.0 { tint } else { scheme.color(from.1) };
-                    paint_bg = from_bg.mix(&settled_bg, eased);
-                }
+            // The circle changes colour over the theme duration.
+            let changed = paint.tint_background != settled.0 || paint.background_token != settled.1;
+            if changed {
+                paint.fade = (!snap).then_some((background.0, 0.0));
             }
+            let paint_bg = match paint.fade {
+                Some((from, progress)) => {
+                    let progress = if changed { 0.0 } else { progress + step };
+                    paint.fade = (progress < 1.0).then_some((from, progress));
+                    from.mix(
+                        &settled_bg,
+                        EasingCurve::FastOutSlowIn.ease(progress.min(1.0)),
+                    )
+                }
+                None => settled_bg,
+            };
             if background.0 != paint_bg {
                 background.0 = paint_bg;
             }
@@ -714,7 +716,7 @@ pub(crate) fn repaint_md3_stepper_step_paints_system(
             if connector.owner != root {
                 continue;
             }
-            let resolved = connector.resolved_token(current);
+            let resolved = connector.resolved_token(steps);
             if connector.token != resolved {
                 connector.token = resolved;
             }

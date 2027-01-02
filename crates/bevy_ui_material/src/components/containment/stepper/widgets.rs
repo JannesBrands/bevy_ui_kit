@@ -3,8 +3,9 @@
 //! Split from the builder for the 1,000-line limit (WP-29-1, NAV-05).
 
 use super::state::{
-    Md3Step, Md3StepContent, Md3StepHeader, Md3StepState, Md3StepperClipBehavior,
-    STEPPER_CONNECTOR_LENGTH_DP, STEPPER_LABEL_SLOT_HEIGHT_DP, STEPPER_MARKER_SIZE_DP,
+    Md3Step, Md3StepContent, Md3StepHeader, Md3StepState, Md3StepStyle, Md3StepperClipBehavior,
+    Md3StepperSteps, STEPPER_CONNECTOR_LENGTH_DP, STEPPER_LABEL_SLOT_HEIGHT_DP,
+    STEPPER_MARKER_SIZE_DP,
 };
 use super::transition::{Md3StepOwner, on_md3_step_header_activated};
 use crate::components::actions::buttons::md3_icon_glyph;
@@ -105,6 +106,70 @@ pub(super) fn spawn_step_header(
     header.id()
 }
 
+/// What a step's marker was spawned from, so a changed
+/// [`Md3StepState`] can spawn it again.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "read by the step status system, which the plugin registers"
+)]
+#[derive(Component, Debug, Clone)]
+pub(crate) struct Md3StepMarker {
+    pub(super) owner: Entity,
+    pub(super) index: usize,
+    pub(super) step: Md3Step,
+    pub(super) margin: UiRect,
+    pub(super) size_dp: (f32, f32),
+}
+
+/// A title, subtitle or label line, whose ink follows the step state.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "read by the step status system, which the plugin registers"
+)]
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct Md3StepText {
+    pub(super) owner: Entity,
+    pub(super) index: usize,
+    pub(super) role: Md3StepTextRole,
+}
+
+/// Which line of a step header a text is.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "read by the step status system, which the plugin registers"
+)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Md3StepTextRole {
+    Title,
+    Subtitle,
+    Label,
+}
+
+impl Md3StepTextRole {
+    /// The ink role in `state`: Flutter's title ink depends only on the
+    /// step state, never on being active (`stepper.dart:685-699`).
+    pub(super) fn token(self, style: Md3StepStyle, state: Md3StepState) -> SemanticToken {
+        let error_or = |token| {
+            if state.is_error() {
+                SemanticToken::Error
+            } else {
+                token
+            }
+        };
+        match self {
+            Self::Title => style
+                .title_color
+                .unwrap_or_else(|| error_or(SemanticToken::OnSurface)),
+            Self::Label => style
+                .label_color
+                .unwrap_or_else(|| error_or(SemanticToken::OnSurface)),
+            Self::Subtitle => style
+                .subtitle_color
+                .unwrap_or(SemanticToken::OnSurfaceVariant),
+        }
+    }
+}
+
 /// Repaint recipe of a step marker circle, stamped at spawn so the
 /// transition system can re-solve its concrete fill (and its dimmed
 /// ink) for a new scheme on a theme change and for the active/inactive
@@ -138,6 +203,9 @@ pub(crate) struct Md3StepMarkerPaint {
     pub(super) is_error: bool,
     /// Whether the step is disabled (dimmed ink, never active fill).
     pub(super) disabled_step: bool,
+    /// Running colour change of the circle: where it started and how
+    /// far it is (`AnimatedContainer`).
+    pub(super) fade: Option<(Color, f32)>,
     /// `StepStyle.index_color` override ink, when set.
     pub(super) index_color: Option<SemanticToken>,
 }
@@ -256,20 +324,21 @@ pub(crate) struct Md3StepConnector {
 }
 
 impl Md3StepConnector {
-    /// Whether this segment is active while `current_step` is active.
-    pub(super) const fn is_active(self, current_step: usize) -> bool {
+    /// Whether this segment is painted active: the one above a marker
+    /// follows the previous step, every other one its own step.
+    pub(super) fn is_active(self, steps: &Md3StepperSteps) -> bool {
         match self.kind {
-            Md3StepConnectorKind::Above => self.index > 0 && self.index - 1 == current_step,
+            Md3StepConnectorKind::Above => self.index > 0 && steps.is_active(self.index - 1),
             Md3StepConnectorKind::Below
             | Md3StepConnectorKind::Body
-            | Md3StepConnectorKind::Horizontal => self.index == current_step,
+            | Md3StepConnectorKind::Horizontal => steps.is_active(self.index),
         }
     }
 
-    /// The role this segment paints while `current_step` is active:
-    /// `Some(active_token)` when active, else the inactive role.
-    pub(super) const fn resolved_token(self, current_step: usize) -> Option<SemanticToken> {
-        if self.is_active(current_step) {
+    /// The role this segment paints: `Some(active_token)` when active,
+    /// else the inactive role.
+    pub(super) fn resolved_token(self, steps: &Md3StepperSteps) -> Option<SemanticToken> {
+        if self.is_active(steps) {
             Some(self.active_token)
         } else {
             self.inactive_token
@@ -296,7 +365,7 @@ fn spawn_error_triangle_marker(
     icon_width_dp: f32,
     icon_height_dp: f32,
     step: &Md3Step,
-) {
+) -> Entity {
     let icon = Md3IconId::Warning;
     let error_token = step.style.error_color.unwrap_or(SemanticToken::Error);
     let mut triangle = parent.spawn((
@@ -324,6 +393,7 @@ fn spawn_error_triangle_marker(
             Pickable::IGNORE,
         ));
     });
+    triangle.id()
 }
 
 /// Spawns the marker for one step.
@@ -340,14 +410,21 @@ pub(super) fn spawn_step_marker(
     icon_margin: UiRect,
     icon_width_dp: f32,
     icon_height_dp: f32,
-) {
+) -> Entity {
     let scheme = theme.color_scheme();
+    let recipe = Md3StepMarker {
+        owner,
+        index,
+        step: step.clone(),
+        margin: icon_margin,
+        size_dp: (icon_width_dp, icon_height_dp),
+    };
     let disabled_step = step.state.is_disabled();
 
     // Error steps without a `marker_text` override render the warning
     // triangle instead of the circle (see `spawn_error_triangle_marker`).
     if step.state.is_error() && step.marker_text.is_none() {
-        spawn_error_triangle_marker(
+        let triangle = spawn_error_triangle_marker(
             parent,
             theme,
             &scheme,
@@ -356,7 +433,8 @@ pub(super) fn spawn_step_marker(
             icon_height_dp,
             step,
         );
-        return;
+        parent.commands().entity(triangle).insert(recipe);
+        return triangle;
     }
 
     // With a `marker_text` override an error step reaches this circle path:
@@ -408,8 +486,10 @@ pub(super) fn spawn_step_marker(
             style_color: step.style.color,
             is_error: step.state.is_error(),
             disabled_step,
+            fade: None,
             index_color: step.style.index_color,
         },
+        recipe,
         BackgroundColor(background),
         Node {
             width: Val::Px(icon_width_dp),
@@ -445,6 +525,7 @@ pub(super) fn spawn_step_marker(
             glyph_icon,
         );
     });
+    marker.id()
 }
 
 /// Spawns the marker circle's ink text, dimmed to the solved tint
@@ -490,46 +571,41 @@ fn spawn_step_marker_text(
 pub(super) fn spawn_step_label_block(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
+    owner: Entity,
+    index: usize,
     step: &Md3Step,
-    _active: bool,
 ) {
     let dimmed = step.state.is_disabled();
-    // Flutter's title ink depends only on the step state, never on
-    // being active (`stepper.dart:685-699`).
-    let title_token = step.style.title_color.unwrap_or_else(|| {
-        if step.state.is_error() {
-            SemanticToken::Error
-        } else {
-            SemanticToken::OnSurface
-        }
-    });
+    let text = |role| Md3StepText { owner, index, role };
     if let Some(entity) = step.title_widget {
         let host = parent.target_entity();
         parent.commands().entity(entity).insert(ChildOf(host));
     } else {
-        spawn_step_label_text(
+        let role = Md3StepTextRole::Title;
+        let entity = spawn_step_label_text(
             parent,
             theme,
             step.title.clone(),
-            title_token,
+            role.token(step.style, step.state),
             TypeScaleToken::BodyLarge,
             dimmed,
         );
+        parent.commands().entity(entity).insert(text(role));
     }
     if let Some(entity) = step.subtitle_widget {
         let host = parent.target_entity();
         parent.commands().entity(entity).insert(ChildOf(host));
     } else if let Some(subtitle) = &step.subtitle {
-        spawn_step_label_text(
+        let role = Md3StepTextRole::Subtitle;
+        let entity = spawn_step_label_text(
             parent,
             theme,
             subtitle.clone(),
-            step.style
-                .subtitle_color
-                .unwrap_or(SemanticToken::OnSurfaceVariant),
+            role.token(step.style, step.state),
             TypeScaleToken::BodySmall,
             dimmed,
         );
+        parent.commands().entity(entity).insert(text(role));
     }
 }
 
@@ -562,8 +638,9 @@ fn spawn_step_label_text(
 pub(super) fn spawn_step_label(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
+    owner: Entity,
+    index: usize,
     step: &Md3Step,
-    _active: bool,
     title_margin: UiRect,
 ) {
     if let Some(custom) = step.title_widget {
@@ -578,13 +655,8 @@ pub(super) fn spawn_step_label(
             });
         return;
     }
-    let token = step.style.title_color.unwrap_or_else(|| {
-        if step.state.is_error() {
-            SemanticToken::Error
-        } else {
-            SemanticToken::OnSurface
-        }
-    });
+    let role = Md3StepTextRole::Title;
+    let token = role.token(step.style, step.state);
     // Disabled steps dim to 38 % ink like the vertical label path
     // (`spawn_step_label_text`); the tinted spawn carries no theme-text
     // mirror, so the alpha survives theme syncs (audit X13-3).
@@ -598,10 +670,13 @@ pub(super) fn spawn_step_label(
         TypeScaleToken::BodyLarge,
         step.state.is_disabled(),
     );
-    parent.commands().entity(entity).insert(Node {
-        margin: title_margin,
-        ..Node::default()
-    });
+    parent.commands().entity(entity).insert((
+        Md3StepText { owner, index, role },
+        Node {
+            margin: title_margin,
+            ..Node::default()
+        },
+    ));
 }
 
 /// Spawns the empty `24 dp` slot above a labelled horizontal icon
@@ -625,16 +700,12 @@ pub(super) fn spawn_label_slot_spacer(parent: &mut ChildSpawnerCommands<'_>) {
 pub(super) fn spawn_horizontal_step_label(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
+    owner: Entity,
+    index: usize,
     step: &Md3Step,
-    _active: bool,
 ) {
-    let token = step.style.label_color.unwrap_or_else(|| {
-        if step.state.is_error() {
-            SemanticToken::Error
-        } else {
-            SemanticToken::OnSurface
-        }
-    });
+    let role = Md3StepTextRole::Label;
+    let token = role.token(step.style, step.state);
     let label = step.label.clone().unwrap_or_default();
     let mut slot = parent.spawn((
         Node {
@@ -650,7 +721,11 @@ pub(super) fn spawn_horizontal_step_label(
         Pickable::IGNORE,
     ));
     slot.with_children(|content| {
-        spawn_text(content, theme, label, token, TypeScaleToken::BodyLarge);
+        let entity = spawn_text(content, theme, label, token, TypeScaleToken::BodyLarge);
+        content
+            .commands()
+            .entity(entity)
+            .insert(Md3StepText { owner, index, role });
     });
 }
 

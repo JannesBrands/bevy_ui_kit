@@ -303,7 +303,7 @@ fn wp29_stepper_on_step_tapped_gate_disables_header_interaction() {
             .get::<Md3StepperState>(open)
             .expect("stepper state")
             .current_step,
-        1
+        0
     );
     assert_eq!(open_taps.lock().expect("step tap log").as_slice(), &[1]);
 }

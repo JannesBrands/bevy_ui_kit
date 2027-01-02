@@ -138,11 +138,12 @@ pub use sheets_carousel::{
 };
 pub use stepper::{
     Md3Step, Md3StepCancelled, Md3StepContent, Md3StepContentSource, Md3StepContinue,
-    Md3StepControlButton, Md3StepControlKind, Md3StepHeader, Md3StepState, Md3StepStyle,
-    Md3StepTapped, Md3Stepper, Md3StepperAxis, Md3StepperClipBehavior, Md3StepperConfiguration,
-    Md3StepperControls, Md3StepperScrollView, Md3StepperState, Md3StepperTransition,
-    STEPPER_CONNECTOR_LENGTH_DP, STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP,
-    STEPPER_CONTENT_END_DP, STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_BUTTON_HEIGHT_DP,
+    Md3StepControlButton, Md3StepControlKind, Md3StepHeader, Md3StepState, Md3StepStatus,
+    Md3StepStyle, Md3StepTapped, Md3Stepper, Md3StepperAxis, Md3StepperClipBehavior,
+    Md3StepperConfiguration, Md3StepperControls, Md3StepperScrollView, Md3StepperState,
+    Md3StepperSteps, Md3StepperTransition, STEPPER_CONNECTOR_LENGTH_DP,
+    STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP, STEPPER_CONTENT_END_DP,
+    STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_BUTTON_HEIGHT_DP,
     STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP, STEPPER_CONTROLS_HEIGHT_DP,
     STEPPER_CONTROLS_RADIUS_DP, STEPPER_CONTROLS_TOP_PADDING_DP, STEPPER_CONTROLS_TOTAL_HEIGHT_DP,
     STEPPER_HEADER_PADDING_DP, STEPPER_HORIZONTAL_HEADER_HEIGHT_DP,
@@ -485,6 +486,7 @@ impl Plugin for Md3ContainmentPlugin {
                     stepper::sync_stepper_disabled_paints_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
                     stepper::sync_md3_stepper_body_focus_system,
+                    stepper::sync_md3_stepper_step_states_system,
                     table::animate_md3_data_table_sort_arrows_system
                         .after(crate::foundations::theme::sync_theme_colors_system),
                     table::sync_md3_data_table_column_widths_system
