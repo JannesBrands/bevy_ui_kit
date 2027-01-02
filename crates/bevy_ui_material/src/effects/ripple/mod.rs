@@ -38,7 +38,9 @@ mod systems;
 mod wake;
 
 pub use attach::attach_md3_ripple_materials_system;
-pub use deadline::{Md3PressDeadline, advance_md3_press_deadlines_system};
+pub use deadline::{
+    Md3PressDeadline, advance_md3_press_deadlines_system, on_md3_press_lost_to_long_press,
+};
 pub use elevation::{
     HOVER_ELEVATION_EASING, HOVER_ELEVATION_TRANSITION_SECS, Md3ElevationTransition,
 };

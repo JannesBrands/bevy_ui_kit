@@ -36,8 +36,9 @@ pub use ripple::{
     RIPPLE_FADE_IN_SECS, RIPPLE_FADE_OUT_CANCEL_SECS, RIPPLE_FADE_OUT_CONFIRM_SECS,
     RIPPLE_HELD_PROGRESS, RIPPLE_RADIUS_SECS, SPARKLE_CONSTANT_SEED,
     advance_md3_press_deadlines_system, attach_md3_ripple_materials_system,
-    on_md3_ripple_pointer_press, on_md3_ripple_pressed, on_md3_ripple_released,
-    register_md3_ripple_shader, update_md3_ripple_materials_system, wake_md3_ripples_system,
+    on_md3_press_lost_to_long_press, on_md3_ripple_pointer_press, on_md3_ripple_pressed,
+    on_md3_ripple_released, register_md3_ripple_shader, update_md3_ripple_materials_system,
+    wake_md3_ripples_system,
 };
 pub use shape_morph::{
     DEFAULT_WAVE_AMPLITUDE, MD3_SHAPE_MORPH_WGSL, Md3ShapeMorphMaterial, Md3ShapeMorphShaderHandle,

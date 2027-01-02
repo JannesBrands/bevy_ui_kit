@@ -2022,33 +2022,6 @@ hue = 56.0
 reason = "Rasterization: the active 'Map' label agrees in measured position (x341-379px both, y122-139px both) and weight (500 asserted in the tab-bar unit test) and tint; summed label-row ink differs by 11% (386 kit vs 432 Flutter) from 10pt stem coverage alone."
 
 [[difference]]
-case = "tooltip_long_press"
-shot = "press_100ms"
-area = [24, 28, 106, 68]
-shape = 69
-tone = 31.3
-hue = 15.1
-reason = "Trigger-button touch at 100 ms: Flutter's pill is pixel-identical to rest (measured max diff 0 over the pill) because its tap-down waits for the gesture-arena deadline (kPressTimeout 100 ms, gestures/tap.dart) against RawTooltip's competing long-press recognizer; the kit has no gesture arena and starts the press at touch-down (sampled (40,48): base (101,85,143) in Flutter against (109,94,149) in the kit). No tooltip shows on either side yet; the largest single pixel is the pill right rim at (105,46) (background (250,244,253) in Flutter against pill (118,104,153) in the kit)."
-
-[[difference]]
-case = "tooltip_long_press"
-shot = "press_400ms"
-area = [24, 28, 106, 68]
-shape = 5
-tone = 5.9
-hue = 2.0
-reason = "Trigger pill at 400 ms: uniform tint matches within 5/255 (sampled (40,48): (128,116,163) in Flutter against (125,111,160) in the kit; ink sum 693 against 658); remaining is the ~100 ms arena-deadline offset (Flutter's splash/highlight start at the tap deadline, the kit's at touch-down - see press_100ms) and speckle pixels. No tooltip yet (long-press timeout 500 ms); the largest single pixel is the pill right rim at (105,46)."
-
-[[difference]]
-case = "tooltip_long_press"
-shot = "released_100ms"
-area = [24, 28, 106, 68]
-shape = 8
-tone = 8.0
-hue = 3.0
-reason = "Trigger pill 100 ms after release: Flutter is back at base ((102,86,144) at (40,48)) while the kit highlight is still draining its 200 ms fade ((109,94,149)); remaining is the same arena-timing offset as press_100ms (Flutter's press started at the 100 ms tap deadline and its highlight ended at the long-press arena win, the kit's runs touch-down to release); the largest single pixel is the pill right rim at (105,46)."
-
-[[difference]]
 case = "badge_small"
 shot = "rest"
 area = [39, 40, 57, 57]
@@ -2092,15 +2065,6 @@ shape = 32
 tone = 22.9
 hue = 2.0
 reason = "Mid-exit-fade bubble, mirroring hover_50ms: fill within 5/255 ((30,76)dp flutter (188,184,189) against kit (193,188,194)) with identical geometry and timing (100ms exit delay plus 50ms of the 75ms reverse on both sides), but the message text dims over the bubble fill in the kit (core (224,222,225)) where Flutter composites bubble+text as one FadeTransition layer over the surface (core (253,250,255) at (38,83)dp); opacity propagation caps the text alpha at the fade, so the layer result is unreachable over the darker bubble."
-
-[[difference]]
-case = "tooltip_long_press"
-shot = "press_600ms"
-area = [24, 28, 106, 68]
-shape = 5
-tone = 6.0
-hue = 3.0
-reason = "Trigger pill at 600 ms: sampled edge tint within 5/255 ((114,98,153) in Flutter against (117,103,155) in the kit; ink sum 1054 against 938); remaining is the arena-timing offset (Flutter's long-press arena win ends its pressed highlight near 500 ms, the kit's persists to release - see press_100ms) and speckle pixels. The tooltip bubble matches; the largest single pixel is the pill right rim at (105,46)."
 
 [[difference]]
 case = "cupertino_segmented"

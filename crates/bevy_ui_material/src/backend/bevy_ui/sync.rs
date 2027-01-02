@@ -304,9 +304,10 @@ pub fn sync_bevy_ui_interaction_system(
         // at the crossing moment, like Flutter's `onTapCancel`, unless a
         // switch drag takes the reaction over.
         let slop_exceeded = tap_slop.is_some_and(|tracker| tracker.exceeded) && !held_by_drag;
-        // A contested press shows nothing before its deadline.
-        let waiting = deadline.is_some_and(|deadline| deadline.waiting);
-        let pressed = pressed && !blocked && !slop_exceeded && !waiting;
+        // A contested press shows nothing before its deadline, and
+        // nothing after a competing long press has won it.
+        let withheld = deadline.is_some_and(|deadline| deadline.waiting || deadline.lost);
+        let pressed = pressed && !blocked && !slop_exceeded && !withheld;
 
         commands
             .entity(entity)
